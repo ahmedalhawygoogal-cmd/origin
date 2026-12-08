@@ -1,0 +1,85 @@
+"use client";
+
+import { useState } from "react";
+import { FlaskConical, RotateCcw, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { t } from "@/lib/i18n";
+import { useStudio } from "@/lib/data";
+import { cn } from "@/lib/utils";
+
+/**
+ * Development-only controls. These exist because the fallback paths are part
+ * of the product: if they cannot be triggered on demand, nobody tests them.
+ */
+export function MockPanel() {
+  const { db, actions } = useStudio();
+  const [open, setOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("mock.panel")}
+        title={t("mock.panel")}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(open && "bg-surface-2 text-fg")}
+      >
+        <FlaskConical className="h-4 w-4" />
+      </Button>
+
+      {open ? (
+        <div className="absolute end-4 top-14 z-40 w-[280px] animate-fade-up rounded-2xl border border-line bg-surface p-4 shadow-2xl">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[13px] font-medium">{t("mock.panel")}</span>
+            <button
+              onClick={() => setOpen(false)}
+              aria-label={t("common.close")}
+              className="text-muted hover:text-fg"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2 p-2.5">
+            <input
+              type="checkbox"
+              checked={db.simulateFailure}
+              onChange={(event) => actions.setSimulateFailure(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+            />
+            <span className="text-[12px] leading-relaxed">
+              <span className="block text-fg/90">{t("mock.fail")}</span>
+              <span className="block text-[11px] text-muted">
+                {t("mock.failOn")}
+              </span>
+            </span>
+          </label>
+
+          <button
+            onClick={() => setConfirmReset(true)}
+            className="mt-2 flex w-full items-center gap-2 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-[12px] text-muted transition-colors hover:text-fg"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {t("mock.reset")}
+          </button>
+
+          <p className="mt-3 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
+            {t("mock.banner")}
+          </p>
+        </div>
+      ) : null}
+
+      <ConfirmDialog
+        open={confirmReset}
+        title={t("mock.reset")}
+        body={t("mock.resetConfirm")}
+        confirmLabel={t("mock.reset")}
+        onClose={() => setConfirmReset(false)}
+        onConfirm={() => actions.resetAll()}
+      />
+    </>
+  );
+}

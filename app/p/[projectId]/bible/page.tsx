@@ -1,0 +1,407 @@
+"use client";
+
+import { use, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Check,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { inputClass, textareaClass } from "@/components/ui/field";
+import { t } from "@/lib/i18n";
+import {
+  getProject,
+  getScene,
+  projectCanonProposals,
+  projectCharacters,
+  useStudio,
+} from "@/lib/data";
+import { cn } from "@/lib/utils";
+
+export default function BiblePage({
+  params,
+}: {
+  params: Promise<{ projectId: string }>;
+}) {
+  const { projectId } = use(params);
+  const { db, hydrated, actions } = useStudio();
+  const [newKey, setNewKey] = useState("");
+  const [newValue, setNewValue] = useState("");
+
+  if (!hydrated) {
+    return <p className="py-20 text-center text-sm text-muted">{t("common.loading")}</p>;
+  }
+
+  const project = getProject(db, projectId);
+  if (!project) return null;
+
+  const characters = projectCharacters(db, projectId);
+  const proposals = projectCanonProposals(db, projectId);
+
+  return (
+    <div className="animate-fade-up space-y-10">
+      <header>
+        <h1 className="text-2xl font-semibold">{t("bible.title")}</h1>
+        <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-muted">
+          {t("bible.subtitle")}
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-line bg-surface p-3.5">
+            <p className="text-[11px] text-muted">{t("bible.logline")}</p>
+            <p dir="auto" className="bidi mt-1 text-[13px] leading-relaxed">
+              {project.logline || "—"}
+            </p>
+          </div>
+          <div className="rounded-xl border border-line bg-surface p-3.5">
+            <p className="text-[11px] text-muted">{t("bible.summary")}</p>
+            <p dir="auto" className="bidi mt-1 line-clamp-3 text-[13px] leading-relaxed">
+              {project.summary || "—"}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {proposals.length > 0 ? (
+        <section className="rounded-2xl border border-accent/25 bg-[#151107] p-4">
+          <h2 className="flex items-center gap-2 text-[13px] font-medium text-accent">
+            {t("bible.proposals")}
+            <Badge tone="accent">{proposals.length}</Badge>
+          </h2>
+          <div className="mt-3 space-y-3">
+            {proposals.map((proposal) => {
+              const scene = getScene(db, proposal.scene_id);
+              return (
+                <div
+                  key={proposal.id}
+                  className="rounded-xl border border-line bg-surface p-3.5"
+                >
+                  <p className="text-[11px] text-muted">
+                    {t("bible.proposalFrom", {
+                      scene: scene?.title || "—",
+                    })}
+                  </p>
+                  <ul className="mt-2 space-y-2.5">
+                    {proposal.items.map((item, index) => (
+                      <li key={index} className="text-[13px] leading-relaxed">
+                        <div className="flex items-center gap-2">
+                          <Badge tone={item.op === "remove" ? "danger" : "info"}>
+                            {item.op === "add"
+                              ? "إضافة"
+                              : item.op === "modify"
+                                ? "تعديل"
+                                : "حذف"}
+                          </Badge>
+                          <span className="font-medium">{item.key}</span>
+                        </div>
+                        {item.value ? (
+                          <p dir="auto" className="bidi mt-1 text-muted">
+                            {item.value}
+                          </p>
+                        ) : null}
+                        <p dir="auto" className="bidi mt-1 text-[11.5px] text-muted/80">
+                          <span className="text-fg/60">{t("bible.proposalReason")} </span>
+                          {item.reason}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-3 flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => actions.resolveCanonProposal(proposal.id, "accepted")}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {t("bible.acceptProposal")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => actions.resolveCanonProposal(proposal.id, "rejected")}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      {t("bible.rejectProposal")}
+                    </Button>
+                    {scene ? (
+                      <Link
+                        href={`/p/${projectId}/scene/${scene.id}`}
+                        className="ms-auto flex items-center gap-1 text-[11.5px] text-muted hover:text-fg"
+                      >
+                        {scene.title}
+                        <ArrowLeft className="h-3 w-3" />
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <p className="rounded-xl border border-line bg-surface/50 px-4 py-3 text-[12px] text-muted">
+          {t("bible.proposalsEmpty")}
+        </p>
+      )}
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[15px] font-medium">{t("bible.canon")}</h2>
+          <Badge tone="muted">{project.canon.length}</Badge>
+        </div>
+
+        <div className="space-y-2.5">
+          {project.canon.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-muted">
+              {t("bible.emptyCanon")}
+            </p>
+          ) : null}
+
+          {project.canon.map((fact) => (
+            <div
+              key={fact.id}
+              className="group grid gap-2 rounded-xl border border-line bg-surface p-3 sm:grid-cols-[160px_1fr_auto] sm:items-start"
+            >
+              <input
+                dir="auto"
+                defaultValue={fact.key}
+                onBlur={(event) =>
+                  actions.updateCanonFact(projectId, fact.id, {
+                    key: event.target.value,
+                  })
+                }
+                className={cn(inputClass, "bidi bg-transparent px-2 py-1.5 text-[12.5px] font-medium")}
+                aria-label={t("bible.factKey")}
+              />
+              <textarea
+                dir="auto"
+                defaultValue={fact.value}
+                rows={2}
+                onBlur={(event) =>
+                  actions.updateCanonFact(projectId, fact.id, {
+                    value: event.target.value,
+                  })
+                }
+                className={cn(
+                  textareaClass,
+                  "bidi bg-transparent px-2 py-1.5 text-[13px]",
+                )}
+                aria-label={t("bible.factValue")}
+              />
+              <button
+                type="button"
+                onClick={() => actions.removeCanonFact(projectId, fact.id)}
+                aria-label={t("common.remove")}
+                className="justify-self-end rounded-lg p-1.5 text-muted/60 transition-colors hover:text-danger"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <form
+          className="mt-3 grid gap-2 rounded-xl border border-line bg-surface-2/60 p-3 sm:grid-cols-[160px_1fr_auto]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!newKey.trim()) return;
+            actions.addCanonFact(projectId, { key: newKey.trim(), value: newValue.trim() });
+            setNewKey("");
+            setNewValue("");
+          }}
+        >
+          <input
+            dir="auto"
+            value={newKey}
+            onChange={(event) => setNewKey(event.target.value)}
+            placeholder={t("bible.factKey")}
+            className={cn(inputClass, "bidi text-[12.5px]")}
+          />
+          <input
+            dir="auto"
+            value={newValue}
+            onChange={(event) => setNewValue(event.target.value)}
+            placeholder={t("bible.factValue")}
+            className={cn(inputClass, "bidi text-[13px]")}
+          />
+          <Button type="submit" size="md" variant="secondary">
+            <Plus className="h-3.5 w-3.5" />
+            {t("bible.addFact")}
+          </Button>
+        </form>
+      </section>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[15px] font-medium">{t("bible.characters")}</h2>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => actions.addCharacter(projectId)}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t("bible.addCharacter")}
+          </Button>
+        </div>
+
+        {characters.length === 0 ? (
+          <EmptyState
+            title={t("bible.characters")}
+            body={t("bible.emptyCanon")}
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => actions.addCharacter(projectId)}
+              >
+                {t("bible.addCharacter")}
+              </Button>
+            }
+          />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {characters.map((character) => (
+              <details
+                key={character.id}
+                className="group rounded-2xl border border-line bg-surface p-4 open:border-line-strong"
+              >
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span dir="auto" className="bidi truncate text-[14px] font-medium">
+                        {character.name}
+                      </span>
+                      <Badge tone="muted">{t(`bible.role.${character.role}`)}</Badge>
+                    </div>
+                    <p dir="auto" className="bidi mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted">
+                      {character.bio || "—"}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-muted group-open:text-fg">
+                    {t("bible.editCharacter")}
+                  </span>
+                </summary>
+
+                <div className="mt-4 space-y-3 border-t border-line pt-4">
+                  <input
+                    dir="auto"
+                    defaultValue={character.name}
+                    onBlur={(event) =>
+                      actions.updateCharacter(character.id, { name: event.target.value })
+                    }
+                    className={cn(inputClass, "bidi")}
+                    aria-label={t("bible.characterName")}
+                  />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <select
+                      defaultValue={character.role}
+                      onChange={(event) =>
+                        actions.updateCharacter(character.id, {
+                          role: event.target.value as typeof character.role,
+                        })
+                      }
+                      className={inputClass}
+                      aria-label={t("bible.characterRole")}
+                    >
+                      {(["protagonist", "antagonist", "ally", "mentor", "other"] as const).map(
+                        (role) => (
+                          <option key={role} value={role}>
+                            {t(`bible.role.${role}`)}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                    <input
+                      dir="auto"
+                      defaultValue={character.appearance_prompt}
+                      onBlur={(event) =>
+                        actions.updateCharacter(character.id, {
+                          appearance_prompt: event.target.value,
+                        })
+                      }
+                      placeholder={t("bible.appearance")}
+                      className={cn(inputClass, "bidi")}
+                      aria-label={t("bible.appearance")}
+                    />
+                  </div>
+                  <textarea
+                    dir="auto"
+                    defaultValue={character.bio}
+                    rows={2}
+                    onBlur={(event) =>
+                      actions.updateCharacter(character.id, { bio: event.target.value })
+                    }
+                    placeholder={t("bible.characterBio")}
+                    className={cn(textareaClass, "bidi")}
+                  />
+
+                  <div className="rounded-xl border border-line bg-surface-2/60 p-3">
+                    <p className="mb-2 text-[11px] font-medium text-accent">
+                      {t("bible.voiceCard")}
+                    </p>
+                    <div className="space-y-2">
+                      <input
+                        dir="auto"
+                        defaultValue={character.voice_card.style}
+                        onBlur={(event) =>
+                          actions.updateCharacter(character.id, {
+                            voice_card: {
+                              ...character.voice_card,
+                              style: event.target.value,
+                            },
+                          })
+                        }
+                        placeholder={t("bible.voiceStyle")}
+                        className={cn(inputClass, "bidi text-[12.5px]")}
+                      />
+                      <input
+                        dir="auto"
+                        defaultValue={character.voice_card.vocabulary}
+                        onBlur={(event) =>
+                          actions.updateCharacter(character.id, {
+                            voice_card: {
+                              ...character.voice_card,
+                              vocabulary: event.target.value,
+                            },
+                          })
+                        }
+                        placeholder={t("bible.voiceVocab")}
+                        className={cn(inputClass, "bidi text-[12.5px]")}
+                      />
+                      <input
+                        dir="auto"
+                        defaultValue={character.voice_card.tics}
+                        onBlur={(event) =>
+                          actions.updateCharacter(character.id, {
+                            voice_card: {
+                              ...character.voice_card,
+                              tics: event.target.value,
+                            },
+                          })
+                        }
+                        placeholder={t("bible.voiceTics")}
+                        className={cn(inputClass, "bidi text-[12.5px]")}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => actions.removeCharacter(character.id)}
+                    className="flex items-center gap-1.5 text-[11.5px] text-muted transition-colors hover:text-danger"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {t("bible.removeCharacter")}
+                  </button>
+                </div>
+              </details>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
