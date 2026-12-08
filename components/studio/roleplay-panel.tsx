@@ -48,7 +48,7 @@ export function RoleplayPanel({
 
   async function startScene() {
     setNotice(null);
-    if (!actions.consumeQuota("text")) {
+    if (!(await actions.consumeQuota("text"))) {
       setNotice(t("roleplay.quotaExhausted"));
       return;
     }
@@ -79,7 +79,7 @@ export function RoleplayPanel({
     const text = input.trim();
     if (!text || busy) return;
     setNotice(null);
-    if (!actions.consumeQuota("text")) {
+    if (!(await actions.consumeQuota("text"))) {
       setNotice(t("roleplay.quotaExhausted"));
       return;
     }

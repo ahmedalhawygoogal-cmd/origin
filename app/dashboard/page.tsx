@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Plus, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { LogOut, Plus, Trash2 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { MockPanel } from "@/components/studio/mock-panel";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { usesSupabase } from "@/lib/supabase/config";
 import { projectStats, useStudio } from "@/lib/data";
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { db, hydrated, actions } = useStudio();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
@@ -28,6 +31,21 @@ export default function DashboardPage() {
             <div className="relative">
               <MockPanel />
             </div>
+            {usesSupabase ? (
+              <button
+                type="button"
+                aria-label={t("auth.signout")}
+                title={t("auth.signout")}
+                onClick={async () => {
+                  await actions.signOut();
+                  router.push("/auth");
+                  router.refresh();
+                }}
+                className="grid h-9 w-9 place-items-center rounded-xl border border-line text-muted transition-colors hover:text-fg"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            ) : null}
             <Link
               href="/onboarding"
               className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-medium text-accent-fg transition-colors hover:bg-[#f2c479]"

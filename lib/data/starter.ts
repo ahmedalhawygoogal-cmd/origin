@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n";
-import { uid } from "@/lib/utils";
+import { newId } from "./ids";
 import type { Character, LanguageMode, Project, Scene } from "./types";
 
 export interface OnboardingInput {
@@ -55,7 +55,7 @@ export function buildStarterUniverse(
   languageMode: LanguageMode = "mixed",
 ): StarterUniverse {
   const now = new Date().toISOString();
-  const projectId = uid("project");
+  const projectId = newId("project");
   const genre = genreLabel(input.genre);
   const tone = toneLabel(input.tone);
   const heroSketch = input.hero.trim();
@@ -70,18 +70,18 @@ export function buildStarterUniverse(
     language_mode: languageMode,
     canon: [
       {
-        id: uid("fact"),
+        id: newId("fact"),
         key: "قانون العالم الأول",
         value:
           "لكل حدث في هذا العالم تكلفة واضحة، ولا شيء يُمنح مجانًا — بما في ذلك القوة.",
       },
       {
-        id: uid("fact"),
+        id: newId("fact"),
         key: "ما لا يعرفه أحد",
         value: "هناك نسخة سابقة من هذا العالم، وقد فشلت.",
       },
       {
-        id: uid("fact"),
+        id: newId("fact"),
         key: "النبرة",
         value: `حكاية ${genre} بنبرة ${tone}، تنتهي بسؤال لا بإجابة.`,
       },
@@ -100,7 +100,7 @@ export function buildStarterUniverse(
   };
 
   const protagonist: Character = {
-    id: uid("char"),
+    id: newId("char"),
     project_id: projectId,
     name: "البطل",
     role: "protagonist",
@@ -118,7 +118,7 @@ export function buildStarterUniverse(
   };
 
   const foil: Character = {
-    id: uid("char"),
+    id: newId("char"),
     project_id: projectId,
     name: "الخصم",
     role: "antagonist",
@@ -134,7 +134,7 @@ export function buildStarterUniverse(
   };
 
   const scene: Scene = {
-    id: uid("scene"),
+    id: newId("scene"),
     project_id: projectId,
     order_index: 0,
     title: "المشهد الأول",
@@ -145,12 +145,12 @@ export function buildStarterUniverse(
     updated_at: now,
     blocks: [
       {
-        id: uid("blk"),
+        id: newId("blk"),
         type: "action",
         text: "المكان مألوف، لكن الضوء ليس في موضعه المعتاد.",
       },
       {
-        id: uid("blk"),
+        id: newId("blk"),
         type: "dialogue",
         character_id: protagonist.id,
         speaker_name: protagonist.name,

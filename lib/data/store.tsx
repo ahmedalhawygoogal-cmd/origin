@@ -3,11 +3,14 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useSyncExternalStore,
 } from "react";
 import { cairoDayKey } from "@/lib/format";
-import { uid } from "@/lib/utils";
+import { t } from "@/lib/i18n";
+import { getRemoteAdapter } from "./remote";
+import { newId } from "./ids";
 import {
   emptyDatabase,
   loadDatabase,
@@ -32,13 +35,19 @@ import {
 } from "./types";
 
 /**
- * The mock database lives outside React so that (a) reads are consistent during
- * hydration and (b) mutations never cascade renders through effects. Phase 2
- * replaces this module with Supabase queries behind the same actions.
+ * The studio snapshot lives outside React so that (a) reads are consistent during
+ * hydration and (b) mutations never cascade renders through effects.
+ *
+ * Mock mode keeps it in localStorage. Supabase mode loads the same shape once
+ * from Postgres and then writes optimistically, mirroring the changed rows
+ * through `remote.apply`. No screen knows which one is running.
  */
 let state: MockDatabase | null = null;
+let remoteReady = false;
+let remoteError: string | null = null;
 const listeners = new Set<() => void>();
 const SERVER_SNAPSHOT = emptyDatabase();
+const remote = getRemoteAdapter();
 
 function freshQuota(db: MockDatabase): MockDatabase {
   const today = cairoDayKey();
@@ -47,12 +56,17 @@ function freshQuota(db: MockDatabase): MockDatabase {
 }
 
 function persist(next: MockDatabase) {
+  if (remote) return; // Postgres is the store; nothing goes to localStorage.
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
     // A full or blocked storage must never break editing.
   }
+}
+
+function notify() {
+  for (const listener of listeners) listener();
 }
 
 function subscribe(listener: () => void) {
@@ -62,7 +76,7 @@ function subscribe(listener: () => void) {
 
 function getSnapshot(): MockDatabase {
   if (state === null) {
-    state = freshQuota(loadDatabase());
+    state = remote ? emptyDatabase() : freshQuota(loadDatabase());
   }
   return state;
 }
@@ -71,10 +85,40 @@ function getServerSnapshot(): MockDatabase {
   return SERVER_SNAPSHOT;
 }
 
+function getHydrated(): boolean {
+  return remote ? remoteReady : true;
+}
+
+function getServerHydrated(): boolean {
+  return false;
+}
+
 function commit(fn: (current: MockDatabase) => MockDatabase) {
-  state = fn(getSnapshot());
-  persist(state);
-  for (const listener of listeners) listener();
+  const previous = getSnapshot();
+  const next = fn(previous);
+  if (next === previous) return;
+  state = next;
+  persist(next);
+  remote?.apply(previous, next);
+  notify();
+}
+
+/** One load per tab. RLS decides which rows come back. */
+async function loadRemote() {
+  if (!remote) return;
+  remoteError = null;
+  try {
+    const loaded = await remote.load();
+    state = freshQuota({
+      ...loaded,
+      simulateFailure: getSnapshot().simulateFailure,
+    });
+  } catch (error) {
+    remoteError = error instanceof Error ? error.message : String(error);
+  } finally {
+    remoteReady = true;
+    notify();
+  }
 }
 
 export interface StudioActions {
@@ -157,8 +201,9 @@ export interface StudioActions {
     styleLock: StyleLock;
   }) => void;
 
-  consumeQuota: (surface: QuotaSurface) => boolean;
+  consumeQuota: (surface: QuotaSurface) => Promise<boolean>;
   setSimulateFailure: (value: boolean) => void;
+  signOut: () => Promise<void>;
   resetAll: () => void;
 }
 
@@ -166,6 +211,8 @@ interface StudioContextValue {
   db: MockDatabase;
   hydrated: boolean;
   actions: StudioActions;
+  /** Set when the Supabase load failed (wrong keys, migrations not applied…). */
+  syncError: string | null;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -255,7 +302,7 @@ const actions: StudioActions = {
                   ...p,
                   canon: [
                     ...p.canon,
-                    { id: uid("fact"), key: fact.key, value: fact.value },
+                    { id: newId("fact"), key: fact.key, value: fact.value },
                   ],
                 }
               : p,
@@ -299,7 +346,7 @@ const actions: StudioActions = {
     ),
 
   addCharacter: (projectId) => {
-    const id = uid("char");
+    const id = newId("char");
     commit((db) => ({
       ...db,
       characters: [
@@ -333,7 +380,7 @@ const actions: StudioActions = {
     })),
 
   addScene: (projectId) => {
-    const id = uid("scene");
+    const id = newId("scene");
     commit((db) => {
       const siblings = db.scenes.filter((s) => s.project_id === projectId);
       const maxOrder = siblings.reduce((max, s) => Math.max(max, s.order_index), -1);
@@ -392,7 +439,7 @@ const actions: StudioActions = {
     commit((db) =>
       patchScene(db, sceneId, (scene) => ({
         ...scene,
-        blocks: [...scene.blocks, { id: uid("blk"), type, text: "" }],
+        blocks: [...scene.blocks, { id: newId("blk"), type, text: "" }],
       })),
     ),
 
@@ -450,7 +497,7 @@ const actions: StudioActions = {
         ...db,
         sceneProposals: [
           {
-            id: uid("edit"),
+            id: newId("edit"),
             project_id: scene.project_id,
             scene_id: sceneId,
             block_id: blockId,
@@ -493,7 +540,7 @@ const actions: StudioActions = {
       ...db,
       canonProposals: [
         {
-          id: uid("canon"),
+          id: newId("canon"),
           project_id: projectId,
           scene_id: sceneId,
           items,
@@ -531,7 +578,7 @@ const actions: StudioActions = {
                 );
               } else {
                 canon.push({
-                  id: uid("fact"),
+                  id: newId("fact"),
                   key: item.key,
                   value: item.value ?? "",
                 });
@@ -554,7 +601,7 @@ const actions: StudioActions = {
         roleplaySessions: [
           ...db.roleplaySessions,
           {
-            id: uid("rp"),
+            id: newId("rp"),
             project_id: scene.project_id,
             scene_id: sceneId,
             transcript: [],
@@ -571,7 +618,7 @@ const actions: StudioActions = {
       const existing = db.roleplaySessions.find((s) => s.scene_id === sceneId);
       const entry: RoleplayTurn = {
         ...turn,
-        id: uid("turn"),
+        id: newId("turn"),
         created_at: new Date().toISOString(),
       };
       if (!existing) {
@@ -580,7 +627,7 @@ const actions: StudioActions = {
           roleplaySessions: [
             ...db.roleplaySessions,
             {
-              id: uid("rp"),
+              id: newId("rp"),
               project_id: scene.project_id,
               scene_id: sceneId,
               transcript: [entry],
@@ -607,7 +654,7 @@ const actions: StudioActions = {
         mode === "summary"
           ? [
               {
-                id: uid("blk"),
+                id: newId("blk"),
                 type: "action",
                 text: `ملخص ما جرى: ${session.transcript
                   .filter((turn) => turn.role !== "user")
@@ -619,16 +666,16 @@ const actions: StudioActions = {
           : session.transcript.flatMap((turn): Block[] => {
               if (turn.role === "user") {
                 if (mode !== "full") return [];
-                return [{ id: uid("blk"), type: "action", text: turn.text }];
+                return [{ id: newId("blk"), type: "action", text: turn.text }];
               }
               if (turn.role === "referee") {
                 if (mode !== "full") return [];
-                return [{ id: uid("blk"), type: "action", text: turn.text }];
+                return [{ id: newId("blk"), type: "action", text: turn.text }];
               }
               const character = characters.find((c) => c.id === turn.character_id);
               return [
                 {
-                  id: uid("blk"),
+                  id: newId("blk"),
                   type: "dialogue",
                   character_id: turn.character_id,
                   speaker_name: turn.speaker_name ?? character?.name ?? "شخصية",
@@ -652,7 +699,7 @@ const actions: StudioActions = {
       const scene = db.scenes.find((s) => s.id === sceneId);
       if (!scene) return db;
       const image: SceneImage = {
-        id: uid("img"),
+        id: newId("img"),
         project_id: scene.project_id,
         scene_id: sceneId,
         prompt,
@@ -675,7 +722,25 @@ const actions: StudioActions = {
       };
     }),
 
-  consumeQuota: (surface) => {
+  consumeQuota: async (surface) => {
+    if (remote) {
+      // The server owns the counter: the RPC decides and reports the new value.
+      try {
+        const result = await remote.consumeQuota(surface);
+        if (!result) return false;
+        commit((db) => {
+          const quota = { ...db.quota, day: cairoDayKey() };
+          if (surface === "text") quota.text = result.used;
+          else quota.image = result.used;
+          return { ...db, quota };
+        });
+        return result.allowed;
+      } catch (error) {
+        console.error("[origin] consume_quota failed", error);
+        return false;
+      }
+    }
+
     const current = getSnapshot();
     if (current.quota[surface] >= QUOTA_LIMITS[surface]) return false;
     commit((db) => ({
@@ -688,8 +753,16 @@ const actions: StudioActions = {
   setSimulateFailure: (value) =>
     commit((db) => ({ ...db, simulateFailure: value })),
 
+  signOut: async () => {
+    if (!remote) return;
+    await remote.signOut();
+    state = emptyDatabase();
+    notify();
+  },
+
   resetAll: () =>
     commit(() => {
+      if (remote) return getSnapshot();
       if (typeof window !== "undefined") {
         window.localStorage.removeItem(STORAGE_KEY);
       }
@@ -703,14 +776,35 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   // skeleton during prerender and its real content after hydration.
   const hydrated = useSyncExternalStore(
     subscribe,
-    () => true,
-    () => false,
+    getHydrated,
+    getServerHydrated,
   );
 
-  const value = useMemo(() => ({ db, hydrated, actions }), [db, hydrated]);
+  useEffect(() => {
+    if (!remote || remoteReady) return;
+    void loadRemote();
+  }, []);
+
+  const value = useMemo(
+    () => ({ db, hydrated, actions, syncError: remoteError }),
+    [db, hydrated],
+  );
 
   return (
-    <StudioContext.Provider value={value}>{children}</StudioContext.Provider>
+    <StudioContext.Provider value={value}>
+      {children}
+      {remoteError ? (
+        <div
+          role="alert"
+          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-xl border border-[#452028] bg-[#241013] px-3.5 py-2.5 text-[12px] leading-relaxed text-danger shadow-2xl"
+        >
+          {t("sync.error")}{" "}
+          <span dir="ltr" className="brand-latin opacity-80">
+            {remoteError}
+          </span>
+        </div>
+      ) : null}
+    </StudioContext.Provider>
   );
 }
 

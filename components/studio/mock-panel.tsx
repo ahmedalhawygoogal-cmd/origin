@@ -5,6 +5,7 @@ import { FlaskConical, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { t } from "@/lib/i18n";
+import { usesSupabase } from "@/lib/supabase/config";
 import { useStudio } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
@@ -58,13 +59,16 @@ export function MockPanel() {
             </span>
           </label>
 
-          <button
-            onClick={() => setConfirmReset(true)}
-            className="mt-2 flex w-full items-center gap-2 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-[12px] text-muted transition-colors hover:text-fg"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {t("mock.reset")}
-          </button>
+          {/* Seeding a demo studio only makes sense on local mock data. */}
+          {!usesSupabase ? (
+            <button
+              onClick={() => setConfirmReset(true)}
+              className="mt-2 flex w-full items-center gap-2 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-[12px] text-muted transition-colors hover:text-fg"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {t("mock.reset")}
+            </button>
+          ) : null}
 
           <p className="mt-3 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
             {t("mock.banner")}

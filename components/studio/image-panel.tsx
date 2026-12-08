@@ -40,7 +40,7 @@ export function ImagePanel({
       setNotice(t("image.noQuota"));
       return;
     }
-    if (!actions.consumeQuota("image")) {
+    if (!(await actions.consumeQuota("image"))) {
       setNotice(t("image.noQuota"));
       return;
     }

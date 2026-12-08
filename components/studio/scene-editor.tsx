@@ -79,7 +79,7 @@ export function SceneEditor({
   async function proposeBlock(block: Block) {
     if (locked) return;
     setNotice(null);
-    if (!actions.consumeQuota("text")) {
+    if (!(await actions.consumeQuota("text"))) {
       setNotice(t("roleplay.quotaExhausted"));
       return;
     }
@@ -114,7 +114,7 @@ export function SceneEditor({
   async function regenerateScene() {
     if (locked || scene.blocks.length === 0) return;
     setNotice(null);
-    if (!actions.consumeQuota("text")) {
+    if (!(await actions.consumeQuota("text"))) {
       setNotice(t("roleplay.quotaExhausted"));
       return;
     }
