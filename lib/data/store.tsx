@@ -9,7 +9,7 @@ import {
 } from "react";
 import { cairoDayKey } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { getRemoteAdapter } from "./remote";
+import { getRemoteAdapter, isAuthPendingError } from "./remote";
 import { newId } from "./ids";
 import {
   emptyDatabase,
@@ -45,6 +45,10 @@ import {
 let state: MockDatabase | null = null;
 let remoteReady = false;
 let remoteError: string | null = null;
+/** True once a load succeeded for the current session; token refreshes keep it. */
+let remoteSignedIn = false;
+let remoteLoading: Promise<void> | null = null;
+let remoteReloadQueued = false;
 const listeners = new Set<() => void>();
 const SERVER_SNAPSHOT = emptyDatabase();
 const remote = getRemoteAdapter();
@@ -109,16 +113,57 @@ async function loadRemote() {
   remoteError = null;
   try {
     const loaded = await remote.load();
+    remoteSignedIn = true;
     state = freshQuota({
       ...loaded,
       simulateFailure: getSnapshot().simulateFailure,
     });
   } catch (error) {
-    remoteError = error instanceof Error ? error.message : String(error);
+    if (isAuthPendingError(error)) {
+      // No session yet (first mount, or the cookie is still being written after
+      // signup). That is a pending state, not a failure: show no banner.
+      remoteSignedIn = false;
+      remoteError = null;
+    } else {
+      remoteError = error instanceof Error ? error.message : String(error);
+    }
   } finally {
     remoteReady = true;
     notify();
   }
+}
+
+/** Single-flight loader, so an auth event and the mount effect cannot double-load. */
+function requestRemoteLoad() {
+  if (!remote) return;
+  if (remoteLoading) {
+    remoteReloadQueued = true;
+    return;
+  }
+  remoteError = null;
+  notify();
+  remoteLoading = loadRemote().finally(() => {
+    remoteLoading = null;
+    if (remoteReloadQueued) {
+      remoteReloadQueued = false;
+      requestRemoteLoad();
+    }
+  });
+}
+
+/** Signed in: load the studio. Signed out: clear it and stay quiet. */
+function handleAuthChange(signedIn: boolean) {
+  if (!remote) return;
+  if (!signedIn) {
+    remoteSignedIn = false;
+    remoteError = null;
+    remoteReady = true;
+    state = emptyDatabase();
+    notify();
+    return;
+  }
+  if (remoteSignedIn) return; // Token refresh: the data is already here.
+  requestRemoteLoad();
 }
 
 export interface StudioActions {
@@ -814,6 +859,8 @@ const actions: StudioActions = {
   signOut: async () => {
     if (!remote) return;
     await remote.signOut();
+    remoteSignedIn = false;
+    remoteError = null;
     state = emptyDatabase();
     notify();
   },
@@ -839,8 +886,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (!remote || remoteReady) return;
-    void loadRemote();
+    if (!remote) return;
+    // Subscribe first: `INITIAL_SESSION` also tells us when a session exists, so a
+    // late-hydrating cookie still loads the studio without an error banner.
+    const unsubscribe = remote.onAuthChange(handleAuthChange);
+    if (!remoteReady && remoteSignedIn === false) requestRemoteLoad();
+    return unsubscribe;
   }, []);
 
   const value = useMemo(

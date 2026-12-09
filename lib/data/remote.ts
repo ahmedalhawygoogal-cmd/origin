@@ -3,6 +3,8 @@ import type { MockDatabase } from "./seed";
 import { createSupabaseRemote } from "./supabase/repository";
 import type { QuotaSurface } from "./types";
 
+export { isAuthPendingError } from "./supabase/repository";
+
 /**
  * The seam between the local-first store and a server. In mock mode there is no
  * adapter at all; in Supabase mode every screen keeps using the same synchronous
@@ -22,6 +24,12 @@ export interface RemoteAdapter {
   } | null>;
   refundQuota: (surface: QuotaSurface) => Promise<{ used: number } | null>;
   signOut: () => Promise<void>;
+  /**
+   * Fires when the browser session appears or disappears, so the store can load
+   * the studio after sign-in instead of showing an error on first mount.
+   * Returns an unsubscribe function.
+   */
+  onAuthChange: (listener: (signedIn: boolean) => void) => () => void;
 }
 
 let adapter: RemoteAdapter | null = null;

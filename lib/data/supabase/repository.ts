@@ -49,6 +49,20 @@ export class AuthRequiredError extends Error {
   }
 }
 
+/**
+ * True when a load failed only because no session exists yet (first mount, or the
+ * moment between a signup redirect and the cookie being readable). This is a
+ * pending state, not an error, so the UI must not show a sync banner for it.
+ */
+export function isAuthPendingError(error: unknown): boolean {
+  if (error instanceof AuthRequiredError) return true;
+  if (!(error instanceof Error)) return false;
+  return (
+    error.name === "AuthSessionMissingError" ||
+    /auth session missing/i.test(error.message)
+  );
+}
+
 function fail(context: string, error: { message: string } | null) {
   if (error) throw new Error(`${context}: ${error.message}`);
 }
@@ -65,7 +79,11 @@ export async function loadStudioFromSupabase(): Promise<MockDatabase> {
     data: { user },
     error: userError,
   } = await supabase.auth.getUser();
-  if (userError) throw new Error(userError.message);
+  if (userError) {
+    throw isAuthPendingError(userError)
+      ? new AuthRequiredError()
+      : new Error(userError.message);
+  }
   if (!user) throw new AuthRequiredError();
 
   const [
@@ -293,6 +311,16 @@ export function createSupabaseRemote(): RemoteAdapter {
     mode: "supabase",
 
     load: loadStudioFromSupabase,
+
+    onAuthChange(listener) {
+      const supabase = getSupabaseBrowserClient();
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        // Supabase warns about calling back into the client inside this callback,
+        // so the listener runs on a later task.
+        setTimeout(() => listener(Boolean(session)), 0);
+      });
+      return () => data.subscription.unsubscribe();
+    },
 
     apply(prev, next) {
       const supabase = getSupabaseBrowserClient();
