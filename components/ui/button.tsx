@@ -6,21 +6,26 @@ import { cn } from "@/lib/utils";
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 type Size = "sm" | "md" | "lg" | "icon";
 
+/* Every button is an inked manga stamp: 2px ink outline, hard offset shadow,
+   and it presses into the page on tap. */
 const variants: Record<Variant, string> = {
   primary:
-    "bg-accent text-accent-fg hover:bg-[#f2c479] border border-transparent shadow-[0_10px_30px_-12px_rgba(233,180,94,0.55)]",
+    "bg-accent text-accent-fg border-2 border-ink shadow-[3px_3px_0_var(--ink)] hover:bg-[#c8173f] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
   secondary:
-    "bg-surface-3 text-fg hover:bg-[#1f2532] border border-line-strong",
-  ghost: "bg-transparent text-muted hover:text-fg hover:bg-surface-2 border border-transparent",
-  danger: "bg-transparent text-danger border border-[#3a2329] hover:bg-[#1d1216]",
-  outline: "bg-transparent text-fg border border-line-strong hover:bg-surface-2",
+    "bg-surface text-ink border-2 border-ink shadow-[2px_2px_0_var(--ink)] hover:bg-surface-3 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
+  ghost:
+    "bg-transparent text-muted border-2 border-transparent hover:border-ink hover:bg-surface-3 hover:text-ink hover:shadow-[2px_2px_0_var(--ink)]",
+  danger:
+    "bg-surface text-danger border-2 border-ink shadow-[2px_2px_0_var(--ink)] hover:bg-[#fdecef] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
+  outline:
+    "bg-paper text-ink border-2 border-ink hover:bg-surface-3 hover:shadow-[2px_2px_0_var(--ink)]",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-[13px] rounded-lg gap-1.5",
-  md: "h-10 px-4 text-sm rounded-xl gap-2",
-  lg: "h-12 px-6 text-[15px] rounded-xl gap-2",
-  icon: "h-9 w-9 rounded-lg justify-center",
+  sm: "h-8 px-2.5 text-[12.5px] rounded-[2px] gap-1.5",
+  md: "h-10 px-3.5 text-[13.5px] rounded-[2px] gap-2",
+  lg: "h-12 px-5 text-[15px] rounded-[2px] gap-2",
+  icon: "h-9 w-9 rounded-[2px] justify-center",
 };
 
 export interface ButtonProps
@@ -34,7 +39,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     <button
       ref={ref}
       className={cn(
-        "inline-flex select-none items-center justify-center font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+        "inline-flex select-none items-center justify-center font-semibold transition-[transform,box-shadow,background-color] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none",
         variants[variant],
         sizes[size],
         className,

@@ -1,27 +1,40 @@
 @import "tailwindcss";
 
+/* ── Ink & Paper ─────────────────────────────────────────────────────────
+   Warm manga paper, white panels, 2px ink borders, hard offset shadows.
+   The old dark tokens are kept by name so every component keeps working,
+   but they now resolve to the light "Ink & Paper" palette. */
 :root {
-  --bg: #07080b;
-  --surface: #0d1016;
-  --surface-2: #12161f;
-  --surface-3: #181d28;
-  --line: #242a38;
-  --line-strong: #343c50;
-  --fg: #f4f5f9;
-  --muted: #9aa3b5;
-  --accent: #e9b45e;
-  --accent-2: #8492ff;
-  --accent-fg: #1b1205;
-  --success: #4ad295;
-  --danger: #f2686d;
-  --warning: #f0b45f;
+  --paper: #f7f4ed;
+  --paper-2: #efeadd;
+  --bg: #f7f4ed;
+  --surface: #ffffff;
+  --surface-2: #fbf8f1;
+  --surface-3: #efe9dc;
+  --ink: #141418;
+  --ink-soft: #3b3b45;
+  --line: #141418;
+  --line-strong: #141418;
+  --fg: #141418;
+  --muted: #5b5b66;
+  --accent: #e11d48;
+  --accent-fg: #ffffff;
+  --accent-2: #0e7490;
+  --success: #15803d;
+  --danger: #b91c1c;
+  --warning: #b45309;
+  --info: #0e7490;
 }
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-fg: var(--fg);
@@ -32,27 +45,37 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
-  --font-sans: var(--font-arabic), var(--font-latin), ui-sans-serif, system-ui, sans-serif;
+  --color-info: var(--info);
+  --font-sans: var(--font-plex), var(--font-latin), ui-sans-serif, system-ui, sans-serif;
+  --font-modern: var(--font-cairo), var(--font-plex), ui-sans-serif, sans-serif;
+  --font-literary: var(--font-amiri), serif;
+  --font-ruqaa: var(--font-aref), var(--font-amiri), serif;
+  --font-manga: var(--font-lalezar), var(--font-cairo), sans-serif;
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
   min-height: 100dvh;
-  background:
-    radial-gradient(1100px 560px at 88% -12%, rgba(233, 180, 94, 0.1), transparent 62%),
-    radial-gradient(900px 520px at -5% 0%, rgba(132, 146, 255, 0.08), transparent 58%),
-    var(--bg);
+  background-color: var(--paper);
+  /* 3–4% screentone: two offset dot grids read as a printed manga screen. */
+  background-image:
+    radial-gradient(rgba(20, 20, 24, 0.055) 0.7px, transparent 0.8px),
+    radial-gradient(rgba(20, 20, 24, 0.035) 0.7px, transparent 0.8px);
+  background-size: 7px 7px, 7px 7px;
+  background-position: 0 0, 3.5px 3.5px;
+  background-attachment: fixed;
   color: var(--fg);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: hidden;
 }
 
 ::selection {
-  background: rgba(233, 180, 94, 0.28);
+  background: rgba(225, 29, 72, 0.2);
 }
 
 *:focus-visible {
@@ -73,18 +96,116 @@ body {
   unicode-bidi: plaintext;
 }
 
+/* ── Manga surfaces ─────────────────────────────────────────────────────
+   Panels are always white with an ink outline and a hard offset shadow. */
+.manga-panel {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.manga-panel-flat {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+}
+
+.manga-panel-soft {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.ink-shadow {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.ink-shadow-sm {
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* Halftone fill for splash panels and empty slots. */
+.screentone {
+  background-image: radial-gradient(var(--ink) 1px, transparent 1.1px);
+  background-size: 6px 6px;
+  background-position: 0 0;
+}
+
+.screentone-soft {
+  background-image: radial-gradient(rgba(20, 20, 24, 0.14) 1px, transparent 1.1px);
+  background-size: 6px 6px;
+}
+
+/* Diagonal speed lines, used behind covers and splash frames. */
+.speedlines {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(20, 20, 24, 0.13) 0 1px,
+    transparent 1px 9px
+  );
+}
+
+/* Manga caption / narration box: sharp rectangle, no rounding. */
+.caption-box {
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* Speech bubble: rounded, inked outline, small tail drawn with ::after. */
+.speech-bubble {
+  position: relative;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.speech-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -9px;
+  inset-inline-start: 20px;
+  width: 12px;
+  height: 12px;
+  background: var(--surface);
+  border-inline-end: 2px solid var(--ink);
+  border-block-end: 2px solid var(--ink);
+  transform: rotate(45deg);
+}
+
+.ink-input {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 rgba(20, 20, 24, 0.14);
+}
+.ink-input:focus {
+  outline: none;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
 /* Thin, RTL-aware scrollbars for the long script column */
 .scroll-slim {
   scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-color: var(--ink) transparent;
 }
 .scroll-slim::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 .scroll-slim::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
+  background: var(--ink);
   border-radius: 999px;
+}
+
+/* Horizontal tab strips that must never widen the page on a phone. */
+.tab-strip {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.tab-strip::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes origin-fade-up {
@@ -114,4 +235,27 @@ body {
 
 .animate-pulse-soft {
   animation: origin-pulse-soft 1.4s ease-in-out infinite;
+}
+
+@keyframes origin-ink-in {
+  from {
+    opacity: 0;
+    transform: translate(-2px, 8px) rotate(-0.4deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-ink-in {
+  animation: origin-ink-in 0.22s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-ink-in,
+  .animate-pulse-soft {
+    animation: none;
+  }
 }

@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { inputClass, textareaClass } from "@/components/ui/field";
+import { WritingDesk } from "@/components/studio/writing-desk";
 import { t } from "@/lib/i18n";
 import {
   isAbortError,
@@ -53,6 +54,8 @@ const blockKey = (type: BlockType) =>
     | "scene.block.transition";
 
 const statusOptions: SceneStatus[] = ["beats", "draft", "script", "locked"];
+
+const panelNumber = (index: number) => `#${String(index + 1).padStart(2, "0")}`;
 
 export function SceneEditor({
   project,
@@ -183,136 +186,170 @@ export function SceneEditor({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl border border-line bg-surface p-4">
-        <div className="grid gap-3 md:grid-cols-[1fr_160px_170px]">
-          <input
-            dir="auto"
-            defaultValue={scene.title}
-            onBlur={(event) => actions.updateScene(scene.id, { title: event.target.value })}
-            placeholder={t("scene.title")}
-            disabled={locked}
-            className={cn(inputClass, "bidi bg-transparent text-[15px] font-medium disabled:opacity-60")}
-            aria-label={t("scene.title")}
-          />
-          <select
-            value={scene.status}
-            onChange={(event) =>
-              actions.updateScene(scene.id, { status: event.target.value as SceneStatus })
-            }
-            className={inputClass}
-            aria-label={t("scene.status")}
-          >
-            {statusOptions.map((status) => (
-              <option key={status} value={status}>
-                {t(`script.status.${status}`)}
-              </option>
-            ))}
-          </select>
-          <select
-            value={scene.language_hint ?? "auto"}
-            onChange={(event) =>
-              actions.updateScene(scene.id, {
-                language_hint:
-                  event.target.value === "auto"
-                    ? undefined
-                    : (event.target.value as Scene["language_hint"]),
-              })
-            }
-            className={inputClass}
-            aria-label={t("scene.language")}
-            disabled={locked}
-          >
-            <option value="auto">{t("scene.language.auto")}</option>
-            <option value="ar">{t("settings.language.ar")}</option>
-            <option value="en">{t("settings.language.en")}</option>
-            <option value="mixed">{t("settings.language.mixed")}</option>
-          </select>
-        </div>
+    <div className="space-y-4">
+      <WritingDesk scene={scene} locked={locked} />
 
-        <textarea
-          dir="auto"
-          defaultValue={scene.beat}
-          rows={2}
-          onBlur={(event) => actions.updateScene(scene.id, { beat: event.target.value })}
-          placeholder={t("scene.beatPlaceholder")}
-          disabled={locked}
-          className={cn(textareaClass, "bidi mt-3 bg-transparent text-[13px] disabled:opacity-60")}
-          aria-label={t("scene.beat")}
-        />
-
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-          <span className="text-[11px] text-muted">
+      <section className="manga-panel">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-paper-2 px-3.5 py-2.5">
+          <h2 className="flex items-center gap-2 font-manga text-[16px] leading-tight">
+            <span className="grid h-6 min-w-6 place-items-center border-2 border-ink bg-accent px-1 text-[11px] font-bold text-accent-fg">
+              {panelNumber(scene.order_index)}
+            </span>
+            {t("scene.title")}
+          </h2>
+          <span className="text-[10.5px] font-bold text-muted">
             {t("scene.wordTarget", { count: sceneWordCount(scene) })}
           </span>
-          <span className="text-line-strong">·</span>
-          <span className="text-[11px] text-muted">{t("scene.manualNote")}</span>
-          <div className="ms-auto flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() =>
+        </div>
+
+        <div className="space-y-3 p-3.5 sm:p-4">
+          <div className="grid gap-2.5 md:grid-cols-[1fr_150px_160px]">
+            <input
+              dir="auto"
+              defaultValue={scene.title}
+              onBlur={(event) =>
+                actions.updateScene(scene.id, { title: event.target.value })
+              }
+              placeholder={t("scene.title")}
+              disabled={locked}
+              className={cn(
+                inputClass,
+                "bidi text-[15px] font-bold disabled:opacity-60",
+              )}
+              aria-label={t("scene.title")}
+            />
+            <select
+              value={scene.status}
+              onChange={(event) =>
                 actions.updateScene(scene.id, {
-                  status: locked ? "draft" : "locked",
+                  status: event.target.value as SceneStatus,
                 })
               }
+              className={inputClass}
+              aria-label={t("scene.status")}
             >
-              {locked ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-              {locked ? t("scene.unlock") : t("scene.lock")}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={regenerateScene}
-              disabled={locked || sceneBusy || scene.blocks.length === 0}
+              {statusOptions.map((status) => (
+                <option key={status} value={status}>
+                  {t(`script.status.${status}`)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={scene.language_hint ?? "auto"}
+              onChange={(event) =>
+                actions.updateScene(scene.id, {
+                  language_hint:
+                    event.target.value === "auto"
+                      ? undefined
+                      : (event.target.value as Scene["language_hint"]),
+                })
+              }
+              className={inputClass}
+              aria-label={t("scene.language")}
+              disabled={locked}
             >
-              {sceneBusy ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  {t("scene.generating")}
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {t("scene.regenerate")}
-                </>
-              )}
-            </Button>
+              <option value="auto">{t("scene.language.auto")}</option>
+              <option value="ar">{t("settings.language.ar")}</option>
+              <option value="en">{t("settings.language.en")}</option>
+              <option value="mixed">{t("settings.language.mixed")}</option>
+            </select>
+          </div>
+
+          <textarea
+            dir="auto"
+            defaultValue={scene.beat}
+            rows={2}
+            onBlur={(event) =>
+              actions.updateScene(scene.id, { beat: event.target.value })
+            }
+            placeholder={t("scene.beatPlaceholder")}
+            disabled={locked}
+            className={cn(textareaClass, "bidi text-[13px] disabled:opacity-60")}
+            aria-label={t("scene.beat")}
+          />
+
+          <div className="flex flex-wrap items-center gap-2 border-t-2 border-ink/15 pt-3">
+            <span className="text-[11px] text-muted">{t("scene.manualNote")}</span>
+            <div className="ms-auto flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  actions.updateScene(scene.id, {
+                    status: locked ? "draft" : "locked",
+                  })
+                }
+              >
+                {locked ? (
+                  <LockOpen className="h-3.5 w-3.5" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5" />
+                )}
+                {locked ? t("scene.unlock") : t("scene.lock")}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={regenerateScene}
+                disabled={locked || sceneBusy || scene.blocks.length === 0}
+              >
+                {sceneBusy ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {t("scene.generating")}
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5 text-accent-2" />
+                    {t("scene.regenerate")}
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {notice ? (
-        <p className="rounded-xl border border-accent/25 bg-[#151107] px-3.5 py-2.5 text-[12px] leading-relaxed text-accent">
+        <p
+          dir="auto"
+          role="status"
+          className="bidi border-2 border-ink bg-[#fdf3d7] px-3.5 py-2.5 text-[12px] font-bold leading-relaxed text-ink shadow-[2px_2px_0_var(--ink)]"
+        >
           {notice}
         </p>
       ) : null}
 
       {scene.blocks.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-line-strong px-4 py-10 text-center text-[13px] text-muted">
+        <p className="screentone-soft border-2 border-dashed border-ink bg-paper px-4 py-10 text-center text-[13px] text-muted">
           {t("scene.emptyBlocks")}
         </p>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {scene.blocks.map((block, index) => {
             const proposal = pendingByBlock.get(block.id);
             const isStreaming = streamingBlock === block.id;
             const character = characters.find((c) => c.id === block.character_id);
+            const isDialogue = block.type === "dialogue";
 
             return (
-              <div
+              <article
                 key={block.id}
                 className={cn(
-                  "rounded-2xl border border-line bg-surface p-3.5",
-                  isStreaming && "border-accent/40",
+                  "manga-panel-soft animate-ink-in p-3.5",
+                  isStreaming && "ring-2 ring-[var(--accent-2)] ring-offset-2",
+                  isDialogue && "bg-surface",
                 )}
               >
-                <div className="flex items-center gap-2">
-                  <Badge tone={block.type === "dialogue" ? "info" : "muted"}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="grid h-6 min-w-6 place-items-center border-2 border-ink bg-ink px-1 text-[10.5px] font-bold text-paper">
+                    {panelNumber(index)}
+                  </span>
+                  <Badge tone={isDialogue ? "accent" : "muted"}>
                     {t(blockKey(block.type))}
                   </Badge>
 
-                  {block.type === "dialogue" ? (
+                  {isDialogue ? (
                     <select
                       value={block.character_id ?? ""}
                       onChange={(event) =>
@@ -323,7 +360,7 @@ export function SceneEditor({
                         )
                       }
                       disabled={locked}
-                      className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-[11.5px] text-fg/90"
+                      className="max-w-[160px] rounded-[2px] border-2 border-ink bg-paper-2 px-1.5 py-1 text-[11px] font-bold text-ink"
                       aria-label={t("scene.speaker")}
                     >
                       <option value="">{t("scene.speakerCustom")}</option>
@@ -341,7 +378,7 @@ export function SceneEditor({
                       aria-label={t("script.moveUp")}
                       onClick={() => actions.moveBlock(scene.id, block.id, "up")}
                       disabled={index === 0 || locked}
-                      className="rounded-md p-1 text-muted hover:text-fg disabled:opacity-30"
+                      className="grid h-7 w-7 place-items-center border border-transparent text-muted hover:border-ink hover:text-ink disabled:opacity-30"
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
                     </button>
@@ -350,7 +387,7 @@ export function SceneEditor({
                       aria-label={t("script.moveDown")}
                       onClick={() => actions.moveBlock(scene.id, block.id, "down")}
                       disabled={index === scene.blocks.length - 1 || locked}
-                      className="rounded-md p-1 text-muted hover:text-fg disabled:opacity-30"
+                      className="grid h-7 w-7 place-items-center border border-transparent text-muted hover:border-ink hover:text-ink disabled:opacity-30"
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
                     </button>
@@ -359,43 +396,61 @@ export function SceneEditor({
                       aria-label={t("common.remove")}
                       onClick={() => actions.removeBlock(scene.id, block.id)}
                       disabled={locked}
-                      className="rounded-md p-1 text-muted/70 hover:text-danger disabled:opacity-30"
+                      className="grid h-7 w-7 place-items-center border border-transparent text-muted/70 hover:border-ink hover:text-danger disabled:opacity-30"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
 
-                <textarea
-                  dir="auto"
-                  defaultValue={block.text}
-                  rows={block.type === "action" ? 3 : 2}
-                  onBlur={(event) => actions.updateBlock(scene.id, block.id, event.target.value)}
-                  disabled={locked || isStreaming}
-                  placeholder={character ? character.name : t(blockKey(block.type))}
+                <div
                   className={cn(
-                    textareaClass,
-                    "bidi mt-2.5 bg-transparent px-1 text-[13.5px] leading-[1.9] disabled:opacity-60",
+                    "mt-2.5",
+                    isDialogue ? "speech-bubble px-3.5 py-2.5" : "caption-box px-3 py-2.5",
                   )}
-                />
+                >
+                  {isDialogue && character ? (
+                    <p className="mb-1 text-[11px] font-bold text-accent">
+                      {character.name}
+                    </p>
+                  ) : null}
+                  <textarea
+                    dir="auto"
+                    defaultValue={block.text}
+                    rows={block.type === "action" ? 3 : 2}
+                    onBlur={(event) =>
+                      actions.updateBlock(scene.id, block.id, event.target.value)
+                    }
+                    disabled={locked || isStreaming}
+                    placeholder={
+                      character ? character.name : t(blockKey(block.type))
+                    }
+                    className={cn(
+                      textareaClass,
+                      "bidi min-h-0 border-0 bg-transparent p-0 text-[13.5px] leading-[1.95] shadow-none focus:shadow-none disabled:opacity-60",
+                    )}
+                  />
+                </div>
 
-                <div className="mt-1 flex items-center gap-2">
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => proposeBlock(block)}
                     disabled={locked || isStreaming || sceneBusy}
-                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] text-muted transition-colors hover:bg-surface-2 hover:text-accent disabled:opacity-40"
+                    className="flex items-center gap-1 border border-transparent px-1.5 py-1 text-[11.5px] font-bold text-muted transition-colors hover:border-ink hover:text-accent-2 disabled:opacity-40"
                   >
                     <Sparkles className="h-3 w-3" />
                     {t("scene.propose")}
                   </button>
-                  <span className="text-[10.5px] text-muted/60">{t("scene.aiDisclosure")}</span>
+                  <span className="text-[10px] text-muted/70">
+                    {t("scene.aiDisclosure")}
+                  </span>
                 </div>
 
                 {isStreaming ? (
-                  <div className="mt-2 rounded-xl border border-accent/30 bg-[#12100a] p-3">
+                  <div className="mt-2 border-2 border-ink bg-[#e6f6fa] p-3">
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-[11px] text-accent">
+                      <span className="flex items-center gap-1.5 text-[11px] font-bold text-accent-2">
                         <Loader2 className="h-3 w-3 animate-spin" />
                         {t("scene.generating")}
                       </span>
@@ -408,7 +463,7 @@ export function SceneEditor({
                         {t("scene.stop")}
                       </Button>
                     </div>
-                    <p dir="auto" className="bidi text-[13px] leading-[1.9] text-fg/85">
+                    <p dir="auto" className="bidi text-[13px] leading-[1.9] text-ink">
                       {streamText}
                       <span className="animate-pulse-soft">▍</span>
                     </p>
@@ -416,23 +471,27 @@ export function SceneEditor({
                 ) : null}
 
                 {proposal ? (
-                  <div className="mt-2.5 overflow-hidden rounded-xl border border-line-strong bg-surface-2">
-                    <div className="flex items-center justify-between border-b border-line px-3 py-1.5">
-                      <span className="flex items-center gap-1.5 text-[11px] font-medium text-accent">
+                  <div className="mt-2.5 border-2 border-ink bg-[#fdf3d7] shadow-[2px_2px_0_var(--ink)]">
+                    <div className="flex flex-wrap items-center justify-between gap-1 border-b-2 border-ink px-3 py-1.5">
+                      <span className="flex items-center gap-1.5 text-[11px] font-bold text-ink">
                         <Sparkles className="h-3 w-3" />
                         {t("scene.proposal")}
-                        <span className="text-muted/60">· {t("scene.proposalPending")}</span>
+                        <span className="font-normal text-muted">
+                          · {t("scene.proposalPending")}
+                        </span>
                       </span>
                     </div>
                     <div className="p-3">
                       <p dir="auto" className="bidi text-[13px] leading-[1.9]">
                         {proposal.proposed_text}
                       </p>
-                      <div className="mt-2.5 flex items-center gap-2">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
                         <Button
                           size="sm"
                           variant="primary"
-                          onClick={() => actions.resolveSceneProposal(proposal.id, "accepted")}
+                          onClick={() =>
+                            actions.resolveSceneProposal(proposal.id, "accepted")
+                          }
                         >
                           <Check className="h-3.5 w-3.5" />
                           {t("common.accept")}
@@ -440,7 +499,9 @@ export function SceneEditor({
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => actions.resolveSceneProposal(proposal.id, "rejected")}
+                          onClick={() =>
+                            actions.resolveSceneProposal(proposal.id, "rejected")
+                          }
                         >
                           <X className="h-3.5 w-3.5" />
                           {t("common.reject")}
@@ -449,14 +510,14 @@ export function SceneEditor({
                     </div>
                   </div>
                 ) : null}
-              </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-        <span className="flex items-center gap-1 text-[11.5px] text-muted">
+      <div className="manga-panel-flat flex flex-wrap items-center gap-2 p-3">
+        <span className="flex items-center gap-1 text-[11.5px] font-bold text-ink-soft">
           <Plus className="h-3.5 w-3.5" />
           {t("scene.addBlock")}
         </span>

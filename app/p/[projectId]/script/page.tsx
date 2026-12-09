@@ -23,7 +23,6 @@ import {
   sceneWordCount,
   useStudio,
 } from "@/lib/data";
-import { cn } from "@/lib/utils";
 
 export default function ScriptPage({
   params,
@@ -46,10 +45,14 @@ export default function ScriptPage({
 
   return (
     <div className="animate-fade-up">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">{t("script.title")}</h1>
-          <p className="mt-1.5 text-[13px] text-muted">{t("script.subtitle")}</p>
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b-2 border-ink pb-3">
+        <div className="min-w-0">
+          <h1 className="font-manga text-[26px] leading-tight">
+            {t("script.title")}
+          </h1>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+            {t("script.subtitle")}
+          </p>
         </div>
         <Button
           variant="primary"
@@ -80,48 +83,52 @@ export default function ScriptPage({
           }
         />
       ) : (
-        <ol className="space-y-2.5">
+        <ol className="space-y-3">
           {scenes.map((scene, index) => {
             const words = sceneWordCount(scene);
             return (
               <li
                 key={scene.id}
-                className="group relative flex items-stretch gap-3 rounded-2xl border border-line bg-surface p-3.5 transition-colors hover:border-line-strong"
+                className="manga-panel-soft group flex min-w-0 items-stretch gap-2.5 p-2.5 transition-shadow hover:shadow-[4px_4px_0_var(--ink)] sm:gap-3 sm:p-3.5"
               >
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-[12px] font-medium text-muted">
-                  {index + 1}
+                <span className="brand-latin mt-0.5 grid h-9 w-9 shrink-0 place-items-center border-2 border-ink bg-ink text-[11px] font-black text-paper">
+                  {String(index + 1).padStart(2, "0")}
                 </span>
 
                 <Link
                   href={`/p/${projectId}/scene/${scene.id}`}
                   className="min-w-0 flex-1"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span dir="auto" className="bidi text-[14.5px] font-medium">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      dir="auto"
+                      className="bidi min-w-0 font-manga text-[17px] leading-tight"
+                    >
                       {scene.title || t("script.untitled")}
                     </span>
                     <SceneStatusBadge status={scene.status} />
                   </div>
                   <p
                     dir="auto"
-                    className="bidi mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted"
+                    className="bidi mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted"
                   >
                     {scene.beat || "—"}
                   </p>
-                  <div className="mt-2 flex items-center gap-2 text-[11px] text-muted/80">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold text-muted">
                     <span>{t("script.wordCount", { count: words })}</span>
-                    <span className="text-line-strong">·</span>
+                    <span className="text-ink/25">·</span>
                     <span>{formatRelative(scene.updated_at)}</span>
                   </div>
                 </Link>
 
-                <div className="flex shrink-0 flex-col items-center justify-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                {/* Always reachable: hover-only controls are unusable on touch. */}
+                <div className="flex shrink-0 flex-col items-center justify-center gap-0.5">
                   <button
                     type="button"
                     aria-label={t("script.moveUp")}
                     onClick={() => actions.moveScene(scene.id, "up")}
                     disabled={index === 0}
-                    className="rounded-md p-1 text-muted hover:text-fg disabled:opacity-30"
+                    className="grid h-7 w-7 place-items-center border border-transparent text-muted hover:border-ink hover:text-ink disabled:opacity-30"
                   >
                     <ChevronUp className="h-3.5 w-3.5" />
                   </button>
@@ -130,7 +137,7 @@ export default function ScriptPage({
                     aria-label={t("script.moveDown")}
                     onClick={() => actions.moveScene(scene.id, "down")}
                     disabled={index === scenes.length - 1}
-                    className="rounded-md p-1 text-muted hover:text-fg disabled:opacity-30"
+                    className="grid h-7 w-7 place-items-center border border-transparent text-muted hover:border-ink hover:text-ink disabled:opacity-30"
                   >
                     <ChevronDown className="h-3.5 w-3.5" />
                   </button>
@@ -138,7 +145,7 @@ export default function ScriptPage({
                     type="button"
                     aria-label={t("scene.delete")}
                     onClick={() => setPendingDelete(scene.id)}
-                    className="rounded-md p-1 text-muted/70 hover:text-danger"
+                    className="grid h-7 w-7 place-items-center border border-transparent text-muted/70 hover:border-ink hover:text-danger"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -149,9 +156,9 @@ export default function ScriptPage({
         </ol>
       )}
 
-      <p className="mt-6 flex items-center gap-1.5 text-[11.5px] text-muted">
+      <p className="mt-5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted">
         <Badge tone="muted">ملاحظة</Badge>
-        <span className={cn("bidi")}>{t("scene.manualNote")}</span>
+        <span className="bidi">{t("scene.manualNote")}</span>
       </p>
 
       <ConfirmDialog
@@ -166,7 +173,7 @@ export default function ScriptPage({
 
       <Link
         href={`/p/${projectId}/bible`}
-        className="mt-8 inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg"
+        className="mt-7 inline-flex items-center gap-1 text-[12px] font-bold text-muted hover:text-ink"
       >
         {t("nav.bible")}
         <ArrowLeft className="h-3 w-3" />

@@ -1,12 +1,51 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
+import {
+  Amiri,
+  Aref_Ruqaa,
+  Cairo,
+  IBM_Plex_Sans_Arabic,
+  Inter,
+  Lalezar,
+} from "next/font/google";
 import "./globals.css";
 import { DataProvider } from "@/lib/data";
 
-const arabic = IBM_Plex_Sans_Arabic({
+const plex = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
   weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-arabic",
+  variable: "--font-plex",
+  display: "swap",
+});
+
+/* Modern UI face, used as the default script font. */
+const cairo = Cairo({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-cairo",
+  display: "swap",
+});
+
+/* Literary naskh, for prose and dialogue. */
+const amiri = Amiri({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "700"],
+  variable: "--font-amiri",
+  display: "swap",
+});
+
+/* Calligraphic ruqaa. */
+const arefRuqaa = Aref_Ruqaa({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "700"],
+  variable: "--font-aref",
+  display: "swap",
+});
+
+/* Bold manga lettering for headings and narration. */
+const lalezar = Lalezar({
+  subsets: ["arabic", "latin"],
+  weight: "400",
+  variable: "--font-lalezar",
   display: "swap",
 });
 
@@ -26,8 +65,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07080b",
-  colorScheme: "dark",
+  themeColor: "#F7F4ED",
+  colorScheme: "light",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -37,7 +78,7 @@ export default function RootLayout({
     <html
       lang="ar"
       dir="rtl"
-      className={`${arabic.variable} ${latin.variable}`}
+      className={`${plex.variable} ${cairo.variable} ${amiri.variable} ${arefRuqaa.variable} ${lalezar.variable} ${latin.variable}`}
     >
       <body>
         <DataProvider>{children}</DataProvider>

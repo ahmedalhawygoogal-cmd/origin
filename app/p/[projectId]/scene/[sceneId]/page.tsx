@@ -47,39 +47,50 @@ export default function ScenePage({
 
   return (
     <div className="animate-fade-up">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex min-w-0 flex-wrap items-center gap-1.5 text-[11.5px]">
         <Link
           href={`/p/${projectId}/script`}
-          className="flex items-center gap-1 text-[11.5px] text-muted hover:text-fg"
+          className="flex items-center gap-1 font-bold text-muted hover:text-ink"
         >
           <ArrowRight className="h-3.5 w-3.5" />
           {t("nav.script")}
         </Link>
-        <span className="text-line-strong">/</span>
-        <span className="text-[11.5px] text-muted">
+        <span className="text-ink/25">/</span>
+        <span className="font-bold text-muted">
           {t("script.scene", { n: scene.order_index + 1 })}
         </span>
         <SceneStatusBadge status={scene.status} />
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center gap-1 border-b border-line">
+      <h1
+        dir="auto"
+        className="bidi mb-3 min-w-0 break-words font-manga text-[24px] leading-tight sm:text-[28px]"
+      >
+        {scene.title || t("script.untitled")}
+      </h1>
+
+      {/* Scene tabs: the strip scrolls, so a 375px screen never overflows. */}
+      <div className="tab-strip mb-4 gap-1 border-b-2 border-ink">
         {tabs.map((item) => {
           const Icon = item.icon;
+          const active = tab === item.id;
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
+              aria-pressed={active}
               className={cn(
-                "relative flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] transition-colors",
-                tab === item.id ? "text-fg" : "text-muted hover:text-fg/80",
+                "flex shrink-0 items-center gap-1.5 border-2 border-b-0 px-2.5 py-2 text-[12.5px] font-bold transition-colors sm:px-3.5",
+                active
+                  ? "border-ink bg-surface text-ink"
+                  : "border-transparent text-muted hover:text-ink",
               )}
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon
+                className={cn("h-3.5 w-3.5", active ? "text-accent" : "")}
+              />
               {t(item.label)}
-              {tab === item.id ? (
-                <span className="absolute inset-x-2 -bottom-px h-px bg-accent" />
-              ) : null}
             </button>
           );
         })}

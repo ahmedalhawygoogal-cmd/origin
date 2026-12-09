@@ -129,11 +129,15 @@ export function RoleplayPanel({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-      <div className="flex min-h-[420px] flex-col rounded-2xl border border-line bg-surface">
-        <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-          <div>
-            <h3 className="text-[13px] font-medium">{t("roleplay.title")}</h3>
-            <p className="mt-0.5 text-[11px] text-muted">{t("roleplay.subtitle")}</p>
+      <div className="manga-panel flex min-h-[420px] min-w-0 flex-col">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-paper-2 px-3.5 py-2.5">
+          <div className="min-w-0">
+            <h3 className="font-manga text-[16px] leading-tight">
+              {t("roleplay.title")}
+            </h3>
+            <p className="mt-0.5 text-[11px] leading-snug text-muted">
+              {t("roleplay.subtitle")}
+            </p>
           </div>
           {transcript.length > 0 ? (
             <Badge tone="muted">
@@ -171,8 +175,8 @@ export function RoleplayPanel({
             if (turn.role === "user") {
               return (
                 <div key={turn.id} className="flex justify-start">
-                  <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-line-strong bg-surface-3 px-3.5 py-2.5">
-                    <p className="mb-1 flex items-center gap-1 text-[10.5px] text-muted">
+                  <div className="speech-bubble max-w-[88%] px-3.5 py-2.5">
+                    <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-muted">
                       <UserRound className="h-3 w-3" />
                       {t("roleplay.you")}
                     </p>
@@ -186,23 +190,27 @@ export function RoleplayPanel({
 
             if (turn.role === "referee") {
               return (
-                <p
+                <div
                   key={turn.id}
-                  dir="auto"
-                  className="bidi border-s-2 border-line-strong ps-3 text-[12.5px] leading-[1.9] text-muted"
+                  className="caption-box px-3 py-2"
                 >
-                  <span className="me-1 text-[10px] uppercase tracking-wide text-muted/60">
-                    {t("roleplay.referee")} ·
+                  <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">
+                    {t("roleplay.referee")}
                   </span>
-                  {turn.text}
-                </p>
+                  <p
+                    dir="auto"
+                    className="bidi text-[12.5px] leading-[1.9] text-ink-soft"
+                  >
+                    {turn.text}
+                  </p>
+                </div>
               );
             }
 
             return (
               <div key={turn.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-se-sm border border-accent/25 bg-[#171208] px-3.5 py-2.5">
-                  <p dir="auto" className="bidi mb-1 text-[11px] font-medium text-accent">
+                <div className="speech-bubble max-w-[88%] px-3.5 py-2.5">
+                  <p dir="auto" className="bidi mb-1 inline-block bg-accent px-1.5 py-0.5 text-[10.5px] font-bold text-accent-fg">
                     {turn.speaker_name}
                   </p>
                   <p dir="auto" className="bidi text-[13px] leading-[1.85]">
@@ -214,17 +222,16 @@ export function RoleplayPanel({
           })}
 
           {stream ? (
-            <p
-              dir="auto"
-              className="bidi animate-fade-up border-s-2 border-accent/50 ps-3 text-[12.5px] leading-[1.9] text-muted"
-            >
-              {stream}
-              <span className="animate-pulse-soft">▍</span>
-            </p>
+            <div className="caption-box animate-fade-up px-3 py-2">
+              <p dir="auto" className="bidi text-[12.5px] leading-[1.9] text-ink-soft">
+                {stream}
+                <span className="animate-pulse-soft">▍</span>
+              </p>
+            </div>
           ) : null}
         </div>
 
-        <div className="border-t border-line p-3">
+        <div className="border-t-2 border-ink p-3">
           <div className="flex items-center gap-2">
             <input
               dir="auto"
@@ -265,9 +272,11 @@ export function RoleplayPanel({
         </div>
       </div>
 
-      <aside className="space-y-4">
-        <div className="rounded-2xl border border-line bg-surface p-4">
-          <h3 className="text-[13px] font-medium">{t("roleplay.save")}</h3>
+      <aside className="min-w-0 space-y-4">
+        <div className="manga-panel-soft p-4">
+          <h3 className="font-manga text-[15px] leading-tight">
+            {t("roleplay.save")}
+          </h3>
           <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
             {t("roleplay.saveTitle")}
           </p>
@@ -293,10 +302,10 @@ export function RoleplayPanel({
                 <label
                   key={mode}
                   className={cn(
-                    "flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition-colors",
+                    "flex cursor-pointer items-start gap-2.5 border-2 p-2.5 transition-colors",
                     saveMode === mode
-                      ? "border-accent/50 bg-[#171208]"
-                      : "border-line bg-surface-2 hover:border-line-strong",
+                      ? "border-ink bg-[#fdf3d7] shadow-[2px_2px_0_var(--ink)]"
+                      : "border-ink/30 bg-surface hover:border-ink",
                   )}
                 >
                   <input
@@ -334,14 +343,14 @@ export function RoleplayPanel({
           )}
 
           {notice ? (
-            <p className="mt-3 rounded-lg border border-[#1c4436] bg-[#0f241c] px-2.5 py-2 text-[11.5px] text-success">
+            <p className="mt-3 border-2 border-ink bg-[#dcfce7] px-2.5 py-2 text-[11.5px] font-bold text-[#166534]">
               {notice}
             </p>
           ) : null}
         </div>
 
-        <div className="rounded-2xl border border-line bg-surface p-4">
-          <h3 className="text-[13px] font-medium">قواعد الجلسة</h3>
+        <div className="manga-panel-soft p-4">
+          <h3 className="font-manga text-[15px] leading-tight">قواعد الجلسة</h3>
           <ul className="mt-2 space-y-1.5 text-[11.5px] leading-relaxed text-muted">
             <li>• المشرف يدير العالم، ولا يتكلم أو يقرر مكان بطلك.</li>
             <li>• الشخصيات تتحدث بصوتها وبطاقتها، لا بصوتك.</li>

@@ -6,9 +6,9 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * Phase 1 renders the "generated image" as a deterministic typographic poster
- * built from the project's style lock; Phase 2 swaps this for the stored image
- * URL without changing the panel around it.
+ * The splash panel for a scene: either the stored image, or a typographic
+ * shot card built from the project style lock. Phase 1 renders the card;
+ * Phase 2 swaps in the stored image URL without changing the frame.
  */
 export function ScenePoster({
   scene,
@@ -27,26 +27,28 @@ export function ScenePoster({
     return (
       <div
         className={cn(
-          "relative flex aspect-[16/9] flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-line-strong bg-surface-2 p-5",
+          "screentone-soft relative flex aspect-[16/9] flex-col justify-between overflow-hidden border-2 border-dashed border-ink bg-paper p-4 sm:p-5",
           className,
         )}
       >
         <div className="flex items-center justify-between">
-          <span className="text-[11px] text-muted">{t("image.shotCardBadge")}</span>
-          <ImageOff className="h-4 w-4 text-muted" />
+          <span className="border border-ink bg-surface px-1.5 py-0.5 text-[10px] font-bold text-ink">
+            {t("image.shotCardBadge")}
+          </span>
+          <ImageOff className="h-4 w-4 text-ink" />
         </div>
-        <div>
-          <p className="text-[11px] uppercase tracking-widest text-muted/70">
-            SCENE {scene.order_index + 1}
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
+            SCENE {String(scene.order_index + 1).padStart(2, "0")}
           </p>
-          <h3 dir="auto" className="bidi mt-1 text-lg font-medium">
+          <h3 dir="auto" className="bidi mt-1 font-manga text-[19px] leading-tight">
             {scene.title || t("script.untitled")}
           </h3>
-          <p dir="auto" className="bidi mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted">
+          <p dir="auto" className="bidi mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-ink-soft">
             {scene.beat}
           </p>
         </div>
-        <p className="text-[10.5px] text-muted/70">{t("image.fallbackBody")}</p>
+        <p className="text-[10px] text-muted">{t("image.fallbackBody")}</p>
       </div>
     );
   }
@@ -54,7 +56,7 @@ export function ScenePoster({
   return (
     <div
       className={cn(
-        "relative aspect-[16/9] overflow-hidden rounded-2xl border border-line",
+        "relative aspect-[16/9] overflow-hidden border-2 border-ink shadow-[4px_4px_0_var(--ink)]",
         className,
       )}
       style={{
@@ -67,10 +69,11 @@ export function ScenePoster({
     >
       <div
         aria-hidden
-        className="absolute inset-0 opacity-[0.18] mix-blend-overlay"
+        className="absolute inset-0 opacity-25 mix-blend-multiply"
         style={{
           backgroundImage:
-            "repeating-linear-gradient(0deg, rgba(255,255,255,0.09) 0 1px, transparent 1px 3px)",
+            "radial-gradient(rgba(0,0,0,0.5) 1px, transparent 1.2px)",
+          backgroundSize: "5px 5px",
         }}
       />
       <div
@@ -79,23 +82,28 @@ export function ScenePoster({
         style={{ background: b ?? "#e2574c", opacity: 0.35 }}
       />
 
-      <div className="absolute inset-0 flex flex-col justify-between p-5">
-        <div className="flex items-center justify-between text-[10.5px] text-white/60">
-          <span className="brand-latin tracking-[0.18em]">ORIGIN</span>
+      <div className="absolute inset-0 flex flex-col justify-between p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 text-[10px] text-white/75">
+          <span className="brand-latin border border-white/40 px-1.5 py-0.5 tracking-[0.16em]">
+            ORIGIN
+          </span>
           <span className="flex items-center gap-1">
             <Sparkles className="h-3 w-3" />
             {image.provider}
           </span>
         </div>
 
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.28em] text-white/55">
+        <div className="min-w-0 border-s-4 border-white/70 ps-3">
+          <p className="text-[9.5px] font-bold uppercase tracking-[0.24em] text-white/60">
             {projectTitle}
           </p>
-          <h3 dir="auto" className="bidi mt-1.5 max-w-lg text-xl font-medium leading-snug text-white">
+          <h3
+            dir="auto"
+            className="bidi mt-1 max-w-lg font-manga text-[20px] leading-tight text-white drop-shadow-[1px_1px_0_rgba(0,0,0,0.5)]"
+          >
             {scene.title || t("script.untitled")}
           </h3>
-          <p dir="auto" className="bidi mt-1.5 max-w-md text-[12px] leading-relaxed text-white/65">
+          <p dir="auto" className="bidi mt-1 line-clamp-2 max-w-md text-[11.5px] leading-relaxed text-white/75">
             {scene.beat}
           </p>
         </div>

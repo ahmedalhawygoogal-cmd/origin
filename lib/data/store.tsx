@@ -208,7 +208,7 @@ export interface StudioActions {
   deleteScene: (id: string) => void;
   moveScene: (id: string, direction: "up" | "down") => void;
 
-  addBlock: (sceneId: string, type: BlockType) => void;
+  addBlock: (sceneId: string, type: BlockType) => string;
   updateBlock: (sceneId: string, blockId: string, text: string) => void;
   setBlockSpeaker: (
     sceneId: string,
@@ -491,13 +491,16 @@ const actions: StudioActions = {
       );
     }),
 
-  addBlock: (sceneId, type) =>
+  addBlock: (sceneId, type) => {
+    const id = newId("blk");
     commit((db) =>
       patchScene(db, sceneId, (scene) => ({
         ...scene,
-        blocks: [...scene.blocks, { id: newId("blk"), type, text: "" }],
+        blocks: [...scene.blocks, { id, type, text: "" }],
       })),
-    ),
+    );
+    return id;
+  },
 
   updateBlock: (sceneId, blockId, text) =>
     commit((db) =>
@@ -905,7 +908,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       {remoteError ? (
         <div
           role="alert"
-          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-xl border border-[#452028] bg-[#241013] px-3.5 py-2.5 text-[12px] leading-relaxed text-danger shadow-2xl"
+          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl border-2 border-ink bg-[#fee2e2] px-3.5 py-2.5 text-[12px] font-bold leading-relaxed text-[#991b1b] shadow-[3px_3px_0_var(--ink)]"
         >
           {t("sync.error")}{" "}
           <span dir="ltr" className="brand-latin opacity-80">

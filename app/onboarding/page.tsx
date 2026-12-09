@@ -36,12 +36,14 @@ export default function OnboardingPage() {
 
   if (createdId) {
     return (
-      <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-5 py-16">
-        <div className="animate-fade-up rounded-2xl border border-line bg-surface p-7 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-accent/30 bg-[#171208] text-accent">
+      <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-4 py-14 sm:px-5">
+        <div className="manga-panel animate-fade-up p-6 text-center sm:p-7">
+          <span className="mx-auto grid h-12 w-12 place-items-center border-2 border-ink bg-accent text-accent-fg shadow-[2px_2px_0_var(--ink)]">
             <Sparkles className="h-5 w-5" />
           </span>
-          <h1 className="mt-4 text-xl font-semibold">{t("onboarding.result.title")}</h1>
+          <h1 className="mt-4 font-manga text-[24px] leading-tight">
+            {t("onboarding.result.title")}
+          </h1>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">
             {t("onboarding.result.body")}
           </p>
@@ -56,7 +58,7 @@ export default function OnboardingPage() {
           </Button>
           <Link
             href="/dashboard"
-            className="mt-3 block text-[12px] text-muted hover:text-fg"
+            className="mt-3 block text-[12px] font-bold text-muted hover:text-ink"
           >
             {t("nav.backToDashboard")}
           </Link>
@@ -66,56 +68,57 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-5 py-8">
-      <header className="flex items-center justify-between">
-        <Link href="/" aria-label="Origin">
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-6 sm:px-5 sm:py-8">
+      <header className="flex items-center justify-between gap-2">
+        <Link href="/" aria-label="Origin" className="min-w-0">
           <Brand withTagline={false} />
         </Link>
         <Link
           href="/dashboard"
-          className="text-[12px] text-muted transition-colors hover:text-fg"
+          className="shrink-0 text-[12px] font-bold text-muted transition-colors hover:text-ink"
         >
           {t("onboarding.skip")}
         </Link>
       </header>
 
-      <div className="mt-8">
+      <div className="mt-7">
         <div className="flex items-center gap-1.5">
           {Array.from({ length: total }).map((_, index) => (
             <span
               key={index}
               className={cn(
-                "h-1 flex-1 rounded-full transition-colors",
-                index <= step ? "bg-accent" : "bg-surface-3",
+                "h-2 flex-1 border border-ink transition-colors",
+                index <= step ? "bg-accent" : "bg-surface",
               )}
             />
           ))}
         </div>
-        <p className="mt-2 text-[11.5px] text-muted">
+        <p className="mt-2 text-[11px] font-bold text-muted">
           {t("onboarding.step", { current: step + 1, total })}
         </p>
       </div>
 
-      <main className="flex flex-1 flex-col justify-center py-10">
+      <main className="flex flex-1 flex-col justify-center py-8">
         {step === 0 ? (
           <section className="animate-fade-up">
-            <h1 className="text-2xl font-semibold leading-snug">
+            <h1 className="font-manga text-[26px] leading-tight">
               {t("onboarding.q.genre")}
             </h1>
-            <div className="mt-6 grid grid-cols-2 gap-2.5">
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
               {genres.map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setGenre(item)}
+                  aria-pressed={genre === item}
                   className={cn(
-                    "rounded-2xl border px-4 py-5 text-start transition-colors",
+                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-all",
                     genre === item
-                      ? "border-accent/60 bg-[#171208] text-fg"
-                      : "border-line bg-surface text-muted hover:text-fg",
+                      ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
+                      : "bg-surface text-ink hover:bg-paper-2",
                   )}
                 >
-                  <span className="text-[15px] font-medium">
+                  <span className="font-manga text-[17px] leading-tight">
                     {t(`genre.${item}`)}
                   </span>
                 </button>
@@ -126,23 +129,24 @@ export default function OnboardingPage() {
 
         {step === 1 ? (
           <section className="animate-fade-up">
-            <h1 className="text-2xl font-semibold leading-snug">
+            <h1 className="font-manga text-[26px] leading-tight">
               {t("onboarding.q.tone")}
             </h1>
-            <div className="mt-6 grid grid-cols-2 gap-2.5">
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
               {tones.map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setTone(item)}
+                  aria-pressed={tone === item}
                   className={cn(
-                    "rounded-2xl border px-4 py-5 text-start transition-colors",
+                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-all",
                     tone === item
-                      ? "border-accent/60 bg-[#171208] text-fg"
-                      : "border-line bg-surface text-muted hover:text-fg",
+                      ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
+                      : "bg-surface text-ink hover:bg-paper-2",
                   )}
                 >
-                  <span className="text-[15px] font-medium">
+                  <span className="font-manga text-[17px] leading-tight">
                     {t(`tone.${item}`)}
                   </span>
                 </button>
@@ -153,7 +157,7 @@ export default function OnboardingPage() {
 
         {step === 2 ? (
           <section className="animate-fade-up">
-            <h1 className="text-2xl font-semibold leading-snug">
+            <h1 className="font-manga text-[26px] leading-tight">
               {t("onboarding.q.hero")}
             </h1>
             <textarea
@@ -162,16 +166,14 @@ export default function OnboardingPage() {
               onChange={(event) => setHero(event.target.value)}
               placeholder={t("onboarding.heroPlaceholder")}
               rows={4}
-              className={cn(textareaClass, "bidi mt-6 bg-surface")}
+              className={cn(textareaClass, "bidi mt-5 text-[14px]")}
             />
-            <p className="mt-2 text-[11.5px] text-muted">
-              {t("common.optional")}
-            </p>
+            <p className="mt-2 text-[11px] text-muted">{t("common.optional")}</p>
           </section>
         ) : null}
       </main>
 
-      <footer className="flex items-center justify-between gap-3">
+      <footer className="flex items-center justify-between gap-3 border-t-2 border-ink pt-4">
         <Button
           variant="ghost"
           onClick={() => (step === 0 ? router.push("/dashboard") : setStep(step - 1))}

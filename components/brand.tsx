@@ -6,13 +6,13 @@ export function BrandMark({ className }: { className?: string }) {
     <span
       aria-hidden
       className={cn(
-        "relative grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-accent/30 bg-[#171208]",
+        "relative grid h-9 w-9 shrink-0 place-items-center border-2 border-ink bg-accent text-accent-fg shadow-[2px_2px_0_var(--ink)]",
         className,
       )}
     >
-      <span className="absolute h-4 w-4 rounded-full border border-accent/80" />
-      <span className="absolute h-1.5 w-1.5 rounded-full bg-accent" />
-      <span className="absolute start-1.5 top-1.5 h-1 w-1 rounded-full bg-accent/50" />
+      <span className="absolute h-4 w-4 rounded-full border-2 border-accent-fg/90" />
+      <span className="absolute h-1.5 w-1.5 rounded-full bg-accent-fg" />
+      <span className="absolute start-1.5 top-1.5 h-1 w-1 rounded-full bg-accent-fg/60" />
     </span>
   );
 }
@@ -25,14 +25,16 @@ export function Brand({
   withTagline?: boolean;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
+    <span className={cn("inline-flex min-w-0 items-center gap-2.5", className)}>
       <BrandMark />
-      <span className="flex flex-col leading-tight">
-        <span className="brand-latin text-[19px] font-semibold text-fg">
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="brand-latin text-[19px] font-black tracking-tight text-ink">
           Origin
         </span>
         {withTagline ? (
-          <span className="text-[11px] text-muted">{t("brand.tagline")}</span>
+          <span className="truncate text-[10.5px] font-medium text-muted">
+            {t("brand.tagline")}
+          </span>
         ) : null}
       </span>
     </span>

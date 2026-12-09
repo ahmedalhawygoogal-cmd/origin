@@ -2,13 +2,14 @@ import { cn } from "@/lib/utils";
 
 type Tone = "neutral" | "accent" | "success" | "danger" | "muted" | "info";
 
+/* Sharp ink badges, like a stamp in the margin of a manga page. */
 const tones: Record<Tone, string> = {
-  neutral: "bg-surface-3 text-fg/80 border-line-strong",
-  accent: "bg-[#2a2110] text-accent border-[#4a3a1c]",
-  success: "bg-[#0f241c] text-success border-[#1c4436]",
-  danger: "bg-[#241013] text-danger border-[#452028]",
-  muted: "bg-surface-2 text-muted border-line",
-  info: "bg-[#141a2e] text-[#9aa7ff] border-[#283152]",
+  neutral: "bg-surface text-ink border-ink",
+  accent: "bg-accent text-accent-fg border-ink",
+  success: "bg-[#dcfce7] text-[#166534] border-ink",
+  danger: "bg-[#fee2e2] text-[#991b1b] border-ink",
+  muted: "bg-paper-2 text-ink-soft border-ink",
+  info: "bg-[#dff2f7] text-[#0e7490] border-ink",
 };
 
 export function Badge({
@@ -23,7 +24,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+        "inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[10.5px] font-bold tracking-wide",
         tones[tone],
         className,
       )}

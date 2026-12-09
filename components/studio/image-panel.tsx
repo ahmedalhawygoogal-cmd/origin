@@ -98,16 +98,32 @@ export function ImagePanel({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-      <div className="space-y-3">
-        {active ? (
-          <ScenePoster scene={scene} projectTitle={project.title} image={active} />
-        ) : (
-          <div className="flex aspect-[16/9] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong bg-surface/50 px-6 text-center">
-            <ImagePlus className="h-6 w-6 text-muted" />
-            <p className="text-[13px] text-muted">{t("image.empty")}</p>
+    <div className="grid min-w-0 gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="min-w-0 space-y-3">
+        {/* Splash panel: the drawing always sits inside an inked manga frame. */}
+        <div className="manga-panel p-2">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="shrink-0 whitespace-nowrap bg-ink px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.18em] text-paper">
+              SPLASH · {String(scene.order_index + 1).padStart(2, "0")}
+            </span>
+            <span className="truncate text-[10px] font-bold text-muted">
+              {t("image.subtitle")}
+            </span>
           </div>
-        )}
+          {active ? (
+            <ScenePoster
+              scene={scene}
+              projectTitle={project.title}
+              image={active}
+              className="shadow-none"
+            />
+          ) : (
+            <div className="screentone-soft flex aspect-[16/9] flex-col items-center justify-center gap-2 border-2 border-dashed border-ink bg-paper px-5 text-center">
+              <ImagePlus className="h-6 w-6 text-ink" />
+              <p className="text-[12.5px] text-muted">{t("image.empty")}</p>
+            </div>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -135,7 +151,11 @@ export function ImagePanel({
         </div>
 
         {notice ? (
-          <p className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-[12px] leading-relaxed text-muted">
+          <p
+            dir="auto"
+            role="status"
+            className="bidi border-2 border-ink bg-[#fdf3d7] px-3 py-2 text-[12px] font-bold leading-relaxed text-ink shadow-[2px_2px_0_var(--ink)]"
+          >
             {notice}
           </p>
         ) : null}
@@ -147,9 +167,9 @@ export function ImagePanel({
               {history.map((image) => (
                 <div
                   key={image.id}
-                  className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-[11px] text-muted"
+                  className="flex items-center gap-2 border-2 border-ink/25 bg-surface px-2.5 py-1.5 text-[11px] text-muted"
                 >
-                  <span className="h-2 w-2 rounded-full bg-line-strong" />
+                  <span className="h-2 w-2 bg-line-strong" />
                   {image.provider}
                   <span className="text-line-strong">·</span>
                   {new Date(image.created_at).toLocaleDateString("ar-EG-u-nu-latn")}
@@ -160,15 +180,17 @@ export function ImagePanel({
         ) : null}
       </div>
 
-      <aside className="space-y-4">
-        <div className="rounded-2xl border border-line bg-surface p-4">
-          <h3 className="text-[13px] font-medium">{t("image.styleLock")}</h3>
+      <aside className="min-w-0 space-y-4">
+        <div className="manga-panel-soft p-4">
+          <h3 className="font-manga text-[15px] leading-tight">
+            {t("image.styleLock")}
+          </h3>
           <div className="mt-3 flex gap-1.5">
             {project.style_lock.palette.map((color) => (
               <span
                 key={color}
                 title={color}
-                className="h-7 flex-1 rounded-md border border-white/10"
+                className="h-7 flex-1 border-2 border-ink"
                 style={{ background: color }}
               />
             ))}
@@ -182,14 +204,16 @@ export function ImagePanel({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-line bg-surface p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[13px] font-medium">{t("image.prompt")}</h3>
-            <Badge tone="muted">{t("image.serverBadge")}</Badge>
+        <div className="manga-panel-soft p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-manga text-[15px] leading-tight">
+              {t("image.prompt")}
+            </h3>
+            <Badge tone="info">{t("image.serverBadge")}</Badge>
           </div>
           <pre
             dir="auto"
-            className="bidi scroll-slim mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-2 p-3 font-sans text-[11.5px] leading-relaxed text-muted"
+            className="bidi scroll-slim mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words border border-ink/20 bg-paper-2 p-3 font-sans text-[11.5px] leading-relaxed text-muted"
           >
             {prompt}
           </pre>

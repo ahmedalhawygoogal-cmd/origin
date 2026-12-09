@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Plus, Trash2 } from "lucide-react";
+import { BookOpen, LogOut, Plus, Trash2, Users } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { t } from "@/lib/i18n";
 import { usesSupabase } from "@/lib/supabase/config";
 import { projectStats, useStudio } from "@/lib/data";
 
+/* Manga volume covers: a numbered spine, an inked cover crop, ink badges. */
 export default function DashboardPage() {
   const router = useRouter();
   const { db, hydrated, actions } = useStudio();
@@ -22,12 +23,12 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-line/70">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <Link href="/" aria-label="Origin">
+      <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
+          <Link href="/" aria-label="Origin" className="min-w-0">
             <Brand />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="relative">
               <MockPanel />
             </div>
@@ -41,28 +42,35 @@ export default function DashboardPage() {
                   router.push("/auth");
                   router.refresh();
                 }}
-                className="grid h-9 w-9 place-items-center rounded-xl border border-line text-muted transition-colors hover:text-fg"
+                className="grid h-9 w-9 place-items-center border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
               >
                 <LogOut className="h-4 w-4" />
               </button>
             ) : null}
             <Link
               href="/onboarding"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-medium text-accent-fg transition-colors hover:bg-[#f2c479]"
+              className="inline-flex h-9 items-center gap-1.5 border-2 border-ink bg-accent px-3 text-[12.5px] font-bold text-accent-fg shadow-[2px_2px_0_var(--ink)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
               <Plus className="h-4 w-4" />
-              {t("dashboard.new")}
+              <span>{t("dashboard.new")}</span>
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 py-10">
-        <div className="mb-7">
-          <h1 className="text-2xl font-semibold">{t("dashboard.title")}</h1>
-          <p className="mt-1.5 text-[13px] text-muted">
-            {t("dashboard.subtitle")}
-          </p>
+      <main className="mx-auto max-w-6xl px-3 py-7 sm:px-5 sm:py-10">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b-2 border-ink pb-3">
+          <div className="min-w-0">
+            <h1 className="font-manga text-[26px] leading-tight sm:text-[30px]">
+              {t("dashboard.title")}
+            </h1>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+              {t("dashboard.subtitle")}
+            </p>
+          </div>
+          {hydrated && db.projects.length > 0 ? (
+            <Badge tone="muted">{db.projects.length}</Badge>
+          ) : null}
         </div>
 
         {!hydrated ? (
@@ -81,61 +89,78 @@ export default function DashboardPage() {
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {db.projects.map((project) => {
+            {db.projects.map((project, index) => {
               const stats = projectStats(db, project.id);
               const palette = project.style_lock.palette;
               return (
-                <div
+                <article
                   key={project.id}
-                  className="group relative overflow-hidden rounded-2xl border border-line bg-surface transition-colors hover:border-line-strong"
+                  className="manga-panel group relative flex min-w-0 flex-col overflow-hidden"
                 >
-                  <div
-                    className="h-24 w-full"
-                    style={{
-                      background: `linear-gradient(135deg, ${palette[0] ?? "#0b1220"} 0%, ${
-                        palette[1] ?? "#e2574c"
-                      } 60%, ${palette[2] ?? "#f0c27b"} 130%)`,
-                    }}
-                    aria-hidden
-                  />
-                  <div className="p-4">
+                  <div className="relative">
+                    <div
+                      className="h-24 w-full border-b-2 border-ink"
+                      style={{
+                        background: `linear-gradient(135deg, ${
+                          palette[0] ?? "#0b1220"
+                        } 0%, ${palette[1] ?? "#e2574c"} 60%, ${
+                          palette[2] ?? "#f0c27b"
+                        } 130%)`,
+                      }}
+                      aria-hidden
+                    />
+                    <span className="absolute start-0 top-0 flex items-baseline gap-1 border-e-2 border-b-2 border-ink bg-surface px-2 py-1">
+                      <span className="brand-latin text-[9px] font-black text-muted">
+                        VOL
+                      </span>
+                      <span className="text-[13px] font-black leading-none text-ink">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(project.id)}
+                      aria-label={t("dashboard.delete")}
+                      title={t("dashboard.delete")}
+                      className="absolute end-2 top-2 grid h-7 w-7 place-items-center border-2 border-ink bg-surface/90 text-ink opacity-100 transition-opacity hover:bg-[#fee2e2] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex min-w-0 flex-1 flex-col p-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <Link
                         href={`/p/${project.id}/script`}
-                        className="text-[15px] font-medium hover:text-accent"
+                        dir="auto"
+                        className="bidi min-w-0 font-manga text-[17px] leading-tight hover:text-accent"
                       >
                         {project.title}
                       </Link>
-                      <Badge tone="muted">{project.genre}</Badge>
+                      <Badge tone="info">{project.genre}</Badge>
                     </div>
                     <p
                       dir="auto"
-                      className="bidi mt-2 line-clamp-2 min-h-[2.6em] text-[12.5px] leading-relaxed text-muted"
+                      className="bidi mt-1.5 line-clamp-2 min-h-[2.4em] text-[12px] leading-relaxed text-muted"
                     >
                       {project.logline}
                     </p>
-                    <div className="mt-3 flex items-center justify-between text-[11px] text-muted">
-                      <span className="flex items-center gap-2">
-                        <span>{t("dashboard.scenes", { count: stats.scenes })}</span>
-                        <span className="text-line-strong">·</span>
-                        <span>
-                          {t("dashboard.characters", { count: stats.characters })}
-                        </span>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t-2 border-ink/10 pt-2.5 text-[10.5px] font-bold text-ink-soft">
+                      <span className="inline-flex items-center gap-1 border border-ink/30 bg-paper-2 px-1.5 py-0.5">
+                        <BookOpen className="h-3 w-3" />
+                        {t("dashboard.scenes", { count: stats.scenes })}
                       </span>
-                      <span>{formatRelative(project.updated_at)}</span>
+                      <span className="inline-flex items-center gap-1 border border-ink/30 bg-paper-2 px-1.5 py-0.5">
+                        <Users className="h-3 w-3" />
+                        {t("dashboard.characters", { count: stats.characters })}
+                      </span>
+                      <span className="ms-auto font-normal text-muted">
+                        {formatRelative(project.updated_at)}
+                      </span>
                     </div>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setPendingDelete(project.id)}
-                    aria-label={t("dashboard.delete")}
-                    title={t("dashboard.delete")}
-                    className="absolute end-2 top-2 rounded-lg border border-black/30 bg-black/40 p-1.5 text-white/70 opacity-0 backdrop-blur transition-opacity hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                </article>
               );
             })}
           </div>

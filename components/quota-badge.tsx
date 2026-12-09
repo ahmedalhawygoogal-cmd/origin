@@ -20,26 +20,26 @@ function Meter({
   const ratio = Math.min(1, used / limit);
   const exhausted = used >= limit;
   return (
-    <div className="min-w-[104px]">
-      <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
-        <span className="flex items-center gap-1 text-muted">
+    <div className="min-w-[92px]">
+      <div className="mb-1 flex items-center justify-between gap-2 text-[10.5px]">
+        <span className="flex items-center gap-1 font-bold text-ink-soft">
           {icon}
           {label}
         </span>
         <span
           className={cn(
-            "font-medium tabular-nums",
-            exhausted ? "text-danger" : "text-fg/85",
+            "font-bold tabular-nums",
+            exhausted ? "text-danger" : "text-ink",
           )}
         >
           {formatCounter(used, limit)}
         </span>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-surface-3">
+      <div className="h-2 overflow-hidden border border-ink bg-paper-2">
         <div
           className={cn(
-            "h-full rounded-full transition-all",
-            exhausted ? "bg-danger" : ratio > 0.7 ? "bg-warning" : "bg-accent",
+            "h-full transition-all",
+            exhausted ? "bg-danger" : ratio > 0.7 ? "bg-warning" : "bg-accent-2",
           )}
           style={{ width: `${ratio * 100}%` }}
         />
@@ -56,7 +56,7 @@ export function QuotaBadge({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-5 rounded-xl border border-line bg-surface/70 px-3.5 py-2 backdrop-blur",
+        "flex items-center gap-3 border-2 border-ink bg-surface px-3 py-1.5 shadow-[2px_2px_0_var(--ink)]",
         className,
       )}
       title={t("quota.reset")}
@@ -65,14 +65,14 @@ export function QuotaBadge({ className }: { className?: string }) {
         label={t("quota.text")}
         used={text.used}
         limit={text.limit}
-        icon={<Sparkles className="h-3 w-3" />}
+        icon={<Sparkles className="h-3 w-3 text-accent-2" />}
       />
-      <div className="h-7 w-px bg-line" />
+      <div className="h-7 w-0.5 bg-ink/20" />
       <Meter
         label={t("quota.image")}
         used={image.used}
         limit={image.limit}
-        icon={<ImageIcon className="h-3 w-3" />}
+        icon={<ImageIcon className="h-3 w-3 text-accent-2" />}
       />
     </div>
   );

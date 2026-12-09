@@ -38,13 +38,19 @@ export default function SettingsPage({
 
   return (
     <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
-        <p className="mt-1.5 text-[13px] text-muted">{t("settings.subtitle")}</p>
+      <header className="border-b-2 border-ink pb-3">
+        <h1 className="font-manga text-[26px] leading-tight">
+          {t("settings.title")}
+        </h1>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+          {t("settings.subtitle")}
+        </p>
       </header>
 
-      <section className="rounded-2xl border border-line bg-surface p-5">
-        <h2 className="text-[14px] font-medium">{t("settings.general")}</h2>
+      <section className="manga-panel p-4 sm:p-5">
+        <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
+          {t("settings.general")}
+        </h2>
         <div className="mt-4 space-y-3.5">
           <Field label={t("settings.projectTitle")} htmlFor="title">
             <input
@@ -147,8 +153,10 @@ export default function SettingsPage({
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-line bg-surface p-5">
-        <h2 className="text-[14px] font-medium">{t("settings.style")}</h2>
+      <section className="manga-panel p-4 sm:p-5">
+        <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
+          {t("settings.style")}
+        </h2>
         <div className="mt-4 space-y-3.5">
           <Field label={t("settings.palette")} hint={t("settings.paletteHint")} htmlFor="palette">
             <input
@@ -173,7 +181,7 @@ export default function SettingsPage({
             {project.style_lock.palette.map((color) => (
               <span
                 key={color}
-                className="h-6 flex-1 rounded-md border border-white/10"
+                className="h-7 flex-1 border-2 border-ink"
                 style={{ background: color }}
                 title={color}
               />
@@ -214,8 +222,10 @@ export default function SettingsPage({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-line bg-surface p-5">
-        <h2 className="text-[14px] font-medium">{t("settings.quota")}</h2>
+      <section className="manga-panel-soft p-4 sm:p-5">
+        <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
+          {t("settings.quota")}
+        </h2>
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
           {t("settings.quotaBody", {
             text: QUOTA_LIMITS.text,
@@ -225,8 +235,10 @@ export default function SettingsPage({
         <p className="mt-1.5 text-[11.5px] text-muted/80">{t("quota.manual")}</p>
       </section>
 
-      <section className="rounded-2xl border border-[#3a2329] bg-[#120c0e] p-5">
-        <h2 className="text-[14px] font-medium text-danger">{t("settings.danger")}</h2>
+      <section className="border-2 border-ink bg-[#fee2e2] p-4 shadow-[3px_3px_0_var(--ink)] sm:p-5">
+        <h2 className="border-b-2 border-ink/30 pb-2 font-manga text-[17px] leading-tight text-[#991b1b]">
+          {t("settings.danger")}
+        </h2>
         <p className="mt-1.5 text-[12px] text-muted">{t("dashboard.deleteConfirm")}</p>
         <Button
           variant="danger"

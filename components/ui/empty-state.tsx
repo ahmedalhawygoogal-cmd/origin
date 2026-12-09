@@ -14,11 +14,11 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong bg-surface/40 px-6 py-12 text-center",
+        "screentone-soft flex flex-col items-center justify-center border-2 border-dashed border-ink bg-paper px-6 py-12 text-center",
         className,
       )}
     >
-      <h3 className="text-[15px] font-medium text-fg">{title}</h3>
+      <h3 className="font-manga text-[17px] leading-tight text-ink">{title}</h3>
       <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">
         {body}
       </p>

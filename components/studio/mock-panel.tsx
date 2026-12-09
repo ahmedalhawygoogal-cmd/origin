@@ -30,25 +30,27 @@ export function MockPanel() {
         aria-label={t("mock.panel")}
         title={t("mock.panel")}
         onClick={() => setOpen((v) => !v)}
-        className={cn(open && "bg-surface-2 text-fg")}
+        className={cn(open && "border-ink bg-paper-2 text-ink")}
       >
         <FlaskConical className="h-4 w-4" />
       </Button>
 
       {open ? (
-        <div className="absolute end-4 top-14 z-40 w-[280px] animate-fade-up rounded-2xl border border-line bg-surface p-4 shadow-2xl">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[13px] font-medium">{t("mock.panel")}</span>
+        <div className="animate-ink-in absolute end-0 top-11 z-40 w-[min(280px,86vw)] border-2 border-ink bg-surface p-3.5 shadow-[4px_4px_0_var(--ink)]">
+          <div className="mb-3 flex items-center justify-between border-b-2 border-ink pb-2">
+            <span className="font-manga text-[14px] leading-tight">
+              {t("mock.panel")}
+            </span>
             <button
               onClick={() => setOpen(false)}
               aria-label={t("common.close")}
-              className="text-muted hover:text-fg"
+              className="grid h-6 w-6 place-items-center border-2 border-ink text-ink hover:bg-paper-2"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2 p-2.5">
+          <label className="flex cursor-pointer items-start gap-2.5 border-2 border-ink/30 bg-paper-2 p-2.5">
             <input
               type="checkbox"
               checked={db.simulateFailure}
@@ -65,13 +67,13 @@ export function MockPanel() {
 
           <button
             onClick={() => setConfirmReset(true)}
-            className="mt-2 flex w-full items-center gap-2 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-[12px] text-muted transition-colors hover:text-fg"
+            className="mt-2 flex w-full items-center gap-2 border-2 border-ink bg-surface px-2.5 py-2 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t("mock.reset")}
           </button>
 
-          <p className="mt-3 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
+          <p className="mt-3 border-t-2 border-ink/15 pt-3 text-[11px] leading-relaxed text-muted">
             {t("mock.banner")}
           </p>
         </div>
