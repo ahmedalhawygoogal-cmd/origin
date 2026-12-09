@@ -6,15 +6,23 @@ import {
 } from "../types";
 import { isAbort } from "./openaiCompat";
 
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+/**
+ * Google closes older Gemini models to new keys: `gemini-2.5-flash` now answers
+ * 404 "no longer available to new users" and names `gemini-3.5-flash-lite` as
+ * the replacement. Raise this constant, or set GEMINI_MODEL, when Google moves
+ * the floor again.
+ */
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_TIMEOUT_MS = 45_000;
 
 /**
- * Google AI Studio streams `streamGenerateContent?alt=sse`. The request shape is
- * not OpenAI compatible (`contents` / `parts`, system prompt in its own field),
- * so it gets its own adapter, and the same error categories as everyone else.
+ * Google AI Studio streams `streamGenerateContent?alt=sse` behind the native
+ * `x-goog-api-key` header. The `AQ.` keys from AI Studio authenticate there, not
+ * on the `/openai/` compatibility endpoint, so this adapter never goes near it.
+ * The request shape is not OpenAI compatible anyway (`contents` / `parts`, the
+ * system prompt in its own field), and it keeps the same error categories.
  */
 export function createGeminiProvider(apiKey: string, model?: string): TextProvider {
   const resolved = model || DEFAULT_GEMINI_MODEL;

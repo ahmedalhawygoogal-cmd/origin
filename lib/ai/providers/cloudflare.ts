@@ -12,6 +12,37 @@ export const DEFAULT_CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schn
 const TIMEOUT_MS = 90_000;
 
 /**
+ * Flux ignores `width`/`height`: the model rejects any property outside its
+ * schema with a 400, so the request carries the prompt only and the UI fits the
+ * still into the 16:9 frame. The answer comes back as base64 JPEG under a
+ * `result.image` field, not as PNG, so the type is read from the bytes.
+ */
+function sniffType(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return "image/png";
+  }
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return "image/png";
+}
+
+/**
  * Cloudflare Workers AI. The same endpoint answers either JSON with a base64
  * image or raw bytes, depending on the model, so both shapes are accepted.
  */
@@ -38,11 +69,7 @@ export function createCloudflareProvider(
             Authorization: `Bearer ${apiToken}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            prompt: request.prompt,
-            width: request.width,
-            height: request.height,
-          }),
+          body: JSON.stringify({ prompt: request.prompt }),
           signal: composed,
         });
       } catch (error) {
@@ -90,10 +117,10 @@ export function createCloudflareProvider(
           });
         }
 
-        const bytes = Buffer.from(base64, "base64");
+                const bytes = Buffer.from(base64, "base64");
         return {
           bytes: new Uint8Array(bytes),
-          contentType: "image/png",
+          contentType: sniffType(new Uint8Array(bytes)),
           provider: "cloudflare",
         };
       }
@@ -101,7 +128,9 @@ export function createCloudflareProvider(
       const bytes = new Uint8Array(await response.arrayBuffer());
       return {
         bytes,
-        contentType: contentType.startsWith("image/") ? contentType : "image/png",
+        contentType: contentType.startsWith("image/")
+          ? contentType
+          : sniffType(bytes),
         provider: "cloudflare",
       };
     },
