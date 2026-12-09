@@ -1,0 +1,259 @@
+import { NextRequest } from "next/server";
+import { buildTextProviders } from "@/lib/ai/providers";
+import { completeText, streamText } from "@/lib/ai/router";
+import { isFreeRetry, markDone, markFailed, markRunning } from "@/lib/ai/retries";
+import { ndjsonResponse } from "@/lib/ai/ndjson";
+import { buildCharacterLinePrompt, buildRoleplayPrompt } from "@/lib/ai/promptsBuild";
+import {
+  authenticate,
+  consumeQuota,
+  createEventSink,
+  jsonError,
+  loadStudioContext,
+  readJson,
+  refundQuota,
+  safeRequestId,
+} from "@/lib/ai/server";
+import { ProviderError } from "@/lib/ai/types";
+
+/**
+ * POST /api/ai/roleplay — «عيش المشهد».
+ *
+ * One paid request produces one referee beat (streamed) and, in reply mode, one
+ * line from a supporting character. The referee is hard-guarded: the server
+ * removes any line the model attributes to the protagonist, because the
+ * protagonist belongs to the user and to nobody else.
+ */
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+interface RoleplayBody {
+  projectId?: string;
+  sceneId?: string;
+  message?: string;
+  mode?: "open" | "reply";
+  requestId?: string;
+}
+
+export async function POST(request: NextRequest) {
+  const body = await readJson<RoleplayBody>(request);
+  if (!body?.projectId || !body?.sceneId) return jsonError("bad_request", 400);
+
+  const auth = await authenticate();
+  if (!auth) return jsonError("unauthenticated", 401);
+
+  const context = await loadStudioContext(auth.supabase, body.projectId, body.sceneId);
+  if (!context) return jsonError("not_found", 404);
+
+  const providers = buildTextProviders();
+  if (providers.length === 0) {
+    return jsonError("no_provider", 503, {
+      message: "No text provider configured.",
+    });
+  }
+
+  const requestId = safeRequestId(body.requestId);
+  const freeRetry = isFreeRetry(requestId);
+  let usedAfterCharge: number | undefined;
+
+  if (!freeRetry) {
+    const quota = await consumeQuota(auth.supabase, "text");
+    if (!quota.allowed) {
+      return jsonError("quota", 429, { used: quota.used, limit: quota.limit });
+    }
+    usedAfterCharge = quota.used;
+  }
+  markRunning(requestId);
+
+  const mode = body.mode === "reply" ? "reply" : "open";
+
+  const refereePrompt = buildRoleplayPrompt({
+    project: context.project,
+    characters: context.characters,
+    scene: context.scene,
+    transcript: [],
+    message: body.message?.slice(0, 2000),
+    mode,
+  });
+
+  const speaker =
+    context.characters.find((character) => character.role === "antagonist") ??
+    context.characters.find((character) => character.role !== "protagonist") ??
+    null;
+
+  const log = createEventSink(auth.supabase, auth.user.id);
+  let streamed = 0;
+  let send: (frame: Record<string, unknown>) => void = () => {};
+  const guard = createProtagonistGuard(
+    context.characters
+      .filter((character) => character.role === "protagonist")
+      .map((character) => character.name),
+    (text) => {
+      streamed += text.length;
+      send({ type: "delta", role: "referee", text });
+    },
+  );
+
+  return ndjsonResponse(async (sendFrame) => {
+    send = sendFrame;
+    send({ type: "meta", role: "referee", provider: providers[0].name });
+
+    try {
+      const referee = await streamText({
+        surface: "roleplay",
+        providers,
+        request: {
+          system: refereePrompt.system,
+          messages: refereePrompt.messages,
+          temperature: 0.9,
+          maxTokens: 420,
+        },
+        requestId,
+        signal: request.signal,
+        onDelta: (delta) => guard.push(delta),
+        log,
+      });
+      guard.flush();
+
+      if (speaker && mode === "reply") {
+        const linePrompt = buildCharacterLinePrompt({
+          project: context.project,
+          character: speaker,
+          scene: context.scene,
+          transcript: [
+            { role: "user", text: body.message ?? "" },
+            { role: "referee", speaker_name: "المشرف", text: referee.text },
+          ],
+        });
+
+        const line = await completeText({
+          surface: "roleplay",
+          providers,
+          request: {
+            system: linePrompt.system,
+            messages: linePrompt.messages,
+            temperature: 0.9,
+            maxTokens: 160,
+          },
+          requestId,
+          signal: request.signal,
+          log,
+        });
+
+        const text = stripSpeakerPrefix(line.text, speaker.name);
+        if (text) {
+          send({
+            type: "turn",
+            role: "character",
+            character_id: speaker.id,
+            speaker_name: speaker.name,
+            text,
+          });
+        }
+      }
+
+      markDone(requestId);
+      send({
+        type: "done",
+        provider: referee.provider,
+        guardTrimmed: guard.trimmed(),
+        quota: { surface: "text", charged: !freeRetry, used: usedAfterCharge },
+      });
+    } catch (error) {
+      const aborted = request.signal.aborted;
+      if (aborted || streamed > 0) {
+        markDone(requestId);
+        send({
+          type: "done",
+          provider: "partial",
+          quota: { surface: "text", charged: true, used: usedAfterCharge },
+        });
+        return;
+      }
+      markFailed(requestId);
+      if (!freeRetry) await refundQuota(auth.supabase, "text");
+      send({
+        type: "error",
+        code: error instanceof ProviderError ? error.category : "server",
+        refunded: !freeRetry,
+      });
+    }
+  });
+}
+
+/** Removes the character name the model sometimes prefixes to its own line. */
+function stripSpeakerPrefix(text: string, name: string): string {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`^\\s*${escaped}\\s*[:：]\\s*`), "").trim();
+}
+
+/**
+ * Deterministic enforcement of the roleplay rule. While a line is shorter than
+ * the longest protagonist name we cannot know whether it is attributed to the
+ * protagonist, so we hold it; the moment the prefix cannot be a protagonist the
+ * line streams normally. If it is, the whole line is dropped.
+ */
+function createProtagonistGuard(names: string[], emit: (text: string) => void) {
+  const clean = names.map((name) => name.trim()).filter(Boolean);
+  const maxName = clean.reduce((max, name) => Math.max(max, name.length), 0);
+  let line = "";
+  let safe = line.length > 0;
+  let trimmed = 0;
+
+  const looksLikeProtagonist = (candidate: string) =>
+    clean.some((name) => {
+      const head = candidate.trimStart();
+      if (!head.startsWith(name)) return false;
+      const rest = head.slice(name.length);
+      return rest.length === 0 || /^[\s:：]/.test(rest);
+    });
+
+  const ownsLine = (candidate: string) =>
+    clean.some((name) => new RegExp(`^\\s*${escape(name)}\\s*[:：]`).test(candidate));
+
+  function reset() {
+    line = "";
+    safe = false;
+  }
+
+  return {
+    push(delta: string) {
+      for (const char of delta) {
+        if (char === "\n") {
+          if (line.trim()) emit(line);
+          emit("\n");
+          reset();
+          continue;
+        }
+        line += char;
+        if (safe) {
+          emit(line);
+          line = "";
+          continue;
+        }
+        if (ownsLine(line)) {
+          trimmed += 1;
+          reset();
+          continue;
+        }
+        if (looksLikeProtagonist(line)) continue; // still ambiguous: hold
+        if (line.length > maxName + 2) {
+          safe = true;
+          emit(line);
+          line = "";
+        }
+      }
+    },
+    flush() {
+      if (line.trim() && !ownsLine(line)) emit(line);
+      else if (line && ownsLine(line)) trimmed += 1;
+      reset();
+    },
+    trimmed: () => trimmed,
+  };
+}
+
+function escape(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

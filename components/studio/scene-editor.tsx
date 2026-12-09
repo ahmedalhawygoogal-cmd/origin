@@ -18,8 +18,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { inputClass, textareaClass } from "@/components/ui/field";
 import { t } from "@/lib/i18n";
-import { streamMockText } from "@/lib/ai/mockClient";
+import {
+  isAbortError,
+  newRequestId,
+  noticeForError,
+  streamAiText,
+} from "@/lib/ai/client";
 import { proposeCanonUpdates } from "@/lib/ai/prompts";
+import { usesSupabase } from "@/lib/supabase/config";
 import {
   BLOCK_TYPES,
   projectCharacters,
@@ -79,7 +85,9 @@ export function SceneEditor({
   async function proposeBlock(block: Block) {
     if (locked) return;
     setNotice(null);
-    if (!(await actions.consumeQuota("text"))) {
+    // In Supabase mode the route charges the quota itself, so it can also skip
+    // the charge on a free retry of the same request id.
+    if (!usesSupabase && !(await actions.consumeQuota("text"))) {
       setNotice(t("roleplay.quotaExhausted"));
       return;
     }
@@ -90,19 +98,28 @@ export function SceneEditor({
     setStreamText("");
 
     try {
-      const result = await streamMockText(
-        "block",
-        { scene, project, characters, block },
-        (chunk) => setStreamText((previous) => previous + chunk),
-        { signal: controller.signal, simulateFailure: db.simulateFailure },
-      );
+      const result = await streamAiText({
+        projectId: project.id,
+        sceneId: scene.id,
+        task: "block",
+        blockId: block.id,
+        requestId: newRequestId(),
+        signal: controller.signal,
+        onDelta: (chunk) => setStreamText((previous) => previous + chunk),
+        mock: { project, scene, characters, block },
+      });
       actions.proposeSceneEdit(scene.id, block.id, result.text);
-      if (result.provider !== "mock-primary") {
+      if (result.quota?.used != null) actions.applyQuota("text", result.quota.used);
+      if (result.switched) {
         setNotice("تعذّر المزوّد الأساسي، فتم التبديل تلقائيًا إلى المزوّد البديل.");
       }
     } catch (error) {
-      if ((error as DOMException)?.name !== "AbortError") {
-        setNotice(t("image.failed"));
+      if (!isAbortError(error)) {
+        setNotice(
+          noticeForError(error) === "quota"
+            ? t("roleplay.quotaExhausted")
+            : t("image.failed"),
+        );
       }
     } finally {
       setStreamingBlock(null);
@@ -114,26 +131,52 @@ export function SceneEditor({
   async function regenerateScene() {
     if (locked || scene.blocks.length === 0) return;
     setNotice(null);
-    if (!(await actions.consumeQuota("text"))) {
+    if (!usesSupabase && !(await actions.consumeQuota("text"))) {
       setNotice(t("roleplay.quotaExhausted"));
       return;
     }
 
     setSceneBusy(true);
     try {
-      for (const block of scene.blocks) {
-        const result = await streamMockText(
-          "block",
-          { scene, project, characters, block },
-          () => {},
-          { simulateFailure: db.simulateFailure },
-        );
-        actions.proposeSceneEdit(scene.id, block.id, result.text);
+      let last: Awaited<ReturnType<typeof streamAiText>> | null = null;
+      for (const [index, block] of scene.blocks.entries()) {
+        // The last block carries the continuity guard, so one click produces at
+        // most one canon proposal instead of one per block.
+        last = await streamAiText({
+          projectId: project.id,
+          sceneId: scene.id,
+          task: "block",
+          blockId: block.id,
+          withCanon: index === scene.blocks.length - 1,
+          requestId: newRequestId(),
+          mock: { project, scene, characters, block },
+        });
+        actions.proposeSceneEdit(scene.id, block.id, last.text);
       }
-      const items = proposeCanonUpdates(scene);
-      if (items.length > 0) {
-        actions.appendCanonProposal(scene.project_id, scene.id, items);
+
+      if (usesSupabase) {
+        if (last?.canon) {
+          actions.applyServerCanonProposal({
+            id: last.canon.id,
+            projectId: project.id,
+            sceneId: scene.id,
+            items: last.canon.items,
+          });
+        }
+      } else {
+        const items = proposeCanonUpdates(scene);
+        if (items.length > 0) {
+          actions.appendCanonProposal(scene.project_id, scene.id, items);
+        }
       }
+
+      if (last?.quota?.used != null) actions.applyQuota("text", last.quota.used);
+    } catch (error) {
+      setNotice(
+        noticeForError(error) === "quota"
+          ? t("roleplay.quotaExhausted")
+          : t("image.failed"),
+      );
     } finally {
       setSceneBusy(false);
     }

@@ -1,0 +1,459 @@
+import type {
+  Block,
+  CanonProposalItem,
+  Character,
+  Project,
+  RoleplayTurn,
+  Scene,
+  SceneImage,
+} from "@/lib/data/types";
+import { usesSupabase } from "@/lib/supabase/config";
+import {
+  MOCK_IMAGE_PROVIDER,
+  MOCK_TEXT_PROVIDERS,
+  composeImagePrompt,
+  streamMockText,
+} from "./mockClient";
+
+/**
+ * The single AI entry point for the UI.
+ *
+ * mock mode     -> the deterministic local client, so the app works with no keys
+ * supabase mode -> /api/ai/{text,roleplay,image}, where prompts, quotas and
+ *                  provider keys live on the server
+ *
+ * Screens call this module and never care which mode is active.
+ */
+
+export type AiErrorCode =
+  | "quota"
+  | "unauthenticated"
+  | "not_found"
+  | "no_provider"
+  | "rate_limit"
+  | "auth"
+  | "timeout"
+  | "server"
+  | "bad_output"
+  | "network";
+
+export class AiClientError extends Error {
+  readonly code: AiErrorCode;
+  readonly refunded: boolean;
+
+  constructor(code: AiErrorCode, message: string, refunded = false) {
+    super(message);
+    this.name = "AiClientError";
+    this.code = code;
+    this.refunded = refunded;
+  }
+}
+
+export interface AiQuotaNotice {
+  surface: "text" | "image";
+  charged: boolean;
+  /** Server-authoritative counter after this request, when it charged. */
+  used?: number;
+}
+
+export interface AiTextResult {
+  provider: string;
+  text: string;
+  switched: boolean;
+  canon?: { id: string; items: CanonProposalItem[] };
+  quota?: AiQuotaNotice;
+}
+
+export interface AiTextInput {
+  projectId: string;
+  sceneId: string;
+  task: "block" | "scene";
+  blockId?: string;
+  withCanon?: boolean;
+  instruction?: string;
+  requestId: string;
+  signal?: AbortSignal;
+  onDelta?: (text: string) => void;
+  /** Only read in mock mode. */
+  mock: {
+    project: Project;
+    scene: Scene;
+    characters: Character[];
+    block?: Block;
+    simulateFailure?: boolean;
+  };
+}
+
+export async function streamAiText(input: AiTextInput): Promise<AiTextResult> {
+  if (!usesSupabase) {
+    const result = await streamMockText(
+      "block",
+      {
+        project: input.mock.project,
+        scene: input.mock.scene,
+        characters: input.mock.characters,
+        block: input.mock.block,
+      },
+      (chunk) => input.onDelta?.(chunk),
+      { signal: input.signal, simulateFailure: input.mock.simulateFailure },
+    );
+    return {
+      provider: result.provider,
+      text: result.text,
+      switched: result.provider !== MOCK_TEXT_PROVIDERS[0],
+    };
+  }
+
+  let result: AiTextResult | null = null;
+
+  await postNdjson(
+    "/api/ai/text",
+    {
+      projectId: input.projectId,
+      sceneId: input.sceneId,
+      task: input.task,
+      blockId: input.blockId,
+      withCanon: input.withCanon,
+      instruction: input.instruction,
+      requestId: input.requestId,
+    },
+    input.signal,
+    (frame) => {
+      switch (frame.type) {
+        case "delta":
+          if (typeof frame.text === "string") input.onDelta?.(frame.text);
+          break;
+        case "done":
+          result = {
+            provider: String(frame.provider ?? ""),
+            text: String(frame.text ?? ""),
+            switched: Boolean(frame.switched),
+            canon: isCanon(frame.canon) ? frame.canon : undefined,
+            quota: isQuotaNotice(frame.quota) ? frame.quota : undefined,
+          };
+          break;
+        case "error":
+          throw new AiClientError(
+            normalizeCode(frame.code),
+            "ai stream failed",
+            Boolean(frame.refunded),
+          );
+        default:
+          break;
+      }
+    },
+  );
+
+  if (!result) throw new AiClientError("server", "the stream ended without a result");
+  return result;
+}
+
+export interface AiRoleplayTurn {
+  role: "referee" | "character";
+  characterId?: string;
+  speakerName?: string;
+  text: string;
+}
+
+export interface AiRoleplayInput {
+  projectId: string;
+  sceneId: string;
+  message?: string;
+  mode: "open" | "reply";
+  requestId: string;
+  signal?: AbortSignal;
+  onDelta?: (text: string) => void;
+  onTurn?: (turn: AiRoleplayTurn) => void;
+  mock: {
+    project: Project;
+    scene: Scene;
+    characters: Character[];
+    speaker?: Character;
+    simulateFailure?: boolean;
+  };
+}
+
+export interface AiRoleplayResult {
+  provider: string;
+  quota?: AiQuotaNotice;
+}
+
+export async function streamAiRoleplay(
+  input: AiRoleplayInput,
+): Promise<AiRoleplayResult> {
+  if (!usesSupabase) {
+    const referee = await streamMockText(
+      "roleplay",
+      {
+        project: input.mock.project,
+        scene: input.mock.scene,
+        characters: input.mock.characters,
+      },
+      (chunk) => input.onDelta?.(chunk),
+      { signal: input.signal, simulateFailure: input.mock.simulateFailure },
+    );
+    input.onTurn?.({ role: "referee", text: referee.text });
+
+    if (input.mode === "reply" && input.mock.speaker) {
+      const line = await streamMockText(
+        "character",
+        {
+          project: input.mock.project,
+          scene: input.mock.scene,
+          characters: input.mock.characters,
+          speaker: input.mock.speaker,
+        },
+        () => {},
+        { signal: input.signal, simulateFailure: input.mock.simulateFailure },
+      );
+      input.onTurn?.({
+        role: "character",
+        characterId: input.mock.speaker.id,
+        speakerName: input.mock.speaker.name,
+        text: line.text,
+      });
+    }
+
+    return { provider: referee.provider };
+  }
+
+  let result: AiRoleplayResult | null = null;
+
+  await postNdjson(
+    "/api/ai/roleplay",
+    {
+      projectId: input.projectId,
+      sceneId: input.sceneId,
+      message: input.message,
+      mode: input.mode,
+      requestId: input.requestId,
+    },
+    input.signal,
+    (frame) => {
+      switch (frame.type) {
+        case "delta":
+          if (typeof frame.text === "string") input.onDelta?.(frame.text);
+          break;
+        case "turn":
+          if (typeof frame.text === "string") {
+            input.onTurn?.({
+              role: "character",
+              characterId:
+                typeof frame.character_id === "string" ? frame.character_id : undefined,
+              speakerName:
+                typeof frame.speaker_name === "string" ? frame.speaker_name : undefined,
+              text: frame.text,
+            });
+          }
+          break;
+        case "done":
+          result = {
+            provider: String(frame.provider ?? ""),
+            quota: isQuotaNotice(frame.quota) ? frame.quota : undefined,
+          };
+          break;
+        case "error":
+          throw new AiClientError(
+            normalizeCode(frame.code),
+            "roleplay failed",
+            Boolean(frame.refunded),
+          );
+        default:
+          break;
+      }
+    },
+  );
+
+  return result ?? { provider: "" };
+}
+
+export interface AiImageResult {
+  fallback: boolean;
+  prompt: string;
+  provider: string;
+  image: SceneImage | null;
+  quota?: AiQuotaNotice;
+}
+
+export interface AiImageInput {
+  projectId: string;
+  sceneId: string;
+  requestId: string;
+  signal?: AbortSignal;
+  mock: {
+    project: Project;
+    scene: Scene;
+    characters: Character[];
+  };
+}
+
+export async function requestSceneImage(input: AiImageInput): Promise<AiImageResult> {
+  if (!usesSupabase) {
+    return {
+      fallback: false,
+      prompt: composeImagePrompt(
+        input.mock.scene,
+        input.mock.project,
+        input.mock.characters,
+      ),
+      provider: MOCK_IMAGE_PROVIDER,
+      image: null,
+    };
+  }
+
+  const response = await fetch("/api/ai/image", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      projectId: input.projectId,
+      sceneId: input.sceneId,
+      requestId: input.requestId,
+    }),
+    signal: input.signal,
+  }).catch((error: unknown) => {
+    throw new AiClientError("network", String(error));
+  });
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new AiClientError(normalizeCode(payload?.error), `image ${response.status}`);
+  }
+
+  const payload = (await response.json()) as {
+    fallback: boolean;
+    prompt: string;
+    provider: string;
+    image?: SceneImage | null;
+    quota?: AiQuotaNotice;
+  };
+
+  return {
+    fallback: payload.fallback,
+    prompt: payload.prompt,
+    provider: payload.provider,
+    image: payload.image ?? null,
+    quota: isQuotaNotice(payload.quota) ? payload.quota : undefined,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* NDJSON reader                                                       */
+/* ------------------------------------------------------------------ */
+
+type Frame = Record<string, unknown>;
+
+async function postNdjson(
+  url: string,
+  body: unknown,
+  signal: AbortSignal | undefined,
+  onFrame: (frame: Frame) => void,
+): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    throw new AiClientError("network", String(error));
+  }
+
+  if (!response.ok || !response.body) {
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: string; message?: string }
+      | null;
+    throw new AiClientError(
+      normalizeCode(payload?.error ?? `status_${response.status}`),
+      payload?.message ?? `status ${response.status}`,
+    );
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        onFrame(JSON.parse(trimmed) as Frame);
+      }
+    }
+    if (buffer.trim()) onFrame(JSON.parse(buffer.trim()) as Frame);
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    if (error instanceof AiClientError) throw error;
+    throw new AiClientError("server", String(error));
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
+function normalizeCode(value: unknown): AiErrorCode {
+  switch (value) {
+    case "quota":
+    case "unauthenticated":
+    case "not_found":
+    case "no_provider":
+    case "rate_limit":
+    case "auth":
+    case "timeout":
+    case "server":
+    case "bad_output":
+    case "network":
+      return value;
+    default:
+      return "server";
+  }
+}
+
+function isQuotaNotice(value: unknown): value is AiQuotaNotice {
+  if (!value || typeof value !== "object") return false;
+  const notice = value as { surface?: unknown; charged?: unknown; used?: unknown };
+  return (
+    (notice.surface === "text" || notice.surface === "image") &&
+    typeof notice.charged === "boolean"
+  );
+}
+
+function isCanon(
+  value: unknown,
+): value is { id: string; items: CanonProposalItem[] } {
+  if (!value || typeof value !== "object") return false;
+  const canon = value as { id?: unknown; items?: unknown };
+  return typeof canon.id === "string" && Array.isArray(canon.items);
+}
+
+export function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
+export function newRequestId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Turns a client error into the notice the panels already know how to show. */
+export function noticeForError(error: unknown): "quota" | "failed" {
+  if (error instanceof AiClientError && (error.code === "quota" || error.code === "rate_limit")) {
+    return "quota";
+  }
+  return "failed";
+}
+
+export type { RoleplayTurn };

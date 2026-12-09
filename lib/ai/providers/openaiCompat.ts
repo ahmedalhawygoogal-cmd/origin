@@ -1,0 +1,119 @@
+import {
+  ProviderError,
+  categoryForStatus,
+  type TextRequest,
+} from "../types";
+
+/**
+ * Groq and OpenRouter both speak the OpenAI chat-completions dialect, including
+ * the `data: {...}` SSE stream. One implementation keeps their failure modes
+ * identical, so the router's fallback logic behaves the same everywhere.
+ */
+export interface OpenAiCompatOptions {
+  provider: string;
+  endpoint: string;
+  apiKey: string;
+  model: string;
+  /** Groq ignores these; OpenRouter uses them for its free-tier ranking. */
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT_MS = 45_000;
+
+export async function* streamOpenAiCompat(
+  options: OpenAiCompatOptions,
+  request: TextRequest,
+  signal?: AbortSignal,
+): AsyncGenerator<string> {
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
+
+  let response: Response;
+  try {
+    response = await fetch(options.endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${options.apiKey}`,
+        "Content-Type": "application/json",
+        ...(options.headers ?? {}),
+      },
+      body: JSON.stringify({
+        model: options.model,
+        stream: true,
+        temperature: request.temperature,
+        max_tokens: request.maxTokens,
+        ...(request.json ? { response_format: { type: "json_object" } } : {}),
+        messages: [{ role: "system", content: request.system }, ...request.messages],
+      }),
+      signal: composed,
+    });
+  } catch (error) {
+    throw new ProviderError({
+      provider: options.provider,
+      category: isAbort(error) ? "timeout" : "server",
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  if (!response.ok || !response.body) {
+    const body = await response.text().catch(() => "");
+    throw new ProviderError({
+      provider: options.provider,
+      category: categoryForStatus(response.status, body),
+      message: `${options.provider} ${response.status}: ${body.slice(0, 300)}`,
+      status: response.status,
+    });
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const payload = trimmed.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(payload);
+      } catch {
+        continue;
+      }
+
+      const error = (parsed as { error?: { message?: string } }).error;
+      if (error) {
+        throw new ProviderError({
+          provider: options.provider,
+          category: categoryForStatus(429, error.message ?? ""),
+          message: `${options.provider}: ${error.message ?? "stream error"}`,
+        });
+      }
+
+      const delta = pickDelta(parsed);
+      if (delta) yield delta;
+    }
+  }
+}
+
+function pickDelta(payload: unknown): string {
+  const choices = (payload as { choices?: { delta?: { content?: string } }[] }).choices;
+  return choices?.[0]?.delta?.content ?? "";
+}
+
+export function isAbort(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "AbortError" || error.name === "TimeoutError")
+  );
+}

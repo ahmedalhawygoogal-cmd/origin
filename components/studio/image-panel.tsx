@@ -5,8 +5,14 @@ import { ImagePlus, Loader2, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScenePoster } from "@/components/studio/scene-poster";
-import { composeImagePrompt, MOCK_IMAGE_PROVIDER } from "@/lib/ai/mockClient";
+import { composeImagePrompt } from "@/lib/ai/mockClient";
+import {
+  newRequestId,
+  noticeForError,
+  requestSceneImage,
+} from "@/lib/ai/client";
 import { t } from "@/lib/i18n";
+import { usesSupabase } from "@/lib/supabase/config";
 import {
   activeSceneImage,
   projectCharacters,
@@ -36,29 +42,59 @@ export function ImagePanel({
 
   async function generate() {
     setNotice(null);
-    if (quota.remaining <= 0) {
+    if (!usesSupabase && quota.remaining <= 0) {
       setNotice(t("image.noQuota"));
       return;
     }
-    if (!(await actions.consumeQuota("image"))) {
+    // Supabase mode: the server charges the image quota, so a provider failure
+    // can be refunded without the browser ever seeing a counter it did not own.
+    if (!usesSupabase && !(await actions.consumeQuota("image"))) {
       setNotice(t("image.noQuota"));
       return;
     }
 
     setBusy(true);
-    await new Promise((resolve) => setTimeout(resolve, 850));
+    try {
+      const result = await requestSceneImage({
+        projectId: project.id,
+        sceneId: scene.id,
+        requestId: newRequestId(),
+        mock: { project, scene, characters },
+      });
 
-    const fallback = db.simulateFailure;
-    actions.addSceneImage({
-      sceneId: scene.id,
-      prompt,
-      provider: fallback ? "fallback-shot-card" : MOCK_IMAGE_PROVIDER,
-      isFallback: fallback,
-      styleLock: project.style_lock,
-    });
+      if (result.quota?.used != null) actions.applyQuota("image", result.quota.used);
 
-    if (fallback) setNotice(t("image.failed"));
-    setBusy(false);
+      if (result.fallback) {
+        actions.addSceneImage({
+          sceneId: scene.id,
+          prompt: result.prompt,
+          provider: "fallback-shot-card",
+          isFallback: true,
+          styleLock: project.style_lock,
+        });
+        setNotice(t("image.failed"));
+      } else if (result.image) {
+        actions.applyServerImage(result.image);
+      } else {
+        // Mock mode keeps its small delay so the loading state is visible.
+        await new Promise((resolve) => setTimeout(resolve, 850));
+        const fallback = db.simulateFailure;
+        actions.addSceneImage({
+          sceneId: scene.id,
+          prompt: result.prompt,
+          provider: fallback ? "fallback-shot-card" : result.provider,
+          isFallback: fallback,
+          styleLock: project.style_lock,
+        });
+        if (fallback) setNotice(t("image.failed"));
+      }
+    } catch (error) {
+      setNotice(
+        noticeForError(error) === "quota" ? t("image.noQuota") : t("image.failed"),
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

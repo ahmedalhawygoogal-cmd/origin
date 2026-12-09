@@ -202,6 +202,17 @@ export interface StudioActions {
   }) => void;
 
   consumeQuota: (surface: QuotaSurface) => Promise<boolean>;
+  /** The AI route already charged, so only mirror its counter. */
+  applyQuota: (surface: QuotaSurface, used: number) => void;
+  /** A scene image row the server created and uploaded. */
+  applyServerImage: (image: SceneImage) => void;
+  /** A canon proposal the server stored after a continuity check. */
+  applyServerCanonProposal: (input: {
+    id: string;
+    projectId: string;
+    sceneId: string;
+    items: CanonProposalItem[];
+  }) => void;
   setSimulateFailure: (value: boolean) => void;
   signOut: () => Promise<void>;
   resetAll: () => void;
@@ -749,6 +760,53 @@ const actions: StudioActions = {
     }));
     return true;
   },
+
+  applyQuota: (surface, used) =>
+    commit((db) =>
+      db.quota[surface] === used
+        ? db
+        : {
+            ...db,
+            quota: {
+              ...db.quota,
+              day: cairoDayKey(),
+              text: surface === "text" ? used : db.quota.text,
+              image: surface === "image" ? used : db.quota.image,
+            },
+          },
+    ),
+
+  applyServerImage: (image) =>
+    commit((db) => ({
+      ...db,
+      images: [
+        image,
+        ...db.images
+          .filter((item) => item.id !== image.id)
+          .map((item) =>
+            item.scene_id === image.scene_id ? { ...item, is_active: false } : item,
+          ),
+      ],
+    })),
+
+  applyServerCanonProposal: ({ id, projectId, sceneId, items }) =>
+    commit((db) => {
+      if (db.canonProposals.some((proposal) => proposal.id === id)) return db;
+      return {
+        ...db,
+        canonProposals: [
+          {
+            id,
+            project_id: projectId,
+            scene_id: sceneId,
+            items,
+            status: "pending",
+            created_at: new Date().toISOString(),
+          },
+          ...db.canonProposals,
+        ],
+      };
+    }),
 
   setSimulateFailure: (value) =>
     commit((db) => ({ ...db, simulateFailure: value })),

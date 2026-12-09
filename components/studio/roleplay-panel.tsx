@@ -6,7 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
 import { t } from "@/lib/i18n";
-import { streamMockText } from "@/lib/ai/mockClient";
+import {
+  isAbortError,
+  newRequestId,
+  noticeForError,
+  streamAiRoleplay,
+} from "@/lib/ai/client";
+import { usesSupabase } from "@/lib/supabase/config";
 import {
   projectCharacters,
   sceneSession,
@@ -46,88 +52,79 @@ export function RoleplayPanel({
     });
   }, [transcript.length, stream]);
 
-  async function startScene() {
+  /**
+   * One paid request produces the referee beat, and in reply mode also the line
+   * from a supporting character. The protagonist is never voiced by the model:
+   * the server drops any line it tries to attribute to them.
+   */
+  async function run(mode: "open" | "reply", message?: string) {
     setNotice(null);
-    if (!(await actions.consumeQuota("text"))) {
+    if (!usesSupabase && !(await actions.consumeQuota("text"))) {
       setNotice(t("roleplay.quotaExhausted"));
       return;
     }
+
     setBusy(true);
+    setStream("");
     const controller = new AbortController();
     abortRef.current = controller;
-    setStream("");
+
+    const speaker =
+      characters.find((character) => character.role === "antagonist") ??
+      characters.find((character) => character.role !== "protagonist") ??
+      characters[0];
+
     try {
-      const result = await streamMockText(
-        "roleplay",
-        { scene, project, characters },
-        (chunk) => setStream((previous) => previous + chunk),
-        { signal: controller.signal, simulateFailure: db.simulateFailure },
-      );
-      actions.appendTurn(scene.id, { role: "referee", text: result.text });
-      setStream("");
+      const result = await streamAiRoleplay({
+        projectId: project.id,
+        sceneId: scene.id,
+        mode,
+        message,
+        requestId: newRequestId(),
+        signal: controller.signal,
+        onDelta: (chunk) => setStream((previous) => previous + chunk),
+        onTurn: (turn) => {
+          setStream("");
+          if (turn.role === "referee") {
+            actions.appendTurn(scene.id, { role: "referee", text: turn.text });
+          } else {
+            actions.appendTurn(scene.id, {
+              role: "character",
+              character_id: turn.characterId,
+              speaker_name: turn.speakerName,
+              text: turn.text,
+            });
+          }
+        },
+        mock: { project, scene, characters, speaker },
+      });
+
+      if (result.quota?.used != null) actions.applyQuota("text", result.quota.used);
     } catch (error) {
-      if ((error as DOMException)?.name !== "AbortError") {
-        setNotice(t("image.failed"));
+      if (!isAbortError(error)) {
+        setNotice(
+          noticeForError(error) === "quota"
+            ? t("roleplay.quotaExhausted")
+            : t("image.failed"),
+        );
       }
     } finally {
       setBusy(false);
+      setStream("");
       abortRef.current = null;
     }
   }
 
-  async function send() {
+  function startScene() {
+    void run("open");
+  }
+
+  function send() {
     const text = input.trim();
     if (!text || busy) return;
-    setNotice(null);
-    if (!(await actions.consumeQuota("text"))) {
-      setNotice(t("roleplay.quotaExhausted"));
-      return;
-    }
-
     actions.appendTurn(scene.id, { role: "user", text });
     setInput("");
-    setBusy(true);
-    setStream("");
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    try {
-      const result = await streamMockText(
-        "roleplay",
-        { scene, project, characters },
-        (chunk) => setStream((previous) => previous + chunk),
-        { signal: controller.signal, simulateFailure: db.simulateFailure },
-      );
-      actions.appendTurn(scene.id, { role: "referee", text: result.text });
-      setStream("");
-
-      const speaker =
-        characters.find((character) => character.role === "antagonist") ??
-        characters[0];
-      if (speaker) {
-        const line = await streamMockText(
-          "character",
-          { scene, project, characters, speaker },
-          () => {},
-          { signal: controller.signal, simulateFailure: db.simulateFailure },
-        );
-        actions.appendTurn(scene.id, {
-          role: "character",
-          character_id: speaker.id,
-          speaker_name: speaker.name,
-          text: line.text,
-        });
-      }
-    } catch (error) {
-      if ((error as DOMException)?.name !== "AbortError") {
-        setNotice(t("image.failed"));
-      }
-    } finally {
-      setBusy(false);
-      setStream("");
-      abortRef.current = null;
-    }
+    void run("reply", text);
   }
 
   return (
