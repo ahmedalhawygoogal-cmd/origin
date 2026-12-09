@@ -117,9 +117,11 @@ export function AuthForm({
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 pb-16">
         <div className="rounded-2xl border border-line bg-surface p-6 shadow-2xl">
-          <h1 className="text-xl font-semibold">{t("auth.title")}</h1>
+          <h1 className="text-xl font-semibold">
+            {t(mode === "signup" ? "auth.titleSignup" : "auth.title")}
+          </h1>
           <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-            {t("auth.subtitle")}
+            {t(usesSupabase ? "auth.subtitle.supabase" : "auth.subtitle")}
           </p>
 
           <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface-2 p-1">

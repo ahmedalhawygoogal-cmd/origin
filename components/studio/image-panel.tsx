@@ -185,7 +185,7 @@ export function ImagePanel({
         <div className="rounded-2xl border border-line bg-surface p-4">
           <div className="flex items-center justify-between">
             <h3 className="text-[13px] font-medium">{t("image.prompt")}</h3>
-            <Badge tone="muted">server</Badge>
+            <Badge tone="muted">{t("image.serverBadge")}</Badge>
           </div>
           <pre
             dir="auto"
@@ -193,7 +193,9 @@ export function ImagePanel({
           >
             {prompt}
           </pre>
-          <p className="mt-2 text-[10.5px] text-muted/70">{t("image.mockNote")}</p>
+          <p className="mt-2 text-[10.5px] text-muted/70">
+            {t(usesSupabase ? "image.serverNote" : "image.mockNote")}
+          </p>
         </div>
       </aside>
     </div>

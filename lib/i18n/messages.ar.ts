@@ -27,7 +27,10 @@ export const ar = {
 
   // Auth
   "auth.title": "مرحبًا بعودتك",
+  "auth.titleSignup": "أنشئ حسابك",
   "auth.subtitle": "سجّل الدخول لتكمل عالمك من حيث توقفت.",
+  "auth.subtitle.supabase":
+    "سجّل الدخول بحسابك، أو أنشئ حسابًا ببريدك وكلمة المرور. عوالمك محفوظة في حسابك.",
   "auth.signin": "تسجيل الدخول",
   "auth.signup": "حساب جديد",
   "auth.name": "الاسم",
@@ -240,6 +243,8 @@ export const ar = {
   "image.alt": "صورة مشهد {title}",
   "image.oneActive": "إعادة الرسم تستبدل الصورة المعروضة وتحفظ الصور السابقة في السجل.",
   "image.mockNote": "في وضع المعاينة نرسم بطاقة بصرية محلية بدل صورة حقيقية.",
+  "image.serverNote": "يُبنى هذا الوصف على الخادم ثم يُرسل إلى مزوّد الصور.",
+  "image.serverBadge": "خادم",
   "image.shotCardBadge": "بديل",
 
   // Settings

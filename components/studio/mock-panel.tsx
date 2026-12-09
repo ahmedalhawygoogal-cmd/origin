@@ -18,6 +18,10 @@ export function MockPanel() {
   const [open, setOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
+  // Nothing in this panel is true against real data: the failure switch only
+  // reaches the mock client and no studio is seeded on a server. Hide it.
+  if (usesSupabase) return null;
+
   return (
     <>
       <Button
@@ -59,16 +63,13 @@ export function MockPanel() {
             </span>
           </label>
 
-          {/* Seeding a demo studio only makes sense on local mock data. */}
-          {!usesSupabase ? (
-            <button
-              onClick={() => setConfirmReset(true)}
-              className="mt-2 flex w-full items-center gap-2 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-[12px] text-muted transition-colors hover:text-fg"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {t("mock.reset")}
-            </button>
-          ) : null}
+          <button
+            onClick={() => setConfirmReset(true)}
+            className="mt-2 flex w-full items-center gap-2 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-[12px] text-muted transition-colors hover:text-fg"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {t("mock.reset")}
+          </button>
 
           <p className="mt-3 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
             {t("mock.banner")}
