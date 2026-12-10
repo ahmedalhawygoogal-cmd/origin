@@ -6,13 +6,21 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
-import { textareaClass } from "@/components/ui/field";
+import { textareaClass, inputClass } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { t } from "@/lib/i18n";
 import { useStudio } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 const genres = ["scifi", "superhero", "fantasy", "thriller"] as const;
-const tones = ["dark", "epic", "hopeful", "satirical"] as const;
+const tones = ["dark", "epic", "mysterious", "satirical"] as const;
+const formats = ["prose", "script", "manga"] as const;
+const visuals = [
+  "manga_bw",
+  "anime_cinematic",
+  "comic_bold",
+  "cyberpunk_neon",
+] as const;
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -20,16 +28,26 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(0);
   const [genre, setGenre] = useState<string>("scifi");
   const [tone, setTone] = useState<string>("dark");
+  const [format, setFormat] = useState<string>("script");
+  const [visualStyle, setVisualStyle] = useState<string>("anime_cinematic");
+  const [title, setTitle] = useState("");
   const [hero, setHero] = useState("");
   const [generating, setGenerating] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
 
-  const total = 3;
+  const total = 5;
 
   async function generate() {
     setGenerating(true);
     await new Promise((resolve) => setTimeout(resolve, 900));
-    const id = actions.createStarterProject({ genre, tone, hero });
+    const id = actions.createStarterProject({
+      genre,
+      tone,
+      format,
+      visualStyle,
+      hero,
+      title,
+    });
     setCreatedId(id);
     setGenerating(false);
   }
@@ -158,29 +176,104 @@ export default function OnboardingPage() {
         {step === 2 ? (
           <section className="animate-fade-up">
             <h1 className="font-manga text-[26px] leading-tight">
-              {t("onboarding.q.hero")}
+              {t("onboarding.q.format")}
             </h1>
-            <textarea
-              dir="auto"
-              value={hero}
-              onChange={(event) => setHero(event.target.value)}
-              placeholder={t("onboarding.heroPlaceholder")}
-              rows={4}
-              className={cn(textareaClass, "bidi mt-5 text-[14px]")}
-            />
-            <p className="mt-2 text-[11px] text-muted">{t("common.optional")}</p>
+            <div className="mt-5 grid grid-cols-1 gap-2.5">
+              {formats.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setFormat(item)}
+                  aria-pressed={format === item}
+                  className={cn(
+                    "min-w-0 border-2 border-ink px-3 py-4 text-start transition-all",
+                    format === item
+                      ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
+                      : "bg-surface text-ink hover:bg-paper-2",
+                  )}
+                >
+                  <span className="font-manga text-[17px] leading-tight">
+                    {t(`format.${item}`)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {step === 3 ? (
+          <section className="animate-fade-up">
+            <h1 className="font-manga text-[26px] leading-tight">
+              {t("onboarding.q.visual")}
+            </h1>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              {visuals.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setVisualStyle(item)}
+                  aria-pressed={visualStyle === item}
+                  className={cn(
+                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-all",
+                    visualStyle === item
+                      ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
+                      : "bg-surface text-ink hover:bg-paper-2",
+                  )}
+                >
+                  <span className="font-manga text-[15px] leading-tight">
+                    {t(`visual.${item}`)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {step === 4 ? (
+          <section className="animate-fade-up">
+            <h1 className="font-manga text-[26px] leading-tight">
+              {t("onboarding.q.world")}
+            </h1>
+            <div className="mt-5 space-y-3.5">
+              <Field label={t("settings.projectTitle")} htmlFor="title">
+                <input
+                  id="title"
+                  dir="auto"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  className={cn(inputClass, "bidi")}
+                  placeholder={t("settings.projectTitle")}
+                />
+              </Field>
+              <Field label={t("onboarding.q.hero")} htmlFor="hero">
+                <textarea
+                  id="hero"
+                  dir="auto"
+                  value={hero}
+                  onChange={(event) => setHero(event.target.value)}
+                  placeholder={t("onboarding.heroPlaceholder")}
+                  rows={4}
+                  className={cn(textareaClass, "bidi text-[14px]")}
+                />
+              </Field>
+              <p className="text-[11px] text-muted">{t("common.optional")}</p>
+            </div>
           </section>
         ) : null}
       </main>
 
       <footer className="flex items-center justify-between gap-3 border-t-2 border-ink pt-4">
-        <Button
-          variant="ghost"
-          onClick={() => (step === 0 ? router.push("/dashboard") : setStep(step - 1))}
-          disabled={generating}
-        >
-          {t("common.back")}
-        </Button>
+        {step > 0 ? (
+          <Button
+            variant="ghost"
+            onClick={() => setStep(step - 1)}
+            disabled={generating}
+          >
+            {t("common.back")}
+          </Button>
+        ) : (
+          <span />
+        )}
 
         {step < total - 1 ? (
           <Button variant="primary" size="lg" onClick={() => setStep(step + 1)}>

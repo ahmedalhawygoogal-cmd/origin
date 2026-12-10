@@ -106,7 +106,16 @@ export default function DashboardPage() {
               return (
                 <article
                   key={project.id}
-                  className="manga-panel group relative flex min-w-0 flex-col overflow-hidden"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => router.push(`/p/${project.id}`)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      router.push(`/p/${project.id}`);
+                    }
+                  }}
+                  className="manga-panel group relative flex min-w-0 flex-col overflow-hidden cursor-pointer transition-transform hover:-translate-y-0.5"
                 >
                   <div className="relative">
                     <div
@@ -130,7 +139,11 @@ export default function DashboardPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setPendingDelete(project.id)}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setPendingDelete(project.id);
+                      }}
                       aria-label={t("dashboard.delete")}
                       title={t("dashboard.delete")}
                       className="absolute end-2 top-2 grid h-7 w-7 place-items-center border-2 border-ink bg-surface/90 text-ink opacity-100 transition-opacity hover:bg-[#fee2e2] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
@@ -141,13 +154,12 @@ export default function DashboardPage() {
 
                   <div className="flex min-w-0 flex-1 flex-col p-3.5">
                     <div className="flex items-start justify-between gap-2">
-                      <Link
-                        href={`/p/${project.id}/script`}
+                      <span
                         dir="auto"
-                        className="bidi min-w-0 font-manga text-[17px] leading-tight hover:text-accent"
+                        className="bidi min-w-0 font-manga text-[17px] leading-tight group-hover:text-accent"
                       >
                         {project.title}
-                      </Link>
+                      </span>
                       <Badge tone="info">{project.genre}</Badge>
                     </div>
                     <p

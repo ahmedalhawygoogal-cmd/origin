@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const genres = ["scifi", "superhero", "fantasy", "thriller"] as const;
-const tones = ["dark", "epic", "hopeful", "satirical"] as const;
+const tones = ["dark", "epic", "mysterious", "satirical"] as const;
 
 export default function SettingsPage({
   params,

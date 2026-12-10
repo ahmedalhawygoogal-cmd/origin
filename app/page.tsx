@@ -1,5 +1,10 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, ImageIcon, MessagesSquare, PenTool, Sparkles } from "lucide-react";
+import { BookOpen, ImageIcon, MessagesSquare, PenTool, Sparkles, UserRound } from "lucide-react";
+import { usesSupabase } from "@/lib/supabase/config";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Brand } from "@/components/brand";
 import { t } from "@/lib/i18n";
 
@@ -22,6 +27,17 @@ const features = [
 ] as const;
 
 export default function LandingPage() {
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    if (!usesSupabase) return;
+    const supabase = getSupabaseBrowserClient();
+    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) =>
+      setSignedIn(!!session),
+    );
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
   return (
     <div className="min-h-dvh">
       <header className="border-b-2 border-ink bg-paper/95">
@@ -30,18 +46,38 @@ export default function LandingPage() {
             <Brand />
           </Link>
           <nav className="flex shrink-0 items-center gap-2">
-            <Link
-              href="/auth"
-              className="px-2 py-2 text-[12.5px] font-bold text-ink-soft hover:text-accent"
-            >
-              {t("auth.signin")}
-            </Link>
-            <Link
-              href="/onboarding"
-              className="inline-flex h-9 items-center border-2 border-ink bg-accent px-3 text-[12.5px] font-bold text-accent-fg shadow-[2px_2px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-            >
-              {t("landing.cta")}
-            </Link>
+            {signedIn ? (
+              <>
+                <Link
+                  href="/profile"
+                  aria-label={t("nav.profile")}
+                  className="grid h-9 w-9 place-items-center border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+                >
+                  <UserRound className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/dashboard"
+                  className="inline-flex h-9 items-center border-2 border-ink bg-accent px-3 text-[12.5px] font-bold text-accent-fg shadow-[2px_2px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                >
+                  {t("landing.dashboard")}
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/auth"
+                  className="px-2 py-2 text-[12.5px] font-bold text-ink-soft hover:text-accent"
+                >
+                  {t("auth.signin")}
+                </Link>
+                <Link
+                  href="/onboarding"
+                  className="inline-flex h-9 items-center border-2 border-ink bg-accent px-3 text-[12.5px] font-bold text-accent-fg shadow-[2px_2px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                >
+                  {t("landing.cta")}
+                </Link>
+              </>
+            )}
           </nav>
         </div>
       </header>
@@ -74,19 +110,39 @@ export default function LandingPage() {
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-2.5">
-              <Link
-                href="/onboarding"
-                className="inline-flex h-11 items-center gap-2 border-2 border-ink bg-accent px-4 text-[13.5px] font-bold text-accent-fg shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-              >
-                <PenTool className="h-4 w-4" />
-                {t("landing.cta")}
-              </Link>
-              <Link
-                href="/dashboard"
-                className="inline-flex h-11 items-center border-2 border-ink bg-surface px-4 text-[13.5px] font-bold text-ink shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-              >
-                {t("landing.secondary")}
-              </Link>
+              {signedIn ? (
+                <>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex h-11 items-center gap-2 border-2 border-ink bg-accent px-4 text-[13.5px] font-bold text-accent-fg shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                  >
+                    <PenTool className="h-4 w-4" />
+                    {t("landing.enterStudio")}
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex h-11 items-center border-2 border-ink bg-surface px-4 text-[13.5px] font-bold text-ink shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                  >
+                    {t("landing.dashboard")}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/onboarding"
+                    className="inline-flex h-11 items-center gap-2 border-2 border-ink bg-accent px-4 text-[13.5px] font-bold text-accent-fg shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                  >
+                    <PenTool className="h-4 w-4" />
+                    {t("landing.cta")}
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex h-11 items-center border-2 border-ink bg-surface px-4 text-[13.5px] font-bold text-ink shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                  >
+                    {t("landing.secondary")}
+                  </Link>
+                </>
+              )}
             </div>
           </div>
 
