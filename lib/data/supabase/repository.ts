@@ -158,6 +158,7 @@ export async function loadStudioFromSupabase(): Promise<MockDatabase> {
       : {
           id: user.id,
           display_name: (user.user_metadata?.display_name as string) ?? "",
+          bio: "",
           email: user.email ?? "",
           locale: "ar",
         },

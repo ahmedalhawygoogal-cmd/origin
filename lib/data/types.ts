@@ -14,6 +14,8 @@ export type CharacterRole =
 export interface Profile {
   id: string;
   display_name: string;
+  /** Short writer bio shown on /profile. */
+  bio: string;
   email: string;
   locale: "ar";
 }
@@ -80,6 +82,8 @@ export interface Scene {
   status: SceneStatus;
   summary: string;
   language_hint?: LanguageMode;
+  /** Set only while the writer shares this scene for read-only reading. */
+  share_token?: string | null;
   updated_at: string;
 }
 

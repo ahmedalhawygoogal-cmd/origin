@@ -27,6 +27,7 @@ import type {
 export interface ProfileRow {
   id: string;
   display_name: string | null;
+  bio?: string | null;
   email: string | null;
   locale: string | null;
 }
@@ -67,6 +68,7 @@ export interface SceneRow {
   status: string | null;
   summary: string | null;
   language_hint: string | null;
+  share_token?: string | null;
   updated_at: string;
 }
 
@@ -209,6 +211,7 @@ export function toProfile(row: ProfileRow) {
   return {
     id: row.id,
     display_name: asString(row.display_name),
+    bio: asString(row.bio),
     email: asString(row.email),
     locale: "ar" as const,
   };
@@ -281,6 +284,9 @@ export function toScene(row: SceneRow): Scene {
     status,
     summary: asString(row.summary),
     ...(hint ? { language_hint: hint } : {}),
+    // Omitted while the column is missing, so an un-migrated database can still
+    // save scenes; a revoke writes an explicit null.
+    ...(row.share_token !== undefined ? { share_token: row.share_token } : {}),
     updated_at: row.updated_at,
   };
 }
@@ -348,11 +354,13 @@ export function toSceneImage(
 export function profileToRow(profile: {
   id: string;
   display_name: string;
+  bio: string;
   locale: string;
 }) {
   return {
     id: profile.id,
     display_name: profile.display_name,
+    bio: profile.bio,
     locale: profile.locale,
   };
 }
@@ -398,6 +406,7 @@ export function sceneToRow(scene: Scene) {
     status: scene.status,
     summary: scene.summary,
     language_hint: scene.language_hint ?? null,
+    ...(scene.share_token !== undefined ? { share_token: scene.share_token } : {}),
     updated_at: scene.updated_at,
   };
 }

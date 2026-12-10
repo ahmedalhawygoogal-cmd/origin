@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, LogOut, Plus, Trash2, Users } from "lucide-react";
+import { BookOpen, LogOut, Plus, Trash2, UserRound, Users } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,14 @@ export default function DashboardPage() {
             <div className="relative">
               <MockPanel />
             </div>
+            <Link
+              href="/profile"
+              aria-label={t("nav.profile")}
+              title={t("nav.profile")}
+              className="grid h-9 w-9 place-items-center border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+            >
+              <UserRound className="h-4 w-4" />
+            </Link>
             {usesSupabase ? (
               <button
                 type="button"

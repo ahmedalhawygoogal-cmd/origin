@@ -53,6 +53,7 @@ export function emptyDatabase(): MockDatabase {
     profile: {
       id: "user-demo",
       display_name: "",
+      bio: "",
       email: "",
       locale: "ar",
     },
@@ -466,6 +467,7 @@ export function seedDatabase(): MockDatabase {
     profile: {
       id: "user-demo",
       display_name: "أحمد",
+      bio: "كاتب خيال علمي عربي. أكتب عن مدن تُخفي نفسها، وأرسم مشاهدها قبل أن أكتبها.",
       email: "demo@origin.studio",
       locale: "ar",
     },

@@ -3,11 +3,20 @@
 import dynamic from "next/dynamic";
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ImageIcon, MessagesSquare, PenLine } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  ImageIcon,
+  MessagesSquare,
+  PenLine,
+  Share2,
+} from "lucide-react";
 import { SceneStatusBadge } from "@/components/scene-status-badge";
+import { MangaReader } from "@/components/studio/manga-reader";
 import { SceneEditor } from "@/components/studio/scene-editor";
+import { ShareSceneDialog } from "@/components/studio/share-scene-dialog";
 import { t } from "@/lib/i18n";
-import { getProject, getScene, useStudio } from "@/lib/data";
+import { activeSceneImage, getProject, getScene, useStudio } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 /* Both side tabs carry their own AI code, so each loads on first open instead
@@ -44,6 +53,8 @@ export default function ScenePage({
   const { projectId, sceneId } = use(params);
   const { db, hydrated } = useStudio();
   const [tab, setTab] = useState<Tab>("write");
+  const [reading, setReading] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   if (!hydrated) {
     return <p className="py-20 text-center text-sm text-muted">{t("common.loading")}</p>;
@@ -59,6 +70,49 @@ export default function ScenePage({
           {t("nav.script")}
         </Link>
       </p>
+    );
+  }
+
+  /* Reading mode covers the studio shell, so no editor toolbar stays on screen. */
+  if (reading) {
+    return (
+      <div className="fixed inset-0 z-50 animate-fade-up overflow-y-auto overscroll-contain bg-paper">
+        <div className="mx-auto max-w-3xl px-3 py-4 sm:px-5 sm:py-6">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setReading(false)}
+              className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+            >
+              <PenLine className="h-3.5 w-3.5" />
+              {t("reader.exit")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              {t("share.button")}
+            </button>
+          </div>
+
+          <MangaReader
+            title={scene.title || t("script.untitled")}
+            beat={scene.beat}
+            blocks={scene.blocks}
+            sceneNumber={scene.order_index + 1}
+            image={activeSceneImage(db, scene.id)}
+            projectTitle={project.title}
+          />
+
+          <ShareSceneDialog
+            open={shareOpen}
+            scene={scene}
+            onClose={() => setShareOpen(false)}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -87,35 +141,66 @@ export default function ScenePage({
       </h1>
 
       {/* Scene tabs: the strip scrolls, so a 375px screen never overflows. */}
-      <div className="tab-strip mb-4 gap-1 border-b-2 border-ink">
-        {tabs.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              aria-pressed={active}
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 border-2 border-b-0 px-2.5 py-2 text-[12.5px] font-bold transition-colors sm:px-3.5",
-                active
-                  ? "border-ink bg-surface text-ink"
-                  : "border-transparent text-muted hover:text-ink",
-              )}
-            >
-              <Icon
-                className={cn("h-3.5 w-3.5", active ? "text-accent" : "")}
-              />
-              {t(item.label)}
-            </button>
-          );
-        })}
+      <div className="mb-4 flex min-w-0 items-center gap-1.5 border-b-2 border-ink">
+        <div className="tab-strip flex-1 gap-1">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                aria-pressed={active}
+                className={cn(
+                  "flex shrink-0 items-center gap-1.5 border-2 border-b-0 px-2.5 py-2 text-[12.5px] font-bold transition-colors sm:px-3.5",
+                  active
+                    ? "border-ink bg-surface text-ink"
+                    : "border-transparent text-muted hover:text-ink",
+                )}
+              >
+                <Icon
+                  className={cn("h-3.5 w-3.5", active ? "text-accent" : "")}
+                />
+                {t(item.label)}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1 pb-1">
+          <button
+            type="button"
+            onClick={() => setReading(true)}
+            aria-label={t("reader.enter")}
+            title={t("reader.enter")}
+            className="inline-flex h-7 items-center gap-1 border-2 border-ink bg-surface px-1.5 text-[11px] font-bold text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{t("reader.enter")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            aria-label={t("share.button")}
+            title={t("share.button")}
+            className="inline-flex h-7 items-center gap-1 border-2 border-ink bg-surface px-1.5 text-[11px] font-bold text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{t("share.button")}</span>
+          </button>
+        </div>
       </div>
 
       {tab === "write" ? <SceneEditor project={project} scene={scene} /> : null}
       {tab === "roleplay" ? <RoleplayPanel project={project} scene={scene} /> : null}
       {tab === "image" ? <ImagePanel project={project} scene={scene} /> : null}
+
+      <ShareSceneDialog
+        open={shareOpen}
+        scene={scene}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   );
 }

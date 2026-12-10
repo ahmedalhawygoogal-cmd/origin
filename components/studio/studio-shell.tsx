@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ChevronLeft, PenLine, Settings } from "lucide-react";
+import { BookOpen, ChevronLeft, PenLine, Settings, UserRound } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { QuotaBadge } from "@/components/quota-badge";
 import { MockPanel } from "@/components/studio/mock-panel";
@@ -116,6 +116,14 @@ export function StudioShell({
                 </Link>
               );
             })}
+
+            <Link
+              href="/profile"
+              className="flex shrink-0 items-center gap-1 border-2 border-b-0 border-transparent px-2.5 py-2 text-[12.5px] font-bold text-muted hover:text-ink"
+            >
+              <UserRound className="h-3.5 w-3.5" />
+              {t("nav.profile")}
+            </Link>
 
             <Link
               href="/dashboard"

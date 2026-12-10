@@ -168,6 +168,7 @@ function handleAuthChange(signedIn: boolean) {
 
 export interface StudioActions {
   setProfileName: (name: string) => void;
+  updateProfile: (patch: { display_name?: string; bio?: string }) => void;
   createStarterProject: (input: OnboardingInput) => string;
   updateProject: (
     id: string,
@@ -207,6 +208,7 @@ export interface StudioActions {
   ) => void;
   deleteScene: (id: string) => void;
   moveScene: (id: string, direction: "up" | "down") => void;
+  setSceneShareToken: (sceneId: string, token: string | null) => void;
 
   addBlock: (sceneId: string, type: BlockType) => string;
   updateBlock: (sceneId: string, blockId: string, text: string) => void;
@@ -297,6 +299,9 @@ const patchScene = (
 const actions: StudioActions = {
   setProfileName: (name) =>
     commit((db) => ({ ...db, profile: { ...db.profile, display_name: name } })),
+
+  updateProfile: (patch) =>
+    commit((db) => ({ ...db, profile: { ...db.profile, ...patch } })),
 
   createStarterProject: (input) => {
     const universe = buildStarterUniverse(input, getSnapshot().profile.id);
@@ -490,6 +495,11 @@ const actions: StudioActions = {
         scene.project_id,
       );
     }),
+
+  setSceneShareToken: (sceneId, token) =>
+    commit((db) =>
+      patchScene(db, sceneId, (scene) => ({ ...scene, share_token: token })),
+    ),
 
   addBlock: (sceneId, type) => {
     const id = newId("blk");
