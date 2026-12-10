@@ -9,6 +9,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import { DataProvider } from "@/lib/data";
+import PwaRegister from "@/components/pwa-register";
 
 /* Primary UI face: the only Arabic family that preloads, so the first paint is
    never blocked by calligraphy files. */
@@ -71,6 +72,19 @@ export const metadata: Metadata = {
   },
   description:
     "استوديو عربي لبناء عالمك الخاص، وتأليف سيناريو فيلمك مشهدًا بمشهد، مع مساعدة كتابية وتخيّل بصري.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Origin",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
@@ -91,6 +105,7 @@ export default function RootLayout({
     >
       <body>
         <DataProvider>{children}</DataProvider>
+        <PwaRegister />
       </body>
     </html>
   );
