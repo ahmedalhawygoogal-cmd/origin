@@ -82,6 +82,11 @@ export function RoleplayPanel({
         message,
         requestId: newRequestId(),
         signal: controller.signal,
+        transcript: transcript.map((turn) => ({
+          role: turn.role,
+          speakerName: turn.speaker_name,
+          text: turn.text,
+        })),
         onDelta: (chunk) => setStream((previous) => previous + chunk),
         onTurn: (turn) => {
           setStream("");

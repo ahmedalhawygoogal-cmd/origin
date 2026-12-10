@@ -34,6 +34,32 @@ interface RoleplayBody {
   message?: string;
   mode?: "open" | "reply";
   requestId?: string;
+  /** Last turns of the session, so the referee continues instead of restarting. */
+  transcript?: { role?: string; speaker_name?: string; text?: string }[];
+}
+
+/** Only the tail of the session, cleaned: the model needs the seam, not history. */
+function sessionTail(
+  raw: RoleplayBody["transcript"],
+  lastMessage?: string,
+): { role: string; speaker_name?: string; text: string }[] {
+  if (!Array.isArray(raw)) return [];
+  const turns = raw.slice(-12).flatMap((turn) => {
+    const text = typeof turn?.text === "string" ? turn.text.trim().slice(0, 600) : "";
+    if (!text) return [];
+    const role = turn.role === "user" || turn.role === "character" ? turn.role : "referee";
+    return [
+      {
+        role,
+        speaker_name: typeof turn.speaker_name === "string" ? turn.speaker_name.slice(0, 80) : undefined,
+        text,
+      },
+    ];
+  });
+  // The panel sends the player's new line twice; keep the dedicated field only.
+  const last = turns[turns.length - 1];
+  if (lastMessage && last?.role === "user" && last.text === lastMessage.trim()) turns.pop();
+  return turns;
 }
 
 export async function POST(request: NextRequest) {
@@ -68,11 +94,13 @@ export async function POST(request: NextRequest) {
 
   const mode = body.mode === "reply" ? "reply" : "open";
 
+  const transcript = sessionTail(body.transcript, body.message);
+
   const refereePrompt = buildRoleplayPrompt({
     project: context.project,
     characters: context.characters,
     scene: context.scene,
-    transcript: [],
+    transcript,
     message: body.message?.slice(0, 2000),
     mode,
   });
@@ -106,8 +134,8 @@ export async function POST(request: NextRequest) {
         request: {
           system: refereePrompt.system,
           messages: refereePrompt.messages,
-          temperature: 0.9,
-          maxTokens: 420,
+          temperature: 0.85,
+          maxTokens: 800,
         },
         requestId,
         signal: request.signal,
@@ -133,8 +161,8 @@ export async function POST(request: NextRequest) {
           request: {
             system: linePrompt.system,
             messages: linePrompt.messages,
-            temperature: 0.9,
-            maxTokens: 160,
+            temperature: 0.85,
+            maxTokens: 220,
           },
           requestId,
           signal: request.signal,

@@ -162,6 +162,8 @@ export interface AiRoleplayInput {
   mode: "open" | "reply";
   requestId: string;
   signal?: AbortSignal;
+  /** Earlier turns of this session, so the referee does not restart the scene. */
+  transcript?: { role: string; speakerName?: string; text: string }[];
   onDelta?: (text: string) => void;
   onTurn?: (turn: AiRoleplayTurn) => void;
   mock: {
@@ -227,6 +229,11 @@ export async function streamAiRoleplay(
       message: input.message,
       mode: input.mode,
       requestId: input.requestId,
+      transcript: input.transcript?.slice(-12).map((turn) => ({
+        role: turn.role,
+        speaker_name: turn.speakerName,
+        text: turn.text,
+      })),
     },
     input.signal,
     (frame) => {

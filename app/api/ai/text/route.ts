@@ -144,8 +144,10 @@ export async function POST(request: NextRequest) {
         request: {
           system: prompt.system,
           messages: prompt.messages,
-          temperature: task === "bubbles" ? 0.9 : 0.85,
-          maxTokens: task === "block" ? 700 : task === "bubbles" ? 600 : 1100,
+          // Prose wants room and heat; strict JSON wants neither.
+          temperature: task === "bubbles" ? 0.2 : 0.8,
+          maxTokens: task === "block" ? 900 : task === "bubbles" ? 700 : 1600,
+          json: task === "bubbles",
         },
         requestId,
         signal: abort,

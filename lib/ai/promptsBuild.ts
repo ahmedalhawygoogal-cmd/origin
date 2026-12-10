@@ -7,6 +7,18 @@ import type {
 } from "@/lib/data/types";
 import type { AiMessage } from "./types";
 import { buildMangaImagePrompt } from "./prompts/image";
+import {
+  CRAFT_RULES,
+  HARD_RULES,
+  ROLE_LABEL,
+  WRITER_IDENTITY,
+  continuationAnchor,
+  formatTranscript,
+  formatVoiceCard,
+  numberedScript,
+  presentSpeakers,
+  registerRule,
+} from "./prompts/craft";
 
 /**
  * Prompt composition lives on the server, next to the keys. The browser sends
@@ -18,13 +30,6 @@ import { buildMangaImagePrompt } from "./prompts/image";
 /** The model marks optional canon updates with this line; the server strips it. */
 export const CANON_MARKER = "<<<CANON>>>";
 
-const LANGUAGE_RULES: Record<Project["language_mode"], string> = {
-  ar: "اكتب بالعربية الفصحى الحديثة فقط.",
-  en: "Write in English only.",
-  mixed:
-    "اكتب بالعربية، واسمح بمصطلحات إنجليزية داخل الحوار فقط عندما تكون طبيعية للشخصية (كما يفعل متحدث حقيقي). لا تترجم المصطلح ثم تكتب أصله بين قوسين.",
-};
-
 function canonBlock(project: Project): string {
   if (project.canon.length === 0) return "لا توجد حقائق مقررة بعد.";
   return project.canon
@@ -32,46 +37,60 @@ function canonBlock(project: Project): string {
     .join("\n");
 }
 
-function characterBlock(characters: Character[]): string {
+/**
+ * Present characters first and marked, because a model that sees ten voice
+ * cards treats them as equal background and writes one vague voice for all.
+ */
+function characterBlock(characters: Character[], scene: Scene): string {
   if (characters.length === 0) return "لا توجد شخصيات معرّفة.";
-  return characters
-    .map((character) =>
-      [
-        `### ${character.name} (${character.role})`,
-        character.bio ? `السيرة: ${character.bio}` : "",
-        character.voice_card.style ? `الأسلوب: ${character.voice_card.style}` : "",
-        character.voice_card.vocabulary
-          ? `المفردات: ${character.voice_card.vocabulary}`
-          : "",
-        character.voice_card.tics ? `العلامة الصوتية: ${character.voice_card.tics}` : "",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    )
-    .join("\n\n");
+  const present = presentSpeakers(scene);
+  const isPresent = (character: Character) => present.includes(character.name.trim());
+  const ordered = [...characters].sort(
+    (a, b) => Number(isPresent(b)) - Number(isPresent(a)) || a.sort_order - b.sort_order,
+  );
+
+  return [
+    "من يتكلم في هذا المشهد الآن: " +
+      (present.length > 0 ? present.join("، ") : "لم يكتب الكاتب حوارًا بعد."),
+    "",
+    ...ordered.map((character) => formatVoiceCard(character, isPresent(character))),
+    "",
+    "لا تجعل شخصيتين تتكلمان بالأسلوب نفسه. لو بدّلت الأسماء، يجب أن يختلف المعجم وطول الجملة ومستوى التهذيب.",
+  ]
+    .join("\n\n")
+    .replace(/\n{3,}/g, "\n\n");
 }
 
 function sceneBlock(scene: Scene): string {
-  const script = scene.blocks
-    .map((block) => `[${block.type}] ${block.speaker_name ? `${block.speaker_name}: ` : ""}${block.text}`)
-    .join("\n");
-
   return [
     `العنوان: ${scene.title || "(بلا عنوان)"}`,
     `الفكرة (beat): ${scene.beat || "(فارغة)"}`,
-    scene.summary ? `الملخص: ${scene.summary}` : "",
-    script ? `النص الحالي:\n${script}` : "النص الحالي: فارغ.",
+    scene.summary ? `الملخص المعتمد: ${scene.summary}` : "",
+    `الحالة: ${scene.status}`,
+    "",
+    "## النص الحالي بالترتيب",
+    numberedScript(scene),
+    "",
+    "## نقطة الاستمرار",
+    continuationAnchor(scene),
   ]
     .filter(Boolean)
     .join("\n");
 }
 
-const SHARED_RULES = `أنت مساعد كتابة سيناريو داخل تطبيق يسمح للمستخدم بالكتابة اليدوية دائمًا.
-قواعد صارمة:
-1. لا تخترع حقائق تناقض "الكتاب المقدس" المرفق.
-2. لا تكتب مشاهد أو حوارًا لشخصيات غير مذكورة.
-3. لا تشرح ما تفعله، ولا تكتب مقدمات أو اعتذارات. أخرج النص المطلوب فقط.
-4. أي معلومة جديدة تريد إضافتها إلى العالم تُقترح، لا تُفرض.`;
+function worldBlock(project: Project, scene: Scene | null): string {
+  return [
+    `المشروع: ${project.title}`,
+    project.logline ? `اللوغلاين: ${project.logline}` : "",
+    project.summary ? `ملخص العالم: ${project.summary}` : "",
+    `النوع: ${project.genre} · النبرة: ${project.tone}`,
+    registerRule(project, scene),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+const SYSTEM_PREAMBLE = [WRITER_IDENTITY, "", HARD_RULES, "", CRAFT_RULES].join("\n");
 
 export interface TextPromptInput {
   task: "block" | "scene";
@@ -90,18 +109,16 @@ export function buildTextPrompt(input: TextPromptInput): {
   const { project, characters, scene, block } = input;
 
   const system = [
-    SHARED_RULES,
+    SYSTEM_PREAMBLE,
     "",
-    `المشروع: ${project.title}`,
-    project.logline ? `اللوغلاين: ${project.logline}` : "",
-    `النوع: ${project.genre} · النبرة: ${project.tone}`,
-    LANGUAGE_RULES[project.language_mode],
+    "## العالم",
+    worldBlock(project, scene),
     "",
-    "## الكتاب المقدس (حقائق مقررة)",
+    "## الكتاب المقدس (حقائق مقررة، لا تُنقض)",
     canonBlock(project),
     "",
-    "## الشخصيات",
-    characterBlock(characters),
+    "## الشخصيات وبطاقات الصوت",
+    characterBlock(characters, scene),
     "",
     "## المشهد",
     sceneBlock(scene),
@@ -111,28 +128,77 @@ export function buildTextPrompt(input: TextPromptInput): {
 
   const taskInstruction =
     input.task === "block" && block
-      ? [
-          `اكتب بديلًا واحدًا لكتلة من نوع "${block.type}" في هذا المشهد.`,
-          block.type === "dialogue" && block.speaker_name
-            ? `المتحدث: ${block.speaker_name}.`
-            : "",
-          block.text ? `النص الحالي للكتلة: ${block.text}` : "",
-          "أعد النص الجديد فقط، دون اسم المتحدث ودون علامات اقتباس خارجية إذا كانت الكتلة حوارًا.",
-          "اجعل الطول قريبًا من الكتلة الحالية (± سطرين).",
-        ]
-      : [
-          "اقترح تحسينًا للمشهد ككل: حافظ على بنيته وأحداثه، وقوِّ الحوار والوصف.",
-        ];
+      ? blockInstructions(scene, block)
+      : sceneInstructions();
 
   const content = [
     ...taskInstruction,
-    input.instruction ? `توجيه المستخدم: ${input.instruction}` : "",
+    input.instruction ? `توجيه الكاتب: ${input.instruction}` : "",
     input.withCanon ? canonProtocol(project, scene) : "",
   ]
     .filter(Boolean)
     .join("\n");
 
   return { system, messages: [{ role: "user", content }] };
+}
+
+/** One block, rewritten inside its own seam: after the previous line, before the next. */
+function blockInstructions(scene: Scene, block: Block): string[] {
+  const index = scene.blocks.findIndex((item) => item.id === block.id);
+  const before = index > 0 ? scene.blocks[index - 1] : undefined;
+  const after = index >= 0 ? scene.blocks[index + 1] : undefined;
+
+  const kind: Record<Block["type"], string> = {
+    action: "حركة (action): فعل مرئي في المكان، حاضر، بلا تفسير داخلي.",
+    dialogue: "حوار (dialogue): ما يقوله المتحدث فقط، بلا وصف حالة وبلا اسمه في البداية.",
+    parenthetical:
+      "توجيه أداء (parenthetical): بين قوسين، قصير جدًا، أداء أو نية واحدة يمكن للممثل أن يفعلها.",
+    transition: "انتقال (transition): قصير، بلا زخرفة.",
+  };
+
+  const lengthHint =
+    block.type === "action"
+      ? "اكتب سطرًا إلى سطرين، ولا تزد عن ضعف طول الكتلة الحالية."
+      : block.type === "dialogue"
+        ? "اكتب سطرًا واحدًا، ولا تزد عن ضعف طول الكتلة الحالية."
+        : "اكتب سطرًا واحدًا قصيرًا فقط.";
+
+  return [
+    `أعد كتابة الكتلة رقم ${index + 1} فقط، بجودة أعلى، بنفس نوعها (${block.type}).`,
+    kind[block.type],
+    `طول الكتلة الحالية ${block.text.trim().length} حرفًا. ${lengthHint}`,
+    "",
+    "السياق الحرفي:",
+    before ? `- ما قبلها (لا تعده): ${before.speaker_name ? `${before.speaker_name}: ` : ""}${before.text}` : "- هذه أول كتلة في المشهد.",
+    `- الكتلة المطلوبة الآن: ${block.speaker_name ? `${block.speaker_name}: ` : ""}${block.text}`,
+    after ? `- ما بعدها (لا تعده، لكن اترك له مكانًا): ${after.speaker_name ? `${after.speaker_name}: ` : ""}${after.text}` : "- هذه آخر كتلة في المشهد حتى الآن.",
+    "",
+    "شروط:",
+    "- ابدأ من حيث انتهت الكتلة السابقة، واترك الكتلة التالية قابلة للالتصاق بها.",
+    "- لا تعيد كتابة ما قبلها أو ما بعدها، ولا تلخص المشهد.",
+    block.type === "dialogue" && block.speaker_name
+      ? `- تكلّم بصوت ${block.speaker_name} فقط، من بطاقة صوته، ولا تنسب له ما لا يقوله.`
+      : "- لا تُدخل حوارًا جديدًا داخل كتلة غير حوارية.",
+    "- لا أسماء شخصيات في بداية الحوار، ولا علامات اقتباس خارجية، ولا شرح لما تفعله.",
+    "- جملة واحدة تصلح للوحة مانجا: صورة أو صوت يمكن رسمه.",
+    "أخرج النص الجديد فقط، بلا عنوان ولا ترقيم.",
+  ];
+}
+
+/** Continue the scene: new blocks after the last written line. */
+function sceneInstructions(): string[] {
+  return [
+    "أكمل المشهد من آخر سطر مكتوب. اكتب اللوحات التالية فقط، من 6 إلى 12 كتلة.",
+    "شروط:",
+    "- لا تعد كتابة أي كتلة موجودة، ولا تلخص ما جرى، ولا تبدأ بـ«توقف» أو «صمت» كحل جاهز.",
+    "- ارفع الضغط خطوة واحدة: معلومة جديدة، أو خيانة صغيرة، أو تهديد يفهمه القارئ قبل الشخصية.",
+    "- حرّك من هم في المكان، ولا تدخل شخصية جديدة بلا سبب من الكتاب المقدس.",
+    "- اخلط الحركة والحوار: لا تكتب صفحة وصف ثم صفحة كلام.",
+    "- كل حوار من بطاقة صوت صاحبه، وأقل مما يعرفه، وبلا شرح للمشاعر.",
+    "- أنهِ على جملة تفتح الباب، لا على خلاصة.",
+    "اكتب الكتل بصيغة السيناريو المتتابعة فقط: لكل كتلة سطر واحد، والحوار يبدأ باسم المتحدث ثم نقطتين.",
+    'مثال الشكل: «سلمى: التردد ما زال مكانه.» ثم سطر حركة، ثم حوار. لا تكتب [action] أو [dialogue].',
+  ];
 }
 
 function canonProtocol(project: Project, scene: Scene): string {
@@ -145,6 +211,7 @@ function canonProtocol(project: Project, scene: Scene): string {
     `المفاتيح الموجودة حاليًا: ${known}.`,
     `استخدم ${scene.title || "هذا المشهد"} كمرجع داخل reason.`,
     "لا تكرر أي معلومة موجودة أصلًا في الكتاب المقدس. إن لم توجد معلومة جديدة، لا تكتب السطر ولا المصفوفة.",
+    "المصفوفة وحدها بعد العلامة: بلا نص، بلا شرح، بلا أسطر إضافية.",
   ].join("\n");
 }
 
@@ -161,27 +228,31 @@ export function buildSparkPrompt(input: SparkPromptInput): {
   const { project, characters } = input;
 
   const system = [
-    SHARED_RULES,
+    WRITER_IDENTITY,
     "",
-    "أنت مساعد قصصي يعطي شرارة يومية قصيرة لكاتب سيناريو.",
-    `المشروع: ${project.title}`,
-    project.logline ? `اللوغلاين: ${project.logline}` : "",
-    `النوع: ${project.genre} · النبرة: ${project.tone}`,
-    LANGUAGE_RULES[project.language_mode],
+    HARD_RULES,
+    "",
+    "## العالم",
+    worldBlock(project, null),
     "",
     "## الكتاب المقدس (حقائق مقررة)",
     canonBlock(project),
     "",
     "## الشخصيات",
-    characterBlock(characters),
+    characters
+      .map((character) => formatVoiceCard(character, false))
+      .join("\n\n") || "لا توجد شخصيات معرّفة.",
   ]
     .filter(Boolean)
     .join("\n");
 
   const content = [
-    "اكتب «شرارة اليوم»: فكرة أو التفافة حبكة واحدة، من سطرين إلى ثلاثة أسطر.",
-    "اجعلها محددة وقابلة للكتابة في مشهد واحد، واربطها بحقيقة من الكتاب المقدس أو بشخصية.",
-    "لا تكتب عنوانًا، ولا تشرح، ولا تقترح تعديلات على الكتاب المقدس.",
+    "اكتب «شرارة اليوم»: التفافة واحدة تصلح لمشهد واحد، من سطرين إلى ثلاثة.",
+    "شروط:",
+    "- ابدأ بصورة أو فعل محدد، لا بفكرة مجردة.",
+    "- اربطها بحقيقة من الكتاب المقدس أو بشخصية، واجعل لها ثمنًا يدفعه أحدهم.",
+    "- لا عنوان، ولا شرح، ولا اقتراح تعديل على الكتاب المقدس.",
+    "- لا تكتب «ماذا لو»، ولا تسأل سؤالًا في النهاية.",
   ].join("\n");
 
   return { system, messages: [{ role: "user", content }] };
@@ -202,43 +273,53 @@ export function buildRoleplayPrompt(input: RoleplayPromptInput): {
 } {
   const protagonist = input.characters.filter((c) => c.role === "protagonist");
   const protagonistNames = protagonist.map((c) => c.name).join("، ") || "الشخصية الرئيسية";
+  const others = input.characters.filter((c) => c.role !== "protagonist");
 
   const system = [
-    SHARED_RULES,
+    WRITER_IDENTITY,
     "",
-    "أنت مشرف مشهد تفاعلي (عيش المشهد). المستخدم يلعب دور البطل.",
-    `البطل يلعبه المستخدم واسمه: ${protagonistNames}.`,
+    "أنت الآن مشرف مشهد حي (عيش المشهد)، والكاتب يلعب دور البطل بنفسه.",
     "قواعد إلزامية:",
-    `- لا تكتب أبدًا حوارًا أو فعلًا أو قرارًا لـ ${protagonistNames}. لا تنطق بلسانه ولا تصف ما يفعله.`,
-    "- صف فقط العالم، والمكان، وردود فعل الشخصيات الأخرى.",
-    "- تحدث بصوت الشخصيات الأخرى فقط، وبأسلوبها من بطاقة الصوت.",
-    "- لا تقرر نتيجة الصراع. اترك القرار للمستخدم.",
-    "- اجعل الرد من ثلاث إلى ست جمل.",
+    `- ${protagonistNames} ملك الكاتب. لا تكتب له حوارًا، ولا فعلًا، ولا قرارًا، ولا تصف ما يشعر به من الداخل.`,
+    "- اكتب العالم: المكان، الصوت، الضوء، الوقت، وما تفعله الشخصيات الأخرى برد فعل على البطل.",
+    "- تحدث بأصوات الشخصيات الأخرى فقط، كل واحدة ببطاقة صوتها ومعجمها، وبلا اسم قبل كل جملة إلا عند بدل المتحدث.",
+    "- لا تحسم الصراع ولا تعطِ البطل النصر. كل رد يترك قرارًا معلقًا.",
+    "- كل رد يدفع للأمام: معلومة جديدة أو تهديد أو اعتراف أو باب يُغلق. لا تعيد وصف ما فعله البطل.",
+    "- اكتب بحس سينمائي: تفصيل حسي واحد، ثم حوار، ثم صمت أو حركة. من 4 إلى 7 جمل، وبلا عناوين ولا نقاط.",
+    "- لا تخرج عن الشخصية إلى النصيحة، ولا تخرج من المشهد إلى التلخيص.",
     "",
-    `المشروع: ${input.project.title}`,
-    `المشهد: ${input.scene.title} — ${input.scene.beat}`,
-    LANGUAGE_RULES[input.project.language_mode],
+    "## العالم",
+    worldBlock(input.project, input.scene),
     "",
-    "## الشخصيات",
-    characterBlock(input.characters),
-  ].join("\n");
-
-  const history = input.transcript
-    .slice(-8)
-    .map((turn) =>
-      turn.role === "user"
-        ? `البطل: ${turn.text}`
-        : `${turn.speaker_name ?? "المشرف"}: ${turn.text}`,
-    )
+    "## الكتاب المقدس (حقائق مقررة، لا تُنقض)",
+    canonBlock(input.project),
+    "",
+    "## من في المكان",
+    others.map((character) => formatVoiceCard(character, true)).join("\n\n") ||
+      "لا شخصية أخرى معرّفة. اجعل المكان نفسه هو الخصم.",
+    "",
+    "## المشهد",
+    `العنوان: ${input.scene.title || "(بلا عنوان)"}`,
+    `الفكرة: ${input.scene.beat || "(فارغة)"}`,
+    input.scene.summary ? `الملخص: ${input.scene.summary}` : "",
+    `الشخصيات حسب الدور: ${input.characters.map((c) => `${c.name} (${ROLE_LABEL[c.role]})`).join("، ")}`,
+  ]
+    .filter(Boolean)
     .join("\n");
+
+  const history = formatTranscript(input.transcript, 10);
 
   const content =
     input.mode === "open"
-      ? "افتح المشهد الآن: صف اللحظة الأولى والضغط الموجود في المكان، دون أن تتحرك مكان البطل."
+      ? [
+          "افتح المشهد الآن من اللحظة الأولى: صورة المكان، الضغط الموجود فيه، وشخصية واحدة تفتح فمها.",
+          "لا تتحرك مكان البطل ولا تصف رد فعله. انتهِ على ما يجبره على الاختيار.",
+        ].join("\n")
       : [
-          history ? `ما جرى حتى الآن:\n${history}` : "",
-          `آخر تصرف من البطل: ${input.message ?? ""}`,
-          "تابع المشهد برد فعل العالم والشخصيات الأخرى فقط.",
+          history ? `ما جرى حتى الآن (آخر اللحظات فقط، لا تعده):\n${history}` : "",
+          `آخر تصرف من الكاتب: ${input.message ?? ""}`,
+          "تابع من هذه اللحظة بالضبط: رد فعل المكان والشخصيات الأخرى، بلا إعادة سرد لما جرى.",
+          "أنهِ على ضغط جديد، لا على خلاصة.",
         ]
           .filter(Boolean)
           .join("\n");
@@ -254,29 +335,41 @@ export function buildCharacterLinePrompt(input: {
 }): { system: string; messages: AiMessage[] } {
   const { project, character, scene } = input;
   const system = [
-    SHARED_RULES,
+    WRITER_IDENTITY,
     "",
-    `أنت ${character.name} في مشهد تفاعلي.`,
-    character.bio ? `السيرة: ${character.bio}` : "",
-    character.voice_card.style ? `الأسلوب: ${character.voice_card.style}` : "",
-    character.voice_card.tics ? `العلامة الصوتية: ${character.voice_card.tics}` : "",
-    "أخرج سطرًا واحدًا فقط بصوت الشخصية، بلا اسم، بلا وصف حركة طويل، بحد أقصى 30 كلمة.",
-    `المشهد: ${scene.title} — ${scene.beat}`,
-    LANGUAGE_RULES[project.language_mode],
+    `أنت ${character.name} (${ROLE_LABEL[character.role]}) في مشهد حي.`,
+    character.bio ? `من أنت: ${character.bio}` : "",
+    formatVoiceCard(character, true),
+    "",
+    HARD_RULES,
+    "",
+    "## العالم",
+    worldBlock(project, scene),
+    "",
+    "قواعد السطر:",
+    "- سطر واحد فقط بصوتك، بلا اسم قبل الجملة، وبلا وصف حركة أكثر من ثلاث كلمات.",
+    "- 30 كلمة كحد أقصى. جملة قصيرة أفضل من شرح.",
+    "- قل أقل مما تعرف. لا تشرح المشاعر ولا تروي الماضي.",
+    "- ردّ على ما قاله البطل بالضبط، لا على المشهد كله.",
   ]
     .filter(Boolean)
     .join("\n");
 
-  const history = input.transcript
-    .slice(-6)
-    .map((turn) =>
-      turn.role === "user" ? `البطل: ${turn.text}` : `${turn.speaker_name ?? "المشرف"}: ${turn.text}`,
-    )
-    .join("\n");
+  const history = formatTranscript(input.transcript, 6);
 
   return {
     system,
-    messages: [{ role: "user", content: history || "ابدأ بجملة قصيرة تضع الضغط على البطل." }],
+    messages: [
+      {
+        role: "user",
+        content: [
+          history ? `ما جرى حتى الآن:\n${history}` : "",
+          "قل سطرك الآن، بصوت الشخصية فقط. بلا اسم، بلا مقدمة.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      },
+    ],
   };
 }
 
@@ -307,29 +400,34 @@ export function buildBubblesPrompt(input: BubblesPromptInput): {
   const { project, characters, scene } = input;
 
   const system = [
-    SHARED_RULES,
+    "أنت كاتب حوار مانجا عربي. تكتب النص الذي يوضع داخل فقاعات مرسومة على لوحة واحدة.",
+    "قاعدة الشكل: JSON صحيح فقط. لا نص قبله ولا بعده. لا تعليق ولا شرح.",
     "",
-    "أنت تكتب نص الفقاعات فوق لوحة مانجا مرسومة. الصورة فيها فقاعات فارغة، وأنت تكتب ما يُكتب داخلها بالعربية.",
-    `المشروع: ${project.title}`,
-    project.logline ? `اللوغلاين: ${project.logline}` : "",
-    `النوع: ${project.genre} · النبرة: ${project.tone}`,
-    LANGUAGE_RULES[project.language_mode],
+    "## العالم",
+    worldBlock(project, scene),
     "",
-    "## الشخصيات",
-    characterBlock(characters),
+    "## الشخصيات وبطاقات الصوت",
+    characterBlock(characters, scene),
     "",
     "## المشهد",
-    sceneBlock(scene),
+    `العنوان: ${scene.title || "(بلا عنوان)"}`,
+    `الفكرة: ${scene.beat || "(فارغة)"}`,
+    scene.summary ? `الملخص: ${scene.summary}` : "",
+    numberedScript(scene),
+    "",
+    continuationAnchor(scene),
   ]
     .filter(Boolean)
     .join("\n");
 
   const content = [
-    "اكتب من 3 إلى 5 فقاعات حوار قصيرة، وفقاعات تعليق سردي إن احتاج المشهد.",
+    "اكتب من 3 إلى 5 فقاعات حوار قصيرة، وفقاعة تعليق سردي واحدة إن احتاج المشهد.",
     "قواعد:",
-    "- كل نص جملة واحدة قصيرة: 90 حرفًا كحد أقصى. بلا مقدمات ولا شرح.",
-    "- الحوار بصوت الشخصية وبأسلوبها من بطاقة الصوت، وبلا اسم المتحدث داخل النص.",
-    'أخرج JSON فقط، بلا أي كلام قبله أو بعده، بهذا الشكل: {"bubbles":[{"kind":"bubble","speaker":"اسم الشخصية","text":"النص"},{"kind":"caption","text":"نص التعليق"}]}',
+    "- كل نص جملة واحدة: 90 حرفًا كحد أقصى. بلا مقدمات ولا شرح.",
+    "- الحوار بصوت الشخصية من بطاقة صوتها، وبلا اسم المتحدث داخل النص.",
+    "- الفقاعات تكمل آخر سطر في المشهد، ولا تعيده.",
+    "- لا تكتب وصف مشهد داخل فقاعة الحوار.",
+    'أخرج JSON فقط بهذا الشكل: {"bubbles":[{"kind":"bubble","speaker":"اسم الشخصية","text":"النص"},{"kind":"caption","text":"نص التعليق"}]}',
     'kind إما "bubble" (حوار) أو "caption" (تعليق سردي).',
   ].join("\n");
 
