@@ -4,7 +4,7 @@
  * these interfaces and never knows about Supabase, quotas or the UI.
  */
 
-export type AiSurface = "text" | "roleplay" | "image";
+export type AiSurface = "text" | "roleplay" | "image" | "spark";
 
 export type ProviderErrorCategory =
   | "rate_limit"

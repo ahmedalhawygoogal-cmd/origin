@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { DailySpark } from "@/components/studio/daily-spark";
 import { MockPanel } from "@/components/studio/mock-panel";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -80,6 +81,8 @@ export default function DashboardPage() {
             <Badge tone="muted">{db.projects.length}</Badge>
           ) : null}
         </div>
+
+        <DailySpark />
 
         {!hydrated ? (
           <p className="py-16 text-center text-sm text-muted">

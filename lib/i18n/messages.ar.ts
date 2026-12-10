@@ -361,6 +361,34 @@ export const ar = {
   "desk.charCount": "{count} حرف",
   "desk.locked": "المشهد مقفل. افتح القفل لتكتب.",
 
+  // Print / PDF
+  "print.button": "تصدير PDF / طباعة",
+  "print.title": "نسخة الطباعة",
+  "print.run": "اطبع / احفظ PDF",
+  "print.close": "إغلاق",
+
+  // Character card export
+  "bible.exportCard": "تصدير كارت (PNG)",
+  "bible.exportingCard": "نجهّز الكارت…",
+  "bible.exportFailed": "تعذّر تصدير الكارت.",
+
+  // Full backup
+  "settings.backup": "نسخة احتياطية كاملة",
+  "settings.backupBody": "نزّل قواعد عالمك وشخصياته وكل مشاهده في ملف Markdown واحد.",
+  "settings.backupCta": "تصدير نسخة احتياطية كاملة",
+  "settings.backupDone": "بدأ التنزيل.",
+
+  // Daily spark
+  "spark.title": "شرارة اليوم",
+  "spark.subtitle": "فكرة واحدة مجانية كل يوم من عالمك",
+  "spark.free": "مجانية — بلا خصم من الحصة",
+  "spark.empty": "اضغط الزر لتكشف فكرة اليوم. تتجدد بعد منتصف الليل بتوقيت القاهرة.",
+  "spark.reveal": "اكشف شرارة اليوم",
+  "spark.again": "أعد عرض شرارة اليوم",
+  "spark.loading": "نفتح الشرارة…",
+  "spark.cached": "هذه شرارة اليوم المحفوظة.",
+  "spark.failed": "تعذّر جلب الشرارة. جرّب مرة أخرى.",
+
   // Common
   "common.save": "حفظ",
   "common.cancel": "إلغاء",

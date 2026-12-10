@@ -260,6 +260,67 @@ body {
   animation: origin-ink-in 0.22s ease-out both;
 }
 
+/* ── Print ──────────────────────────────────────────────────────────────
+   The print sheet and the reader overlay carry `.print-sheet`. Everything
+   else is hidden, so paper gets one clean manga document. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-sheet,
+  .print-sheet * {
+    visibility: visible;
+  }
+
+  /* Back into the page flow, so long scenes break across sheets. */
+  .print-sheet {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-sheet .manga-panel,
+  .print-sheet .manga-panel-soft,
+  .print-sheet .manga-panel-flat,
+  .print-sheet .caption-box,
+  .print-sheet .speech-bubble {
+    box-shadow: none !important;
+  }
+
+  .print-sheet .screentone,
+  .print-sheet .screentone-soft {
+    background-image: none !important;
+  }
+
+  .print-sheet article,
+  .print-sheet section {
+    break-inside: avoid;
+  }
+
+  .print-sheet a {
+    color: #000;
+    text-decoration: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-ink-in,

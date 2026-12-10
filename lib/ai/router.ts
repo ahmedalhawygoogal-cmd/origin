@@ -79,7 +79,7 @@ export function orderForAttempt<T extends { name: string }>(
 }
 
 export interface StreamTextRun {
-  surface: Extract<AiSurface, "text" | "roleplay">;
+  surface: Extract<AiSurface, "text" | "roleplay" | "spark">;
   providers: TextProvider[];
   request: TextRequest;
   requestId: string;

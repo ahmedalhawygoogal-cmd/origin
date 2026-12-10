@@ -147,6 +147,45 @@ function canonProtocol(project: Project, scene: Scene): string {
   ].join("\n");
 }
 
+export interface SparkPromptInput {
+  project: Project;
+  characters: Character[];
+}
+
+/** One short creative spark a day: a hook, not a scene, and never canon changes. */
+export function buildSparkPrompt(input: SparkPromptInput): {
+  system: string;
+  messages: AiMessage[];
+} {
+  const { project, characters } = input;
+
+  const system = [
+    SHARED_RULES,
+    "",
+    "أنت مساعد قصصي يعطي شرارة يومية قصيرة لكاتب سيناريو.",
+    `المشروع: ${project.title}`,
+    project.logline ? `اللوغلاين: ${project.logline}` : "",
+    `النوع: ${project.genre} · النبرة: ${project.tone}`,
+    LANGUAGE_RULES[project.language_mode],
+    "",
+    "## الكتاب المقدس (حقائق مقررة)",
+    canonBlock(project),
+    "",
+    "## الشخصيات",
+    characterBlock(characters),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const content = [
+    "اكتب «شرارة اليوم»: فكرة أو التفافة حبكة واحدة، من سطرين إلى ثلاثة أسطر.",
+    "اجعلها محددة وقابلة للكتابة في مشهد واحد، واربطها بحقيقة من الكتاب المقدس أو بشخصية.",
+    "لا تكتب عنوانًا، ولا تشرح، ولا تقترح تعديلات على الكتاب المقدس.",
+  ].join("\n");
+
+  return { system, messages: [{ role: "user", content }] };
+}
+
 export interface RoleplayPromptInput {
   project: Project;
   characters: Character[];

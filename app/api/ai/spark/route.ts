@@ -1,0 +1,129 @@
+import { NextRequest } from "next/server";
+import type { CharacterRow, ProjectRow } from "@/lib/data/supabase/rows";
+import { toCharacter, toProject } from "@/lib/data/supabase/rows";
+import { cairoDayKey } from "@/lib/format";
+import { buildSparkPrompt } from "@/lib/ai/promptsBuild";
+import { buildTextProviders } from "@/lib/ai/providers";
+import { completeText } from "@/lib/ai/router";
+import { fallbackSpark } from "@/lib/ai/sparkFallback";
+import {
+  authenticate,
+  createEventSink,
+  jsonError,
+  readJson,
+} from "@/lib/ai/server";
+
+/**
+ * POST /api/ai/spark — the free daily spark.
+ *
+ * The daily guard is the `daily_sparks` primary key (user_id, day): the first
+ * call generates and stores the day's spark, every later call returns that row.
+ * No quota is consumed here, on purpose.
+ */
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+interface SparkBody {
+  projectId?: string;
+}
+
+const headers = { "Cache-Control": "no-store" };
+
+export async function POST(request: NextRequest) {
+  const body = await readJson<SparkBody>(request);
+  if (!body?.projectId) return jsonError("bad_request", 400);
+
+  const auth = await authenticate();
+  if (!auth) return jsonError("unauthenticated", 401);
+
+  const projectRes = await auth.supabase
+    .from("projects")
+    .select("*")
+    .eq("id", body.projectId)
+    .maybeSingle();
+
+  if (projectRes.error || !projectRes.data) return jsonError("not_found", 404);
+
+  const project = toProject(projectRes.data as ProjectRow);
+  const day = cairoDayKey();
+
+  const cached = await auth.supabase
+    .from("daily_sparks")
+    .select("text, provider")
+    .eq("day", day)
+    .maybeSingle();
+
+  const cachedRow = cached.data as { text?: string; provider?: string } | null;
+  if (!cached.error && cachedRow && typeof cachedRow.text === "string") {
+    return Response.json(
+      { spark: cachedRow.text, provider: cachedRow.provider ?? "ai", cached: true },
+      { headers },
+    );
+  }
+  if (cached.error) {
+    // The table may not be migrated yet: degrade to a fresh spark, never a 500.
+    console.warn(`[origin] daily_sparks read failed: ${cached.error.message}`);
+  }
+
+  const charactersRes = await auth.supabase
+    .from("characters")
+    .select("*")
+    .eq("project_id", project.id)
+    .order("sort_order");
+
+  const characters = ((charactersRes.data ?? []) as CharacterRow[]).map(toCharacter);
+  const fallback = () =>
+    Response.json(
+      {
+        spark: fallbackSpark(project, characters, day),
+        provider: "fallback",
+        cached: false,
+      },
+      { headers },
+    );
+
+  const providers = buildTextProviders();
+  if (providers.length === 0) return fallback();
+
+  const prompt = buildSparkPrompt({ project, characters });
+  const log = createEventSink(auth.supabase, auth.user.id);
+
+  try {
+    const result = await completeText({
+      surface: "spark",
+      providers,
+      request: {
+        system: prompt.system,
+        messages: prompt.messages,
+        temperature: 0.95,
+        maxTokens: 260,
+      },
+      requestId: crypto.randomUUID(),
+      signal: request.signal,
+      log,
+    });
+
+    const spark = result.text.trim();
+    if (!spark) return fallback();
+
+    const insert = await auth.supabase.from("daily_sparks").insert({
+      user_id: auth.user.id,
+      day,
+      project_id: project.id,
+      text: spark,
+      provider: result.provider,
+    });
+    if (insert.error) {
+      console.warn(`[origin] daily_sparks insert failed: ${insert.error.message}`);
+    }
+
+    return Response.json(
+      { spark, provider: result.provider, cached: false },
+      { headers },
+    );
+  } catch (error) {
+    console.warn("[origin] spark provider failed", error);
+    return fallback();
+  }
+}

@@ -2,12 +2,19 @@
 
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { Download, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, inputClass, textareaClass } from "@/components/ui/field";
 import { t } from "@/lib/i18n";
-import { QUOTA_LIMITS, getProject, useStudio, type LanguageMode } from "@/lib/data";
+import {
+  QUOTA_LIMITS,
+  getProject,
+  projectCharacters,
+  projectScenes,
+  useStudio,
+  type LanguageMode,
+} from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 const genres = ["scifi", "superhero", "fantasy", "thriller"] as const;
@@ -23,6 +30,8 @@ export default function SettingsPage({
   const { db, hydrated, actions } = useStudio();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupDone, setBackupDone] = useState(false);
 
   if (!hydrated) {
     return <p className="py-20 text-center text-sm text-muted">{t("common.loading")}</p>;
@@ -233,6 +242,53 @@ export default function SettingsPage({
           })}
         </p>
         <p className="mt-1.5 text-[11.5px] text-muted/80">{t("quota.manual")}</p>
+      </section>
+
+      <section className="manga-panel-soft p-4 sm:p-5">
+        <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
+          {t("settings.backup")}
+        </h2>
+        <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+          {t("settings.backupBody")}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="secondary"
+            disabled={backupBusy}
+            onClick={async () => {
+              setBackupBusy(true);
+              try {
+                // The Markdown builder loads on click, not with the page.
+                const { backupFilename, buildProjectMarkdown, downloadMarkdown } =
+                  await import("@/lib/export/backup");
+                downloadMarkdown(
+                  backupFilename(),
+                  buildProjectMarkdown({
+                    project,
+                    characters: projectCharacters(db, project.id),
+                    scenes: projectScenes(db, project.id),
+                  }),
+                );
+                setBackupDone(true);
+                window.setTimeout(() => setBackupDone(false), 2200);
+              } finally {
+                setBackupBusy(false);
+              }
+            }}
+          >
+            {backupBusy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            {t("settings.backupCta")}
+          </Button>
+          {backupDone ? (
+            <span className="text-[11.5px] font-bold text-success">
+              {t("settings.backupDone")}
+            </span>
+          ) : null}
+        </div>
       </section>
 
       <section className="border-2 border-ink bg-[#fee2e2] p-4 shadow-[3px_3px_0_var(--ink)] sm:p-5">

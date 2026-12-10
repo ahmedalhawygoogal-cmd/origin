@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Check,
+  Download,
+  Loader2,
   Plus,
   Trash2,
   X,
@@ -32,6 +34,8 @@ export default function BiblePage({
   const { db, hydrated, actions } = useStudio();
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
+  const [exportingId, setExportingId] = useState<string | null>(null);
+  const [exportError, setExportError] = useState(false);
 
   if (!hydrated) {
     return <p className="py-20 text-center text-sm text-muted">{t("common.loading")}</p>;
@@ -42,6 +46,23 @@ export default function BiblePage({
 
   const characters = projectCharacters(db, projectId);
   const proposals = projectCanonProposals(db, projectId);
+
+  /* Canvas code loads on the first click, never with the page. */
+  async function exportCard(target: typeof project, characterId: string, index: number) {
+    if (!target) return;
+    const character = characters.find((item) => item.id === characterId);
+    if (!character) return;
+    setExportError(false);
+    setExportingId(characterId);
+    try {
+      const { exportCharacterCard } = await import("@/lib/export/character-card");
+      await exportCharacterCard({ character, project: target, index });
+    } catch {
+      setExportError(true);
+    } finally {
+      setExportingId(null);
+    }
+  }
 
   return (
     <div className="animate-fade-up space-y-10">
@@ -258,6 +279,12 @@ export default function BiblePage({
           </Button>
         </div>
 
+        {exportError ? (
+          <p role="status" className="mb-2 text-[11.5px] font-bold text-danger">
+            {t("bible.exportFailed")}
+          </p>
+        ) : null}
+
         {characters.length === 0 ? (
           <EmptyState
             title={t("bible.characters")}
@@ -273,7 +300,7 @@ export default function BiblePage({
           />
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
-            {characters.map((character) => (
+            {characters.map((character, characterIndex) => (
               <details
                 key={character.id}
                 className="group manga-panel-soft min-w-0 p-3.5"
@@ -398,14 +425,32 @@ export default function BiblePage({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => actions.removeCharacter(character.id)}
-                    className="flex items-center gap-1.5 text-[11.5px] text-muted transition-colors hover:text-danger"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    {t("bible.removeCharacter")}
-                  </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-ink/15 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => exportCard(project, character.id, characterIndex)}
+                      disabled={exportingId === character.id}
+                      className="flex items-center gap-1.5 border-2 border-ink bg-surface px-2 py-1 text-[11.5px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 disabled:opacity-60"
+                    >
+                      {exportingId === character.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      {exportingId === character.id
+                        ? t("bible.exportingCard")
+                        : t("bible.exportCard")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => actions.removeCharacter(character.id)}
+                      className="flex items-center gap-1.5 text-[11.5px] text-muted transition-colors hover:text-danger"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {t("bible.removeCharacter")}
+                    </button>
+                  </div>
+
                 </div>
               </details>
             ))}

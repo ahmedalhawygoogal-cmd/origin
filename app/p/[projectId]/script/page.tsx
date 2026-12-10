@@ -1,6 +1,7 @@
 "use client";
 
-import { use, useState } from "react";
+import dynamic from "next/dynamic";
+import { use, useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Plus,
+  Printer,
   Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +26,13 @@ import {
   useStudio,
 } from "@/lib/data";
 
+/* The print sheet is only mounted while printing, so its layout code stays out
+   of the script route's first JS payload. */
+const PrintSheet = dynamic(
+  () => import("@/components/studio/print-sheet").then((mod) => mod.PrintSheet),
+  { ssr: false },
+);
+
 export default function ScriptPage({
   params,
 }: {
@@ -33,6 +42,8 @@ export default function ScriptPage({
   const router = useRouter();
   const { db, hydrated, actions } = useStudio();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const closePrint = useCallback(() => setPrinting(false), []);
 
   if (!hydrated) {
     return <p className="py-20 text-center text-sm text-muted">{t("common.loading")}</p>;
@@ -54,16 +65,22 @@ export default function ScriptPage({
             {t("script.subtitle")}
           </p>
         </div>
-        <Button
-          variant="primary"
-          onClick={() => {
-            const id = actions.addScene(projectId);
-            router.push(`/p/${projectId}/scene/${id}`);
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          {t("script.addScene")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => setPrinting(true)}>
+            <Printer className="h-4 w-4" />
+            {t("print.button")}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              const id = actions.addScene(projectId);
+              router.push(`/p/${projectId}/scene/${id}`);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            {t("script.addScene")}
+          </Button>
+        </div>
       </header>
 
       {scenes.length === 0 ? (
@@ -170,6 +187,15 @@ export default function ScriptPage({
           if (pendingDelete) actions.deleteScene(pendingDelete);
         }}
       />
+
+      {printing ? (
+        <PrintSheet
+          project={project}
+          scenes={scenes}
+          images={db.images}
+          onDone={closePrint}
+        />
+      ) : null}
 
       <Link
         href={`/p/${projectId}/bible`}

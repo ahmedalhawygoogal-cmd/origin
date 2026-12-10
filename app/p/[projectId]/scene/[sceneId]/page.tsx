@@ -9,6 +9,7 @@ import {
   ImageIcon,
   MessagesSquare,
   PenLine,
+  Printer,
   Share2,
 } from "lucide-react";
 import { SceneStatusBadge } from "@/components/scene-status-badge";
@@ -76,9 +77,9 @@ export default function ScenePage({
   /* Reading mode covers the studio shell, so no editor toolbar stays on screen. */
   if (reading) {
     return (
-      <div className="fixed inset-0 z-50 animate-fade-up overflow-y-auto overscroll-contain bg-paper">
+      <div className="print-sheet fixed inset-0 z-50 animate-fade-up overflow-y-auto overscroll-contain bg-paper">
         <div className="mx-auto max-w-3xl px-3 py-4 sm:px-5 sm:py-6">
-          <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setReading(false)}
@@ -87,14 +88,24 @@ export default function ScenePage({
               <PenLine className="h-3.5 w-3.5" />
               {t("reader.exit")}
             </button>
-            <button
-              type="button"
-              onClick={() => setShareOpen(true)}
-              className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              {t("share.button")}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                {t("print.button")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                {t("share.button")}
+              </button>
+            </div>
           </div>
 
           <MangaReader
