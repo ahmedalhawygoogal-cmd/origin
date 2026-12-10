@@ -6,6 +6,7 @@ import type {
   Scene,
 } from "@/lib/data/types";
 import type { AiMessage } from "./types";
+import { buildMangaImagePrompt } from "./prompts/image";
 
 /**
  * Prompt composition lives on the server, next to the keys. The browser sends
@@ -279,37 +280,60 @@ export function buildCharacterLinePrompt(input: {
   };
 }
 
-/** The image prompt is composed here so style lock cannot drift per device. */
+/** The image prompt is composed on the server so style lock cannot drift. */
 export function buildImagePrompt(input: {
   project: Project;
   scene: Scene;
   characters: Character[];
 }): string {
-  const { project, scene, characters } = input;
+  return buildMangaImagePrompt(input);
+}
 
-  const cast = characters
-    .filter((character) =>
-      scene.blocks.some((block) => block.character_id === character.id),
-    )
-    .map((character) => character.appearance_prompt)
-    .filter(Boolean);
+export interface BubblesPromptInput {
+  project: Project;
+  characters: Character[];
+  scene: Scene;
+}
 
-  const action = scene.blocks
-    .filter((block) => block.type === "action")
-    .map((block) => block.text)
-    .join(" ");
+/**
+ * Asks for the short Arabic lines that go inside the blank balloons the image
+ * model drew. The answer is strict JSON so the overlay can place each line
+ * without guessing where one speaker stops and the next starts.
+ */
+export function buildBubblesPrompt(input: BubblesPromptInput): {
+  system: string;
+  messages: AiMessage[];
+} {
+  const { project, characters, scene } = input;
 
-  return [
-    scene.beat || scene.title,
-    action ? `اللقطة: ${action}` : "",
-    cast.length ? `الشخصيات: ${cast.join(" | ")}` : "",
-    `الأسلوب: ${project.style_lock.descriptor}`,
-    `لوحة الألوان: ${project.style_lock.palette.join(" ")}`,
-    `تجنّب: ${project.style_lock.negative}`,
-    "إضاءة سينمائية، عمق ميداني ضحل، بدون نص أو شعارات على الصورة.",
+  const system = [
+    SHARED_RULES,
+    "",
+    "أنت تكتب نص الفقاعات فوق لوحة مانجا مرسومة. الصورة فيها فقاعات فارغة، وأنت تكتب ما يُكتب داخلها بالعربية.",
+    `المشروع: ${project.title}`,
+    project.logline ? `اللوغلاين: ${project.logline}` : "",
+    `النوع: ${project.genre} · النبرة: ${project.tone}`,
+    LANGUAGE_RULES[project.language_mode],
+    "",
+    "## الشخصيات",
+    characterBlock(characters),
+    "",
+    "## المشهد",
+    sceneBlock(scene),
   ]
     .filter(Boolean)
     .join("\n");
+
+  const content = [
+    "اكتب من 3 إلى 5 فقاعات حوار قصيرة، وفقاعات تعليق سردي إن احتاج المشهد.",
+    "قواعد:",
+    "- كل نص جملة واحدة قصيرة: 90 حرفًا كحد أقصى. بلا مقدمات ولا شرح.",
+    "- الحوار بصوت الشخصية وبأسلوبها من بطاقة الصوت، وبلا اسم المتحدث داخل النص.",
+    'أخرج JSON فقط، بلا أي كلام قبله أو بعده، بهذا الشكل: {"bubbles":[{"kind":"bubble","speaker":"اسم الشخصية","text":"النص"},{"kind":"caption","text":"نص التعليق"}]}',
+    'kind إما "bubble" (حوار) أو "caption" (تعليق سردي).',
+  ].join("\n");
+
+  return { system, messages: [{ role: "user", content }] };
 }
 
 /** Parses the trailing canon array the model was asked to emit, if any. */

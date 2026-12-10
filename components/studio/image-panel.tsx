@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ImagePlus, Loader2, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BubbleStage } from "@/components/studio/bubble-stage";
 import { ScenePoster } from "@/components/studio/scene-poster";
 import { composeImagePrompt } from "@/lib/ai/mockClient";
 import {
@@ -111,12 +112,18 @@ export function ImagePanel({
             </span>
           </div>
           {active ? (
-            <ScenePoster
-              scene={scene}
-              projectTitle={project.title}
-              image={active}
-              className="shadow-none"
-            />
+            active.url && !active.is_fallback ? (
+              // A real generated panel: same frame, plus the writer's Arabic
+              // balloon layer on top of the blank balloons the model drew.
+              <BubbleStage key={active.id} project={project} scene={scene} image={active} />
+            ) : (
+              <ScenePoster
+                scene={scene}
+                projectTitle={project.title}
+                image={active}
+                className="shadow-none"
+              />
+            )
           ) : (
             <div className="screentone-soft flex aspect-[16/9] flex-col items-center justify-center gap-2 border-2 border-dashed border-ink bg-paper px-5 text-center">
               <ImagePlus className="h-6 w-6 text-ink" />

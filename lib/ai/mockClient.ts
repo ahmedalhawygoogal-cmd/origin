@@ -1,4 +1,5 @@
 import type { Block, Character, Project, Scene } from "@/lib/data/types";
+import { buildMangaImagePrompt } from "./prompts/image";
 
 export const MOCK_TEXT_PROVIDERS = ["mock-primary", "mock-secondary"] as const;
 export const MOCK_IMAGE_PROVIDER = "mock-cinematic";
@@ -120,32 +121,14 @@ export async function streamMockText(
   return { provider: providers[0], text: full };
 }
 
-/** Deterministic prompt text so the image panel can show exactly what got sent. */
+/**
+ * The exact text the image route sends, composed with the same builder, so the
+ * panel's preview is never a different prompt from the one that was used.
+ */
 export function composeImagePrompt(
   scene: Scene,
   project: Project,
   characters: Character[],
 ): string {
-  const cast = characters
-    .filter((character) =>
-      scene.blocks.some((block) => block.character_id === character.id),
-    )
-    .map((character) => character.appearance_prompt)
-    .filter(Boolean);
-
-  const action = scene.blocks
-    .filter((block) => block.type === "action")
-    .map((block) => block.text)
-    .join(" ");
-
-  return [
-    scene.beat || scene.title,
-    action ? `اللقطة: ${action}` : "",
-    cast.length ? `الشخصيات: ${cast.join(" | ")}` : "",
-    `الأسلوب: ${project.style_lock.descriptor}`,
-    `لوحة الألوان: ${project.style_lock.palette.join(" ")}`,
-    `تجنّب: ${project.style_lock.negative}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  return buildMangaImagePrompt({ project, scene, characters });
 }

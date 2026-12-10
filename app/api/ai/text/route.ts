@@ -5,6 +5,7 @@ import { isFreeRetry, markDone, markFailed, markRunning } from "@/lib/ai/retries
 import { ndjsonResponse } from "@/lib/ai/ndjson";
 import {
   CANON_MARKER,
+  buildBubblesPrompt,
   buildTextPrompt,
   extractCanon,
 } from "@/lib/ai/promptsBuild";
@@ -38,7 +39,7 @@ interface TextBody {
   projectId?: string;
   sceneId?: string;
   blockId?: string;
-  task?: "block" | "scene";
+  task?: "block" | "scene" | "bubbles";
   withCanon?: boolean;
   instruction?: string;
   requestId?: string;
@@ -56,7 +57,8 @@ export async function POST(request: NextRequest) {
   const context = await loadStudioContext(auth.supabase, body.projectId, body.sceneId);
   if (!context) return jsonError("not_found", 404);
 
-  const task = body.task === "scene" ? "scene" : "block";
+  const task =
+    body.task === "scene" ? "scene" : body.task === "bubbles" ? "bubbles" : "block";
   const block = body.blockId
     ? context.scene.blocks.find((item) => item.id === body.blockId)
     : undefined;
@@ -83,15 +85,22 @@ export async function POST(request: NextRequest) {
   }
   markRunning(requestId);
 
-  const prompt = buildTextPrompt({
-    task,
-    project: context.project,
-    characters: context.characters,
-    scene: context.scene,
-    block,
-    withCanon: Boolean(body.withCanon) && task === "block",
-    instruction: body.instruction?.slice(0, 2000),
-  });
+  const prompt =
+    task === "bubbles"
+      ? buildBubblesPrompt({
+          project: context.project,
+          characters: context.characters,
+          scene: context.scene,
+        })
+      : buildTextPrompt({
+          task,
+          project: context.project,
+          characters: context.characters,
+          scene: context.scene,
+          block,
+          withCanon: Boolean(body.withCanon) && task === "block",
+          instruction: body.instruction?.slice(0, 2000),
+        });
 
   const log = createEventSink(auth.supabase, auth.user.id);
   const abort = request.signal;
@@ -135,8 +144,8 @@ export async function POST(request: NextRequest) {
         request: {
           system: prompt.system,
           messages: prompt.messages,
-          temperature: 0.85,
-          maxTokens: task === "block" ? 700 : 1100,
+          temperature: task === "bubbles" ? 0.9 : 0.85,
+          maxTokens: task === "block" ? 700 : task === "bubbles" ? 600 : 1100,
         },
         requestId,
         signal: abort,

@@ -1,14 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import { ImageOff, Sparkles } from "lucide-react";
 import type { Scene, SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * The splash panel for a scene: either the stored image, or a typographic
- * shot card built from the project style lock. Phase 1 renders the card;
- * Phase 2 swaps in the stored image URL without changing the frame.
+ * The splash panel for a scene: the stored image when the storage layer signed
+ * one, otherwise the typographic shot card. A signed URL lives for one hour, so
+ * a load error also falls back to the card instead of a broken picture icon.
  */
 export function ScenePoster({
   scene,
@@ -22,6 +23,33 @@ export function ScenePoster({
   className?: string;
 }) {
   const [a, b, c] = image.style_lock_snapshot.palette;
+  const [broken, setBroken] = useState(false);
+  const showImage = Boolean(image.url) && !image.is_fallback && !broken;
+
+  if (showImage) {
+    return (
+      <div
+        className={cn(
+          "relative aspect-[16/9] overflow-hidden border-2 border-ink bg-ink shadow-[4px_4px_0_var(--ink)]",
+          className,
+        )}
+      >
+        {/* The URL is a short-lived signed link; CORS is not needed to paint it. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={image.url ?? ""}
+          alt={t("image.alt", { title: scene.title })}
+          loading="lazy"
+          decoding="async"
+          onError={() => setBroken(true)}
+          className="h-full w-full object-cover"
+        />
+        <span className="absolute bottom-1.5 end-1.5 border border-ink/30 bg-paper/85 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-ink">
+          {image.provider}
+        </span>
+      </div>
+    );
+  }
 
   if (image.is_fallback) {
     return (
