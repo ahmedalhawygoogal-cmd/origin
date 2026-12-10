@@ -75,16 +75,32 @@ function fail(context: string, error: { message: string } | null) {
 export async function loadStudioFromSupabase(): Promise<MockDatabase> {
   const supabase = getSupabaseBrowserClient();
 
+  // The id is only needed to read the caller's own profile row; RLS scopes every
+  // query below, so a locally read session is enough and saves an auth round-trip
+  // (middleware already validated the token on the document request).
   const {
-    data: { user },
+    data: { session },
     error: userError,
-  } = await supabase.auth.getUser();
+  } = await supabase.auth.getSession();
   if (userError) {
     throw isAuthPendingError(userError)
       ? new AuthRequiredError()
       : new Error(userError.message);
   }
+  const user = session?.user;
   if (!user) throw new AuthRequiredError();
+
+  /** Scenes images and their signed URLs are one chained job, so signing starts
+   * as soon as that query returns instead of after every other table. */
+  async function loadImages() {
+    const { data, error } = await supabase
+      .from("scene_images")
+      .select("*")
+      .order("created_at", { ascending: false });
+    fail("scene_images", error);
+    const rows = (data ?? []) as SceneImageRow[];
+    return { rows, signedUrls: await signSceneImages(supabase, rows) };
+  }
 
   const [
     profileRes,
@@ -94,7 +110,7 @@ export async function loadStudioFromSupabase(): Promise<MockDatabase> {
     canonRes,
     sceneProposalRes,
     roleplayRes,
-    imagesRes,
+    imageData,
     quotaRes,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
@@ -110,10 +126,7 @@ export async function loadStudioFromSupabase(): Promise<MockDatabase> {
       .select("*")
       .order("created_at", { ascending: false }),
     supabase.from("roleplay_sessions").select("*"),
-    supabase
-      .from("scene_images")
-      .select("*")
-      .order("created_at", { ascending: false }),
+    loadImages(),
     supabase.rpc("quota_status"),
   ]);
 
@@ -124,11 +137,10 @@ export async function loadStudioFromSupabase(): Promise<MockDatabase> {
   fail("canon_proposals", canonRes.error);
   fail("scene_proposals", sceneProposalRes.error);
   fail("roleplay_sessions", roleplayRes.error);
-  fail("scene_images", imagesRes.error);
   fail("quota_status", quotaRes.error);
 
-  const images = (imagesRes.data ?? []) as SceneImageRow[];
-  const signedUrls = await signSceneImages(supabase, images);
+  const images = imageData.rows;
+  const signedUrls = imageData.signedUrls;
 
   const quota = { day: cairoDayKey(), text: 0, image: 0 };
   for (const row of (quotaRes.data ?? []) as QuotaRow[]) {

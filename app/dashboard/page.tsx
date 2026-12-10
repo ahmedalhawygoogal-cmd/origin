@@ -23,7 +23,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
           <Link href="/" aria-label="Origin" className="min-w-0">
             <Brand />

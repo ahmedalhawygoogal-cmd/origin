@@ -68,7 +68,7 @@ export function StudioShell({
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper">
         <div className="relative mx-auto flex h-14 max-w-6xl items-center gap-2.5 px-3 sm:gap-3 sm:px-4">
           <Link href="/dashboard" className="shrink-0" aria-label="Origin">
             <Brand withTagline={false} />

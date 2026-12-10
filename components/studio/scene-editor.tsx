@@ -336,7 +336,7 @@ export function SceneEditor({
               <article
                 key={block.id}
                 className={cn(
-                  "manga-panel-soft animate-ink-in p-3.5",
+                  "manga-panel-soft cv-panel animate-ink-in p-3.5",
                   isStreaming && "ring-2 ring-[var(--accent-2)] ring-offset-2",
                   isDialogue && "bg-surface",
                 )}

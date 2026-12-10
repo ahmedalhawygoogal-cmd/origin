@@ -1,10 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Baseline, Keyboard, PenLine, Sparkles, Wand2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { InkPad } from "@/components/studio/ink-pad";
 import { beautifyScriptText } from "@/lib/text/beautify";
 import { t } from "@/lib/i18n";
 import {
@@ -14,6 +14,18 @@ import {
   type Scene,
 } from "@/lib/data";
 import { cn } from "@/lib/utils";
+
+/* The ink canvas, its pointer handling and the smoothing math only load when
+   the writer opens pen mode. */
+const InkPad = dynamic(
+  () => import("@/components/studio/ink-pad").then((mod) => mod.InkPad),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="screentone-soft h-[240px] w-full animate-pulse-soft border-2 border-ink bg-paper sm:h-[300px]" />
+    ),
+  },
+);
 
 type Mode = "keyboard" | "pen";
 type FontKey = "modern" | "literary" | "ruqaa" | "manga" | "plex";

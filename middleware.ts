@@ -22,6 +22,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const { pathname, search } = request.nextUrl;
+
+  // The landing page is public and reads no session, so it must not wait on an
+  // auth round-trip. `/auth` still needs it, to send signed-in users on.
+  if (pathname === "/") return NextResponse.next();
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
@@ -46,8 +52,6 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname, search } = request.nextUrl;
-
   if (!user && isProtected(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth";
@@ -69,9 +73,10 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Everything except Next internals and static files. Auth cookies have to be
-     * refreshed on document requests, not on image/font requests.
+     * Only document routes. Static files, `_next` assets and `/api` handlers are
+     * skipped: an API route creates its own Supabase client and refreshes its
+     * own cookies, so the middleware round-trip would be pure latency there.
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
+    "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)",
   ],
 };

@@ -1,15 +1,32 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { use, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ImageIcon, MessagesSquare, PenLine } from "lucide-react";
 import { SceneStatusBadge } from "@/components/scene-status-badge";
 import { SceneEditor } from "@/components/studio/scene-editor";
-import { RoleplayPanel } from "@/components/studio/roleplay-panel";
-import { ImagePanel } from "@/components/studio/image-panel";
 import { t } from "@/lib/i18n";
 import { getProject, getScene, useStudio } from "@/lib/data";
 import { cn } from "@/lib/utils";
+
+/* Both side tabs carry their own AI code, so each loads on first open instead
+   of in the scene route's first JS payload. */
+const panelLoading = () => (
+  <p className="manga-panel-flat px-4 py-10 text-center text-[12.5px] text-muted">
+    {t("common.loading")}
+  </p>
+);
+
+const RoleplayPanel = dynamic(
+  () => import("@/components/studio/roleplay-panel").then((mod) => mod.RoleplayPanel),
+  { ssr: false, loading: panelLoading },
+);
+
+const ImagePanel = dynamic(
+  () => import("@/components/studio/image-panel").then((mod) => mod.ImagePanel),
+  { ssr: false, loading: panelLoading },
+);
 
 type Tab = "write" | "roleplay" | "image";
 
