@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Component, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Check,
   Loader2,
@@ -49,6 +49,20 @@ const InkOverlay = dynamic(
   () => import("@/components/studio/ink-overlay").then((mod) => mod.InkOverlay),
   { ssr: false, loading: () => null },
 );
+
+class NotebookInkBoundary extends Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
 
 type FontKey = "modern" | "literary" | "ruqaa" | "manga" | "plex";
 
@@ -387,7 +401,9 @@ export function SceneNotebook({
           )}
         />
         {penOn && !locked ? (
-          <InkOverlay active apiRef={inkApi} onInkChange={setInkHasInk} />
+          <NotebookInkBoundary>
+            <InkOverlay active apiRef={inkApi} onInkChange={setInkHasInk} />
+          </NotebookInkBoundary>
         ) : null}
         {penOn ? (
           <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-[10.5px] font-bold text-muted/70">

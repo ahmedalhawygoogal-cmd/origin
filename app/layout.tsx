@@ -95,6 +95,35 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+const settingsBootScript = `(() => {
+  try {
+    var raw = window.localStorage.getItem("origin:app-settings");
+    var saved = raw ? JSON.parse(raw) : null;
+    var s = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    var root = document.documentElement;
+    var theme = s.theme === "dark" || s.theme === "crisp" || s.theme === "warm" ? s.theme : "warm";
+    root.setAttribute("data-theme", theme);
+    if (s.reduceMotion === true) {
+      root.setAttribute("data-reduce-motion", "true");
+    } else {
+      root.removeAttribute("data-reduce-motion");
+    }
+    var fonts = {
+      modern: "var(--font-cairo)",
+      literary: "var(--font-amiri)",
+      ruqaa: "var(--font-aref)",
+      manga: "var(--font-lalezar)",
+      plex: "var(--font-plex)"
+    };
+    var sizes = { small: "15px", normal: "17px", large: "20px" };
+    var heights = { compact: "28px", comfortable: "34px" };
+    root.style.setProperty("--notebook-font", fonts[s.notebookFont] || fonts.modern);
+    root.style.setProperty("--notebook-font-size", sizes[s.notebookFontSize] || sizes.normal);
+    root.style.setProperty("--notebook-line-height", heights[s.notebookLineSpacing] || heights.comfortable);
+    root.style.setProperty("--notebook-ruled", s.notebookRuledLines === false ? "0" : "1");
+  } catch (e) {}
+})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -102,8 +131,12 @@ export default function RootLayout({
     <html
       lang="ar"
       dir="rtl"
+      suppressHydrationWarning
       className={`${plex.variable} ${cairo.variable} ${amiri.variable} ${arefRuqaa.variable} ${lalezar.variable} ${latin.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: settingsBootScript }} />
+      </head>
       <body>
         <DataProvider>{children}</DataProvider>
         <SettingsApplier />

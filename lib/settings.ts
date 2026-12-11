@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 export type Theme = "warm" | "dark" | "crisp";
 export type NotebookFont = "modern" | "literary" | "ruqaa" | "manga" | "plex";
@@ -67,21 +67,39 @@ const NOTEBOOK_LINE_HEIGHT: Record<NotebookLineSpacing, string> = {
   comfortable: "34px",
 };
 
+let cachedRaw: string | null | undefined = undefined;
+let cachedSettings: AppSettings = DEFAULT_SETTINGS;
+
 export function readSettings(): AppSettings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    if (raw === cachedRaw) return cachedSettings;
+    cachedRaw = raw;
+    if (!raw) {
+      cachedSettings = DEFAULT_SETTINGS;
+      return cachedSettings;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      cachedSettings = DEFAULT_SETTINGS;
+      return cachedSettings;
+    }
+    cachedSettings = { ...DEFAULT_SETTINGS, ...(parsed as Partial<AppSettings>) };
+    return cachedSettings;
   } catch {
-    return DEFAULT_SETTINGS;
+    cachedSettings = DEFAULT_SETTINGS;
+    return cachedSettings;
   }
 }
 
 export function writeSettings(next: AppSettings) {
+  cachedSettings = next;
   if (typeof window === "undefined") return;
+  const serialized = JSON.stringify(next);
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(STORAGE_KEY, serialized);
+    cachedRaw = serialized;
   } catch {
     // ignore
   }
@@ -97,45 +115,54 @@ export function applySettings(settings: AppSettings) {
   } else {
     root.removeAttribute("data-reduce-motion");
   }
-  root.style.setProperty("--notebook-font", NOTEBOOK_FONT_FAMILY[settings.notebookFont]);
-  root.style.setProperty("--notebook-font-size", NOTEBOOK_FONT_SIZE[settings.notebookFontSize]);
-  root.style.setProperty("--notebook-line-height", NOTEBOOK_LINE_HEIGHT[settings.notebookLineSpacing]);
+  root.style.setProperty(
+    "--notebook-font",
+    NOTEBOOK_FONT_FAMILY[settings.notebookFont] ?? NOTEBOOK_FONT_FAMILY.modern,
+  );
+  root.style.setProperty(
+    "--notebook-font-size",
+    NOTEBOOK_FONT_SIZE[settings.notebookFontSize] ?? NOTEBOOK_FONT_SIZE.normal,
+  );
+  root.style.setProperty(
+    "--notebook-line-height",
+    NOTEBOOK_LINE_HEIGHT[settings.notebookLineSpacing] ?? NOTEBOOK_LINE_HEIGHT.comfortable,
+  );
   root.style.setProperty("--notebook-ruled", settings.notebookRuledLines ? "1" : "0");
 }
 
+function subscribeSettings(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => onChange();
+  window.addEventListener(CHANGE_EVENT, handler);
+  window.addEventListener("storage", handler);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, handler);
+    window.removeEventListener("storage", handler);
+  };
+}
+
+function getServerSettings(): AppSettings {
+  return DEFAULT_SETTINGS;
+}
+
 export function useAppSettings() {
-  const [settings, setSettings] = useState<AppSettings>(() =>
-    typeof window === "undefined" ? DEFAULT_SETTINGS : readSettings(),
+  const settings = useSyncExternalStore(
+    subscribeSettings,
+    readSettings,
+    getServerSettings,
   );
 
   useEffect(() => {
-    applySettings(readSettings());
-    const handler = (event: Event) => {
-      const detail = (event as CustomEvent<AppSettings>).detail;
-      const next = detail ?? readSettings();
-      setSettings(next);
-      applySettings(next);
-    };
-    window.addEventListener(CHANGE_EVENT, handler);
-    window.addEventListener("storage", handler);
-    return () => {
-      window.removeEventListener(CHANGE_EVENT, handler);
-      window.removeEventListener("storage", handler);
-    };
+    applySettings(settings);
+  }, [settings]);
+
+  const update = useCallback((patch: Partial<AppSettings>) => {
+    const next = { ...readSettings(), ...patch };
+    writeSettings(next);
+    applySettings(next);
   }, []);
 
-  const update = useCallback(
-    (patch: Partial<AppSettings>) => {
-      const next = { ...settings, ...patch };
-      setSettings(next);
-      writeSettings(next);
-      applySettings(next);
-    },
-    [settings],
-  );
-
   const reset = useCallback(() => {
-    setSettings(DEFAULT_SETTINGS);
     writeSettings(DEFAULT_SETTINGS);
     applySettings(DEFAULT_SETTINGS);
   }, []);

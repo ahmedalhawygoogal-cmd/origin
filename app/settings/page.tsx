@@ -117,9 +117,7 @@ export default function SettingsPage() {
       </header>
 
       <main className="mx-auto max-w-3xl space-y-4 px-3 pb-24 pt-4 sm:px-4 sm:pt-6">
-        <h1 className="font-manga text-[26px] leading-tight">
-          {t("settings.title")}
-        </h1>
+        <h1 className="font-manga text-[26px] leading-tight">الإعدادات</h1>
 
         {/* 1. مظهر التطبيق */}
         <Card title="مظهر التطبيق">
