@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ImageIcon, PenLine, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
@@ -57,6 +58,7 @@ function Meter({ label, used, limit, icon }: {
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const { db, hydrated, actions } = useStudio();
   const nameRef = useRef<HTMLInputElement>(null);
   const bioRef = useRef<HTMLTextAreaElement>(null);
@@ -81,27 +83,31 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper">
+      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
         <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-2 px-3 sm:px-5">
-          <Link
-            href="/dashboard"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
-          >
-            {t("nav.backToDashboard")}
-            <ArrowLeft className="h-3.5 w-3.5" />
-          </Link>
-          <Link href="/dashboard" className="min-w-0" aria-label="Origin">
+          <Link href="/dashboard" className="min-w-0 shrink-0" aria-label="Origin">
             <Brand withTagline={false} />
           </Link>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push("/dashboard");
+              }
+            }}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
+          >
+            {t("common.back")}
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </button>
         </div>
       </header>
 
       <main className="animate-fade-up mx-auto max-w-2xl space-y-4 px-3 py-7 sm:px-5 sm:py-9">
         <div className="px-1">
           <h1 className="font-manga text-[27px] leading-tight">{t("profile.title")}</h1>
-          <p className="mt-1 text-[12px] leading-relaxed text-muted">
-            {t("profile.subtitle")}
-          </p>
         </div>
 
         <section className="rounded-2xl border border-ink/10 bg-surface p-4 sm:p-5">
@@ -171,18 +177,12 @@ export default function ProfilePage() {
               limit={text.limit}
               icon={<Sparkles className="h-3 w-3 text-accent-2" />}
             />
-            <p className="text-[11px] text-muted">
-              {t("profile.quotaText", { remaining: text.remaining, limit: text.limit })}
-            </p>
             <Meter
               label={t("quota.image")}
               used={image.used}
               limit={image.limit}
               icon={<ImageIcon className="h-3 w-3 text-accent-2" />}
             />
-            <p className="text-[11px] text-muted">
-              {t("profile.quotaImage", { remaining: image.remaining, limit: image.limit })}
-            </p>
           </div>
           <p className="mt-3 border-t border-ink/8 pt-2.5 text-[10.5px] text-muted">
             {t("quota.reset")}

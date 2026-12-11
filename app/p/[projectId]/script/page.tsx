@@ -48,20 +48,11 @@ export default function ScriptPage({
 
   return (
     <div className="animate-fade-up">
-      <header className="mb-4 flex flex-wrap items-end justify-between gap-3 px-1">
-        <div className="min-w-0">
-          <h1 className="font-manga text-[26px] leading-tight">
-            {t("script.title")}
-          </h1>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-            {t("script.subtitle")}
-          </p>
-        </div>
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1" dir="rtl">
+        <h1 className="font-manga text-[26px] leading-tight">
+          {t("script.title")}
+        </h1>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setPrinting(true)}>
-            <Printer className="h-3.5 w-3.5" />
-            {t("print.button")}
-          </Button>
           <Button
             variant="primary"
             size="sm"
@@ -72,6 +63,10 @@ export default function ScriptPage({
           >
             <Plus className="h-3.5 w-3.5" />
             {t("script.addScene")}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setPrinting(true)}>
+            <Printer className="h-3.5 w-3.5" />
+            {t("print.button")}
           </Button>
         </div>
       </header>
@@ -93,13 +88,13 @@ export default function ScriptPage({
           }
         />
       ) : (
-        <ol className="divide-y divide-ink/8 overflow-hidden rounded-2xl border border-ink/10 bg-surface">
+        <ol className="space-y-2">
           {scenes.map((scene, index) => {
             const words = sceneWordCount(scene);
             return (
               <li
                 key={scene.id}
-                className="group flex min-w-0 items-stretch gap-2 px-3 py-3 transition-colors hover:bg-paper-2/50 sm:gap-3 sm:px-4"
+                className="group flex min-w-0 items-stretch gap-3 rounded-2xl border border-ink/10 bg-surface p-3 transition-colors hover:border-ink/25 sm:p-4"
               >
                 <span className="brand-latin mt-0.5 w-6 shrink-0 text-[11px] font-black text-muted/70">
                   {String(index + 1).padStart(2, "0")}
@@ -132,32 +127,32 @@ export default function ScriptPage({
                 </Link>
 
                 {/* Always reachable: hover-only controls are unusable on touch. */}
-                <div className="flex shrink-0 flex-col items-center justify-center">
+                <div className="flex shrink-0 items-center gap-0.5">
                   <button
                     type="button"
                     aria-label={t("script.moveUp")}
                     onClick={() => actions.moveScene(scene.id, "up")}
                     disabled={index === 0}
-                    className="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink disabled:opacity-30"
+                    className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink disabled:opacity-30"
                   >
-                    <ChevronUp className="h-3.5 w-3.5" />
+                    <ChevronUp className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     aria-label={t("script.moveDown")}
                     onClick={() => actions.moveScene(scene.id, "down")}
                     disabled={index === scenes.length - 1}
-                    className="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink disabled:opacity-30"
+                    className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink disabled:opacity-30"
                   >
-                    <ChevronDown className="h-3.5 w-3.5" />
+                    <ChevronDown className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     aria-label={t("scene.delete")}
                     onClick={() => setPendingDelete(scene.id)}
-                    className="grid h-7 w-7 place-items-center rounded-full text-muted/60 hover:bg-[#fdecef] hover:text-danger"
+                    className="grid h-8 w-8 place-items-center rounded-full text-muted/60 hover:bg-[#fdecef] hover:text-danger"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </li>

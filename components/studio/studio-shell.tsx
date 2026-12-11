@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, PenLine, Settings, UserRound } from "lucide-react";
+import { BookOpen, PenLine, Settings } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { QuotaBadge } from "@/components/quota-badge";
 import { MockPanel } from "@/components/studio/mock-panel";
@@ -68,10 +68,13 @@ export function StudioShell({
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper">
+      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
         <div className="mx-auto max-w-3xl px-3 sm:px-4">
-          {/* Brand line, as in the mockup: wordmark right, tools left. */}
+          {/* Brand line: wordmark right, tools left. */}
           <div className="flex h-14 items-center justify-between gap-2">
+            <Link href="/dashboard" className="shrink-0" aria-label="Origin">
+              <Brand withTagline={false} />
+            </Link>
             <div className="flex min-w-0 flex-1 items-center gap-1">
               <Link
                 href={`/p/${projectId}`}
@@ -85,9 +88,6 @@ export function StudioShell({
               <QuotaBadge className="hidden shrink-0 lg:flex" />
               <MockPanel />
             </div>
-            <Link href="/dashboard" className="shrink-0" aria-label="Origin">
-              <Brand withTagline={false} />
-            </Link>
           </div>
 
           {/* One crisp line of tabs: bible · script · world settings · profile. */}
@@ -109,15 +109,6 @@ export function StudioShell({
                 </Link>
               );
             })}
-
-            <Link
-              href="/profile"
-              prefetch
-              className="studio-tab ms-auto flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <UserRound className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
-              {t("nav.profile")}
-            </Link>
           </nav>
         </div>
       </header>

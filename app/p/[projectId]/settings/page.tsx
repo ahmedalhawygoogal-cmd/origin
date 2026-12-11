@@ -47,13 +47,10 @@ export default function SettingsPage({
 
   return (
     <div className="animate-fade-up mx-auto max-w-3xl space-y-4">
-      <header className="px-1">
+      <header className="px-1" dir="rtl">
         <h1 className="font-manga text-[26px] leading-tight">
           {t("settings.title")}
         </h1>
-        <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-          {t("settings.subtitle")}
-        </p>
       </header>
 
       <section className="manga-panel p-4 sm:p-5">

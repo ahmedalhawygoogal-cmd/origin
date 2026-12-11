@@ -66,13 +66,10 @@ export default function BiblePage({
 
   return (
     <div className="animate-fade-up space-y-10">
-      <header className="border-b border-ink/10 pb-4">
+      <header className="border-b border-ink/10 pb-4" dir="rtl">
         <h1 className="font-manga text-[26px] leading-tight">
           {t("bible.title")}
         </h1>
-        <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-muted">
-          {t("bible.subtitle")}
-        </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div className="manga-panel-soft p-3.5">
             <p className="text-[10.5px] font-bold uppercase tracking-wide text-muted">
