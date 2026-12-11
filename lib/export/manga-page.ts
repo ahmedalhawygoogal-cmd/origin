@@ -9,9 +9,9 @@ import type { MangaBubble } from "@/lib/manga/bubbles";
  * first payload.
  */
 
-const INK = "#141418";
+const INK = "#1C1917";
 const PAPER = "#ffffff";
-const ACCENT = "#e11d48";
+const ACCENT = "#B8863B";
 
 function fontFamily(variable: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;

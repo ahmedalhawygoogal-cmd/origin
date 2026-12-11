@@ -284,11 +284,11 @@ export function SceneNotebook({
           ["--notebook-line-height" as string]: lineHeightPx,
         }}
       >
-        {/* Delicate vertical crimson margin rule on the right of the sheet */}
+        {/* Delicate vertical antique gold margin rule on the right of the sheet */}
         {settings.notebookRuledLines ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-3.5 z-10 w-px bg-[rgba(185,28,28,0.14)] sm:right-4"
+            className="pointer-events-none absolute inset-y-0 right-3.5 z-10 w-px bg-[rgba(184,134,59,0.22)] sm:right-4"
           />
         ) : null}
 
@@ -500,9 +500,9 @@ export function SceneNotebook({
             className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-3 py-2 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {continueBusy ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
             )}
             <span className="truncate">
               {continueBusy ? t("notebook.continuing") : t("notebook.continue")}

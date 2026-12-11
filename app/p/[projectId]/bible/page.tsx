@@ -406,7 +406,7 @@ export default function BiblePage({
                   />
 
                   <div className="rounded-xl border border-ink/10 bg-paper-2/60 p-3">
-                    <p className="mb-2 text-[11px] font-bold text-accent">
+                    <p className="mb-2 text-[11px] font-bold text-gold">
                       {t("bible.voiceCard")}
                     </p>
                     <div className="space-y-2">

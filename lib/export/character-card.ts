@@ -12,9 +12,9 @@ import { t } from "@/lib/i18n";
 
 const WIDTH = 1080;
 const HEIGHT = 1440;
-const INK = "#141418";
+const INK = "#1C1917";
 const PAPER = "#f7f4ed";
-const ACCENT = "#e11d48";
+const ACCENT = "#B8863B";
 
 function fontFamily(variable: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;

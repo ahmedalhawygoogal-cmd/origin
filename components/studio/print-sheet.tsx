@@ -136,7 +136,7 @@ export function PrintSheet({
                         className="bidi border-2 border-ink px-2.5 py-1.5 text-[12.5px] leading-[1.9]"
                       >
                         {block.speaker_name ? (
-                          <strong className="me-1 text-[11px] text-accent">
+                          <strong className="me-1 text-[11px] text-gold">
                             {block.speaker_name}:
                           </strong>
                         ) : null}

@@ -69,7 +69,7 @@ export default function ScenePage({
     return (
       <p className="py-20 text-center text-sm text-muted">
         {t("script.untitled")} —{" "}
-        <Link href={`/p/${projectId}/script`} className="text-accent">
+        <Link href={`/p/${projectId}/script`} className="text-gold">
           {t("nav.script")}
         </Link>
       </p>
@@ -135,7 +135,7 @@ export default function ScenePage({
         <div className="flex min-w-0 items-center gap-1.5">
           <Link
             href={`/p/${projectId}/script`}
-            className="shrink-0 text-[13px] font-bold text-ink hover:text-accent"
+            className="shrink-0 text-[13px] font-bold text-ink hover:text-gold"
           >
             {t("script.scene", { n: scene.order_index + 1 })}
           </Link>

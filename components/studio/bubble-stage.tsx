@@ -166,11 +166,11 @@ export function BubbleStage({
                   bubble.kind === "caption"
                     ? "rounded-none bg-white/95 px-2 py-1"
                     : "rounded-[44%] bg-white px-3 py-2",
-                  isSelected && "outline-2 outline-offset-2 outline-accent",
+                  isSelected && "outline-2 outline-offset-2 outline-gold",
                 )}
               >
                 {bubble.kind === "bubble" && bubble.speaker ? (
-                  <span className="block break-words text-[8.5px] font-bold leading-tight text-accent">
+                  <span className="block break-words text-[8.5px] font-bold leading-tight text-gold">
                     {bubble.speaker}
                   </span>
                 ) : null}
@@ -248,7 +248,7 @@ export function BubbleStage({
             <button
               type="button"
               onClick={() => remove(selected.id)}
-              className="inline-flex h-7 items-center gap-1 border-2 border-ink bg-surface px-2 text-[11px] font-bold text-accent hover:bg-paper-2"
+              className="inline-flex h-7 items-center gap-1 border-2 border-ink bg-surface px-2 text-[11px] font-bold text-danger hover:bg-paper-2"
             >
               <Trash2 className="h-3.5 w-3.5" />
               {t("image.bubbleDelete")}

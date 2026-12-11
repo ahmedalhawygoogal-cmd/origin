@@ -65,7 +65,7 @@ export function ShareSceneDialog({
       <div className="manga-panel animate-ink-in max-h-[85dvh] overflow-y-auto">
         <div className="flex items-center justify-between gap-3 border-b-2 border-ink bg-paper-2 px-4 py-2.5">
           <h2 className="flex items-center gap-2 font-manga text-[16px] leading-tight">
-            <Link2 className="h-4 w-4 text-accent" />
+            <Link2 className="h-4 w-4 text-gold" />
             {t("share.title")}
           </h2>
           <button

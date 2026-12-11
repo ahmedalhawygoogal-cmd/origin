@@ -59,7 +59,7 @@ export function ProposalPreview({ proposal }: { proposal: OnboardingProposal }) 
         </h2>
         <ul className="mt-2 space-y-2">
           {proposal.rules.map((rule) => (
-            <li key={rule.key} className="border-s-2 border-accent ps-2">
+            <li key={rule.key} className="border-s-2 border-gold ps-2">
               <span className="block text-[12.5px] font-bold">{rule.key}</span>
               <span dir="auto" className="bidi block text-[12px] leading-relaxed text-muted">
                 {rule.value}

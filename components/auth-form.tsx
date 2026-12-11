@@ -127,7 +127,7 @@ export function AuthForm({
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 pb-14 pt-6 sm:px-5">
         <div className="manga-panel p-5 sm:p-6">
           <div className="mb-4 flex items-center gap-2" aria-hidden>
-            <span className="h-1.5 w-10 bg-accent" />
+            <span className="h-1.5 w-10 bg-gold" />
             <span className="h-1.5 w-5 bg-ink" />
           </div>
           <h1 className="font-manga text-[24px] leading-tight">
