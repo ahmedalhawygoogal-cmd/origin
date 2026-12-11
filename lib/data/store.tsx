@@ -947,6 +947,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return unsubscribe;
   }, []);
 
+  // `actions` is a module-level constant, so it never changes identity; keeping
+  // it out of the deps avoids rebuilding the object on every render.
   const value = useMemo(
     () => ({ db, hydrated, actions, syncError: remoteError }),
     [db, hydrated],

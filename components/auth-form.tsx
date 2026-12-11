@@ -110,9 +110,16 @@ export function AuthForm({
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b-2 border-ink bg-paper/95">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center px-4 sm:px-5">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-5">
           <Link href="/" aria-label="Origin">
             <Brand />
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
+          >
+            {t("common.back")}
+            <ArrowLeft className="h-3.5 w-3.5" />
           </Link>
         </div>
       </header>

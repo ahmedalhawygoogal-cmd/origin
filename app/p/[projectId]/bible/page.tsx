@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -31,6 +32,7 @@ export default function BiblePage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
+  const router = useRouter();
   const { db, hydrated, actions } = useStudio();
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
@@ -67,9 +69,25 @@ export default function BiblePage({
   return (
     <div className="animate-fade-up space-y-10">
       <header className="border-b border-ink/10 pb-4" dir="rtl">
-        <h1 className="font-manga text-[26px] leading-tight">
-          {t("bible.title")}
-        </h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="font-manga text-[26px] leading-tight">
+            {t("bible.title")}
+          </h1>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push(`/p/${projectId}/script`);
+              }
+            }}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
+          >
+            {t("common.back")}
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </button>
+        </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div className="manga-panel-soft p-3.5">
             <p className="text-[10.5px] font-bold uppercase tracking-wide text-muted">

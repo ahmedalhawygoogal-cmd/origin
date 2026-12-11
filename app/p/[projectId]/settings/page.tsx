@@ -2,7 +2,7 @@
 
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Loader2, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, inputClass, textareaClass } from "@/components/ui/field";
@@ -47,10 +47,24 @@ export default function SettingsPage({
 
   return (
     <div className="animate-fade-up mx-auto max-w-3xl space-y-4">
-      <header className="px-1" dir="rtl">
+      <header className="flex items-center justify-between gap-2 px-1" dir="rtl">
         <h1 className="font-manga text-[26px] leading-tight">
           {t("settings.title")}
         </h1>
+        <button
+          type="button"
+          onClick={() => {
+            if (typeof window !== "undefined" && window.history.length > 1) {
+              router.back();
+            } else {
+              router.push(`/p/${projectId}/script`);
+            }
+          }}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
+        >
+          {t("common.back")}
+          <ArrowLeft className="h-3.5 w-3.5" />
+        </button>
       </header>
 
       <section className="manga-panel p-4 sm:p-5">

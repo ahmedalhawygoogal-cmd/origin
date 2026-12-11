@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Plus, Trash2, UserRound } from "lucide-react";
+import { LogOut, Plus, Trash2 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -38,14 +38,6 @@ export default function DashboardPage() {
             <div className="hidden shrink-0 sm:block">
               <MockPanel />
             </div>
-            <Link
-              href="/profile"
-              aria-label={t("nav.profile")}
-              title={t("nav.profile")}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink/15 text-ink transition-colors hover:border-ink/40"
-            >
-              <UserRound className="h-4 w-4" />
-            </Link>
             {usesSupabase ? (
               <button
                 type="button"
@@ -63,7 +55,7 @@ export default function DashboardPage() {
             ) : null}
             <Link
               href="/onboarding"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-accent-fg transition-opacity hover:opacity-90"
             >
               <Plus className="h-4 w-4" />
               <span>{t("dashboard.new")}</span>

@@ -134,12 +134,21 @@ export default function OnboardingPage() {
         <Link href="/" aria-label="Origin" className="min-w-0">
           <Brand withTagline={false} />
         </Link>
-        <Link
-          href="/dashboard"
-          className="shrink-0 text-[12px] font-bold text-muted transition-colors hover:text-ink"
-        >
-          {t("onboarding.skip")}
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
+          >
+            {t("common.back")}
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </Link>
+          <Link
+            href="/dashboard"
+            className="shrink-0 text-[12px] font-bold text-muted transition-colors hover:text-ink"
+          >
+            {t("onboarding.skip")}
+          </Link>
+        </div>
       </header>
 
       <div className="mt-7">
