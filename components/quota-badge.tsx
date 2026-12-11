@@ -56,7 +56,7 @@ export function QuotaBadge({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-3 border-2 border-ink bg-surface px-3 py-1.5 shadow-[2px_2px_0_var(--ink)]",
+        "flex items-center gap-3 rounded-full border border-ink/12 bg-surface px-3 py-1.5",
         className,
       )}
       title={t("quota.reset")}

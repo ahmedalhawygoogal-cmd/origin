@@ -4,15 +4,7 @@ import dynamic from "next/dynamic";
 import { use, useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronUp,
-  Plus,
-  Printer,
-  Trash2,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ChevronDown, ChevronUp, Plus, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -56,7 +48,7 @@ export default function ScriptPage({
 
   return (
     <div className="animate-fade-up">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b-2 border-ink pb-3">
+      <header className="mb-4 flex flex-wrap items-end justify-between gap-3 px-1">
         <div className="min-w-0">
           <h1 className="font-manga text-[26px] leading-tight">
             {t("script.title")}
@@ -66,18 +58,19 @@ export default function ScriptPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={() => setPrinting(true)}>
-            <Printer className="h-4 w-4" />
+          <Button variant="secondary" size="sm" onClick={() => setPrinting(true)}>
+            <Printer className="h-3.5 w-3.5" />
             {t("print.button")}
           </Button>
           <Button
             variant="primary"
+            size="sm"
             onClick={() => {
               const id = actions.addScene(projectId);
               router.push(`/p/${projectId}/scene/${id}`);
             }}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             {t("script.addScene")}
           </Button>
         </div>
@@ -100,15 +93,15 @@ export default function ScriptPage({
           }
         />
       ) : (
-        <ol className="space-y-3">
+        <ol className="divide-y divide-ink/8 overflow-hidden rounded-2xl border border-ink/10 bg-surface">
           {scenes.map((scene, index) => {
             const words = sceneWordCount(scene);
             return (
               <li
                 key={scene.id}
-                className="manga-panel-soft group flex min-w-0 items-stretch gap-2.5 p-2.5 transition-shadow hover:shadow-[4px_4px_0_var(--ink)] sm:gap-3 sm:p-3.5"
+                className="group flex min-w-0 items-stretch gap-2 px-3 py-3 transition-colors hover:bg-paper-2/50 sm:gap-3 sm:px-4"
               >
-                <span className="brand-latin mt-0.5 grid h-9 w-9 shrink-0 place-items-center border-2 border-ink bg-ink text-[11px] font-black text-paper">
+                <span className="brand-latin mt-0.5 w-6 shrink-0 text-[11px] font-black text-muted/70">
                   {String(index + 1).padStart(2, "0")}
                 </span>
 
@@ -131,21 +124,21 @@ export default function ScriptPage({
                   >
                     {scene.beat || "—"}
                   </p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold text-muted">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold text-muted">
                     <span>{t("script.wordCount", { count: words })}</span>
-                    <span className="text-ink/25">·</span>
+                    <span className="text-ink/20">·</span>
                     <span>{formatRelative(scene.updated_at)}</span>
                   </div>
                 </Link>
 
                 {/* Always reachable: hover-only controls are unusable on touch. */}
-                <div className="flex shrink-0 flex-col items-center justify-center gap-0.5">
+                <div className="flex shrink-0 flex-col items-center justify-center">
                   <button
                     type="button"
                     aria-label={t("script.moveUp")}
                     onClick={() => actions.moveScene(scene.id, "up")}
                     disabled={index === 0}
-                    className="grid h-7 w-7 place-items-center border border-transparent text-muted hover:border-ink hover:text-ink disabled:opacity-30"
+                    className="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink disabled:opacity-30"
                   >
                     <ChevronUp className="h-3.5 w-3.5" />
                   </button>
@@ -154,7 +147,7 @@ export default function ScriptPage({
                     aria-label={t("script.moveDown")}
                     onClick={() => actions.moveScene(scene.id, "down")}
                     disabled={index === scenes.length - 1}
-                    className="grid h-7 w-7 place-items-center border border-transparent text-muted hover:border-ink hover:text-ink disabled:opacity-30"
+                    className="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink disabled:opacity-30"
                   >
                     <ChevronDown className="h-3.5 w-3.5" />
                   </button>
@@ -162,7 +155,7 @@ export default function ScriptPage({
                     type="button"
                     aria-label={t("scene.delete")}
                     onClick={() => setPendingDelete(scene.id)}
-                    className="grid h-7 w-7 place-items-center border border-transparent text-muted/70 hover:border-ink hover:text-danger"
+                    className="grid h-7 w-7 place-items-center rounded-full text-muted/60 hover:bg-[#fdecef] hover:text-danger"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -172,11 +165,6 @@ export default function ScriptPage({
           })}
         </ol>
       )}
-
-      <p className="mt-5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted">
-        <Badge tone="muted">ملاحظة</Badge>
-        <span className="bidi">{t("scene.manualNote")}</span>
-      </p>
 
       <ConfirmDialog
         open={pendingDelete !== null}
@@ -196,14 +184,6 @@ export default function ScriptPage({
           onDone={closePrint}
         />
       ) : null}
-
-      <Link
-        href={`/p/${projectId}/bible`}
-        className="mt-7 inline-flex items-center gap-1 text-[12px] font-bold text-muted hover:text-ink"
-      >
-        {t("nav.bible")}
-        <ArrowLeft className="h-3 w-3" />
-      </Link>
     </div>
   );
 }

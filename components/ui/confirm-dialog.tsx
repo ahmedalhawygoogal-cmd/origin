@@ -39,13 +39,13 @@ export function ConfirmDialog({
       className="m-auto w-[min(430px,92vw)] max-w-[92vw] overflow-visible border-0 bg-transparent p-0 text-ink backdrop:bg-ink/55 backdrop:backdrop-blur-[3px]"
     >
       <div className="manga-panel animate-ink-in max-h-[85dvh] overflow-y-auto">
-        <div className="flex items-center justify-between gap-3 border-b-2 border-ink bg-paper-2 px-4 py-2.5">
+        <div className="flex items-center justify-between gap-3 border-b border-ink/10 px-4 py-3">
           <h2 className="font-manga text-[16px] leading-tight">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("common.close")}
-            className="grid h-7 w-7 shrink-0 place-items-center border-2 border-ink bg-surface text-ink hover:bg-paper-2"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink"
           >
             <X className="h-3.5 w-3.5" />
           </button>

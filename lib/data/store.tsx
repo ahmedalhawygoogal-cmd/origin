@@ -225,6 +225,8 @@ export interface StudioActions {
   ) => void;
   removeBlock: (sceneId: string, blockId: string) => void;
   moveBlock: (sceneId: string, blockId: string, direction: "up" | "down") => void;
+  /** Writes the whole notebook page in one commit, preserving block order. */
+  replaceBlocks: (sceneId: string, blocks: Block[]) => void;
 
   proposeSceneEdit: (sceneId: string, blockId: string, proposedText: string) => void;
   resolveSceneProposal: (id: string, status: "accepted" | "rejected") => void;
@@ -584,6 +586,11 @@ const actions: StudioActions = {
         [blocks[index], blocks[target]] = [blocks[target], blocks[index]];
         return { ...scene, blocks };
       }),
+    ),
+
+  replaceBlocks: (sceneId, blocks) =>
+    commit((db) =>
+      patchScene(db, sceneId, (scene) => ({ ...scene, blocks })),
     ),
 
   proposeSceneEdit: (sceneId, blockId, proposedText) =>

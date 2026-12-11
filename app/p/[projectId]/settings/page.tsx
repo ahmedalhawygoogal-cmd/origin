@@ -46,8 +46,8 @@ export default function SettingsPage({
   };
 
   return (
-    <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
-      <header className="border-b-2 border-ink pb-3">
+    <div className="animate-fade-up mx-auto max-w-3xl space-y-4">
+      <header className="px-1">
         <h1 className="font-manga text-[26px] leading-tight">
           {t("settings.title")}
         </h1>
@@ -57,7 +57,7 @@ export default function SettingsPage({
       </header>
 
       <section className="manga-panel p-4 sm:p-5">
-        <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
+        <h2 className="border-b border-ink/8 pb-2 font-manga text-[17px] leading-tight">
           {t("settings.general")}
         </h2>
         <div className="mt-4 space-y-3.5">
@@ -163,7 +163,7 @@ export default function SettingsPage({
       </section>
 
       <section className="manga-panel p-4 sm:p-5">
-        <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
+        <h2 className="border-b border-ink/8 pb-2 font-manga text-[17px] leading-tight">
           {t("settings.style")}
         </h2>
         <div className="mt-4 space-y-3.5">
@@ -190,7 +190,7 @@ export default function SettingsPage({
             {project.style_lock.palette.map((color) => (
               <span
                 key={color}
-                className="h-7 flex-1 border-2 border-ink"
+                className="h-7 flex-1 rounded-md border border-ink/10"
                 style={{ background: color }}
                 title={color}
               />
@@ -232,7 +232,7 @@ export default function SettingsPage({
       </section>
 
       <section className="manga-panel-soft p-4 sm:p-5">
-        <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
+        <h2 className="border-b border-ink/8 pb-2 font-manga text-[17px] leading-tight">
           {t("settings.quota")}
         </h2>
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
@@ -245,7 +245,7 @@ export default function SettingsPage({
       </section>
 
       <section className="manga-panel-soft p-4 sm:p-5">
-        <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
+        <h2 className="border-b border-ink/8 pb-2 font-manga text-[17px] leading-tight">
           {t("settings.backup")}
         </h2>
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
@@ -291,8 +291,8 @@ export default function SettingsPage({
         </div>
       </section>
 
-      <section className="border-2 border-ink bg-[#fee2e2] p-4 shadow-[3px_3px_0_var(--ink)] sm:p-5">
-        <h2 className="border-b-2 border-ink/30 pb-2 font-manga text-[17px] leading-tight text-[#991b1b]">
+      <section className="rounded-2xl border border-danger/20 bg-[#fdf0f2] p-4 sm:p-5">
+        <h2 className="border-b border-danger/20 pb-2 font-manga text-[17px] leading-tight text-[#991b1b]">
           {t("settings.danger")}
         </h2>
         <p className="mt-1.5 text-[12px] text-muted">{t("dashboard.deleteConfirm")}</p>

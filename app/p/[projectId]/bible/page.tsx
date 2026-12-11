@@ -66,7 +66,7 @@ export default function BiblePage({
 
   return (
     <div className="animate-fade-up space-y-10">
-      <header className="border-b-2 border-ink pb-4">
+      <header className="border-b border-ink/10 pb-4">
         <h1 className="font-manga text-[26px] leading-tight">
           {t("bible.title")}
         </h1>
@@ -94,7 +94,7 @@ export default function BiblePage({
       </header>
 
       {proposals.length > 0 ? (
-        <section className="manga-panel bg-[#fdf3d7] p-4">
+        <section className="rounded-2xl border border-ink/10 bg-[#fdf8e7] p-4">
           <h2 className="flex flex-wrap items-center gap-2 font-manga text-[16px] leading-tight text-ink">
             {t("bible.proposals")}
             <Badge tone="accent">{proposals.length}</Badge>
@@ -105,7 +105,7 @@ export default function BiblePage({
               return (
                 <div
                   key={proposal.id}
-                  className="border-2 border-ink bg-surface p-3.5 shadow-[2px_2px_0_var(--ink)]"
+                  className="rounded-xl border border-ink/10 bg-surface p-3.5"
                 >
                   <p className="text-[11px] font-bold text-muted">
                     {t("bible.proposalFrom", {
@@ -170,13 +170,13 @@ export default function BiblePage({
           </div>
         </section>
       ) : (
-        <p className="border-2 border-ink bg-surface px-4 py-3 text-[12px] text-muted shadow-[2px_2px_0_var(--ink)]">
+        <p className="rounded-xl border border-ink/10 bg-surface px-4 py-3 text-[12px] text-muted">
           {t("bible.proposalsEmpty")}
         </p>
       )}
 
       <section>
-        <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-ink pb-2">
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-ink/10 pb-2">
           <h2 className="font-manga text-[18px] leading-tight">
             {t("bible.canon")}
           </h2>
@@ -185,7 +185,7 @@ export default function BiblePage({
 
         <div className="space-y-2.5">
           {project.canon.length === 0 ? (
-            <p className="screentone-soft border-2 border-dashed border-ink bg-paper px-4 py-6 text-center text-[12.5px] text-muted">
+            <p className="rounded-xl border border-dashed border-ink/20 bg-surface/60 px-4 py-6 text-center text-[12.5px] text-muted">
               {t("bible.emptyCanon")}
             </p>
           ) : null}
@@ -193,7 +193,7 @@ export default function BiblePage({
           {project.canon.map((fact) => (
             <div
               key={fact.id}
-              className="group grid min-w-0 gap-2 border-2 border-ink bg-surface p-2.5 shadow-[2px_2px_0_var(--ink)] sm:grid-cols-[160px_1fr_auto] sm:items-start sm:p-3"
+              className="group grid min-w-0 gap-2 rounded-xl border border-ink/10 bg-surface p-2.5 sm:grid-cols-[160px_1fr_auto] sm:items-start sm:p-3"
             >
               <input
                 dir="auto"
@@ -234,7 +234,7 @@ export default function BiblePage({
         </div>
 
         <form
-          className="mt-3 grid gap-2 border-2 border-dashed border-ink bg-paper-2 p-3 sm:grid-cols-[160px_1fr_auto]"
+          className="mt-3 grid gap-2 rounded-xl border border-dashed border-ink/20 bg-surface/50 p-3 sm:grid-cols-[160px_1fr_auto]"
           onSubmit={(event) => {
             event.preventDefault();
             if (!newKey.trim()) return;
@@ -265,7 +265,7 @@ export default function BiblePage({
       </section>
 
       <section>
-        <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-ink pb-2">
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-ink/10 pb-2">
           <h2 className="font-manga text-[18px] leading-tight">
             {t("bible.characters")}
           </h2>
@@ -322,7 +322,7 @@ export default function BiblePage({
                   </span>
                 </summary>
 
-                <div className="mt-3 space-y-3 border-t-2 border-ink/15 pt-3">
+                <div className="mt-3 space-y-3 border-t border-ink/8 pt-3">
                   <input
                     dir="auto"
                     defaultValue={character.name}
@@ -375,7 +375,7 @@ export default function BiblePage({
                     className={cn(textareaClass, "bidi")}
                   />
 
-                  <div className="border-2 border-ink/30 bg-paper-2 p-3">
+                  <div className="rounded-xl border border-ink/10 bg-paper-2/60 p-3">
                     <p className="mb-2 text-[11px] font-bold text-accent">
                       {t("bible.voiceCard")}
                     </p>
@@ -425,12 +425,12 @@ export default function BiblePage({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-ink/15 pt-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/8 pt-2.5">
                     <button
                       type="button"
                       onClick={() => exportCard(project, character.id, characterIndex)}
                       disabled={exportingId === character.id}
-                      className="flex items-center gap-1.5 border-2 border-ink bg-surface px-2 py-1 text-[11.5px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 disabled:opacity-60"
+                      className="flex items-center gap-1.5 rounded-full border border-ink/15 px-2.5 py-1 text-[11.5px] font-bold hover:border-ink/40 disabled:opacity-60"
                     >
                       {exportingId === character.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

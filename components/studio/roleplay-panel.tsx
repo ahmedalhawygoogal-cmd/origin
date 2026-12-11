@@ -136,7 +136,7 @@ export function RoleplayPanel({
   return (
     <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
       <div className="manga-panel flex min-h-[420px] min-w-0 flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-paper-2 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 px-4 py-3">
           <div className="min-w-0">
             <h3 className="font-manga text-[16px] leading-tight">
               {t("roleplay.title")}
@@ -237,7 +237,7 @@ export function RoleplayPanel({
           ) : null}
         </div>
 
-        <div className="border-t-2 border-ink p-3">
+        <div className="border-t border-ink/10 p-3">
           <div className="flex items-center gap-2">
             <AutoTextarea
               dir="auto"
@@ -309,10 +309,10 @@ export function RoleplayPanel({
                 <label
                   key={mode}
                   className={cn(
-                    "flex cursor-pointer items-start gap-2.5 border-2 p-2.5 transition-colors",
+                    "flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition-colors",
                     saveMode === mode
-                      ? "border-ink bg-[#fdf3d7] shadow-[2px_2px_0_var(--ink)]"
-                      : "border-ink/30 bg-surface hover:border-ink",
+                      ? "border-ink/40 bg-[#fdf8e7]"
+                      : "border-ink/10 hover:border-ink/30",
                   )}
                 >
                   <input

@@ -6,26 +6,26 @@ import { cn } from "@/lib/utils";
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 type Size = "sm" | "md" | "lg" | "icon";
 
-/* Every button is an inked manga stamp: 2px ink outline, hard offset shadow,
-   and it presses into the page on tap. */
+/* Soft pills: one hairline, no stamp shadow. The accent stays the one loud
+   colour on a page. */
 const variants: Record<Variant, string> = {
   primary:
-    "bg-accent text-accent-fg border-2 border-ink shadow-[3px_3px_0_var(--ink)] hover:bg-[#c8173f] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
+    "bg-accent text-accent-fg border border-transparent hover:opacity-90",
   secondary:
-    "bg-surface text-ink border-2 border-ink shadow-[2px_2px_0_var(--ink)] hover:bg-surface-3 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
+    "bg-surface text-ink border border-ink/15 hover:border-ink/35 hover:bg-surface-2",
   ghost:
-    "bg-transparent text-muted border-2 border-transparent hover:border-ink hover:bg-surface-3 hover:text-ink hover:shadow-[2px_2px_0_var(--ink)]",
+    "bg-transparent text-muted border border-transparent hover:bg-paper-2 hover:text-ink",
   danger:
-    "bg-surface text-danger border-2 border-ink shadow-[2px_2px_0_var(--ink)] hover:bg-[#fdecef] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
+    "bg-surface text-danger border border-danger/25 hover:bg-[#fdecef]",
   outline:
-    "bg-paper text-ink border-2 border-ink hover:bg-surface-3 hover:shadow-[2px_2px_0_var(--ink)]",
+    "bg-transparent text-ink border border-ink/20 hover:border-ink/45 hover:bg-surface-2",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-2.5 text-[12.5px] rounded-[2px] gap-1.5",
-  md: "h-10 px-3.5 text-[13.5px] rounded-[2px] gap-2",
-  lg: "h-12 px-5 text-[15px] rounded-[2px] gap-2",
-  icon: "h-9 w-9 rounded-[2px] justify-center",
+  sm: "h-8 px-3 text-[12.5px] rounded-full gap-1.5",
+  md: "h-10 px-4 text-[13.5px] rounded-full gap-2",
+  lg: "h-12 px-5 text-[15px] rounded-full gap-2",
+  icon: "h-9 w-9 rounded-full justify-center",
 };
 
 export interface ButtonProps

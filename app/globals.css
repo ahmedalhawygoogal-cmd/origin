@@ -5,15 +5,15 @@
    The old dark tokens are kept by name so every component keeps working,
    but they now resolve to the light "Ink & Paper" palette. */
 :root {
-  --paper: #f7f4ed;
-  --paper-2: #efeadd;
-  --bg: #f7f4ed;
-  --surface: #ffffff;
-  --surface-2: #fbf8f1;
-  --surface-3: #efe9dc;
+  --paper: #faf7f0;
+  --paper-2: #f3eee3;
+  --bg: #faf7f0;
+  --surface: #fffdf8;
+  --surface-2: #fdfaf3;
+  --surface-3: #f1ebdf;
   --ink: #141418;
   --ink-soft: #3b3b45;
-  --line: #141418;
+  --line: #e4ddcf;
   --line-strong: #141418;
   --fg: #141418;
   --muted: #5b5b66;
@@ -60,15 +60,6 @@ html {
 body {
   min-height: 100dvh;
   background-color: var(--paper);
-  /* 3–4% screentone: two offset dot grids read as a printed manga screen. */
-  background-image:
-    radial-gradient(rgba(20, 20, 24, 0.055) 0.7px, transparent 0.8px),
-    radial-gradient(rgba(20, 20, 24, 0.035) 0.7px, transparent 0.8px);
-  background-size: 7px 7px, 7px 7px;
-  background-position: 0 0, 3.5px 3.5px;
-  /* No `fixed`: a fixed tiled gradient repaints the whole page on every scroll
-     frame on mobile. Scrolling the pattern lets the browser composite it. */
-  background-attachment: scroll;
   color: var(--fg);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -97,12 +88,14 @@ body {
   unicode-bidi: plaintext;
 }
 
-/* ── Manga surfaces ─────────────────────────────────────────────────────
-   Panels are always white with an ink outline and a hard offset shadow. */
+/* ── Paper surfaces ─────────────────────────────────────────────────────
+   Calm cards: warm paper, one hairline, a soft float. The old class names
+   stay so every screen keeps working. */
 .manga-panel {
   background: var(--surface);
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
+  border: 1px solid rgba(20, 20, 24, 0.12);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(20, 20, 24, 0.04), 0 10px 24px -20px rgba(20, 20, 24, 0.4);
 }
 
 /* Long script and transcript lists: skip paint/layout for panels off screen.
@@ -114,21 +107,23 @@ body {
 
 .manga-panel-flat {
   background: var(--surface);
-  border: 2px solid var(--ink);
+  border: 1px solid rgba(20, 20, 24, 0.12);
+  border-radius: 16px;
 }
 
 .manga-panel-soft {
   background: var(--surface);
-  border: 2px solid var(--ink);
-  box-shadow: 2px 2px 0 var(--ink);
+  border: 1px solid rgba(20, 20, 24, 0.1);
+  border-radius: 14px;
+  box-shadow: 0 1px 1px rgba(20, 20, 24, 0.03);
 }
 
 .ink-shadow {
-  box-shadow: 3px 3px 0 var(--ink);
+  box-shadow: 0 10px 24px -18px rgba(20, 20, 24, 0.5);
 }
 
 .ink-shadow-sm {
-  box-shadow: 2px 2px 0 var(--ink);
+  box-shadow: 0 4px 12px -10px rgba(20, 20, 24, 0.5);
 }
 
 /* Halftone fill for splash panels and empty slots. */
@@ -152,11 +147,11 @@ body {
   );
 }
 
-/* Manga caption / narration box: sharp rectangle, no rounding. */
+/* Narration box: quiet paper card with a hairline. */
 .caption-box {
-  border: 2px solid var(--ink);
+  border: 1px solid rgba(20, 20, 24, 0.14);
   background: var(--surface);
-  box-shadow: 2px 2px 0 var(--ink);
+  border-radius: 12px;
 }
 
 /* Long Arabic or mixed Latin runs wrap inside their box instead of pushing the
@@ -167,35 +162,98 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* Speech bubble: rounded, inked outline, small tail drawn with ::after. */
+/* Speech bubble: soft rounded card, small tail drawn with ::after. */
 .speech-bubble {
   position: relative;
   background: var(--surface);
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  box-shadow: 2px 2px 0 var(--ink);
+  border: 1px solid rgba(20, 20, 24, 0.16);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(20, 20, 24, 0.04);
 }
 .speech-bubble::after {
   content: "";
   position: absolute;
-  bottom: -9px;
+  bottom: -6px;
   inset-inline-start: 20px;
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   background: var(--surface);
-  border-inline-end: 2px solid var(--ink);
-  border-block-end: 2px solid var(--ink);
+  border-inline-end: 1px solid rgba(20, 20, 24, 0.16);
+  border-block-end: 1px solid rgba(20, 20, 24, 0.16);
   transform: rotate(45deg);
 }
 
 .ink-input {
   background: var(--surface);
-  border: 2px solid var(--ink);
-  box-shadow: 2px 2px 0 rgba(20, 20, 24, 0.14);
+  border: 1px solid rgba(20, 20, 24, 0.16);
+  border-radius: 10px;
 }
 .ink-input:focus {
   outline: none;
-  box-shadow: 3px 3px 0 var(--ink);
+  border-color: rgba(20, 20, 24, 0.4);
+}
+
+/* ── Writer's notebook ──────────────────────────────────────────────────
+   Warm page with one faint rule every 34px. The textarea uses the same
+   34px line box, so the typed lines sit on the ruled lines. */
+.notebook-page {
+  background-color: #fffdf7;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 33px,
+    rgba(20, 20, 24, 0.09) 33px,
+    rgba(20, 20, 24, 0.09) 34px
+  );
+  background-position: 0 14px;
+}
+
+.notebook-text {
+  line-height: 34px;
+  background: transparent;
+}
+
+/* Slim segmented control, the mockup's pill switcher. */
+.pill-group {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(20, 20, 24, 0.16);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.pill-item {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 999px;
+  padding: 0.42rem 0.5rem;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pill-item[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* Top tab bar: plain labels, ink underline on the active tab. */
+.studio-tab {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0.55rem 0.65rem 0.7rem;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.studio-tab[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
 }
 
 /* Thin, RTL-aware scrollbars for the long script column */

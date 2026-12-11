@@ -274,6 +274,52 @@ export async function streamAiRoleplay(
   return result ?? { provider: "" };
 }
 
+export interface AiHandwritingInput {
+  projectId: string;
+  sceneId: string;
+  image: string;
+  signal?: AbortSignal;
+}
+
+/** Reads an inked notebook page through Gemini vision on the server. */
+export async function transcribeHandwriting(
+  input: AiHandwritingInput,
+): Promise<{ text: string; quota?: AiQuotaNotice }> {
+  if (!usesSupabase) {
+    throw new AiClientError("no_provider", "handwriting needs the server");
+  }
+
+  const response = await fetch("/api/ai/handwriting", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      projectId: input.projectId,
+      sceneId: input.sceneId,
+      image: input.image,
+    }),
+    signal: input.signal,
+  }).catch((error: unknown) => {
+    if (isAbortError(error)) throw error;
+    throw new AiClientError("network", String(error));
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | { text?: string; error?: string; message?: string; quota?: AiQuotaNotice }
+    | null;
+
+  if (!response.ok) {
+    throw new AiClientError(
+      normalizeCode(payload?.error),
+      payload?.message ?? `handwriting ${response.status}`,
+    );
+  }
+
+  return {
+    text: String(payload?.text ?? ""),
+    quota: isQuotaNotice(payload?.quota) ? payload.quota : undefined,
+  };
+}
+
 export interface AiImageResult {
   fallback: boolean;
   prompt: string;

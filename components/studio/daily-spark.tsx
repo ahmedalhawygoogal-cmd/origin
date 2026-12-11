@@ -47,7 +47,7 @@ export function DailySpark() {
   }
 
   return (
-    <section className="relative mb-5 overflow-hidden border-2 border-ink bg-surface shadow-[3px_3px_0_var(--ink)]">
+    <section className="relative mb-5 overflow-hidden rounded-2xl border border-ink/10 bg-surface">
       <span
         aria-hidden
         className="screentone-soft absolute inset-y-0 end-0 w-14 border-s-2 border-ink/20"
@@ -55,12 +55,12 @@ export function DailySpark() {
       <div className="relative p-3.5 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-manga text-[17px] leading-tight">
-            <span className="grid h-7 w-7 place-items-center border-2 border-ink bg-accent text-accent-fg">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-accent-fg">
               <Sparkles className="h-4 w-4" />
             </span>
             {t("spark.title")}
           </h2>
-          <span className="border border-ink bg-paper-2 px-1.5 py-0.5 text-[10px] font-bold text-ink-soft">
+          <span className="rounded-full border border-ink/12 bg-paper-2 px-2 py-0.5 text-[10px] font-bold text-muted">
             {t("spark.free")}
           </span>
         </div>
@@ -72,12 +72,12 @@ export function DailySpark() {
         {spark ? (
           <p
             dir="auto"
-            className="bidi mt-2.5 whitespace-pre-line border-s-4 border-accent bg-paper-2 px-3 py-2.5 text-[13px] leading-[1.95]"
+            className="bidi mt-2.5 whitespace-pre-line rounded-xl border-s-2 border-accent/70 bg-paper-2/70 px-3 py-2.5 text-[13px] leading-[1.95]"
           >
             {spark}
           </p>
         ) : (
-          <p className="mt-2.5 border-2 border-dashed border-ink/40 bg-paper px-3 py-3 text-[12px] text-muted">
+          <p className="mt-2.5 rounded-xl border border-dashed border-ink/15 px-3 py-3 text-[12px] text-muted">
             {t("spark.empty")}
           </p>
         )}
@@ -87,7 +87,7 @@ export function DailySpark() {
             type="button"
             onClick={reveal}
             disabled={busy}
-            className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-surface-3 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/40 disabled:opacity-60"
           >
             {busy ? (
               <>
@@ -116,7 +116,7 @@ export function DailySpark() {
                   <button
                     type="button"
                     onClick={() => rate("up")}
-                    className="inline-flex h-7 items-center gap-1 border border-ink bg-surface px-1.5 text-[10.5px] font-bold hover:bg-paper-2"
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-ink/12 px-2 text-[10.5px] font-bold hover:border-ink/35"
                   >
                     <ThumbsUp className="h-3 w-3" />
                     {t("spark.good")}
@@ -124,7 +124,7 @@ export function DailySpark() {
                   <button
                     type="button"
                     onClick={() => rate("down")}
-                    className="inline-flex h-7 items-center gap-1 border border-ink bg-surface px-1.5 text-[10.5px] font-bold hover:bg-paper-2"
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-ink/12 px-2 text-[10.5px] font-bold hover:border-ink/35"
                   >
                     <ThumbsDown className="h-3 w-3" />
                     {t("spark.bad")}

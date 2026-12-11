@@ -2,15 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  BookOpen,
-  FileText,
-  ImageIcon,
-  PenLine,
-  Sparkles,
-  UserRound,
-} from "lucide-react";
+import { ArrowLeft, ImageIcon, PenLine, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass, textareaClass } from "@/components/ui/field";
@@ -19,27 +11,14 @@ import { t } from "@/lib/i18n";
 import { quotaFor, sceneWordCount, useStudio } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
-function Stat({
-  icon,
-  value,
-  label,
-}: {
-  icon: React.ReactNode;
-  value: number;
-  label: string;
-}) {
+function Stat({ value, label }: { value: number; label: string }) {
   return (
-    <div className="manga-panel-soft flex min-w-0 items-center gap-2.5 p-3">
-      <span className="grid h-8 w-8 shrink-0 place-items-center border-2 border-ink bg-paper-2 text-ink">
-        {icon}
+    <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/50 px-3 py-2.5">
+      <span className="brand-latin block text-[20px] font-black leading-none text-ink">
+        {formatNumber(value)}
       </span>
-      <span className="min-w-0">
-        <span className="brand-latin block text-[19px] font-black leading-none text-ink">
-          {formatNumber(value)}
-        </span>
-        <span className="mt-1 block truncate text-[10.5px] font-bold text-muted">
-          {label}
-        </span>
+      <span className="mt-1 block truncate text-[10.5px] font-bold text-muted">
+        {label}
       </span>
     </div>
   );
@@ -64,10 +43,10 @@ function Meter({ label, used, limit, icon }: {
           {remaining}/{limit}
         </span>
       </div>
-      <div className="h-2 overflow-hidden border border-ink bg-paper-2">
+      <div className="h-1.5 overflow-hidden rounded-full bg-paper-2">
         <div
           className={cn(
-            "h-full",
+            "h-full rounded-full",
             ratio >= 1 ? "bg-danger" : ratio > 0.7 ? "bg-warning" : "bg-accent-2",
           )}
           style={{ width: `${ratio * 100}%` }}
@@ -102,33 +81,30 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper">
-        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-2 px-3 sm:px-5">
-          <Link href="/dashboard" className="min-w-0" aria-label="Origin">
-            <Brand />
-          </Link>
+      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-2 px-3 sm:px-5">
           <Link
             href="/dashboard"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
           >
             {t("nav.backToDashboard")}
             <ArrowLeft className="h-3.5 w-3.5" />
           </Link>
+          <Link href="/dashboard" className="min-w-0" aria-label="Origin">
+            <Brand withTagline={false} />
+          </Link>
         </div>
       </header>
 
-      <main className="animate-fade-up mx-auto max-w-3xl space-y-4 px-3 py-7 sm:px-5 sm:py-10">
-        <div className="flex items-center gap-2 border-b-2 border-ink pb-3">
-          <span className="grid h-9 w-9 place-items-center border-2 border-ink bg-accent text-accent-fg shadow-[2px_2px_0_var(--ink)]">
-            <UserRound className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="font-manga text-[26px] leading-tight">{t("profile.title")}</h1>
-            <p className="text-[12px] leading-relaxed text-muted">{t("profile.subtitle")}</p>
-          </div>
+      <main className="animate-fade-up mx-auto max-w-2xl space-y-4 px-3 py-7 sm:px-5 sm:py-9">
+        <div className="px-1">
+          <h1 className="font-manga text-[27px] leading-tight">{t("profile.title")}</h1>
+          <p className="mt-1 text-[12px] leading-relaxed text-muted">
+            {t("profile.subtitle")}
+          </p>
         </div>
 
-        <section className="manga-panel p-4 sm:p-5">
+        <section className="rounded-2xl border border-ink/10 bg-surface p-4 sm:p-5">
           <div className="space-y-3.5">
             <Field label={t("profile.penName")} htmlFor="display_name">
               <input
@@ -155,7 +131,7 @@ export default function ProfilePage() {
             </Field>
 
             {db.profile.email ? (
-              <p className="flex flex-wrap items-center gap-1.5 border-t-2 border-ink/15 pt-3 text-[11.5px] text-muted">
+              <p className="flex flex-wrap items-center gap-1.5 border-t border-ink/8 pt-3 text-[11.5px] text-muted">
                 <span className="font-bold text-ink-soft">{t("profile.email")}</span>
                 <span dir="ltr" className="brand-latin">
                   {db.profile.email}
@@ -169,39 +145,25 @@ export default function ProfilePage() {
                 {t("profile.save")}
               </Button>
               {saved ? (
-                <span className="text-[11.5px] font-bold text-success">{t("profile.saved")}</span>
+                <span className="text-[11.5px] font-bold text-success">
+                  {t("profile.saved")}
+                </span>
               ) : null}
             </div>
           </div>
         </section>
 
-        <section className="manga-panel-soft p-4 sm:p-5">
-          <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
-            {t("profile.stats")}
-          </h2>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
-            <Stat
-              icon={<BookOpen className="h-4 w-4" />}
-              value={db.projects.length}
-              label={t("profile.stat.worlds")}
-            />
-            <Stat
-              icon={<FileText className="h-4 w-4" />}
-              value={db.scenes.length}
-              label={t("profile.stat.scenes")}
-            />
-            <Stat
-              icon={<PenLine className="h-4 w-4" />}
-              value={words}
-              label={t("profile.stat.words")}
-            />
+        <section className="rounded-2xl border border-ink/10 bg-surface p-4 sm:p-5">
+          <h2 className="text-[12px] font-bold text-muted">{t("profile.stats")}</h2>
+          <div className="mt-2.5 grid grid-cols-3 gap-2">
+            <Stat value={db.projects.length} label={t("profile.stat.worlds")} />
+            <Stat value={db.scenes.length} label={t("profile.stat.scenes")} />
+            <Stat value={words} label={t("profile.stat.words")} />
           </div>
         </section>
 
-        <section className="manga-panel-soft p-4 sm:p-5">
-          <h2 className="border-b-2 border-ink/15 pb-2 font-manga text-[17px] leading-tight">
-            {t("profile.quota")}
-          </h2>
+        <section className="rounded-2xl border border-ink/10 bg-surface p-4 sm:p-5">
+          <h2 className="text-[12px] font-bold text-muted">{t("profile.quota")}</h2>
           <div className="mt-3 space-y-3">
             <Meter
               label={t("quota.text")}
@@ -222,7 +184,7 @@ export default function ProfilePage() {
               {t("profile.quotaImage", { remaining: image.remaining, limit: image.limit })}
             </p>
           </div>
-          <p className="mt-3 border-t-2 border-ink/15 pt-2.5 text-[10.5px] text-muted">
+          <p className="mt-3 border-t border-ink/8 pt-2.5 text-[10.5px] text-muted">
             {t("quota.reset")}
           </p>
         </section>

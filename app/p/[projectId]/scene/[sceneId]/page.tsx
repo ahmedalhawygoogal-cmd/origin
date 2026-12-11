@@ -3,15 +3,7 @@
 import dynamic from "next/dynamic";
 import { use, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BookOpen,
-  ImageIcon,
-  MessagesSquare,
-  PenLine,
-  Printer,
-  Share2,
-} from "lucide-react";
+import { ArrowRight, BookOpen, Share2 } from "lucide-react";
 import { SceneStatusBadge } from "@/components/scene-status-badge";
 import { SceneEditor } from "@/components/studio/scene-editor";
 import { ShareSceneDialog } from "@/components/studio/share-scene-dialog";
@@ -22,7 +14,7 @@ import { cn } from "@/lib/utils";
 /* Both side tabs carry their own AI code, so each loads on first open instead
    of in the scene route's first JS payload. */
 const panelLoading = () => (
-  <p className="manga-panel-flat px-4 py-10 text-center text-[12.5px] text-muted">
+  <p className="rounded-2xl border border-ink/10 bg-surface px-4 py-10 text-center text-[12.5px] text-muted">
     {t("common.loading")}
   </p>
 );
@@ -46,9 +38,9 @@ const MangaReader = dynamic(
 type Tab = "write" | "roleplay" | "image";
 
 const tabs = [
-  { id: "write", label: "scene.tab.write", icon: PenLine },
-  { id: "roleplay", label: "scene.tab.roleplay", icon: MessagesSquare },
-  { id: "image", label: "scene.tab.image", icon: ImageIcon },
+  { id: "write", label: "scene.tab.write" },
+  { id: "roleplay", label: "scene.tab.roleplay" },
+  { id: "image", label: "scene.tab.image" },
 ] as const;
 
 export default function ScenePage({
@@ -88,24 +80,22 @@ export default function ScenePage({
             <button
               type="button"
               onClick={() => setReading(false)}
-              className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold hover:bg-paper-2"
             >
-              <PenLine className="h-3.5 w-3.5" />
               {t("reader.exit")}
             </button>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold hover:bg-paper-2"
               >
-                <Printer className="h-3.5 w-3.5" />
                 {t("print.button")}
               </button>
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
-                className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12px] font-bold shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold hover:bg-paper-2"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 {t("share.button")}
@@ -134,7 +124,7 @@ export default function ScenePage({
 
   return (
     <div className="animate-fade-up">
-      <div className="mb-3 flex min-w-0 flex-wrap items-center gap-1.5 text-[11.5px]">
+      <div className="mb-2 flex min-w-0 items-center gap-1.5 text-[11px]">
         <Link
           href={`/p/${projectId}/script`}
           className="flex items-center gap-1 font-bold text-muted hover:text-ink"
@@ -142,73 +132,54 @@ export default function ScenePage({
           <ArrowRight className="h-3.5 w-3.5" />
           {t("nav.script")}
         </Link>
-        <span className="text-ink/25">/</span>
+        <span className="text-ink/20">/</span>
         <span className="font-bold text-muted">
           {t("script.scene", { n: scene.order_index + 1 })}
         </span>
         <SceneStatusBadge status={scene.status} />
-      </div>
-
-      <h1
-        dir="auto"
-        className="bidi mb-3 min-w-0 break-words font-manga text-[24px] leading-tight sm:text-[28px]"
-      >
-        {scene.title || t("script.untitled")}
-      </h1>
-
-      {/* Scene tabs: the strip scrolls, so a 375px screen never overflows. */}
-      <div className="mb-4 flex min-w-0 items-center gap-1.5 border-b-2 border-ink">
-        <div className="tab-strip flex-1 gap-1">
-          {tabs.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                aria-pressed={active}
-                className={cn(
-                  "flex shrink-0 items-center gap-1.5 border-2 border-b-0 px-2.5 py-2 text-[12.5px] font-bold transition-colors sm:px-3.5",
-                  active
-                    ? "border-ink bg-surface text-ink"
-                    : "border-transparent text-muted hover:text-ink",
-                )}
-              >
-                <Icon
-                  className={cn("h-3.5 w-3.5", active ? "text-accent" : "")}
-                />
-                {t(item.label)}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1 pb-1">
+        <div className="ms-auto flex items-center gap-1">
           <button
             type="button"
             onClick={() => setReading(true)}
             aria-label={t("reader.enter")}
             title={t("reader.enter")}
-            className="inline-flex h-7 items-center gap-1 border-2 border-ink bg-surface px-1.5 text-[11px] font-bold text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+            className="grid h-7 w-7 place-items-center rounded-full border border-ink/15 text-ink hover:border-ink/40"
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t("reader.enter")}</span>
           </button>
           <button
             type="button"
             onClick={() => setShareOpen(true)}
             aria-label={t("share.button")}
             title={t("share.button")}
-            className="inline-flex h-7 items-center gap-1 border-2 border-ink bg-surface px-1.5 text-[11px] font-bold text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+            className="grid h-7 w-7 place-items-center rounded-full border border-ink/15 text-ink hover:border-ink/40"
           >
             <Share2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t("share.button")}</span>
           </button>
         </div>
       </div>
 
-      {tab === "write" ? <SceneEditor project={project} scene={scene} /> : null}
+      {/* Same pill switcher on every scene view, at any width. */}
+      <div className="pill-group mb-4">
+        {tabs.map((item) => {
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              aria-pressed={active}
+              className={cn("pill-item")}
+            >
+              {t(item.label)}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === "write" ? (
+        <SceneEditor key={scene.id} project={project} scene={scene} />
+      ) : null}
       {tab === "roleplay" ? <RoleplayPanel project={project} scene={scene} /> : null}
       {tab === "image" ? <ImagePanel project={project} scene={scene} /> : null}
 

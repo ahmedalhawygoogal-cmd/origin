@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "w-full min-w-0 rounded-[2px] border-2 border-ink bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted/60 transition-shadow focus:outline-none focus:shadow-[3px_3px_0_var(--ink)] disabled:opacity-60";
+  "w-full min-w-0 rounded-xl border border-ink/15 bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-ink/40 focus:outline-none disabled:opacity-60";
 
 export const textareaClass =
-  "w-full min-w-0 resize-y rounded-[2px] border-2 border-ink bg-surface px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted/60 transition-shadow focus:outline-none focus:shadow-[3px_3px_0_var(--ink)] disabled:opacity-60";
+  "w-full min-w-0 resize-y rounded-xl border border-ink/15 bg-surface px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted/60 transition-colors focus:border-ink/40 focus:outline-none disabled:opacity-60";
 
 export function Label({
   children,
@@ -21,7 +21,7 @@ export function Label({
     <div className={cn("mb-1.5 flex items-baseline justify-between gap-3", className)}>
       <label
         htmlFor={htmlFor}
-        className="text-[12.5px] font-bold uppercase tracking-wide text-ink"
+        className="text-[11.5px] font-bold tracking-wide text-muted"
       >
         {children}
       </label>

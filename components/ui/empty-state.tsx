@@ -14,7 +14,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "screentone-soft flex flex-col items-center justify-center border-2 border-dashed border-ink bg-paper px-6 py-12 text-center",
+        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-ink/20 bg-surface/60 px-6 py-14 text-center",
         className,
       )}
     >
