@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, BookOpen, PenLine, Settings } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { QuotaBadge } from "@/components/quota-badge";
+import { useAppSettings } from "@/lib/settings";
 import { MockPanel } from "@/components/studio/mock-panel";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -24,6 +25,7 @@ export function StudioShell({
   children: React.ReactNode;
 }) {
   const { db, hydrated } = useStudio();
+  const { settings } = useAppSettings();
   const pathname = usePathname();
 
   if (!hydrated) {
@@ -128,9 +130,11 @@ export function StudioShell({
         {children}
       </main>
 
-      <div className="pointer-events-none fixed bottom-2 start-2 z-20 max-w-[calc(100vw-1rem)] lg:hidden">
-        <QuotaBadge className="pointer-events-auto bg-surface" />
-      </div>
+      {settings.showQuotaPill ? (
+        <div className="pointer-events-none fixed bottom-2 start-2 z-20 max-w-[calc(100vw-1rem)] lg:hidden">
+          <QuotaBadge className="pointer-events-auto bg-surface" />
+        </div>
+      ) : null}
     </div>
   );
 }

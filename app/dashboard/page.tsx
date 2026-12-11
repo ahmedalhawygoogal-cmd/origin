@@ -8,6 +8,7 @@ import { Brand } from "@/components/brand";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DailySpark } from "@/components/studio/daily-spark";
+import { useAppSettings } from "@/lib/settings";
 import { MockPanel } from "@/components/studio/mock-panel";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -18,6 +19,7 @@ import { projectStats, useStudio } from "@/lib/data";
 export default function DashboardPage() {
   const router = useRouter();
   const { db, hydrated, actions } = useStudio();
+  const { settings } = useAppSettings();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   return (
@@ -78,7 +80,7 @@ export default function DashboardPage() {
           ) : null}
         </div>
 
-        <DailySpark />
+        {settings.showDailySpark ? <DailySpark /> : null}
 
         {!hydrated ? (
           <p className="py-16 text-center text-sm text-muted">

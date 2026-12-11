@@ -17,6 +17,7 @@ import {
 import { AutoTextarea } from "@/components/ui/auto-textarea";
 import type { InkApi } from "@/components/studio/ink-overlay";
 import { t } from "@/lib/i18n";
+import { readSettings, useAppSettings } from "@/lib/settings";
 import {
   isAbortError,
   newRequestId,
@@ -71,7 +72,9 @@ const STATUSES: SceneStatus[] = ["beats", "draft", "script", "locked"];
 function readFont(): FontKey {
   try {
     const saved = window.localStorage.getItem(FONT_STORAGE_KEY);
-    return FONTS.some((item) => item.key === saved) ? (saved as FontKey) : "modern";
+    if (FONTS.some((item) => item.key === saved)) return saved as FontKey;
+    const fallback = readSettings().notebookFont;
+    return FONTS.some((item) => item.key === fallback) ? (fallback as FontKey) : "modern";
   } catch {
     return "modern";
   }
@@ -103,6 +106,7 @@ export function SceneNotebook({
   locked: boolean;
 }) {
   const { db, actions } = useStudio();
+  const { settings } = useAppSettings();
   const characters = useMemo(
     () => projectCharacters(db, project.id),
     [db, project.id],
@@ -135,6 +139,7 @@ export function SceneNotebook({
   // The page is keyed by scene id, so a new scene starts with fresh state.
 
   useEffect(() => {
+    if (!settings.notebookAutosave) return;
     if (locked || text === savedText.current) return;
     setSaveState("saving");
     const timer = window.setTimeout(() => {
@@ -146,7 +151,7 @@ export function SceneNotebook({
       setSaveState("saved");
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [actions, characters, locked, scene.blocks, scene.id, text]);
+  }, [actions, characters, locked, scene.blocks, scene.id, text, settings.notebookAutosave]);
 
   function chooseFont(next: FontKey) {
     setFontOpen(false);
@@ -352,7 +357,12 @@ export function SceneNotebook({
       ) : null}
 
       {/* The page itself: one ruled surface, optional ink on the same lines. */}
-      <div className="notebook-page relative overflow-hidden rounded-2xl border border-ink/12 shadow-[0_1px_2px_rgba(20,20,24,0.04)]">
+      <div
+        className={cn(
+          "relative overflow-hidden rounded-2xl border border-ink/12 shadow-[0_1px_2px_rgba(20,20,24,0.04)]",
+          settings.notebookRuledLines ? "notebook-page" : "bg-paper",
+        )}
+      >
         <AutoTextarea
           dir="auto"
           value={text}
@@ -360,10 +370,19 @@ export function SceneNotebook({
           readOnly={locked || penOn}
           placeholder={t("notebook.placeholder")}
           aria-label={t("scene.title")}
-          style={{ fontFamily: font.family }}
+          style={{
+            fontFamily: font.family,
+            fontSize:
+              settings.notebookFontSize === "small"
+                ? "15px"
+                : settings.notebookFontSize === "large"
+                  ? "20px"
+                  : "17px",
+            lineHeight:
+              settings.notebookLineSpacing === "compact" ? "28px" : "34px",
+          }}
           className={cn(
             "notebook-text bidi block min-h-[46dvh] w-full px-5 pb-10 pt-3.5 text-ink placeholder:text-muted/45 focus:outline-none sm:px-8",
-            font.size,
             (locked || penOn) && "opacity-95",
           )}
         />

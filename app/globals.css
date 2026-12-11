@@ -4,6 +4,7 @@
    Warm manga paper, white panels, 2px ink borders, hard offset shadows.
    The old dark tokens are kept by name so every component keeps working,
    but they now resolve to the light "Ink & Paper" palette. */
+/* Warm paper (default) */
 :root {
   --paper: #faf7f0;
   --paper-2: #f3eee3;
@@ -24,6 +25,62 @@
   --danger: #b91c1c;
   --warning: #b45309;
   --info: #0e7490;
+}
+
+/* Dark mode theme */
+html[data-theme="dark"] {
+  --paper: #15151a;
+  --paper-2: #1d1d24;
+  --bg: #15151a;
+  --surface: #1f1f27;
+  --surface-2: #262630;
+  --surface-3: #2f2f3a;
+  --ink: #f4f1ea;
+  --ink-soft: #c9c5bc;
+  --line: #3a3a46;
+  --line-strong: #f4f1ea;
+  --fg: #f4f1ea;
+  --muted: #a09c94;
+  --accent: #fb7185;
+  --accent-fg: #15151a;
+  --accent-2: #38bdf8;
+  --success: #4ade80;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --info: #38bdf8;
+}
+
+/* Crisp light theme */
+html[data-theme="crisp"] {
+  --paper: #ffffff;
+  --paper-2: #f6f6f6;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #fafafa;
+  --surface-3: #f0f0f0;
+  --ink: #0a0a0a;
+  --ink-soft: #2a2a2a;
+  --line: #e2e2e2;
+  --line-strong: #0a0a0a;
+  --fg: #0a0a0a;
+  --muted: #5a5a5a;
+  --accent: #e11d48;
+  --accent-fg: #ffffff;
+  --accent-2: #0e7490;
+  --success: #15803d;
+  --danger: #b91c1c;
+  --warning: #b45309;
+  --info: #0e7490;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html[data-reduce-motion="true"] .animate-fade-up,
+html[data-reduce-motion="true"] .animate-ink-in,
+html[data-reduce-motion="true"] .animate-pulse-soft {
+  animation: none;
 }
 
 @theme inline {

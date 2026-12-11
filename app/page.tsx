@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, ImageIcon, MessagesSquare, PenTool, Sparkles, UserRound } from "lucide-react";
+import { BookOpen, ImageIcon, MessagesSquare, PenTool, Settings, Sparkles, UserRound } from "lucide-react";
 import { usesSupabase } from "@/lib/supabase/config";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Brand } from "@/components/brand";
@@ -46,6 +46,14 @@ export default function LandingPage() {
             <Brand />
           </Link>
           <nav className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/settings"
+              aria-label="الإعدادات"
+              title="الإعدادات"
+              className="grid h-9 w-9 place-items-center rounded-full border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
             {signedIn ? (
               <>
                 <Link

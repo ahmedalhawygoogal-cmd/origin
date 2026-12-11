@@ -10,6 +10,7 @@ import {
 import "./globals.css";
 import { DataProvider } from "@/lib/data";
 import PwaRegister from "@/components/pwa-register";
+import { SettingsApplier } from "@/components/settings-applier";
 
 /* Primary UI face: the only Arabic family that preloads, so the first paint is
    never blocked by calligraphy files. */
@@ -105,6 +106,7 @@ export default function RootLayout({
     >
       <body>
         <DataProvider>{children}</DataProvider>
+        <SettingsApplier />
         <PwaRegister />
       </body>
     </html>
