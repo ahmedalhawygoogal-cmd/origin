@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, PenLine, Settings } from "lucide-react";
+import { ArrowLeft, BookOpen, PenLine, Settings } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { QuotaBadge } from "@/components/quota-badge";
 import { MockPanel } from "@/components/studio/mock-panel";
@@ -77,9 +77,17 @@ export function StudioShell({
             </Link>
             <div className="flex min-w-0 flex-1 items-center gap-1">
               <Link
+                href="/dashboard"
+                prefetch
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/15 px-2.5 text-[11.5px] font-bold hover:border-ink/35"
+              >
+                {t("common.back")}
+                <ArrowLeft className="h-3 w-3" />
+              </Link>
+              <Link
                 href={`/p/${projectId}`}
                 dir="auto"
-                className="bidi min-w-0 max-w-[46vw] truncate rounded-full px-1 text-[12.5px] font-bold text-ink sm:max-w-[240px]"
+                className="bidi min-w-0 max-w-[40vw] truncate rounded-full px-1 text-[12.5px] font-bold text-ink sm:max-w-[200px]"
                 title={project.title}
               >
                 {project.title}
