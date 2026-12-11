@@ -4,11 +4,16 @@ import dynamic from "next/dynamic";
 import { use, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Share2 } from "lucide-react";
-import { SceneStatusBadge } from "@/components/scene-status-badge";
 import { SceneEditor } from "@/components/studio/scene-editor";
 import { ShareSceneDialog } from "@/components/studio/share-scene-dialog";
 import { t } from "@/lib/i18n";
-import { activeSceneImage, getProject, getScene, useStudio } from "@/lib/data";
+import {
+  activeSceneImage,
+  getProject,
+  getScene,
+  sceneWordCount,
+  useStudio,
+} from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 /* Both side tabs carry their own AI code, so each loads on first open instead
@@ -122,25 +127,33 @@ export default function ScenePage({
     );
   }
 
+  const words = sceneWordCount(scene);
+
   return (
-    <div className="animate-fade-up">
-      <div className="mb-2 flex min-w-0 items-center gap-1.5 text-[11px]">
-        <Link
-          href={`/p/${projectId}/script`}
-          className="shrink-0 font-bold text-muted hover:text-ink"
-        >
-          {t("script.scene", { n: scene.order_index + 1 })}
-        </Link>
-        <span className="shrink-0">
-          <SceneStatusBadge status={scene.status} />
-        </span>
-        <div className="ms-auto flex shrink-0 items-center gap-1">
+    <div className="flex flex-1 flex-col animate-fade-up">
+      <div className="mb-2.5 flex min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Link
+            href={`/p/${projectId}/script`}
+            className="shrink-0 text-[13px] font-bold text-ink hover:text-accent"
+          >
+            {t("script.scene", { n: scene.order_index + 1 })}
+          </Link>
+          <span className="text-muted/60" aria-hidden>
+            ·
+          </span>
+          <span className="truncate text-[12px] font-medium text-muted tabular-nums">
+            {t("script.wordCount", { count: words })}
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setReading(true)}
             aria-label={t("reader.enter")}
             title={t("reader.enter")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-ink/15 text-ink hover:border-ink/40"
+            className="grid h-8 w-8 place-items-center rounded-full border border-ink/20 bg-surface text-ink transition-colors hover:border-ink/45"
           >
             <BookOpen className="h-3.5 w-3.5" />
           </button>
@@ -149,7 +162,7 @@ export default function ScenePage({
             onClick={() => setShareOpen(true)}
             aria-label={t("share.button")}
             title={t("share.button")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-ink/15 text-ink hover:border-ink/40"
+            className="grid h-8 w-8 place-items-center rounded-full border border-ink/20 bg-surface text-ink transition-colors hover:border-ink/45"
           >
             <Share2 className="h-3.5 w-3.5" />
           </button>
@@ -157,7 +170,7 @@ export default function ScenePage({
       </div>
 
       {/* Same pill switcher on every scene view, at any width. */}
-      <div className="pill-group mb-4">
+      <div className="pill-group mb-3">
         {tabs.map((item) => {
           const active = tab === item.id;
           return (

@@ -116,7 +116,7 @@ const settingsBootScript = `(() => {
       plex: "var(--font-plex)"
     };
     var sizes = { small: "15px", normal: "17px", large: "20px" };
-    var heights = { compact: "28px", comfortable: "34px" };
+    var heights = { compact: "30px", comfortable: "36px" };
     root.style.setProperty("--notebook-font", fonts[s.notebookFont] || fonts.modern);
     root.style.setProperty("--notebook-font-size", sizes[s.notebookFontSize] || sizes.normal);
     root.style.setProperty("--notebook-line-height", heights[s.notebookLineSpacing] || heights.comfortable);

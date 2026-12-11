@@ -251,32 +251,32 @@ body {
 }
 
 /* ── Writer's notebook ──────────────────────────────────────────────────
-   Warm page with one faint rule every 34px. The textarea uses the same
-   34px line box, so the typed lines sit on the ruled lines. */
+   Warm page with crisp horizontal rules aligned to the textarea line box
+   so every line and placeholder rests cleanly above its rule. */
 .notebook-page {
   background-color: var(--surface);
-  background-image: repeating-linear-gradient(
+  background-image: linear-gradient(
     to bottom,
-    transparent 0,
-    transparent calc(var(--notebook-line-height, 34px) - 1px),
-    rgba(20, 20, 24, 0.14) calc(var(--notebook-line-height, 34px) - 1px),
-    rgba(20, 20, 24, 0.14) var(--notebook-line-height, 34px)
+    rgba(20, 20, 24, 0.14) 0,
+    rgba(20, 20, 24, 0.14) 1px,
+    transparent 1px
   );
-  background-position: 0 14px;
+  background-size: 100% var(--notebook-line-height, 36px);
+  background-position: 0 calc(var(--notebook-line-height, 36px) - 1px);
+  background-attachment: local;
 }
 
 html[data-theme="dark"] .notebook-page {
-  background-image: repeating-linear-gradient(
+  background-image: linear-gradient(
     to bottom,
-    transparent 0,
-    transparent calc(var(--notebook-line-height, 34px) - 1px),
-    rgba(244, 241, 234, 0.12) calc(var(--notebook-line-height, 34px) - 1px),
-    rgba(244, 241, 234, 0.12) var(--notebook-line-height, 34px)
+    rgba(244, 241, 234, 0.14) 0,
+    rgba(244, 241, 234, 0.14) 1px,
+    transparent 1px
   );
 }
 
 .notebook-text {
-  line-height: var(--notebook-line-height, 34px);
+  line-height: var(--notebook-line-height, 36px);
   background: transparent;
 }
 
@@ -312,8 +312,7 @@ html[data-theme="dark"] .notebook-page {
 /* Top tab bar: plain labels, ink underline on the active tab. */
 .studio-tab {
   position: relative;
-  flex-shrink: 0;
-  padding: 0.55rem 0.65rem 0.7rem;
+  min-width: 0;
   font-size: 13px;
   font-weight: 700;
   color: var(--muted);
@@ -326,11 +325,9 @@ html[data-theme="dark"] .notebook-page {
   border-bottom-color: var(--ink);
 }
 
-/* Four Arabic labels on a 375px phone: a little tighter, still one line. */
 @media (max-width: 420px) {
   .studio-tab {
-    font-size: 12px;
-    padding-inline: 0.4rem;
+    font-size: 12.5px;
   }
 }
 

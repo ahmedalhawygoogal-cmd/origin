@@ -63,8 +63,8 @@ const NOTEBOOK_FONT_SIZE: Record<NotebookFontSize, string> = {
 };
 
 const NOTEBOOK_LINE_HEIGHT: Record<NotebookLineSpacing, string> = {
-  compact: "28px",
-  comfortable: "34px",
+  compact: "30px",
+  comfortable: "36px",
 };
 
 let cachedRaw: string | null | undefined = undefined;

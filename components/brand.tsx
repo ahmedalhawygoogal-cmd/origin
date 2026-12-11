@@ -3,17 +3,16 @@ import { t } from "@/lib/i18n";
 
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <span
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/origin-logo.png"
+      alt=""
       aria-hidden
       className={cn(
-        "relative grid h-9 w-9 shrink-0 place-items-center border-2 border-ink bg-accent text-accent-fg shadow-[2px_2px_0_var(--ink)]",
+        "h-9 w-9 shrink-0 rounded-xl bg-black object-cover",
         className,
       )}
-    >
-      <span className="absolute h-4 w-4 rounded-full border-2 border-accent-fg/90" />
-      <span className="absolute h-1.5 w-1.5 rounded-full bg-accent-fg" />
-      <span className="absolute start-1.5 top-1.5 h-1 w-1 rounded-full bg-accent-fg/60" />
-    </span>
+    />
   );
 }
 

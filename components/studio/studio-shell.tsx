@@ -68,8 +68,10 @@ export function StudioShell({
       );
     })?.href ?? "script";
 
+  const isSceneRoute = pathname.includes("/scene/");
+
   return (
-    <div className="min-h-dvh">
+    <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
         <div className="mx-auto max-w-3xl px-3 sm:px-4">
           {/* Brand line: wordmark right, tools left. */}
@@ -101,8 +103,11 @@ export function StudioShell({
             </div>
           </div>
 
-          {/* One crisp line of tabs: bible · script · world settings · profile. */}
-          <nav className="tab-strip gap-1 border-t border-ink/10" aria-label={t("nav.script")}>
+          {/* Three studio tabs distributed evenly across full width. */}
+          <nav
+            className="grid grid-cols-3 border-t border-ink/10 text-center"
+            aria-label={t("nav.script")}
+          >
             {tabs.map((tab) => {
               const href = `/p/${projectId}/${tab.href}`;
               const active = tab.href === activeTab;
@@ -113,7 +118,9 @@ export function StudioShell({
                   href={href}
                   prefetch
                   aria-current={active ? "page" : undefined}
-                  className={cn("studio-tab flex items-center gap-1.5 whitespace-nowrap")}
+                  className={cn(
+                    "studio-tab flex items-center justify-center gap-1.5 whitespace-nowrap px-1 py-2.5 text-center",
+                  )}
                 >
                   <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
                   {t(tab.label)}
@@ -124,13 +131,16 @@ export function StudioShell({
         </div>
       </header>
 
-      {/* Bottom padding leaves room for the floating quota pill, so it never
-          covers the last toolbar row or action buttons. */}
-      <main className="mx-auto max-w-3xl px-3 pb-28 pt-4 sm:px-4 sm:pt-6">
+      <main
+        className={cn(
+          "mx-auto flex w-full max-w-3xl flex-1 flex-col px-3 pt-3 sm:px-4 sm:pt-5",
+          isSceneRoute ? "pb-0" : "pb-28",
+        )}
+      >
         {children}
       </main>
 
-      {settings.showQuotaPill ? (
+      {!isSceneRoute && settings.showQuotaPill ? (
         <div className="pointer-events-none fixed bottom-2 start-2 z-20 max-w-[calc(100vw-1rem)] lg:hidden">
           <QuotaBadge className="pointer-events-auto bg-surface" />
         </div>
