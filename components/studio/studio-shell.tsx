@@ -72,10 +72,22 @@ export function StudioShell({
         <div className="mx-auto max-w-3xl px-3 sm:px-4">
           {/* Brand line: wordmark right, tools left. */}
           <div className="flex h-14 items-center justify-between gap-2">
-            <Link href="/dashboard" className="shrink-0" aria-label="Origin">
-              <Brand withTagline={false} />
-            </Link>
-            <div className="flex min-w-0 flex-1 items-center gap-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <Link href="/dashboard" className="shrink-0" aria-label="Origin">
+                <Brand withTagline={false} />
+              </Link>
+              <Link
+                href={`/p/${projectId}`}
+                dir="auto"
+                className="bidi min-w-0 max-w-[46vw] truncate text-[12.5px] font-medium text-ink sm:max-w-[220px]"
+                title={project.title}
+              >
+                {project.title}
+              </Link>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <QuotaBadge className="hidden shrink-0 lg:flex" />
+              <MockPanel />
               <Link
                 href="/dashboard"
                 prefetch
@@ -84,17 +96,6 @@ export function StudioShell({
                 {t("common.back")}
                 <ArrowLeft className="h-3 w-3" />
               </Link>
-              <Link
-                href={`/p/${projectId}`}
-                dir="auto"
-                className="bidi min-w-0 max-w-[40vw] truncate rounded-full px-1 text-[12.5px] font-bold text-ink sm:max-w-[200px]"
-                title={project.title}
-              >
-                {project.title}
-              </Link>
-              <span className="hidden h-4 w-px shrink-0 bg-ink/15 sm:block" aria-hidden />
-              <QuotaBadge className="hidden shrink-0 lg:flex" />
-              <MockPanel />
             </div>
           </div>
 

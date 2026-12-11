@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Share2 } from "lucide-react";
+import { BookOpen, Share2 } from "lucide-react";
 import { SceneStatusBadge } from "@/components/scene-status-badge";
 import { SceneEditor } from "@/components/studio/scene-editor";
 import { ShareSceneDialog } from "@/components/studio/share-scene-dialog";
@@ -127,15 +127,10 @@ export default function ScenePage({
       <div className="mb-2 flex min-w-0 items-center gap-1.5 text-[11px]">
         <Link
           href={`/p/${projectId}/script`}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-ink/15 px-2.5 py-1 font-bold text-muted hover:border-ink/35 hover:text-ink"
+          className="shrink-0 font-bold text-muted hover:text-ink"
         >
-          {t("common.back")}
-          <ArrowLeft className="h-3.5 w-3.5" />
-        </Link>
-        <span className="shrink-0 text-ink/20">/</span>
-        <span className="shrink-0 whitespace-nowrap font-bold text-muted">
           {t("script.scene", { n: scene.order_index + 1 })}
-        </span>
+        </Link>
         <span className="shrink-0">
           <SceneStatusBadge status={scene.status} />
         </span>
