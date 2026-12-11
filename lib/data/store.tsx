@@ -54,7 +54,6 @@ let remoteError: string | null = null;
 /** True once a load succeeded for the current session; token refreshes keep it. */
 let remoteSignedIn = false;
 let remoteLoading: Promise<void> | null = null;
-let remoteReloadQueued = false;
 const listeners = new Set<() => void>();
 const SERVER_SNAPSHOT = emptyDatabase();
 const remote = getRemoteAdapter();
@@ -139,21 +138,18 @@ async function loadRemote() {
   }
 }
 
-/** Single-flight loader, so an auth event and the mount effect cannot double-load. */
+/**
+ * Single-flight loader. The mount effect and every auth event call this, so a
+ * second call during a load or after a good load must not fetch the same rows
+ * again; a sign-out is handled synchronously by `handleAuthChange`.
+ */
 function requestRemoteLoad() {
   if (!remote) return;
-  if (remoteLoading) {
-    remoteReloadQueued = true;
-    return;
-  }
+  if (remoteLoading || remoteSignedIn) return;
   remoteError = null;
   notify();
   remoteLoading = loadRemote().finally(() => {
     remoteLoading = null;
-    if (remoteReloadQueued) {
-      remoteReloadQueued = false;
-      requestRemoteLoad();
-    }
   });
 }
 
@@ -168,7 +164,7 @@ function handleAuthChange(signedIn: boolean) {
     notify();
     return;
   }
-  if (remoteSignedIn) return; // Token refresh: the data is already here.
+  if (remoteSignedIn || remoteLoading) return; // Token refresh or a load already running.
   requestRemoteLoad();
 }
 

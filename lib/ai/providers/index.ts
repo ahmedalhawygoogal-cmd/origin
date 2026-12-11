@@ -20,8 +20,11 @@ import { ProviderError, type ImageProvider, type TextProvider } from "../types";
 
 export const DEFAULT_TEXT_ORDER = ["groq", "gemini", "openrouter"];
 export const DEFAULT_IMAGE_ORDER = ["cloudflare", "pollinations"];
-/** The daily spark has its own order, so it never crowds the writing model. */
-export const DEFAULT_SPARK_ORDER = ["gemini", "openrouter", "groq"];
+/**
+ * Onboarding and the daily spark share one lane. OpenRouter leads it and Gemini
+ * is the backup, so Groq stays free for scene writing and roleplay.
+ */
+export const DEFAULT_SPARK_ORDER = ["openrouter", "gemini", "groq"];
 
 export function hasTextProviders(): boolean {
   return buildTextProviders().length > 0;
@@ -42,11 +45,20 @@ export function buildTextProviders(): TextProvider[] {
   );
 }
 
-/** Sized for one generated spark a day; the writer's main model stays free. */
-export function buildSparkProviders(): TextProvider[] {
+/** Onboarding and the spark use the cheap lane; scene work keeps AI_TEXT_PROVIDERS. */
+function buildCreativeProviders(): TextProvider[] {
   return buildTextProvidersInOrder(
     parseProviderList(process.env.AI_SPARK_PROVIDERS, DEFAULT_SPARK_ORDER),
   );
+}
+
+export function buildOnboardingProviders(): TextProvider[] {
+  return buildCreativeProviders();
+}
+
+/** Sized for one generated spark a day; the writer's main model stays free. */
+export function buildSparkProviders(): TextProvider[] {
+  return buildCreativeProviders();
 }
 
 function buildTextProvider(name: string): TextProvider | null {

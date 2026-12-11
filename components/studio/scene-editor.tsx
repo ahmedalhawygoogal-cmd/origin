@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { inputClass, textareaClass } from "@/components/ui/field";
+import { AutoTextarea } from "@/components/ui/auto-textarea";
 import { WritingDesk } from "@/components/studio/writing-desk";
 import { t } from "@/lib/i18n";
 import {
@@ -255,7 +256,7 @@ export function SceneEditor({
             </select>
           </div>
 
-          <textarea
+          <AutoTextarea
             dir="auto"
             defaultValue={scene.beat}
             rows={2}
@@ -264,7 +265,10 @@ export function SceneEditor({
             }
             placeholder={t("scene.beatPlaceholder")}
             disabled={locked}
-            className={cn(textareaClass, "bidi text-[13px] disabled:opacity-60")}
+            className={cn(
+              textareaClass,
+              "bidi max-h-[40dvh] text-[13px] disabled:opacity-60",
+            )}
             aria-label={t("scene.beat")}
           />
 
@@ -414,7 +418,7 @@ export function SceneEditor({
                       {character.name}
                     </p>
                   ) : null}
-                  <textarea
+                  <AutoTextarea
                     dir="auto"
                     defaultValue={block.text}
                     rows={block.type === "action" ? 3 : 2}

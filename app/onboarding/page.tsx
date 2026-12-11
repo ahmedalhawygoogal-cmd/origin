@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +9,8 @@ import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { textareaClass, inputClass } from "@/components/ui/field";
 import { Field } from "@/components/ui/field";
-import { t, type MessageKey } from "@/lib/i18n";
+import { AutoTextarea } from "@/components/ui/auto-textarea";
+import { t } from "@/lib/i18n";
 import { useStudio } from "@/lib/data";
 import { buildFallbackProposal, type OnboardingProposal } from "@/lib/data/starter";
 import { cn } from "@/lib/utils";
@@ -23,15 +25,19 @@ const visuals = [
   "cyberpunk_neon",
 ] as const;
 
-const blockLabel: Record<string, MessageKey> = {
-  action: "scene.block.action",
-  dialogue: "scene.block.dialogue",
-  parenthetical: "scene.block.parenthetical",
-  transition: "scene.block.transition",
-};
-
-const keyLabel = (group: "genre" | "tone" | "format" | "visual", key: string) =>
-  t(`${group}.${key}` as MessageKey);
+/* The approval panels are heavy JSX with no AI code; load them only when the
+   proposal exists, so the six question screens stay light. */
+const ProposalPreview = dynamic(
+  () => import("@/components/onboarding/proposal-preview").then((mod) => mod.ProposalPreview),
+  {
+    ssr: false,
+    loading: () => (
+      <p className="manga-panel-flat px-4 py-10 text-center text-[12.5px] text-muted">
+        {t("common.loading")}
+      </p>
+    ),
+  },
+);
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -286,14 +292,14 @@ export default function OnboardingPage() {
                 />
               </Field>
               <Field label={t("onboarding.q.hero")} htmlFor="hero">
-                <textarea
+                <AutoTextarea
                   id="hero"
                   dir="auto"
                   value={hero}
                   onChange={(event) => setHero(event.target.value)}
                   placeholder={t("onboarding.heroPlaceholder")}
-                  rows={4}
-                  className={cn(textareaClass, "bidi text-[14px]")}
+                  rows={3}
+                  className={cn(textareaClass, "bidi max-h-[40dvh] text-[14px]")}
                 />
               </Field>
               <p className="text-[11px] text-muted">{t("common.optional")}</p>
@@ -307,14 +313,17 @@ export default function OnboardingPage() {
               {t("onboarding.q.idea")}
             </h1>
             <div className="mt-4">
-              <textarea
+              <AutoTextarea
                 id="idea"
                 dir="auto"
                 value={idea}
                 onChange={(event) => setIdea(event.target.value)}
                 placeholder={t("onboarding.ideaPlaceholder")}
-                rows={10}
-                className={cn(textareaClass, "bidi text-[14px] leading-[1.95]")}
+                rows={6}
+                className={cn(
+                  textareaClass,
+                  "bidi max-h-[52dvh] min-h-[180px] text-[14px] leading-[1.95]",
+                )}
               />
               <p className="mt-2 text-[11px] text-muted">{t("common.optional")}</p>
             </div>
@@ -338,99 +347,7 @@ export default function OnboardingPage() {
               </p>
             ) : null}
 
-            <div className="manga-panel p-3.5">
-              <h2 className="font-manga text-[19px] leading-tight">{proposal.title}</h2>
-              <p dir="auto" className="bidi mt-1.5 text-[12.5px] leading-relaxed text-muted">
-                {proposal.logline}
-              </p>
-              <p dir="auto" className="bidi mt-2 text-[12.5px] leading-[1.9]">
-                {proposal.summary}
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-1.5 border-t-2 border-ink/10 pt-2 text-[10.5px] font-bold text-ink-soft">
-                <span className="border border-ink/30 bg-paper-2 px-1.5 py-0.5">
-                  {keyLabel("genre", proposal.genre)}
-                </span>
-                <span className="border border-ink/30 bg-paper-2 px-1.5 py-0.5">
-                  {keyLabel("tone", proposal.tone)}
-                </span>
-                <span className="border border-ink/30 bg-paper-2 px-1.5 py-0.5">
-                  {keyLabel("format", proposal.format)}
-                </span>
-                <span className="border border-ink/30 bg-paper-2 px-1.5 py-0.5">
-                  {keyLabel("visual", proposal.visualStyle)}
-                </span>
-              </div>
-              <div className="mt-2 flex gap-1" aria-hidden>
-                {proposal.style_lock.palette.slice(0, 5).map((color) => (
-                  <span
-                    key={color}
-                    className="h-5 flex-1 border border-ink"
-                    style={{ background: color }}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="manga-panel p-3.5">
-              <h2 className="text-[11px] font-bold uppercase tracking-wide text-muted">
-                {t("onboarding.preview.rules")}
-              </h2>
-              <ul className="mt-2 space-y-2">
-                {proposal.rules.map((rule) => (
-                  <li key={rule.key} className="border-s-2 border-accent ps-2">
-                    <span className="block text-[12.5px] font-bold">{rule.key}</span>
-                    <span dir="auto" className="bidi block text-[12px] leading-relaxed text-muted">
-                      {rule.value}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="manga-panel p-3.5">
-              <h2 className="text-[11px] font-bold uppercase tracking-wide text-muted">
-                {t("onboarding.preview.characters")}
-              </h2>
-              <ul className="mt-2 space-y-2">
-                {proposal.characters.map((character) => (
-                  <li key={character.name} className="border border-ink/25 bg-paper-2 px-2 py-1.5">
-                    <span className="block text-[12.5px] font-bold">
-                      {character.name}
-                      <span className="ms-1.5 text-[10.5px] font-normal text-muted">
-                        {t(`bible.role.${character.role}`)}
-                      </span>
-                    </span>
-                    <span dir="auto" className="bidi block text-[11.5px] leading-relaxed text-muted">
-                      {character.bio}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="manga-panel p-3.5">
-              <h2 className="text-[11px] font-bold uppercase tracking-wide text-muted">
-                {t("onboarding.preview.scene")} · {proposal.scene.title}
-              </h2>
-              <p dir="auto" className="bidi mt-1 text-[11.5px] leading-relaxed text-muted">
-                {proposal.scene.beat}
-              </p>
-              <ol className="mt-2 space-y-1.5">
-                {proposal.scene.blocks.map((block, index) => (
-                  <li key={`${block.type}-${index}`} className="flex gap-2 text-[12px] leading-relaxed">
-                    <span className="shrink-0 border border-ink/30 bg-paper-2 px-1 text-[10px] font-bold text-ink-soft">
-                      {t(blockLabel[block.type] ?? "scene.block.action")}
-                    </span>
-                    <span dir="auto" className="bidi min-w-0">
-                      {block.speaker ? (
-                        <span className="font-bold">{block.speaker}: </span>
-                      ) : null}
-                      {block.text}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            <ProposalPreview proposal={proposal} />
           </section>
         ) : null}
       </main>

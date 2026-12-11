@@ -1,10 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { ImagePlus, Loader2, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { BubbleStage } from "@/components/studio/bubble-stage";
 import { ScenePoster } from "@/components/studio/scene-poster";
 import { composeImagePrompt } from "@/lib/ai/mockClient";
 import {
@@ -23,6 +23,18 @@ import {
   type Project,
   type Scene,
 } from "@/lib/data";
+
+/* The balloon layer, its AI fill and the canvas exporter load only when a
+   generated panel exists. */
+const BubbleStage = dynamic(
+  () => import("@/components/studio/bubble-stage").then((mod) => mod.BubbleStage),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="screentone-soft aspect-[16/9] w-full animate-pulse-soft border-2 border-ink bg-paper" />
+    ),
+  },
+);
 
 export function ImagePanel({
   project,

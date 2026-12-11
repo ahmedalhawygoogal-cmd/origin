@@ -33,31 +33,61 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+/** Splits a word that is wider than the balloon, so nothing runs off the box. */
+function breakWord(
+  ctx: CanvasRenderingContext2D,
+  word: string,
+  maxWidth: number,
+): string[] {
+  if (ctx.measureText(word).width <= maxWidth) return [word];
+  const parts: string[] = [];
+  let chunk = "";
+  for (const char of Array.from(word)) {
+    if (chunk && ctx.measureText(chunk + char).width > maxWidth) {
+      parts.push(chunk);
+      chunk = char;
+    } else {
+      chunk += char;
+    }
+  }
+  if (chunk) parts.push(chunk);
+  return parts;
+}
+
+/**
+ * Wraps the whole line into as many rows as it needs. There is no line cap and
+ * no ellipsis: the exported balloon must show every word the writer typed.
+ */
 function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  maxLines: number,
 ): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
-  let current = "";
 
-  for (const word of words) {
-    const next = current ? `${current} ${word}` : word;
-    if (ctx.measureText(next).width <= maxWidth || !current) {
-      current = next;
+  for (const paragraph of text.split(/\n/)) {
+    const words = paragraph
+      .split(/\s+/)
+      .filter(Boolean)
+      .flatMap((word) => breakWord(ctx, word, maxWidth));
+    if (words.length === 0) {
+      lines.push("");
       continue;
     }
-    lines.push(current);
-    current = word;
-    if (lines.length === maxLines) break;
+    let current = "";
+    for (const word of words) {
+      const next = current ? `${current} ${word}` : word;
+      if (ctx.measureText(next).width <= maxWidth || !current) {
+        current = next;
+        continue;
+      }
+      lines.push(current);
+      current = word;
+    }
+    if (current) lines.push(current);
   }
-  if (current && lines.length < maxLines) lines.push(current);
-  if (lines.length === maxLines && current && !lines.includes(current)) {
-    lines[maxLines - 1] = `${lines[maxLines - 1].replace(/[.،]$/, "")}…`;
-  }
-  return lines;
+
+  return lines.length > 0 ? lines : [text];
 }
 
 function roundedBox(
@@ -122,22 +152,24 @@ export async function exportMangaPage(input: {
     const text = bubble.text.trim();
     if (!text) continue;
 
-    const boxWidth = width * (bubble.kind === "caption" ? 0.36 : 0.3);
-    const innerWidth = boxWidth - baseFont * 1.6;
-
+    const boxWidth = width * (bubble.kind === "caption" ? 0.42 : 0.36);
+    // Shrink the type until every line fits on the page; never drop a line.
+    const maxBoxHeight = height * 0.64;
     let size = baseFont;
-    ctx.font = `700 ${size}px ${plex}`;
-    let lines = wrapText(ctx, text, innerWidth, 5);
-    // Shrink once when the line count would overflow the balloon.
-    if (lines.length > 4) {
-      size = Math.round(baseFont * 0.85);
-      ctx.font = `700 ${size}px ${plex}`;
-      lines = wrapText(ctx, text, innerWidth, 5);
-    }
+    let lines: string[] = [];
+    let lineHeight = 0;
+    let padding = 0;
+    let boxHeight = 0;
 
-    const lineHeight = Math.round(size * 1.45);
-    const padding = Math.round(size * 0.9);
-    const boxHeight = lines.length * lineHeight + padding * 2;
+    for (;;) {
+      ctx.font = `700 ${size}px ${plex}`;
+      lines = wrapText(ctx, text, boxWidth - size * 1.6);
+      lineHeight = Math.round(size * 1.45);
+      padding = Math.round(size * 0.9);
+      boxHeight = lines.length * lineHeight + padding * 2;
+      if (boxHeight <= maxBoxHeight || size <= 11) break;
+      size -= 1;
+    }
 
     const centerX = (bubble.x / 100) * width;
     const anchorY = (bubble.y / 100) * height;

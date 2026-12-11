@@ -159,6 +159,14 @@ body {
   box-shadow: 2px 2px 0 var(--ink);
 }
 
+/* Long Arabic or mixed Latin runs wrap inside their box instead of pushing the
+   balloon wider than its panel. Boxes grow with their text; nothing clips. */
+.bidi,
+.speech-bubble,
+.caption-box {
+  overflow-wrap: anywhere;
+}
+
 /* Speech bubble: rounded, inked outline, small tail drawn with ::after. */
 .speech-bubble {
   position: relative;

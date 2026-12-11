@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, Send, Sparkles, UserRound } from "lucide-react";
+import { AutoTextarea } from "@/components/ui/auto-textarea";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
@@ -238,7 +239,7 @@ export function RoleplayPanel({
 
         <div className="border-t-2 border-ink p-3">
           <div className="flex items-center gap-2">
-            <input
+            <AutoTextarea
               dir="auto"
               value={input}
               onChange={(event) => setInput(event.target.value)}
@@ -250,7 +251,8 @@ export function RoleplayPanel({
               }}
               placeholder={t("roleplay.placeholder")}
               disabled={busy}
-              className={cn(inputClass, "bidi flex-1")}
+              rows={1}
+              className={cn(inputClass, "bidi max-h-[32dvh] min-h-[42px] flex-1")}
             />
             {busy ? (
               <Button

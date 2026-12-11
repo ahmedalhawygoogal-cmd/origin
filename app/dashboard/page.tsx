@@ -31,7 +31,9 @@ export default function DashboardPage() {
             <Brand withTagline={false} />
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <div className="relative">
+            {/* The demo switcher is a desktop aid; on a phone the header keeps
+                home, profile, sign-out and the new-project button. */}
+            <div className="relative hidden sm:block">
               <MockPanel />
             </div>
             <Link
@@ -45,7 +47,7 @@ export default function DashboardPage() {
               href="/profile"
               aria-label={t("nav.profile")}
               title={t("nav.profile")}
-              className="hidden h-9 w-9 place-items-center border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 sm:grid"
+              className="grid h-9 w-9 shrink-0 place-items-center border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
             >
               <UserRound className="h-4 w-4" />
             </Link>

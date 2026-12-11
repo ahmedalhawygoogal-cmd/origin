@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { buildTextProviders } from "@/lib/ai/providers";
+import { buildOnboardingProviders } from "@/lib/ai/providers";
 import { buildOnboardingPrompt } from "@/lib/ai/promptsBuild";
 import { completeText } from "@/lib/ai/router";
 import { normalizeProposal, parseProposalJson } from "@/lib/ai/onboardingProposal";
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       { headers },
     );
 
-  const providers = buildTextProviders();
+  const providers = buildOnboardingProviders();
   if (providers.length === 0) return fallback();
 
   const prompt = buildOnboardingPrompt(answers);

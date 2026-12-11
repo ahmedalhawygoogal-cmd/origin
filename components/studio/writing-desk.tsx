@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Baseline, Keyboard, PenLine, Sparkles, Wand2 } from "lucide-react";
+import { AutoTextarea } from "@/components/ui/auto-textarea";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { beautifyScriptText } from "@/lib/text/beautify";
@@ -240,7 +241,7 @@ export function WritingDesk({ scene, locked }: { scene: Scene; locked: boolean }
         {mode === "keyboard" ? (
           <>
             <div className="border-2 border-ink bg-surface">
-              <textarea
+              <AutoTextarea
                 dir="auto"
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
@@ -255,7 +256,7 @@ export function WritingDesk({ scene, locked }: { scene: Scene; locked: boolean }
                 disabled={locked}
                 style={{ fontFamily: font.family }}
                 className={cn(
-                  "bidi block max-h-[45dvh] min-h-[132px] w-full resize-y bg-transparent px-3.5 py-3 leading-[1.95] text-ink placeholder:text-muted/50 focus:outline-none disabled:opacity-60",
+                  "bidi block max-h-[45dvh] min-h-[132px] w-full bg-transparent px-3.5 py-3 leading-[1.95] text-ink placeholder:text-muted/50 focus:outline-none disabled:opacity-60",
                   font.size,
                 )}
                 aria-label={t("desk.placeholder")}

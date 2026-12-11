@@ -9,6 +9,7 @@ import {
   StickyNote,
   Trash2,
 } from "lucide-react";
+import { AutoTextarea } from "@/components/ui/auto-textarea";
 import { Button } from "@/components/ui/button";
 import { ScenePoster } from "@/components/studio/scene-poster";
 import { requestBubbleLines } from "@/lib/ai/bubbles";
@@ -169,13 +170,13 @@ export function BubbleStage({
                 )}
               >
                 {bubble.kind === "bubble" && bubble.speaker ? (
-                  <span className="block truncate text-[8.5px] font-bold text-accent">
+                  <span className="block break-words text-[8.5px] font-bold leading-tight text-accent">
                     {bubble.speaker}
                   </span>
                 ) : null}
                 <span
                   dir="auto"
-                  className="bidi block text-[10.5px] leading-snug text-ink sm:text-[12px]"
+                  className="bidi block break-words text-[10.5px] leading-snug text-ink sm:text-[12px]"
                 >
                   {bubble.text || t("image.bubbleTextPlaceholder")}
                 </span>
@@ -256,13 +257,13 @@ export function BubbleStage({
 
           <label className="block text-[11px] font-bold text-muted">
             {t("image.bubbleText")}
-            <textarea
+            <AutoTextarea
               dir="auto"
               rows={2}
               value={selected.text}
               onChange={(event) => update(selected.id, { text: event.target.value })}
               placeholder={t("image.bubbleTextPlaceholder")}
-              className="bidi mt-1 w-full resize-y border-2 border-ink bg-paper px-2 py-1.5 text-[13px] leading-relaxed text-ink"
+              className="bidi mt-1 max-h-[36dvh] w-full border-2 border-ink bg-paper px-2 py-1.5 text-[13px] leading-relaxed text-ink"
             />
           </label>
 

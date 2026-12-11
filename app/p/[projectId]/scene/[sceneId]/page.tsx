@@ -13,7 +13,6 @@ import {
   Share2,
 } from "lucide-react";
 import { SceneStatusBadge } from "@/components/scene-status-badge";
-import { MangaReader } from "@/components/studio/manga-reader";
 import { SceneEditor } from "@/components/studio/scene-editor";
 import { ShareSceneDialog } from "@/components/studio/share-scene-dialog";
 import { t } from "@/lib/i18n";
@@ -36,6 +35,12 @@ const RoleplayPanel = dynamic(
 const ImagePanel = dynamic(
   () => import("@/components/studio/image-panel").then((mod) => mod.ImagePanel),
   { ssr: false, loading: panelLoading },
+);
+
+/* Reading mode is a full-screen layout the writer opens on purpose. */
+const MangaReader = dynamic(
+  () => import("@/components/studio/manga-reader").then((mod) => mod.MangaReader),
+  { ssr: false, loading: () => null },
 );
 
 type Tab = "write" | "roleplay" | "image";
