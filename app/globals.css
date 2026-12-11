@@ -226,6 +226,9 @@ body {
 .pill-item {
   flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   border-radius: 999px;
   padding: 0.42rem 0.5rem;
   font-size: 12.5px;
@@ -254,6 +257,14 @@ body {
 .studio-tab[aria-current="page"] {
   color: var(--ink);
   border-bottom-color: var(--ink);
+}
+
+/* Four Arabic labels on a 375px phone: a little tighter, still one line. */
+@media (max-width: 420px) {
+  .studio-tab {
+    font-size: 12px;
+    padding-inline: 0.4rem;
+  }
 }
 
 /* Thin, RTL-aware scrollbars for the long script column */

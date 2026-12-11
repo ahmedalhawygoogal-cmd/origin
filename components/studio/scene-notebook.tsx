@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Check,
@@ -14,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
-import { InkOverlay, type InkApi } from "@/components/studio/ink-overlay";
+import type { InkApi } from "@/components/studio/ink-overlay";
 import { t } from "@/lib/i18n";
 import {
   isAbortError,
@@ -40,6 +41,13 @@ import {
   serializeNotebook,
 } from "@/lib/text/notebook";
 import { cn } from "@/lib/utils";
+
+/* The pen layer and `perfect-freehand` load on the first tap of قلم, never with
+   the writing page's first JS payload. */
+const InkOverlay = dynamic(
+  () => import("@/components/studio/ink-overlay").then((mod) => mod.InkOverlay),
+  { ssr: false, loading: () => null },
+);
 
 type FontKey = "modern" | "literary" | "ruqaa" | "manga" | "plex";
 
@@ -278,7 +286,7 @@ export function SceneNotebook({
           aria-label={t("scene.title")}
           className="bidi min-w-0 flex-1 border-0 bg-transparent text-center font-manga text-[19px] leading-tight text-ink placeholder:text-muted/50 focus:outline-none disabled:opacity-60 sm:text-[21px]"
         />
-        <span className="w-[74px] shrink-0 text-end text-[10px] font-bold text-muted/70 tabular-nums">
+        <span className="shrink-0 whitespace-nowrap text-end text-[10px] font-bold text-muted/70 tabular-nums">
           {t("notebook.ticks", { count: words })}
         </span>
       </div>
@@ -359,11 +367,9 @@ export function SceneNotebook({
             (locked || penOn) && "opacity-95",
           )}
         />
-        <InkOverlay
-          active={penOn && !locked}
-          apiRef={inkApi}
-          onInkChange={setInkHasInk}
-        />
+        {penOn && !locked ? (
+          <InkOverlay active apiRef={inkApi} onInkChange={setInkHasInk} />
+        ) : null}
         {penOn ? (
           <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-[10.5px] font-bold text-muted/70">
             {t("notebook.inkHint")}
@@ -467,7 +473,7 @@ export function SceneNotebook({
           </div>
         ) : null}
 
-        <div className="flex items-stretch gap-1.5 rounded-2xl border border-ink/12 bg-surface p-1.5">
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-ink/12 bg-surface p-1.5 sm:flex sm:items-stretch">
           <button
             type="button"
             onClick={() => {
@@ -475,7 +481,7 @@ export function SceneNotebook({
               setPenOn(false);
             }}
             aria-expanded={fontOpen}
-            className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-ink/12 px-2 py-2 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2"
+            className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-ink/12 px-2 py-2 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 sm:flex-1"
           >
             <Type className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{t("notebook.font")}</span>
@@ -491,7 +497,7 @@ export function SceneNotebook({
             type="button"
             onClick={beautify}
             disabled={locked || !text.trim()}
-            className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-ink/12 px-2 py-2 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-50"
+            className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-ink/12 px-2 py-2 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-50 sm:flex-1"
           >
             <Wand2 className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{t("notebook.format")}</span>
@@ -506,7 +512,7 @@ export function SceneNotebook({
             aria-pressed={penOn}
             disabled={locked}
             className={cn(
-              "inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-colors disabled:opacity-50",
+              "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-colors disabled:opacity-50 sm:flex-1",
               penOn
                 ? "border-ink bg-ink text-paper"
                 : "border-ink/12 text-ink hover:bg-paper-2",
@@ -520,7 +526,7 @@ export function SceneNotebook({
             type="button"
             onClick={continueScene}
             disabled={locked || continueBusy}
-            className="inline-flex min-w-0 flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-accent px-2.5 py-2 text-[11.5px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-2.5 py-2 text-[11.5px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-60 sm:flex-[1.4]"
           >
             {continueBusy ? (
               <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />

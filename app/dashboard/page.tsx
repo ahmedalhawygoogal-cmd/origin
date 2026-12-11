@@ -22,10 +22,10 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-2 px-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-1.5">
-            <div className="hidden sm:block">
+            <div className="hidden shrink-0 sm:block">
               <MockPanel />
             </div>
             <Link

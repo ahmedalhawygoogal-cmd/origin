@@ -48,6 +48,11 @@ import {
  * from Postgres and then writes optimistically, mirroring the changed rows
  * through `remote.apply`. No screen knows which one is running.
  */
+/**
+ * One snapshot per tab, held at module level. The provider sits in the root
+ * layout, and `requestRemoteLoad` is single-flight, so moving between the
+ * studio tabs re-reads this snapshot and never calls Supabase again.
+ */
 let state: MockDatabase | null = null;
 let remoteReady = false;
 let remoteError: string | null = null;

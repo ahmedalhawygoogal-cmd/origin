@@ -137,7 +137,7 @@ export default function BiblePage({
                       </li>
                     ))}
                   </ul>
-                  <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
                       variant="primary"
@@ -157,10 +157,10 @@ export default function BiblePage({
                     {scene ? (
                       <Link
                         href={`/p/${projectId}/scene/${scene.id}`}
-                        className="ms-auto flex items-center gap-1 text-[11.5px] text-muted hover:text-fg"
+                        className="ms-auto flex min-w-0 max-w-full items-center gap-1 text-[11.5px] text-muted hover:text-fg"
                       >
-                        {scene.title}
-                        <ArrowLeft className="h-3 w-3" />
+                        <span className="truncate">{scene.title}</span>
+                        <ArrowLeft className="h-3 w-3 shrink-0" />
                       </Link>
                     ) : null}
                   </div>

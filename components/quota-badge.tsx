@@ -20,7 +20,7 @@ function Meter({
   const ratio = Math.min(1, used / limit);
   const exhausted = used >= limit;
   return (
-    <div className="min-w-[92px]">
+    <div className="min-w-[74px] flex-1">
       <div className="mb-1 flex items-center justify-between gap-2 text-[10.5px]">
         <span className="flex items-center gap-1 font-bold text-ink-soft">
           {icon}
@@ -35,10 +35,10 @@ function Meter({
           {formatCounter(used, limit)}
         </span>
       </div>
-      <div className="h-2 overflow-hidden border border-ink bg-paper-2">
+      <div className="h-1.5 overflow-hidden rounded-full bg-paper-2 sm:h-2">
         <div
           className={cn(
-            "h-full transition-all",
+            "h-full",
             exhausted ? "bg-danger" : ratio > 0.7 ? "bg-warning" : "bg-accent-2",
           )}
           style={{ width: `${ratio * 100}%` }}
@@ -56,7 +56,7 @@ export function QuotaBadge({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-full border border-ink/12 bg-surface px-3 py-1.5",
+        "flex max-w-full items-center gap-2 rounded-full border border-ink/12 bg-surface px-2.5 py-1.5 sm:gap-3 sm:px-3",
         className,
       )}
       title={t("quota.reset")}
@@ -67,7 +67,7 @@ export function QuotaBadge({ className }: { className?: string }) {
         limit={text.limit}
         icon={<Sparkles className="h-3 w-3 text-accent-2" />}
       />
-      <div className="h-7 w-0.5 bg-ink/20" />
+      <div className="h-7 w-px shrink-0 bg-ink/20" />
       <Meter
         label={t("quota.image")}
         used={image.used}

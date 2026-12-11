@@ -68,21 +68,21 @@ export function StudioShell({
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper">
         <div className="mx-auto max-w-3xl px-3 sm:px-4">
           {/* Brand line, as in the mockup: wordmark right, tools left. */}
           <div className="flex h-14 items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1">
               <Link
                 href={`/p/${projectId}`}
                 dir="auto"
-                className="bidi max-w-[38vw] truncate rounded-full px-1 text-[12.5px] font-bold text-ink sm:max-w-[240px]"
+                className="bidi min-w-0 max-w-[46vw] truncate rounded-full px-1 text-[12.5px] font-bold text-ink sm:max-w-[240px]"
                 title={project.title}
               >
                 {project.title}
               </Link>
-              <span className="hidden h-4 w-px bg-ink/15 sm:block" aria-hidden />
-              <QuotaBadge className="hidden lg:flex" />
+              <span className="hidden h-4 w-px shrink-0 bg-ink/15 sm:block" aria-hidden />
+              <QuotaBadge className="hidden shrink-0 lg:flex" />
               <MockPanel />
             </div>
             <Link href="/dashboard" className="shrink-0" aria-label="Origin">
@@ -100,10 +100,11 @@ export function StudioShell({
                 <Link
                   key={tab.href}
                   href={href}
+                  prefetch
                   aria-current={active ? "page" : undefined}
-                  className={cn("studio-tab flex items-center gap-1.5")}
+                  className={cn("studio-tab flex items-center gap-1.5 whitespace-nowrap")}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
                   {t(tab.label)}
                 </Link>
               );
@@ -111,21 +112,24 @@ export function StudioShell({
 
             <Link
               href="/profile"
-              className="studio-tab ms-auto flex items-center gap-1.5"
+              prefetch
+              className="studio-tab ms-auto flex items-center gap-1.5 whitespace-nowrap"
             >
-              <UserRound className="h-3.5 w-3.5" />
+              <UserRound className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
               {t("nav.profile")}
             </Link>
           </nav>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-3 pb-24 pt-4 sm:px-4 sm:pt-6">
+      {/* Bottom padding leaves room for the floating quota pill, so it never
+          covers the last toolbar row or action buttons. */}
+      <main className="mx-auto max-w-3xl px-3 pb-28 pt-4 sm:px-4 sm:pt-6">
         {children}
       </main>
 
-      <div className="fixed bottom-2 start-2 z-20 max-w-[calc(100vw-1rem)] lg:hidden">
-        <QuotaBadge className="bg-surface/95" />
+      <div className="pointer-events-none fixed bottom-2 start-2 z-20 max-w-[calc(100vw-1rem)] lg:hidden">
+        <QuotaBadge className="pointer-events-auto bg-surface" />
       </div>
     </div>
   );

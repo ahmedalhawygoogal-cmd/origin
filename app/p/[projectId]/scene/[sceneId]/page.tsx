@@ -127,17 +127,19 @@ export default function ScenePage({
       <div className="mb-2 flex min-w-0 items-center gap-1.5 text-[11px]">
         <Link
           href={`/p/${projectId}/script`}
-          className="flex items-center gap-1 font-bold text-muted hover:text-ink"
+          className="flex min-w-0 items-center gap-1 font-bold text-muted hover:text-ink"
         >
-          <ArrowRight className="h-3.5 w-3.5" />
-          {t("nav.script")}
+          <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{t("nav.script")}</span>
         </Link>
-        <span className="text-ink/20">/</span>
-        <span className="font-bold text-muted">
+        <span className="shrink-0 text-ink/20">/</span>
+        <span className="shrink-0 whitespace-nowrap font-bold text-muted">
           {t("script.scene", { n: scene.order_index + 1 })}
         </span>
-        <SceneStatusBadge status={scene.status} />
-        <div className="ms-auto flex items-center gap-1">
+        <span className="shrink-0">
+          <SceneStatusBadge status={scene.status} />
+        </span>
+        <div className="ms-auto flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => setReading(true)}

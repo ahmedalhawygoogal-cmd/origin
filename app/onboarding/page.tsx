@@ -176,7 +176,7 @@ export default function OnboardingPage() {
                   onClick={() => setGenre(item)}
                   aria-pressed={genre === item}
                   className={cn(
-                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-all",
+                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-colors",
                     genre === item
                       ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
                       : "bg-surface text-ink hover:bg-paper-2",
@@ -204,7 +204,7 @@ export default function OnboardingPage() {
                   onClick={() => setTone(item)}
                   aria-pressed={tone === item}
                   className={cn(
-                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-all",
+                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-colors",
                     tone === item
                       ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
                       : "bg-surface text-ink hover:bg-paper-2",
@@ -232,7 +232,7 @@ export default function OnboardingPage() {
                   onClick={() => setFormat(item)}
                   aria-pressed={format === item}
                   className={cn(
-                    "min-w-0 border-2 border-ink px-3 py-4 text-start transition-all",
+                    "min-w-0 border-2 border-ink px-3 py-4 text-start transition-colors",
                     format === item
                       ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
                       : "bg-surface text-ink hover:bg-paper-2",
@@ -260,7 +260,7 @@ export default function OnboardingPage() {
                   onClick={() => setVisualStyle(item)}
                   aria-pressed={visualStyle === item}
                   className={cn(
-                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-all",
+                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-colors",
                     visualStyle === item
                       ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
                       : "bg-surface text-ink hover:bg-paper-2",

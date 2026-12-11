@@ -238,7 +238,7 @@ export function RoleplayPanel({
         </div>
 
         <div className="border-t border-ink/10 p-3">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <AutoTextarea
               dir="auto"
               value={input}
