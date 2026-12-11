@@ -1,6 +1,15 @@
 import { t } from "@/lib/i18n";
 import { newId } from "./ids";
-import type { Character, LanguageMode, Project, Scene } from "./types";
+import type {
+  BlockType,
+  Character,
+  CharacterRole,
+  LanguageMode,
+  Project,
+  Scene,
+  StyleLock,
+  VoiceCard,
+} from "./types";
 
 export interface OnboardingInput {
   genre: string;
@@ -9,6 +18,53 @@ export interface OnboardingInput {
   visualStyle: string;
   hero: string;
   title?: string;
+  idea?: string;
+}
+
+/** The six answers the writer gives before the AI proposal is generated. */
+export interface OnboardingAnswers {
+  genre: string;
+  tone: string;
+  format: string;
+  visualStyle: string;
+  title: string;
+  hero: string;
+  idea: string;
+}
+
+export interface ProposalCharacter {
+  name: string;
+  role: CharacterRole;
+  bio: string;
+  voice_card: VoiceCard;
+  appearance_prompt: string;
+}
+
+export interface ProposalBlock {
+  type: BlockType;
+  /** Character name; mapped to an id when the universe is built. */
+  speaker?: string;
+  text: string;
+}
+
+/**
+ * What the AI proposes and the writer approves. Everything a project needs is
+ * here, so approving the proposal needs no second model call.
+ */
+export interface OnboardingProposal {
+  title: string;
+  logline: string;
+  summary: string;
+  genre: string;
+  tone: string;
+  format: string;
+  visualStyle: string;
+  style_lock: StyleLock;
+  rules: { key: string; value: string }[];
+  characters: ProposalCharacter[];
+  scene: { title: string; beat: string; blocks: ProposalBlock[] };
+  /** "fallback" means the AI was unavailable and the answers built it. */
+  source: "ai" | "fallback";
 }
 
 export interface StarterUniverse {
@@ -145,6 +201,307 @@ const VISUAL_STYLE: Record<
     appearance: "أضواء نيون، مطر، تباين عالٍ",
   },
 };
+
+const GENRE_KEYS = ["scifi", "superhero", "fantasy", "thriller"];
+const TONE_KEYS = ["dark", "epic", "mysterious", "satirical"];
+const FORMAT_KEYS = ["prose", "script", "manga"];
+const VISUAL_KEYS = ["manga_bw", "anime_cinematic", "comic_bold", "cyberpunk_neon"];
+
+export function isGenreKey(value: string) {
+  return GENRE_KEYS.includes(value);
+}
+export function isToneKey(value: string) {
+  return TONE_KEYS.includes(value);
+}
+export function isFormatKey(value: string) {
+  return FORMAT_KEYS.includes(value);
+}
+export function isVisualKey(value: string) {
+  return VISUAL_KEYS.includes(value);
+}
+
+const NAME_POOLS: Record<string, string[]> = {
+  scifi: ["سلمى", "نادر", "يونس", "هالة", "مراد", "سناء"],
+  superhero: ["نور", "الظل", "رشا", "كمال", "صفا", "برهان"],
+  fantasy: ["ليلى", "الساحر", "تيم", "زين", "فريدة", "حارث"],
+  thriller: ["خالد", "المجهول", "نجاة", "سيف", "عايدة", "منصور"],
+};
+
+function seedOf(text: string): number {
+  let seed = 7;
+  for (const char of text) seed = (seed * 31 + char.charCodeAt(0)) % 1_000_003;
+  return seed;
+}
+
+function pick<T>(items: T[], seed: number): T {
+  return items[seed % items.length];
+}
+
+/** Uses the writer's own hero name when the idea states it ("اسمه سليم"). */
+function statedName(text: string): string | null {
+  const match = text.match(
+    /(?:اسمه|اسمها|يدعى|تدعى|يُدعى)\s+([\u0600-\u06FF]{2,20})/,
+  );
+  return match ? match[1].replace(/[،.:؛]$/, "") : null;
+}
+
+function excerpt(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max).trim()}…` : clean;
+}
+
+/**
+ * The offline proposal. It never invents generic copy: every field is built from
+ * the six answers, and the names/roles rotate with the story idea, so two
+ * writers who describe different stories never get the same world.
+ */
+export function buildFallbackProposal(answers: OnboardingAnswers): OnboardingProposal {
+  const genre = isGenreKey(answers.genre) ? answers.genre : "scifi";
+  const tone = isToneKey(answers.tone) ? answers.tone : "dark";
+  const format = isFormatKey(answers.format) ? answers.format : "script";
+  const visualStyle = isVisualKey(answers.visualStyle) ? answers.visualStyle : "anime_cinematic";
+  const seed = seedOf(`${answers.idea}|${answers.hero}|${answers.title}|${genre}|${tone}`);
+  const pool = NAME_POOLS[genre] ?? NAME_POOLS.scifi;
+  const ownName = statedName(answers.idea) ?? statedName(answers.hero);
+  const names = [0, 1, 2, 3].map((offset) => pick(pool, seed + offset * 7));
+  const uniqueNames = [...new Set(names)].filter((name) => name !== ownName);
+  const roster = uniqueNames.slice(0, 2);
+  const [heroName, rivalName, thirdName] = [
+    ownName ?? roster[0] ?? "البطل",
+    roster[0] ?? "الخصم",
+    roster[1] ?? "الحليف",
+  ];
+
+  const heroSketch = answers.hero.trim() || excerpt(answers.idea, 160);
+  const idea = answers.idea.trim();
+  const genreText = genreLabel(genre);
+  const toneText = toneLabel(tone);
+  const visualStyleLock = VISUAL_STYLE[visualStyle] ?? VISUAL_STYLE.anime_cinematic;
+  const title = answers.title.trim() || `${heroName} و${genreText}`;
+
+  return {
+    title,
+    logline: excerpt(heroSketch, 180),
+    summary: [
+      `${excerpt(idea, 320)}`,
+      `تبدأ الحكاية عند ${heroName}، وتنتهي عند لحظة لا يعود فيها شيء كما كان.`,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    genre,
+    tone,
+    format,
+    visualStyle,
+    style_lock: {
+      palette: PALETTES[visualStyle] ?? DEFAULT_PALETTE,
+      descriptor: `${visualStyleLock.descriptor} — ${genreText} بنبرة ${toneText}`,
+      negative: visualStyleLock.negative,
+    },
+    rules: [
+      {
+        key: "قانون العالم",
+        value: `لا يحدث شيء في هذا العالم بلا ثمن. الثمن هو ما يجعل ${heroName} لا يعود كما كان.`,
+      },
+      {
+        key: "ما يخفيه الجميع",
+        value: `${excerpt(idea, 220) || "هناك جزء من الحكاية لا يعرفه أحد، ومن يعرفه يدفع ليبقى صامتًا."}`,
+      },
+      {
+        key: "حدود القوة",
+        value: `كل قدرة أو سلطة في هذا العالم لها حد مكتوب مسبقًا، ويُكشف الحد عادة في أسوأ لحظة. (${toneText})`,
+      },
+      {
+        key: "صراع الشخصيات",
+        value: `${heroName} يريد الحقيقة، و${rivalName} يريد الاستقرار. الاثنان على حق، وهذا سبب الصراع.`,
+      },
+    ],
+    characters: [
+      {
+        name: heroName,
+        role: "protagonist",
+        bio: excerpt(heroSketch || idea, 240) || "شخص يتقدّم سؤالًا واحدًا في كل مرة، ويؤمن أن التفاصيل الصغيرة لا تكذب.",
+        voice_card: TONE_VOICE[tone] ?? TONE_VOICE.dark,
+        appearance_prompt: `${heroName}، ${visualStyleLock.appearance}`,
+      },
+      {
+        name: rivalName,
+        role: "antagonist",
+        bio: `يظن أن ${heroName} سيحرق العالم ليصفّي حسابًا قديمًا، ولا يثق في أي تغيير يأتي من الأسفل.`,
+        voice_card: {
+          style: "بطيء، محسوب، يجيب على سؤال بسؤال أوضح منه.",
+          vocabulary: "النظام، الثمن، الهدوء، المسؤولية.",
+          tics: "«الطريق الذي تريده يمر بيّ أولًا.»",
+        },
+        appearance_prompt: `${rivalName}، ${visualStyleLock.appearance}`,
+      },
+      {
+        name: thirdName,
+        role: "ally",
+        bio: `يعرف ${heroName} من قبل أن تبدأ الحكاية، ويساعده بشرط واحد: ألا يكذب عليه أبدًا.`,
+        voice_card: {
+          style: "سريع، ساخر، يقطع نفسه ليصحّح معلومة.",
+          vocabulary: "حكاية، طريق، دليل، مخاطرة.",
+          tics: "«ده مش اللي حصل، بس قريب.»",
+        },
+        appearance_prompt: `${thirdName}، ${visualStyleLock.appearance}`,
+      },
+    ],
+    scene: {
+      title: "المشهد الأول",
+      beat: `${heroName} يجد أول دليل على أن ما ظنه ثابتًا ليس ثابتًا، والقرار الأول يكلّف أكثر مما توقع.`,
+      blocks: fallbackBlocks(format, heroName, rivalName, idea),
+    },
+    source: "fallback",
+  };
+}
+
+function fallbackBlocks(
+  format: string,
+  heroName: string,
+  rivalName: string,
+  idea: string,
+): ProposalBlock[] {
+  const opening = `لحظة صغيرة تفتح الحكاية: ${excerpt(idea, 140) || "شيء واحد في مكان مألوف يبدو خارج مكانه"}.`;
+  if (format === "prose") {
+    return [
+      { type: "action", text: opening },
+      { type: "action", text: `${heroName} يتوقف عند التفصيل الوحيد الذي لا ينطبق على أي تفسير.` },
+      { type: "action", text: `السؤال الذي يفتح المشهد: من حرّك هذا، ولماذا لا يبدو أن أحدًا لاحظ؟` },
+    ];
+  }
+  if (format === "manga") {
+    return [
+      { type: "action", text: opening },
+      { type: "dialogue", speaker: heroName, text: "القراءة غلط. لازم أتأكد بنفسي." },
+      { type: "dialogue", speaker: rivalName, text: "متلمسش حاجة مش بتاعتك." },
+      { type: "action", text: `${heroName} يترك المكان قبل أن يجيبه أحد.` },
+    ];
+  }
+  return [
+    { type: "action", text: opening },
+    { type: "dialogue", speaker: heroName, text: "إحنا بنبص على الحاجة الغلط." },
+    { type: "parenthetical", text: "(بهدوء، وهو يقترب من مصدر الضوء)" },
+    { type: "dialogue", speaker: rivalName, text: "لو كملت طريقك ده، هتحتاج حد ينقذك. وأنا مش هكون موجود." },
+  ];
+}
+
+/** Turns an approved proposal into the exact shape the store already knows. */
+export function buildUniverseFromProposal(
+  proposal: OnboardingProposal,
+  ownerId: string,
+  languageMode: LanguageMode = "mixed",
+): StarterUniverse {
+  const now = new Date().toISOString();
+  const projectId = newId("project");
+
+  const project: Project = {
+    id: projectId,
+    owner_id: ownerId,
+    title: proposal.title,
+    logline: proposal.logline,
+    genre: proposal.genre,
+    tone: proposal.tone,
+    language_mode: languageMode,
+    canon: proposal.rules.map((rule) => ({
+      id: newId("fact"),
+      key: rule.key,
+      value: rule.value,
+    })),
+    summary: proposal.summary,
+    style_lock: proposal.style_lock,
+    created_at: now,
+    updated_at: now,
+  };
+
+  const characters: Character[] = proposal.characters.map((character, index) => ({
+    id: newId("char"),
+    project_id: projectId,
+    name: character.name,
+    role: character.role,
+    bio: character.bio,
+    voice_card: character.voice_card,
+    appearance_prompt: character.appearance_prompt,
+    sort_order: index,
+  }));
+
+  const byName = new Map(characters.map((character) => [character.name.trim(), character]));
+  const blocks = proposal.scene.blocks.map((block) => {
+    const speaker = block.speaker ? byName.get(block.speaker.trim()) : undefined;
+    return {
+      id: newId("blk"),
+      type: block.type,
+      text: block.text,
+      ...(block.speaker ? { speaker_name: block.speaker } : {}),
+      ...(speaker ? { character_id: speaker.id } : {}),
+    };
+  });
+
+  const scene: Scene = {
+    id: newId("scene"),
+    project_id: projectId,
+    order_index: 0,
+    title: proposal.scene.title || "المشهد الأول",
+    beat: proposal.scene.beat,
+    status: blocks.length > 0 ? "draft" : "beats",
+    summary: "",
+    language_hint: languageMode,
+    updated_at: now,
+    blocks,
+  };
+
+  return { project, characters, scene };
+}
+
+/**
+ * The manual path: the writer keeps their own choices, but no rules, characters
+ * or AI scene text are written for them.
+ */
+export function buildManualUniverse(
+  input: OnboardingInput,
+  ownerId: string,
+  languageMode: LanguageMode = "mixed",
+): StarterUniverse {
+  const now = new Date().toISOString();
+  const projectId = newId("project");
+  const genre = genreLabel(input.genre);
+  const visual = VISUAL_STYLE[input.visualStyle] ?? VISUAL_STYLE.anime_cinematic;
+  const heroSketch = input.hero.trim();
+  const title = input.title?.trim() || `${genre}: البداية`;
+
+  const project: Project = {
+    id: projectId,
+    owner_id: ownerId,
+    title,
+    logline: heroSketch,
+    genre: input.genre,
+    tone: input.tone,
+    language_mode: languageMode,
+    canon: [],
+    summary: "",
+    style_lock: {
+      palette: PALETTES[input.visualStyle] ?? DEFAULT_PALETTE,
+      descriptor: visual.descriptor,
+      negative: visual.negative,
+    },
+    created_at: now,
+    updated_at: now,
+  };
+
+  const scene: Scene = {
+    id: newId("scene"),
+    project_id: projectId,
+    order_index: 0,
+    title: "المشهد الأول",
+    beat: excerpt(heroSketch || input.idea?.trim() || "", 240),
+    status: "beats",
+    summary: "",
+    language_hint: languageMode,
+    updated_at: now,
+    blocks: [],
+  };
+
+  return { project, characters: [], scene };
+}
 
 export function buildStarterUniverse(
   input: OnboardingInput,

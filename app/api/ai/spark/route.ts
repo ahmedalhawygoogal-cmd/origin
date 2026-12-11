@@ -3,9 +3,14 @@ import type { CharacterRow, ProjectRow } from "@/lib/data/supabase/rows";
 import { toCharacter, toProject } from "@/lib/data/supabase/rows";
 import { cairoDayKey } from "@/lib/format";
 import { buildSparkPrompt } from "@/lib/ai/promptsBuild";
-import { buildTextProviders } from "@/lib/ai/providers";
+import { buildSparkProviders } from "@/lib/ai/providers";
 import { completeText } from "@/lib/ai/router";
 import { fallbackSpark } from "@/lib/ai/sparkFallback";
+import {
+  describeWriterProfile,
+  loadWriterProfile,
+  recordActiveCharacters,
+} from "@/lib/ai/writerProfile";
 import {
   authenticate,
   createEventSink,
@@ -73,6 +78,16 @@ export async function POST(request: NextRequest) {
     .order("sort_order");
 
   const characters = ((charactersRes.data ?? []) as CharacterRow[]).map(toCharacter);
+
+  // The writer's memory: preferred genres/tones, the cast they work with, and
+  // how earlier sparks were received. A missing row just means a fresh writer.
+  const profile = await loadWriterProfile(auth.supabase, auth.user.id);
+  void recordActiveCharacters(
+    auth.supabase,
+    auth.user.id,
+    characters.map((character) => character.name),
+  ).catch(() => {});
+
   const fallback = () =>
     Response.json(
       {
@@ -83,10 +98,14 @@ export async function POST(request: NextRequest) {
       { headers },
     );
 
-  const providers = buildTextProviders();
+  const providers = buildSparkProviders();
   if (providers.length === 0) return fallback();
 
-  const prompt = buildSparkPrompt({ project, characters });
+  const prompt = buildSparkPrompt({
+    project,
+    characters,
+    writerMemory: describeWriterProfile(profile),
+  });
   const log = createEventSink(auth.supabase, auth.user.id);
 
   try {
@@ -97,7 +116,8 @@ export async function POST(request: NextRequest) {
         system: prompt.system,
         messages: prompt.messages,
         temperature: 0.95,
-        maxTokens: 260,
+        // A spark is 3-5 full lines; a small budget cut it mid-sentence.
+        maxTokens: 800,
       },
       requestId: crypto.randomUUID(),
       signal: request.signal,

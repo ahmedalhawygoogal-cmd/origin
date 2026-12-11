@@ -74,3 +74,21 @@ export async function requestDailySpark(input: {
     cached: Boolean(payload.cached),
   };
 }
+
+/**
+ * One thumb on today's spark. It updates the writer's memory so tomorrow's
+ * spark knows what landed. Best-effort: the card never waits or fails on it.
+ */
+export async function sendSparkFeedback(feedback: "up" | "down"): Promise<boolean> {
+  if (!usesSupabase) return false;
+  try {
+    const response = await fetch("/api/ai/spark/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ feedback }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

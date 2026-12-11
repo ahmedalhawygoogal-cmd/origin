@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, LogOut, Plus, Trash2, UserRound, Users } from "lucide-react";
+import { BookOpen, House, LogOut, Plus, Trash2, UserRound, Users } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,18 +26,26 @@ export default function DashboardPage() {
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
-          <Link href="/" aria-label="Origin" className="min-w-0">
-            <Brand />
-          </Link>
+          {/* The logo is a mark now, not a link: home has its own button. */}
+          <div className="min-w-0">
+            <Brand withTagline={false} />
+          </div>
           <div className="flex shrink-0 items-center gap-2">
             <div className="relative">
               <MockPanel />
             </div>
             <Link
+              href="/"
+              className="inline-flex h-9 items-center gap-1.5 border-2 border-ink bg-surface px-2 text-[12px] font-bold text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+            >
+              <House className="h-4 w-4" />
+              <span>{t("dashboard.home")}</span>
+            </Link>
+            <Link
               href="/profile"
               aria-label={t("nav.profile")}
               title={t("nav.profile")}
-              className="grid h-9 w-9 place-items-center border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+              className="hidden h-9 w-9 place-items-center border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2 sm:grid"
             >
               <UserRound className="h-4 w-4" />
             </Link>

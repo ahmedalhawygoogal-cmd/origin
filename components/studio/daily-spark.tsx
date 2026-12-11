@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Sparkles, Wand2 } from "lucide-react";
+import { Loader2, Sparkles, ThumbsDown, ThumbsUp, Wand2 } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { projectCharacters, useStudio } from "@/lib/data";
 
@@ -15,6 +15,7 @@ export function DailySpark() {
   const [cached, setCached] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
 
   if (!hydrated || db.projects.length === 0) return null;
 
@@ -37,6 +38,12 @@ export function DailySpark() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function rate(value: "up" | "down") {
+    setFeedback(value);
+    const mod = await import("@/lib/ai/spark");
+    await mod.sendSparkFeedback(value).catch(() => false);
   }
 
   return (
@@ -65,7 +72,7 @@ export function DailySpark() {
         {spark ? (
           <p
             dir="auto"
-            className="bidi mt-2.5 border-s-4 border-accent bg-paper-2 px-3 py-2.5 text-[13px] leading-[1.95]"
+            className="bidi mt-2.5 whitespace-pre-line border-s-4 border-accent bg-paper-2 px-3 py-2.5 text-[13px] leading-[1.95]"
           >
             {spark}
           </p>
@@ -99,6 +106,32 @@ export function DailySpark() {
           ) : null}
           {failed ? (
             <span className="text-[10.5px] font-bold text-danger">{t("spark.failed")}</span>
+          ) : null}
+          {spark ? (
+            <div className="ms-auto flex items-center gap-1.5">
+              {feedback ? (
+                <span className="text-[10.5px] text-muted">{t("spark.thanks")}</span>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => rate("up")}
+                    className="inline-flex h-7 items-center gap-1 border border-ink bg-surface px-1.5 text-[10.5px] font-bold hover:bg-paper-2"
+                  >
+                    <ThumbsUp className="h-3 w-3" />
+                    {t("spark.good")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => rate("down")}
+                    className="inline-flex h-7 items-center gap-1 border border-ink bg-surface px-1.5 text-[10.5px] font-bold hover:bg-paper-2"
+                  >
+                    <ThumbsDown className="h-3 w-3" />
+                    {t("spark.bad")}
+                  </button>
+                </>
+              )}
+            </div>
           ) : null}
         </div>
       </div>

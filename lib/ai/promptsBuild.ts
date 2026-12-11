@@ -218,6 +218,8 @@ function canonProtocol(project: Project, scene: Scene): string {
 export interface SparkPromptInput {
   project: Project;
   characters: Character[];
+  /** The writer's own memory, already formatted as prompt lines. */
+  writerMemory?: string;
 }
 
 /** One short creative spark a day: a hook, not a scene, and never canon changes. */
@@ -242,17 +244,102 @@ export function buildSparkPrompt(input: SparkPromptInput): {
     characters
       .map((character) => formatVoiceCard(character, false))
       .join("\n\n") || "لا توجد شخصيات معرّفة.",
+    input.writerMemory ? `\n## ذاكرة الكاتب\n${input.writerMemory}` : "",
   ]
     .filter(Boolean)
     .join("\n");
 
+  const protagonist = characters.find((character) => character.role === "protagonist");
+  const canonKey = project.canon[0]?.key;
+
   const content = [
-    "اكتب «شرارة اليوم»: التفافة واحدة تصلح لمشهد واحد، من سطرين إلى ثلاثة.",
+    "اكتب «شرارة اليوم»: التفافة واحدة تصلح لمشهد واحد، من ثلاثة إلى خمسة أسطر كاملة.",
     "شروط:",
     "- ابدأ بصورة أو فعل محدد، لا بفكرة مجردة.",
-    "- اربطها بحقيقة من الكتاب المقدس أو بشخصية، واجعل لها ثمنًا يدفعه أحدهم.",
+    `- اجعل ${protagonist?.name ?? "بطل الحكاية"} في قلب الشرارة: هو من يرى أو يفعل أو يدفع الثمن.`,
+    canonKey
+      ? `- اربطها بحقيقة محددة من الكتاب المقدس: «${canonKey}».`
+      : "- اربطها بقانون واحد من الكتاب المقدس، واستخدم اسمه كما هو مكتوب.",
+    "- اذكر اسم شخصية واحدة على الأقل من الشخصيات المعرّفة، بالاسم الكامل كما هو.",
+    "- اكتب الشرارة كاملة حتى نهايتها: جملة أخيرة مكتملة، لا تقطع النص في منتصف الجملة.",
     "- لا عنوان، ولا شرح، ولا اقتراح تعديل على الكتاب المقدس.",
     "- لا تكتب «ماذا لو»، ولا تسأل سؤالًا في النهاية.",
+  ].join("\n");
+
+  return { system, messages: [{ role: "user", content }] };
+}
+
+export interface OnboardingPromptInput {
+  genre: string;
+  tone: string;
+  format: string;
+  visualStyle: string;
+  title: string;
+  hero: string;
+  idea: string;
+}
+
+/**
+ * The onboarding proposal: one strict JSON object that a project can be built
+ * from with no second model call. The writer's free-text idea is the source of
+ * every name and rule, so two writers never get the same starter world.
+ */
+export function buildOnboardingPrompt(input: OnboardingPromptInput): {
+  system: string;
+  messages: AiMessage[];
+} {
+  const system = [
+    "أنت محرر عوالم عربي في استوديو Origin. تبني كتابًا مقدسًا ومشهدًا افتتاحيًا لكاتب عربي، وتكتب بالعربية الفصحى الحديثة مع لمسة سينمائية.",
+    "قاعدة الشكل: JSON صحيح فقط. لا نص قبله ولا بعده، ولا شرح، ولا أسوار ```.",
+    "",
+    "## القواعد الحرفية",
+    "- كل الأسماء والأماكن والقواعد تُشتق من فكرة الكاتب ووصفه. ممنوع قالب جاهز أو أسماء عامة مكررة.",
+    "- لا تكرر اسمًا في شخصيتين. لا تخترع أسماء أجنبية إلا إذا طلبها النص صراحة.",
+    "- الشخصيات من 2 إلى 4، ولكل واحدة دور مختلف وبطاقة صوت مختلفة المعجم وطول الجملة.",
+    "- القوانين من 3 إلى 5، وكل قانون محدد وقابل للاستخدام في مشهد، لا شعارات.",
+    "- المشهد الافتتاحي يبدأ من فكرة الكاتب نفسها، ويصلح للكتابة في الأسلوب المطلوب.",
+    "- اكتب كل الحقول حتى نهايتها. لا تترك جملة ناقصة.",
+    "",
+    "## المفاتيح المسموحة",
+    'genre: واحد من scifi | superhero | fantasy | thriller. راعِ اختيار الكاتب إلا إذا كانت فكرته تفرض نوعًا آخر بوضوح.',
+    'tone: واحد من dark | epic | mysterious | satirical.',
+    'format: واحد من prose | script | manga، وهو أسلوب الكتابة المطلوب، فلا تغيّره إلا إذا كانت الفكرة تفرض غير ذلك.',
+    'visualStyle: واحد من manga_bw | anime_cinematic | comic_bold | cyberpunk_neon.',
+    'style_lock.descriptor و style_lock.negative: وصف بصري عربي محدد، بلا نصوص على الصورة.',
+    'rules[].key: عنوان قصير. rules[].value: القانون وتفصيله.',
+    'characters[].role: واحد من protagonist | antagonist | ally | mentor | other. جملة protagonist واحدة فقط.',
+    'scene.blocks[].type: واحد من action | dialogue | parenthetical | transition.',
+    'scene.blocks[].speaker: اسم الشخصية كما كتبته حرفيًا في characters، فقط في الحوار وتوجيه الأداء.',
+  ].join("\n");
+
+  const content = [
+    "هذه إجابات الكاتب الست:",
+    `1. نوع العالم: ${input.genre}`,
+    `2. النبرة: ${input.tone}`,
+    `3. أسلوب الكتابة: ${input.format}`,
+    `4. ستايل الرسم: ${input.visualStyle}`,
+    `5. اسم العالم أو فكرته: ${input.title || "(لم يحدد اسمًا، اقترح اسمًا من فكرته)"}`,
+    `6. البطل أو الحكاية في سطر: ${input.hero || "(لم يحدد)"}`,
+    "",
+    "فكرة الكاتب الكاملة:",
+    input.idea || "(لم يكتب تفاصيل إضافية، اعتمد على الإجابات السابقة)",
+    "",
+    "اكتب الآن الكائن التالي فقط، بمفاتيحه الحرفية:",
+    '{"title":"...","logline":"...","summary":"...","genre":"...","tone":"...","format":"...","visualStyle":"...","style_lock":{"palette":["#hex","#hex","#hex","#hex"],"descriptor":"...","negative":"..."},"rules":[{"key":"...","value":"..."}],"characters":[{"name":"...","role":"protagonist","bio":"...","voice_card":{"style":"...","vocabulary":"...","tics":"..."},"appearance_prompt":"..."}],"scene":{"title":"...","beat":"...","blocks":[{"type":"action","text":"..."}]}}',
+    "",
+    "## المشهد الافتتاحي",
+    input.format === "prose"
+      ? "أسلوب prose: من 4 إلى 6 مقاطع action فقط، بلا حوار ولا أسماء متحدثين، وسرد بصيغة الماضي القريب."
+      : input.format === "manga"
+        ? "أسلوب manga: من 5 إلى 8 كتل تخلط action و dialogue، وكل حوار من بطاقة صوت صاحبه، ويمكن استخدام transition واحدة."
+        : "أسلوب script: من 5 إلى 8 كتل تخلط action و dialogue، مع parenthetical واحدة أو اثنتين قصيرتين.",
+    "طول الكتلة: من سطر إلى سطرين، وكل كتلة صورة أو صوت يمكن رسمه.",
+    "",
+    "## قواعد إضافية",
+    "- logline: جملة واحدة تصلح غلافًا.",
+    "- summary: فقرة من 3 إلى 5 جمل عن الحبكة وحدود العالم.",
+    "- palette: من 3 إلى 5 ألوان HEX تناسب ستايل الرسم والنبرة.",
+    "- لا تنسخ فكرة الكاتب حرفيًا في كل حقل: وسّعها وأضف تفصيلًا واحدًا جديدًا على الأكثر.",
   ].join("\n");
 
   return { system, messages: [{ role: "user", content }] };

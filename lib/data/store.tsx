@@ -17,7 +17,13 @@ import {
   STORAGE_KEY,
   type MockDatabase,
 } from "./seed";
-import { buildStarterUniverse, type OnboardingInput } from "./starter";
+import {
+  buildManualUniverse,
+  buildStarterUniverse,
+  buildUniverseFromProposal,
+  type OnboardingInput,
+  type OnboardingProposal,
+} from "./starter";
 import {
   QUOTA_LIMITS,
   type Block,
@@ -170,6 +176,10 @@ export interface StudioActions {
   setProfileName: (name: string) => void;
   updateProfile: (patch: { display_name?: string; bio?: string }) => void;
   createStarterProject: (input: OnboardingInput) => string;
+  /** Creates the world exactly as the approved AI proposal described it. */
+  createProjectFromProposal: (proposal: OnboardingProposal) => string;
+  /** Creates the settings only: no rules, no characters, no scene text. */
+  createManualProject: (input: OnboardingInput) => string;
   updateProject: (
     id: string,
     patch: Partial<
@@ -305,6 +315,28 @@ const actions: StudioActions = {
 
   createStarterProject: (input) => {
     const universe = buildStarterUniverse(input, getSnapshot().profile.id);
+    commit((db) => ({
+      ...db,
+      projects: [universe.project, ...db.projects],
+      characters: [...db.characters, ...universe.characters],
+      scenes: [...db.scenes, universe.scene],
+    }));
+    return universe.project.id;
+  },
+
+  createProjectFromProposal: (proposal) => {
+    const universe = buildUniverseFromProposal(proposal, getSnapshot().profile.id);
+    commit((db) => ({
+      ...db,
+      projects: [universe.project, ...db.projects],
+      characters: [...db.characters, ...universe.characters],
+      scenes: [...db.scenes, universe.scene],
+    }));
+    return universe.project.id;
+  },
+
+  createManualProject: (input) => {
+    const universe = buildManualUniverse(input, getSnapshot().profile.id);
     commit((db) => ({
       ...db,
       projects: [universe.project, ...db.projects],

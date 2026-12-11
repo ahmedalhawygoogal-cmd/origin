@@ -1,0 +1,113 @@
+import { NextRequest } from "next/server";
+import { buildTextProviders } from "@/lib/ai/providers";
+import { buildOnboardingPrompt } from "@/lib/ai/promptsBuild";
+import { completeText } from "@/lib/ai/router";
+import { normalizeProposal, parseProposalJson } from "@/lib/ai/onboardingProposal";
+import {
+  authenticate,
+  createEventSink,
+  jsonError,
+  readJson,
+} from "@/lib/ai/server";
+import { recordOnboardingPreferences } from "@/lib/ai/writerProfile";
+import {
+  buildFallbackProposal,
+  isFormatKey,
+  isGenreKey,
+  isToneKey,
+  isVisualKey,
+  type OnboardingAnswers,
+} from "@/lib/data/starter";
+
+/**
+ * POST /api/ai/onboarding — turns the six answers into one proposal.
+ *
+ * The route only reads and generates: the project is written by the client
+ * through the normal store, so RLS and the existing sync path stay in charge.
+ * A missing provider or bad JSON returns the answer-built proposal instead of
+ * an error, so onboarding never dead-ends.
+ */
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+interface OnboardingBody {
+  genre?: string;
+  tone?: string;
+  format?: string;
+  visualStyle?: string;
+  title?: string;
+  hero?: string;
+  idea?: string;
+}
+
+const headers = { "Cache-Control": "no-store" };
+
+const text = (value: unknown, max: number): string =>
+  typeof value === "string" ? value.trim().slice(0, max) : "";
+
+export async function POST(request: NextRequest) {
+  const body = await readJson<OnboardingBody>(request);
+  if (!body) return jsonError("bad_request", 400);
+
+  const auth = await authenticate();
+  if (!auth) return jsonError("unauthenticated", 401);
+
+  const answers: OnboardingAnswers = {
+    genre: isGenreKey(String(body.genre)) ? String(body.genre) : "scifi",
+    tone: isToneKey(String(body.tone)) ? String(body.tone) : "dark",
+    format: isFormatKey(String(body.format)) ? String(body.format) : "script",
+    visualStyle: isVisualKey(String(body.visualStyle))
+      ? String(body.visualStyle)
+      : "anime_cinematic",
+    title: text(body.title, 120),
+    hero: text(body.hero, 600),
+    idea: text(body.idea, 4000),
+  };
+
+  // Best-effort memory: it never blocks the proposal.
+  void recordOnboardingPreferences(auth.supabase, auth.user.id, {
+    genre: answers.genre,
+    tone: answers.tone,
+  }).catch(() => {});
+
+  const fallback = () =>
+    Response.json(
+      {
+        proposal: buildFallbackProposal(answers),
+        provider: "fallback",
+      },
+      { headers },
+    );
+
+  const providers = buildTextProviders();
+  if (providers.length === 0) return fallback();
+
+  const prompt = buildOnboardingPrompt(answers);
+  const log = createEventSink(auth.supabase, auth.user.id);
+
+  try {
+    const result = await completeText({
+      surface: "text",
+      providers,
+      request: {
+        system: prompt.system,
+        messages: prompt.messages,
+        temperature: 0.85,
+        maxTokens: 2600,
+        json: true,
+      },
+      requestId: crypto.randomUUID(),
+      signal: request.signal,
+      log,
+    });
+
+    const proposal = normalizeProposal(parseProposalJson(result.text), answers);
+    if (!proposal) return fallback();
+
+    return Response.json({ proposal, provider: result.provider }, { headers });
+  } catch (error) {
+    console.warn("[origin] onboarding proposal failed", error);
+    return fallback();
+  }
+}

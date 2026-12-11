@@ -20,20 +20,33 @@ import { ProviderError, type ImageProvider, type TextProvider } from "../types";
 
 export const DEFAULT_TEXT_ORDER = ["groq", "gemini", "openrouter"];
 export const DEFAULT_IMAGE_ORDER = ["cloudflare", "pollinations"];
+/** The daily spark has its own order, so it never crowds the writing model. */
+export const DEFAULT_SPARK_ORDER = ["gemini", "openrouter", "groq"];
 
 export function hasTextProviders(): boolean {
   return buildTextProviders().length > 0;
 }
 
-export function buildTextProviders(): TextProvider[] {
-  const order = parseProviderList(process.env.AI_TEXT_PROVIDERS, DEFAULT_TEXT_ORDER);
+function buildTextProvidersInOrder(order: string[]): TextProvider[] {
   const providers: TextProvider[] = [];
-
   for (const name of order) {
     const provider = buildTextProvider(name);
     if (provider) providers.push(provider);
   }
   return providers;
+}
+
+export function buildTextProviders(): TextProvider[] {
+  return buildTextProvidersInOrder(
+    parseProviderList(process.env.AI_TEXT_PROVIDERS, DEFAULT_TEXT_ORDER),
+  );
+}
+
+/** Sized for one generated spark a day; the writer's main model stays free. */
+export function buildSparkProviders(): TextProvider[] {
+  return buildTextProvidersInOrder(
+    parseProviderList(process.env.AI_SPARK_PROVIDERS, DEFAULT_SPARK_ORDER),
+  );
 }
 
 function buildTextProvider(name: string): TextProvider | null {
