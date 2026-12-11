@@ -25,6 +25,48 @@ import {
 } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
+function ExpandableBibleCard({
+  label,
+  text,
+}: {
+  label: string;
+  text: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const value = text.trim();
+  const isLong = value.length > 140 || value.split("\n").length > 3;
+
+  return (
+    <div className="manga-panel-soft p-3.5 sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-bold tracking-wide text-muted">{label}</p>
+        {isLong ? (
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            className="rounded-full border border-ink/15 px-2 py-0.5 text-[10.5px] font-bold text-ink-soft transition-colors hover:border-ink/40 hover:text-ink"
+          >
+            {expanded ? "طي" : "توسيع"}
+          </button>
+        ) : null}
+      </div>
+      <div
+        className={cn(
+          "mt-1.5 pr-0.5",
+          !expanded && "max-h-56 overflow-y-auto scroll-slim",
+        )}
+      >
+        <p
+          dir="auto"
+          className="bidi whitespace-pre-line text-[13.5px] leading-[1.85] text-ink"
+        >
+          {value || "—"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function BiblePage({
   params,
 }: {
@@ -65,28 +107,14 @@ export default function BiblePage({
   }
 
   return (
-    <div className="animate-fade-up space-y-10">
+    <div className="animate-fade-up space-y-8 pt-2 sm:space-y-10 sm:pt-0">
       <header className="border-b border-ink/10 pb-4" dir="rtl">
-        <h1 className="font-manga text-[26px] leading-tight">
+        <h1 className="font-manga text-[26px] leading-[1.35]">
           {t("bible.title")}
         </h1>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div className="manga-panel-soft p-3.5">
-            <p className="text-[10.5px] font-bold uppercase tracking-wide text-muted">
-              {t("bible.logline")}
-            </p>
-            <p dir="auto" className="bidi mt-1 text-[13px] leading-relaxed">
-              {project.logline || "—"}
-            </p>
-          </div>
-          <div className="manga-panel-soft p-3.5">
-            <p className="text-[10.5px] font-bold uppercase tracking-wide text-muted">
-              {t("bible.summary")}
-            </p>
-            <p dir="auto" className="bidi mt-1 line-clamp-3 text-[13px] leading-relaxed">
-              {project.summary || "—"}
-            </p>
-          </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ExpandableBibleCard label={t("bible.logline")} text={project.logline} />
+          <ExpandableBibleCard label={t("bible.summary")} text={project.summary} />
         </div>
       </header>
 
@@ -190,23 +218,36 @@ export default function BiblePage({
           {project.canon.map((fact) => (
             <div
               key={fact.id}
-              className="group grid min-w-0 gap-2 rounded-xl border border-ink/10 bg-surface p-2.5 sm:grid-cols-[160px_1fr_auto] sm:items-start sm:p-3"
+              className="group grid min-w-0 grid-cols-1 gap-2 rounded-xl border border-ink/10 bg-surface p-3 sm:grid-cols-[160px_1fr_auto] sm:items-start"
             >
-              <input
-                dir="auto"
-                defaultValue={fact.key}
-                onBlur={(event) =>
-                  actions.updateCanonFact(projectId, fact.id, {
-                    key: event.target.value,
-                  })
-                }
-                className={cn(inputClass, "bidi bg-transparent px-2 py-1.5 text-[12.5px] font-medium")}
-                aria-label={t("bible.factKey")}
-              />
+              <div className="flex items-center gap-2 sm:contents">
+                <input
+                  dir="auto"
+                  defaultValue={fact.key}
+                  onBlur={(event) =>
+                    actions.updateCanonFact(projectId, fact.id, {
+                      key: event.target.value,
+                    })
+                  }
+                  className={cn(
+                    inputClass,
+                    "bidi min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-[13px] font-bold sm:order-1",
+                  )}
+                  aria-label={t("bible.factKey")}
+                />
+                <button
+                  type="button"
+                  onClick={() => actions.removeCanonFact(projectId, fact.id)}
+                  aria-label={t("common.remove")}
+                  className="shrink-0 justify-self-end rounded-lg p-1.5 text-muted/60 transition-colors hover:text-danger sm:order-3"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
               <textarea
                 dir="auto"
                 defaultValue={fact.value}
-                rows={2}
+                rows={3}
                 onBlur={(event) =>
                   actions.updateCanonFact(projectId, fact.id, {
                     value: event.target.value,
@@ -214,18 +255,10 @@ export default function BiblePage({
                 }
                 className={cn(
                   textareaClass,
-                  "bidi bg-transparent px-2 py-1.5 text-[13px]",
+                  "bidi resize-none bg-transparent px-2.5 py-2 text-[13px] leading-relaxed sm:order-2",
                 )}
                 aria-label={t("bible.factValue")}
               />
-              <button
-                type="button"
-                onClick={() => actions.removeCanonFact(projectId, fact.id)}
-                aria-label={t("common.remove")}
-                className="justify-self-end rounded-lg p-1.5 text-muted/60 transition-colors hover:text-danger"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
             </div>
           ))}
         </div>
@@ -296,7 +329,7 @@ export default function BiblePage({
             }
           />
         ) : (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {characters.map((character, characterIndex) => (
               <details
                 key={character.id}

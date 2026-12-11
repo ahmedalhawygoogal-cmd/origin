@@ -254,19 +254,29 @@ body {
    Warm page with one faint rule every 34px. The textarea uses the same
    34px line box, so the typed lines sit on the ruled lines. */
 .notebook-page {
-  background-color: #fffdf7;
+  background-color: var(--surface);
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
-    transparent 33px,
-    rgba(20, 20, 24, 0.09) 33px,
-    rgba(20, 20, 24, 0.09) 34px
+    transparent calc(var(--notebook-line-height, 34px) - 1px),
+    rgba(20, 20, 24, 0.14) calc(var(--notebook-line-height, 34px) - 1px),
+    rgba(20, 20, 24, 0.14) var(--notebook-line-height, 34px)
   );
   background-position: 0 14px;
 }
 
+html[data-theme="dark"] .notebook-page {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--notebook-line-height, 34px) - 1px),
+    rgba(244, 241, 234, 0.12) calc(var(--notebook-line-height, 34px) - 1px),
+    rgba(244, 241, 234, 0.12) var(--notebook-line-height, 34px)
+  );
+}
+
 .notebook-text {
-  line-height: 34px;
+  line-height: var(--notebook-line-height, 34px);
   background: transparent;
 }
 

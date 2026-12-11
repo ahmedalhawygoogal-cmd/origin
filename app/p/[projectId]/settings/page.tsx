@@ -20,6 +20,51 @@ import { cn } from "@/lib/utils";
 const genres = ["scifi", "superhero", "fantasy", "thriller"] as const;
 const tones = ["dark", "epic", "mysterious", "satirical"] as const;
 
+function SettingsTextareaField({
+  id,
+  label,
+  defaultValue,
+  onBlur,
+}: {
+  id: string;
+  label: string;
+  defaultValue: string;
+  onBlur: (value: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <label
+          htmlFor={id}
+          className="text-[11.5px] font-bold tracking-wide text-muted"
+        >
+          {label}
+        </label>
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          className="rounded-full border border-ink/15 px-2 py-0.5 text-[10.5px] font-bold text-ink-soft transition-colors hover:border-ink/40 hover:text-ink"
+        >
+          {expanded ? "تصغير" : "توسيع"}
+        </button>
+      </div>
+      <textarea
+        id={id}
+        dir="auto"
+        defaultValue={defaultValue}
+        onBlur={(event) => onBlur(event.target.value)}
+        className={cn(
+          textareaClass,
+          "bidi resize-none overflow-y-auto px-3.5 py-2.5 text-sm leading-[1.75]",
+          expanded ? "h-64" : "h-36",
+        )}
+      />
+    </div>
+  );
+}
+
 export default function SettingsPage({
   params,
 }: {
@@ -71,33 +116,25 @@ export default function SettingsPage({
             />
           </Field>
 
-          <Field label={t("settings.logline")} htmlFor="logline">
-            <textarea
-              id="logline"
-              dir="auto"
-              rows={2}
-              defaultValue={project.logline}
-              onBlur={(event) => {
-                actions.updateProject(project.id, { logline: event.target.value });
-                flashSaved();
-              }}
-              className={cn(textareaClass, "bidi")}
-            />
-          </Field>
+          <SettingsTextareaField
+            id="logline"
+            label={t("settings.logline")}
+            defaultValue={project.logline}
+            onBlur={(logline) => {
+              actions.updateProject(project.id, { logline });
+              flashSaved();
+            }}
+          />
 
-          <Field label={t("settings.summary")} htmlFor="summary">
-            <textarea
-              id="summary"
-              dir="auto"
-              rows={3}
-              defaultValue={project.summary}
-              onBlur={(event) => {
-                actions.updateProject(project.id, { summary: event.target.value });
-                flashSaved();
-              }}
-              className={cn(textareaClass, "bidi")}
-            />
-          </Field>
+          <SettingsTextareaField
+            id="summary"
+            label={t("settings.summary")}
+            defaultValue={project.summary}
+            onBlur={(summary) => {
+              actions.updateProject(project.id, { summary });
+              flashSaved();
+            }}
+          />
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t("settings.genre")} htmlFor="genre">
@@ -194,37 +231,25 @@ export default function SettingsPage({
             ))}
           </div>
 
-          <Field label={t("settings.descriptor")} htmlFor="descriptor">
-            <textarea
-              id="descriptor"
-              dir="auto"
-              rows={2}
-              defaultValue={project.style_lock.descriptor}
-              onBlur={(event) => {
-                actions.updateProjectStyle(project.id, {
-                  descriptor: event.target.value,
-                });
-                flashSaved();
-              }}
-              className={cn(textareaClass, "bidi")}
-            />
-          </Field>
+          <SettingsTextareaField
+            id="descriptor"
+            label={t("settings.descriptor")}
+            defaultValue={project.style_lock.descriptor}
+            onBlur={(descriptor) => {
+              actions.updateProjectStyle(project.id, { descriptor });
+              flashSaved();
+            }}
+          />
 
-          <Field label={t("settings.negative")} htmlFor="negative">
-            <textarea
-              id="negative"
-              dir="auto"
-              rows={2}
-              defaultValue={project.style_lock.negative}
-              onBlur={(event) => {
-                actions.updateProjectStyle(project.id, {
-                  negative: event.target.value,
-                });
-                flashSaved();
-              }}
-              className={cn(textareaClass, "bidi")}
-            />
-          </Field>
+          <SettingsTextareaField
+            id="negative"
+            label={t("settings.negative")}
+            defaultValue={project.style_lock.negative}
+            onBlur={(negative) => {
+              actions.updateProjectStyle(project.id, { negative });
+              flashSaved();
+            }}
+          />
         </div>
       </section>
 

@@ -16,7 +16,7 @@ export function cairoDayKey(date: Date = new Date()): string {
 
 /** The reset moment, named in the same words Settings uses. */
 export function quotaResetLabel(): string {
-  return "منتصف الليل بتوقيت القاهرة (Africa/Cairo)";
+  return "منتصف الليل بتوقيت القاهرة";
 }
 
 const arabicNumber = new Intl.NumberFormat("ar-EG-u-nu-latn");

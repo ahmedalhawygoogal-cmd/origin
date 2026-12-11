@@ -184,7 +184,7 @@ export const ar = {
   "quota.of": "من",
   "quota.remaining": "متبقٍ {remaining} اليوم",
   "quota.exhausted": "انتهت حصة {surface} اليوم",
-  "quota.reset": "تتجدد عند منتصف الليل بتوقيت القاهرة (Africa/Cairo).",
+  "quota.reset": "تتجدد عند منتصف الليل بتوقيت القاهرة.",
   "quota.manual": "الكتابة اليدوية غير محدودة دائمًا.",
 
   // Bible
@@ -375,7 +375,7 @@ export const ar = {
   "settings.negative": "ما نتجنبه",
   "settings.quota": "الحصص والتوقيت",
   "settings.quotaBody":
-    "حصة النص {text} طلبًا يوميًا، وحصة الصور {images} صور يوميًا. تتجدد عند منتصف الليل بتوقيت القاهرة (Africa/Cairo).",
+    "حصة النص {text} طلبًا يوميًا، وحصة الصور {images} صور يوميًا. تتجدد عند منتصف الليل بتوقيت القاهرة.",
   "settings.danger": "منطقة الخطر",
   "settings.deleteProject": "حذف هذا العالم",
   "settings.saved": "تم حفظ الإعدادات.",
