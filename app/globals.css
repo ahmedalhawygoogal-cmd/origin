@@ -251,14 +251,22 @@ body {
 }
 
 /* ── Writer's notebook ──────────────────────────────────────────────────
-   Warm page with crisp horizontal rules aligned to the textarea line box
-   so every line and placeholder rests cleanly above its rule. */
-.notebook-page {
+   Real physical ivory paper with warm ruled lines aligned to each row
+   so Arabic letters and diacritics rest naturally inside every line. */
+.notebook-paper {
+  background-color: #fdfbf6;
+}
+
+html[data-theme="dark"] .notebook-paper {
   background-color: var(--surface);
+}
+
+.notebook-page {
+  background-color: #fdfbf6;
   background-image: linear-gradient(
     to bottom,
-    rgba(20, 20, 24, 0.14) 0,
-    rgba(20, 20, 24, 0.14) 1px,
+    rgba(120, 113, 108, 0.2) 0,
+    rgba(120, 113, 108, 0.2) 1px,
     transparent 1px
   );
   background-size: 100% var(--notebook-line-height, 36px);
@@ -267,6 +275,7 @@ body {
 }
 
 html[data-theme="dark"] .notebook-page {
+  background-color: var(--surface);
   background-image: linear-gradient(
     to bottom,
     rgba(244, 241, 234, 0.14) 0,

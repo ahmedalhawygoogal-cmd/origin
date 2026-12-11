@@ -279,16 +279,21 @@ export function SceneNotebook({
     <div className="flex flex-1 flex-col" dir="rtl">
       {/* Open ruled paper stretching down to meet the docked toolbar */}
       <div
-        className={cn(
-          "flex flex-1 flex-col overflow-hidden rounded-2xl border border-ink/20 bg-surface",
-          settings.notebookRuledLines && "notebook-page",
-        )}
+        className="notebook-paper relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-stone-300/75 shadow-[0_2px_10px_-3px_rgba(20,20,24,0.08),0_1px_2px_rgba(20,20,24,0.05)] [html[data-theme='dark']_&]:border-ink/20"
         style={{
           ["--notebook-line-height" as string]: lineHeightPx,
         }}
       >
+        {/* Delicate vertical crimson margin rule on the right of the sheet */}
+        {settings.notebookRuledLines ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-3.5 z-10 w-px bg-[rgba(185,28,28,0.14)] sm:right-4"
+          />
+        ) : null}
+
         {/* Top of paper: ONLY the right-aligned bold editable scene title */}
-        <div className="border-b border-ink/12 bg-surface px-4 pb-2 pt-3 sm:px-6">
+        <div className="border-b border-stone-300/60 px-5 pb-2.5 pt-3.5 sm:px-7 [html[data-theme='dark']_&]:border-ink/15">
           <input
             dir="auto"
             value={title}
@@ -299,7 +304,8 @@ export function SceneNotebook({
             placeholder={t("scene.title")}
             disabled={locked}
             aria-label={t("scene.title")}
-            className="bidi w-full border-0 bg-transparent text-right font-manga text-[20px] font-bold leading-snug text-neutral-900 placeholder:text-neutral-500 focus:outline-none disabled:opacity-60 sm:text-[22px] [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted"
+            style={{ fontFamily: font.family }}
+            className="bidi w-full border-0 bg-transparent text-right text-[21px] font-bold leading-snug text-neutral-900 placeholder:text-neutral-500 focus:outline-none disabled:opacity-60 sm:text-[23px] [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted"
           />
         </div>
 
@@ -314,7 +320,7 @@ export function SceneNotebook({
           }}
           className={cn(
             "relative flex flex-1 flex-col",
-            settings.notebookRuledLines ? "notebook-page" : "bg-surface",
+            settings.notebookRuledLines && "notebook-page",
           )}
         >
           <AutoTextarea
@@ -330,8 +336,7 @@ export function SceneNotebook({
               lineHeight: lineHeightPx,
             }}
             className={cn(
-              "notebook-text bidi block w-full resize-none px-4 pb-8 pt-0 text-neutral-900 placeholder:text-neutral-500 focus:outline-none sm:px-6 [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted",
-              settings.notebookRuledLines && "notebook-page",
+              "notebook-text bidi block w-full resize-none bg-transparent px-5 pb-8 pt-[2px] text-neutral-900 placeholder:text-neutral-500 focus:outline-none sm:px-7 [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted",
               (locked || penOn) && "opacity-95",
             )}
           />
