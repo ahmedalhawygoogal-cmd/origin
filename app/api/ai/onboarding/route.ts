@@ -94,7 +94,8 @@ export async function POST(request: NextRequest) {
         system: prompt.system,
         messages: prompt.messages,
         temperature: 0.85,
-        maxTokens: 2600,
+        // The free OpenRouter model thinks before it writes: 2.6k cut the JSON.
+        maxTokens: 12000,
         json: true,
       },
       requestId: crypto.randomUUID(),

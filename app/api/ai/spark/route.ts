@@ -116,8 +116,9 @@ export async function POST(request: NextRequest) {
         system: prompt.system,
         messages: prompt.messages,
         temperature: 0.95,
-        // A spark is 3-5 full lines; a small budget cut it mid-sentence.
-        maxTokens: 800,
+        // A spark is 3-5 full lines, but the free model reasons first; 800 cut
+        // the answer out completely on the benchmark.
+        maxTokens: 4000,
       },
       requestId: crypto.randomUUID(),
       signal: request.signal,
