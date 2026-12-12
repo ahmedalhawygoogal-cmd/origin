@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -27,8 +28,6 @@ interface FeatureTrack {
   title: "landing.feature1.title" | "landing.feature2.title" | "landing.feature3.title";
   body: "landing.feature1.body" | "landing.feature2.body" | "landing.feature3.body";
   explanation: string;
-  exampleLabel: string;
-  exampleLines: { tag: string; text: string }[];
 }
 
 const features: FeatureTrack[] = [
@@ -39,17 +38,6 @@ const features: FeatureTrack[] = [
     body: "landing.feature1.body",
     explanation:
       "مرجع واحد يحفظ قوانين عالمك وصفات شخصياتك كي لا تتناقض الأحداث أبدًا.",
-    exampleLabel: "مثال (Avatar و Victor):",
-    exampleLines: [
-      {
-        tag: "قانون العالم",
-        text: "لا يوجد سحر في العالم — القوة تعتمد على العناصر الثمانية فقط.",
-      },
-      {
-        tag: "بطاقة Avatar",
-        text: "هادئ، يتحكم بالعناصر الثمانية، ويرتدي قناعًا أسود.",
-      },
-    ],
   },
   {
     slug: "roleplay",
@@ -57,18 +45,7 @@ const features: FeatureTrack[] = [
     title: "landing.feature2.title",
     body: "landing.feature2.body",
     explanation:
-      "أنت تحرك Avatar فقط، والمشرف يحرك العالم وينطق بلسان Victor ثم تحفظ الحوار.",
-    exampleLabel: "مثال (Avatar و Victor):",
-    exampleLines: [
-      {
-        tag: "أنت (Avatar)",
-        text: "أثبّت قدمي على الصخرة وأجمع شرارة برق في كفّي.",
-      },
-      {
-        tag: "المشرف · Victor",
-        text: "تلتف الظلال حول ذراعيه: «كفّ عن الاختباء خلف القناع!»",
-      },
-    ],
+      "أنت تحرك Avatar فقط، والذكاء الاصطناعي يدير العالم وينطق بلسان Victor ثم تحفظ الحوار.",
   },
   {
     slug: "visual",
@@ -76,18 +53,7 @@ const features: FeatureTrack[] = [
     title: "landing.feature3.title",
     body: "landing.feature3.body",
     explanation:
-      "ارسم المشهد بنفس هوية عالمك البصرية وأضف فقاعات عربية واضحة للتنزيل.",
-    exampleLabel: "مثال (Avatar و Victor):",
-    exampleLines: [
-      {
-        tag: "اللوحة",
-        text: "جرف صخري مضاء بالقمر — شرارة برق أمام ظلال Victor.",
-      },
-      {
-        tag: "الفقاعات",
-        text: "حوار Victor و Avatar فوق اللوحة جاهز للتصدير بصيغة PNG.",
-      },
-    ],
+      "ارسم المشهد بنفس هوية عالمك البصرية وأضف فقاعات عربية واضحة جاهزة للتنزيل.",
   },
 ];
 
@@ -337,25 +303,64 @@ export default function LandingPage() {
 
                   {isOpen ? (
                     <div className="animate-fade-up border-t border-ink/10 bg-paper/65 px-4 pb-4 pt-3">
-                      <p className="whitespace-pre-line text-[12.5px] leading-[1.85] text-ink-soft">
+                      <p className="text-[12.5px] leading-[1.85] text-ink-soft">
                         {feature.explanation}
                       </p>
 
-                      <div className="mt-3 rounded-xl border border-accent/35 bg-surface p-3">
-                        <p className="text-[11px] font-bold text-accent">
-                          {feature.exampleLabel}
-                        </p>
-                        <div className="mt-2 space-y-2">
-                          {feature.exampleLines.map((line) => (
-                            <div key={line.tag} className="text-[12px] leading-relaxed">
-                              <span className="me-1.5 inline-block rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-accent-fg">
-                                {line.tag}
-                              </span>
-                              <span className="text-ink">{line.text}</span>
-                            </div>
-                          ))}
+                      {feature.slug === "bible" ? (
+                        <div className="mt-3 space-y-2 rounded-xl border border-accent/30 bg-surface p-3">
+                          <div className="rounded-lg border border-ink/10 bg-paper px-2.5 py-2">
+                            <span className="block text-[10px] font-bold text-accent">
+                              قانون العالم
+                            </span>
+                            <p className="mt-0.5 text-[11.5px] font-medium leading-relaxed text-ink">
+                              لا يوجد سحر — القوة تعتمد على العناصر الطبيعية الثمانية فقط.
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-ink/10 bg-paper px-2.5 py-2">
+                            <span className="brand-latin block text-[10.5px] font-black text-accent">
+                              Avatar
+                            </span>
+                            <p className="mt-0.5 text-[11.5px] leading-relaxed text-ink-soft">
+                              هادئ، يتحكم بالعناصر الثمانية، بدلة خضراء وطوبية وقناع أسود.
+                            </p>
+                          </div>
                         </div>
-                      </div>
+                      ) : null}
+
+                      {feature.slug === "roleplay" ? (
+                        <div className="mt-3 space-y-2 rounded-xl border border-accent/30 bg-surface p-3">
+                          <div className="ms-auto max-w-[92%] rounded-xl bg-accent px-2.5 py-2 text-accent-fg">
+                            <span className="brand-latin block text-[9.5px] font-bold opacity-90">
+                              Avatar (أنت)
+                            </span>
+                            <p className="mt-0.5 text-[11.5px] leading-relaxed">
+                              أثبت قدمي على الصخرة وأشعل النار والماء في كفّي.
+                            </p>
+                          </div>
+                          <div className="me-auto max-w-[92%] rounded-xl border border-ink/15 bg-paper px-2.5 py-2 text-ink">
+                            <span className="brand-latin block text-[9.5px] font-black text-accent">
+                              المشرف · Victor
+                            </span>
+                            <p className="mt-0.5 text-[11.5px] leading-relaxed text-ink-soft">
+                              تلتف الظلال المشتعلة حول ذراعيه: «كفّ عن الاختباء خلف القناع!»
+                            </p>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {feature.slug === "visual" ? (
+                        <div className="mt-3 rounded-xl border border-accent/30 bg-surface p-2.5">
+                          <img
+                            src="/guide-manga-panel.jpg"
+                            alt="مثال لوحة المشهد"
+                            className="w-full rounded-xl object-cover"
+                          />
+                          <p className="mt-2 text-center text-[11.5px] font-medium text-muted">
+                            لوحة مواجهة Avatar و Victor جاهزة لوضع فقاعات الحوار وحفظها كصورة PNG.
+                          </p>
+                        </div>
+                      ) : null}
 
                       <Link
                         href={`/guide?tab=${feature.slug}`}
