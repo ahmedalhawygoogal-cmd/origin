@@ -5,25 +5,24 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpen,
-  CheckCircle2,
-  Download,
+  Check,
   ImageIcon,
   Layers,
   MessageSquareText,
   MessagesSquare,
-  PenTool,
+  Save,
   ShieldCheck,
   Sparkles,
+  UserRound,
+  X,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
-import { DEMO_PROJECT_ID } from "@/lib/data/seed";
-import { cn } from "@/lib/utils";
 
-type GuideTab = "bible" | "roleplay" | "draw";
+type GuideTab = "bible" | "roleplay" | "visual";
 
 interface TutorialStep {
+  badge: string;
   title: string;
   detail: string;
 }
@@ -35,180 +34,179 @@ interface GuideTrack {
   summary: string;
   icon: typeof BookOpen;
   steps: TutorialStep[];
-  exampleTitle: string;
-  exampleInput: string;
-  exampleOutput: string;
-  ctaLabel: string;
-  ctaHref: string;
 }
 
 const GUIDE_TRACKS: GuideTrack[] = [
   {
     id: "bible",
     label: "الكتاب المقدس",
-    headline: "مرجع واحد يحفظ ذاكرة عالمك وشخصياتك للأبد",
+    headline: "مرجع واحد يحفظ قوانين عالمك وأصوات شخصياتك",
     summary:
-      "بدل أن تتبعثر ملاحظاتك بين ملفات متفرقة، يجمع الكتاب المقدس قوانين عالمك وبطاقات الشخصيات وأسلوب حديث كل بطل في مكان واحد يقرأه الاستوديو تلقائيًا في كل مشهد.",
+      "كل قاعدة وشخصية تكتبها هنا يقرأها السيناريو وجلسات «عِش المشهد» و«ارسم المشهد» تلقائيًا كي يبقى عالمك متماسكًا من المشهد الأول حتى النهاية.",
     icon: BookOpen,
     steps: [
       {
-        title: "دوّن القوانين الأساسية للعالم",
+        badge: "خطوة ١",
+        title: "أضف قوانين العالم الأساسية",
         detail:
-          "أضف 3 إلى 5 حقائق واضحة تحكم عالمك (مثل حدود السحر، قوانين المكان، أو سر المدينة).",
+          "اكتب القواعد التي تحكم عالمك (مثل نظام العناصر، حدود القوى، أو قوانين المدينة) في بطاقات واضحة.",
       },
       {
-        title: "أنشئ بطاقة لكل شخصية رئيسية",
+        badge: "خطوة ٢",
+        title: "أنشئ بطاقات الشخصيات والصوت",
         detail:
-          "حدّد دور الشخصية، مظهرها البصري الثابت، وما يميزها عن غيرها حتى لا يتغير شكلها أو سلوكها.",
+          "حدّد وصف كل شخصية ومظهرها الثابت وأسلوب كلامها حتى يتحدّث Avatar و Victor بنبرة مميزة في كل مشهد.",
       },
       {
-        title: "اضبط «بطاقة الصوت» لكل متحدث",
+        badge: "خطوة ٣",
+        title: "راجع التحديثات المقترحة تلقائيًا",
         detail:
-          "اكتب كيف تتكلم الشخصية (جمل قصيرة؟ رسمية؟ ساخرة؟) وما الكلمات التي تكررها أو تتجنبها.",
-      },
-      {
-        title: "اكتب بأمان مع تحديثات ذكية مقترحة",
-        detail:
-          "عند ظهور حقيقة جديدة داخل أي مشهد، يقترح النظام إضافتها للكتاب المقدس لتوافق عليها أو ترفضها.",
+          "إذا ظهرت حقيقة جديدة أثناء الكتابة، يظهر لك اقتراح تحديث لتختار «اعتماد» أو «تجاهل» بضغطة واحدة.",
       },
     ],
-    exampleTitle: "مثال تطبيقي: عالم «جسر الضباب»",
-    exampleInput:
-      "قانون العالم: «الفانوس الذهبي يصدّ الضباب، لكن زيته يكفي لساعة واحدة فقط.»\nبطاقة صوت (آسر): «يتكلم بجمل قصيرة، حاسمة، بلا مبالغة.»",
-    exampleOutput:
-      "عند كتابة المشهد أو طلب «أكمل المشهد»، سيتذكر النظام أن الضوء يضعف مع الوقت وأن آسر لا يلقي خطبًا طويلة، فيبقى السرد متماسكًا من الفصل الأول حتى الأخير.",
-    ctaLabel: "افتح الكتاب المقدس وجرّبه",
-    ctaHref: `/p/${DEMO_PROJECT_ID}/bible`,
   },
   {
     id: "roleplay",
-    label: "عيش المشهد",
-    headline: "تقمّص بطلك واكتشف الحوار الحقيقي أثناء اللعب",
+    label: "عِش المشهد",
+    headline: "تقمّص بطلك واختبر الحوار حيًّا قبل اعتماده",
     summary:
-      "عندما تشعر بجمود في مشهد ما، تمنحك ميزة «عيش المشهد» جلسة حوار تفاعلية: أنت تكتب أفعال بطلك فقط، والمشرف يحرك بقية الشخصيات والمكان حسب قوانين الكتاب المقدس.",
+      "بدل التفكير الطويل أمام صفحة فارغة، ادخل المشهد وتفاعل مع الشخصيات: أنت تحرّك بطلك فقط، والمشرف يدير العالم والخصوم بواقعية كاملة.",
     icon: MessagesSquare,
     steps: [
       {
-        title: "افتح أي مشهد واختر تبويب «عيش المشهد»",
+        badge: "خطوة ١",
+        title: "ابدأ الجلسة داخل المشهد",
         detail:
-          "اضغط «ابدأ المشهد» ليقرأ المشرف موقعك الحالي والشخصيات الحاضرة ويضعك داخل اللحظة.",
+          "افتح أي مشهد واختر تبويب «عِش المشهد» ثم اضغط «ابدأ المشهد» ليجهّز المشرف الأجواء من الكتاب المقدس.",
       },
       {
-        title: "اكتب فعل بطلك أو جملته بحرية",
+        badge: "خطوة ٢",
+        title: "اكتب فعل بطلك بحرية",
         detail:
-          "صف ما يفعله البطل أو تقوله شخصيتك الآن. المشرف لا يتدخل أبدًا ليتكلم نيابة عن بطلك.",
+          "صف خطوة Avatar أو جملته؛ المشرف يتقمّص العالم وبقية الشخصيات مثل Victor ولا يتدخل أبدًا في قرارات بطلك.",
       },
       {
-        title: "تفاعل مع ردود الفعل الطبيعية للعالم",
+        badge: "خطوة ٣",
+        title: "احفظ الحوار في الكراسة فورًا",
         detail:
-          "ترد عليك الشخصيات الأخرى بأسلوب صوتها الحقيقي وتتغير الأجواء تبعًا لقراراتك.",
-      },
-      {
-        title: "احفظ الجلسة داخل السيناريو بضغطة زر",
-        detail:
-          "اختر حفظ الحوار فقط، أو الحوار مع إرشادات الحركة، أو ملخصًا للمشهد لينتقل فورًا إلى دفترك.",
+          "عند انتهاء المواجهة اضغط «حفظ في الكراسة» لينتقل المشهد منسقًا بالحوار والحركة مباشرة إلى دفتر الكتابة.",
       },
     ],
-    exampleTitle: "مثال تطبيقي: مواجهة على الجسر",
-    exampleInput:
-      "أنت (آسر): «أطفئ الفانوس لثانيتين كي أرى إن كان الحارس يملك ضوءًا بديلًا.»",
-    exampleOutput:
-      "المشرف: يغرق الجسر في عتمة باردة؛ تسمع صوت الحارس زين يتراجع: «مجنون! هل تريد أن يبتلعنا الضباب معًا؟» — وعند الحفظ تتحول اللحظة مباشرة إلى فقرات سيناريو جاهزة.",
-    ctaLabel: "جرّب عِش المشهد الآن",
-    ctaHref: `/p/${DEMO_PROJECT_ID}/scene/scene-01`,
   },
   {
-    id: "draw",
+    id: "visual",
     label: "ارسم المشهد",
-    headline: "لوحات بصرية بهوية واحدة وفقاعات عربية واضحة",
+    headline: "لوحات مانجا متسقة مع فقاعات عربية قابلة للتعديل",
     summary:
-      "بفضل «قفل الأسلوب» في إعدادات العالم، تُرسم مشاهدك بنفس الستايل والألوان، وتُضاف فوقها فقاعات الحوار العربية كطبقة حية حادة الخط لا تتشوه أبدًا.",
+      "يرسم النظام لوحة واحدة متناسقة لكل مشهد وفق قفل الأسلوب، ويضع فوقها فقاعات حوار عربية حرة يمكنك تحريكها وتعبئتها بالذكاء الاصطناعي.",
     icon: ImageIcon,
     steps: [
       {
-        title: "تأكّد من قفل الأسلوب في إعدادات العالم",
+        badge: "خطوة ١",
+        title: "ارسم لوحة المشهد بهوية عالمك",
         detail:
-          "اختر ستايل الرسم ولوحة الألوان مرة واحدة (مثل: مانجا حبر داكن ولمسات ذهبية دافئة).",
+          "اضغط «ارسم المشهد» ليقرأ النظام تفاصيل المكان والشخصيات وقفل الأسلوب ويولّد لوحة متناسقة بلا نص مشوّه.",
       },
       {
-        title: "افتح تبويب «ارسم المشهد» واضغط زر الرسم",
+        badge: "خطوة ٢",
+        title: "عبّئ الفقاعات تلقائيًا أو يدويًا",
         detail:
-          "يجمع الاستوديو أحداث المشهد ووصف الشخصيات من الكتاب المقدس ويبني لوحة متناسقة بلا نص مشوّه.",
+          "اضغط «تعبئة بالذكاء الاصطناعي» لسحب حوارات Victor و Avatar من نص المشهد ووضعها في فقاعات واضحة فوق اللوحة.",
       },
       {
-        title: "املأ فقاعات الحوار والتعليقات العربية",
+        badge: "خطوة ٣",
+        title: "اضبط المواضع وصدّر اللوحة",
         detail:
-          "أضف فقاعات يدويًا أو اسحب الحوار تلقائيًا من نص مشهدك، واسحب كل فقاعة لمكانها المناسب فوق اللوحة.",
-      },
-      {
-        title: "صدّر اللوحة كاملة بصيغة PNG",
-        detail:
-          "تُدمج اللوحة مع الفقاعات العربية الواضحة في ملف صورة عالي الدقة جاهز للنشر أو القراءة.",
+          "حرّك كل فقاعة لمكانها المناسب فوق الشخصية المتحدثة، ثم احفظ اللوحة النهائية كصورة PNG عالية الدقة.",
       },
     ],
-    exampleTitle: "مثال تطبيقي: تحويل مشهد إلى بانيل مانجا",
-    exampleInput:
-      "المشهد المكتوب: «زين يطلب المفتاح عند حافة الجسر المعلّق تحت المطر.» + قفل الأسلوب: «مانجا حبر دافئ».",
-    exampleOutput:
-      "تظهر لوحة سينمائية صافية، وفوقها فقاعة «الحارس زين» وفقاعة «آسر» بخط عربي حاد قابل للتحريك والتنزيل بضغطة واحدة.",
-    ctaLabel: "جرّب ارسم المشهد الآن",
-    ctaHref: `/p/${DEMO_PROJECT_ID}/scene/scene-01`,
   },
 ];
 
 function parseTab(value: string | null): GuideTab {
-  if (value === "roleplay" || value === "draw" || value === "bible") {
-    return value;
-  }
+  if (value === "roleplay") return "roleplay";
+  if (value === "visual" || value === "draw") return "visual";
   return "bible";
 }
 
 function GuideVisualPreview({ tab }: { tab: GuideTab }) {
   if (tab === "bible") {
     return (
-      <div className="rounded-2xl border-2 border-ink bg-surface p-4 shadow-[4px_4px_0_var(--ink)]">
-        <div className="flex items-center justify-between border-b border-ink/15 pb-2.5">
+      <div className="manga-panel p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/12 pb-3">
           <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1C1917] text-[#C99A4E]">
-              <BookOpen className="h-3.5 w-3.5" />
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-accent-fg">
+              <BookOpen className="h-4 w-4" />
             </span>
-            <span className="text-[12.5px] font-bold text-ink">
-              معاينة شاشة الكتاب المقدس
-            </span>
+            <div>
+              <p className="text-[13px] font-bold text-ink">
+                محاكاة شاشة الكتاب المقدس
+              </p>
+              <p className="text-[11px] text-muted">
+                قانون العالم · بطاقة شخصية · اقتراح تحديث
+              </p>
+            </div>
           </div>
-          <span className="rounded-full border border-gold/40 bg-gold/10 px-2.5 py-0.5 text-[10.5px] font-bold text-gold">
-            مرجع مشترك
+          <span className="rounded-full border border-accent/35 bg-accent/10 px-2.5 py-0.5 text-[10.5px] font-bold text-accent">
+            مرجع حي
           </span>
         </div>
 
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-ink/15 bg-paper p-3">
-            <p className="text-[11px] font-bold text-gold">قوانين العالم</p>
-            <ul className="mt-2 space-y-2 text-[12px] leading-relaxed text-ink">
-              <li className="border-s-2 border-gold ps-2">
-                <strong className="block text-[11.5px]">الفانوس الذهبي</strong>
-                <span className="text-muted">نوره يحمي من الضباب لساعة واحدة فقط.</span>
-              </li>
-              <li className="border-s-2 border-ink/30 ps-2">
-                <strong className="block text-[11.5px]">جسر الضباب</strong>
-                <span className="text-muted">المعبر الوحيد بين المدينة القديمة والبرج.</span>
-              </li>
-            </ul>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {/* World Rule Card */}
+          <div className="rounded-xl border border-ink/15 bg-paper p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-accent">قانون العالم</span>
+              <ShieldCheck className="h-3.5 w-3.5 text-accent" />
+            </div>
+            <p className="mt-2 text-[12.5px] font-bold text-ink">
+              توازن العناصر الثمانية
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
+              الجمع بين البرق والماء يضاعف القوة، لكنه يرهق الجسد بعد كل ضربة مباشرة.
+            </p>
           </div>
 
-          <div className="rounded-xl border border-ink/15 bg-paper p-3">
+          {/* Character Card: Avatar */}
+          <div className="rounded-xl border border-ink/15 bg-paper p-3.5">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-bold text-gold">بطاقة الصوت · آسر</p>
-              <span className="rounded bg-[#1C1917] px-1.5 py-0.5 text-[10px] font-bold text-[#FAF7F0]">
+              <span className="flex items-center gap-1.5 text-[11px] font-bold text-accent">
+                <UserRound className="h-3.5 w-3.5" />
+                بطاقة الشخصية
+              </span>
+              <span className="rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-bold text-accent-fg">
                 البطل
               </span>
             </div>
+            <p className="brand-latin mt-2 text-right text-[14px] font-black text-ink">
+              Avatar
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
+              <strong>بطاقة الصوت:</strong> جمل حاسمة وهادئة، لا يتراجع أمام التهديد.
+            </p>
+          </div>
+
+          {/* Canon Proposal Card */}
+          <div className="rounded-xl border border-accent/40 bg-paper-2/70 p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-accent">
+                تحديث مقترح
+              </span>
+              <Sparkles className="h-3.5 w-3.5 text-accent" />
+            </div>
             <p className="mt-2 text-[12px] leading-relaxed text-ink">
-              <strong>الأسلوب:</strong> جمل قصيرة وحازمة، لا يشرح مشاعره كثيرًا.
+              إضافة قناع «Victor» كمصدر لطاقة الظلال في ملف العالم؟
             </p>
-            <p className="mt-1.5 text-[11.5px] text-muted">
-              <strong>مظهر ثابت:</strong> معطف داكن وفانوس نحاسي معلّق بالخصر.
-            </p>
+            <div className="mt-3 flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-fg">
+                <Check className="h-3 w-3" />
+                اعتماد
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-lg border border-ink/20 bg-surface px-2.5 py-1 text-[11px] font-bold text-muted">
+                <X className="h-3 w-3" />
+                تجاهل
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -217,51 +215,67 @@ function GuideVisualPreview({ tab }: { tab: GuideTab }) {
 
   if (tab === "roleplay") {
     return (
-      <div className="rounded-2xl border-2 border-ink bg-surface p-4 shadow-[4px_4px_0_var(--ink)]">
-        <div className="flex items-center justify-between border-b border-ink/15 pb-2.5">
+      <div className="manga-panel p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/12 pb-3">
           <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1C1917] text-[#C99A4E]">
-              <MessagesSquare className="h-3.5 w-3.5" />
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-accent-fg">
+              <MessagesSquare className="h-4 w-4" />
             </span>
-            <span className="text-[12.5px] font-bold text-ink">
-              معاينة جلسة عِش المشهد
-            </span>
+            <div>
+              <p className="text-[13px] font-bold text-ink">
+                محاكاة جلسة عِش المشهد
+              </p>
+              <p className="text-[11px] text-muted">
+                الصخرة المنعزلة · Avatar ضد Victor
+              </p>
+            </div>
           </div>
-          <span className="rounded-full bg-[#1C1917] px-2.5 py-0.5 text-[10px] font-bold text-[#C99A4E]">
-            جلسة حيّة
+          <span className="rounded-full bg-accent px-2.5 py-0.5 text-[10.5px] font-bold text-accent-fg">
+            جلسة تفاعلية
           </span>
         </div>
 
-        <div className="mt-3 space-y-2.5">
-          <div className="rounded-xl border border-ink/15 bg-paper px-3 py-2">
-            <span className="text-[10px] font-bold text-gold">المشرف (العالم)</span>
-            <p className="mt-0.5 text-[12px] leading-relaxed text-ink-soft">
-              المطر يشتد على الألواح الخشبية. زين يرفع رمحه ويصرخ وسط العاصفة: «لماذا
-              عدت الآن؟»
-            </p>
-          </div>
-
+        <div className="mt-4 space-y-3">
+          {/* Protagonist action */}
           <div className="flex justify-end">
-            <div className="max-w-[85%] rounded-xl border border-gold/45 bg-[#1C1917] px-3 py-2 text-[#FAF7F0]">
-              <span className="text-[10px] font-bold text-[#C99A4E]">أنت (آسر)</span>
-              <p className="mt-0.5 text-[12px] leading-relaxed">
-                أفتح غطاء الفانوس ببطء: «لأن مفتاح البرج ما زال معي.»
+            <div className="max-w-[88%] rounded-2xl border border-accent/45 bg-accent px-3.5 py-2.5 text-accent-fg">
+              <span className="block text-[10.5px] font-bold opacity-90">
+                فعل البطل · Avatar (أنت)
+              </span>
+              <p className="mt-1 text-[12.5px] leading-relaxed">
+                أغرس قدمي في الصخر المتشقق وأرفع يدي لتشتعل شرارة برق وماء في الهواء.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-gold/50 bg-gold/10 px-3 py-2">
-            <span className="text-[11px] font-bold text-ink">
-              أعجبك الحوار؟ اختر صيغة الحفظ في السيناريو:
+          {/* Scene Referee narration + Victor response */}
+          <div className="caption-box p-3.5">
+            <span className="block text-[10.5px] font-bold text-accent">
+              المشرف (سرد العالم)
             </span>
-            <div className="flex flex-wrap gap-1.5 text-[10.5px] font-bold">
-              <span className="rounded-full bg-[#1C1917] px-2.5 py-1 text-[#FAF7F0]">
-                حوار مع الحركة
+            <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">
+              يهتز الهواء حول الصخرة المنعزلة، وتلتف الظلال السوداء حول ذراعي Victor
+              استعدادًا للاشتباك.
+            </p>
+            <div className="speech-bubble mt-2.5 px-3 py-2">
+              <span className="mb-1 inline-block rounded bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-fg">
+                Victor
               </span>
-              <span className="rounded-full border border-ink/20 bg-surface px-2.5 py-1 text-ink">
-                الحوار فقط
-              </span>
+              <p className="text-[12.5px] leading-relaxed text-ink">
+                كفّ عن الاختباء خلف القناع! الليلة ستدفع ثمن وقوفك في طريقي.
+              </p>
             </div>
+          </div>
+
+          {/* Save to Notebook bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink/15 bg-paper-2/75 px-3.5 py-2.5">
+            <span className="text-[11.5px] font-bold text-ink">
+              أعجبك ما جرى؟ انقله فورًا إلى دفترك:
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-[11.5px] font-bold text-accent-fg">
+              <Save className="h-3.5 w-3.5" />
+              <span>حفظ في الكراسة</span>
+            </span>
           </div>
         </div>
       </div>
@@ -269,55 +283,72 @@ function GuideVisualPreview({ tab }: { tab: GuideTab }) {
   }
 
   return (
-    <div className="rounded-2xl border-2 border-ink bg-surface p-4 shadow-[4px_4px_0_var(--ink)]">
-      <div className="flex items-center justify-between border-b border-ink/15 pb-2.5">
+    <div className="manga-panel p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/12 pb-3">
         <div className="flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1C1917] text-[#C99A4E]">
-            <Layers className="h-3.5 w-3.5" />
+          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-accent-fg">
+            <Layers className="h-4 w-4" />
           </span>
-          <span className="text-[12.5px] font-bold text-ink">
-            معاينة لوحة ارسم المشهد
-          </span>
+          <div>
+            <p className="text-[13px] font-bold text-ink">
+              محاكاة لوحة ارسم المشهد والفقاعات
+            </p>
+            <p className="text-[11px] text-muted">
+              إطار بانيل مانجا + فقاعات عربية تفاعلية
+            </p>
+          </div>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-gold/45 bg-gold/10 px-2.5 py-0.5 text-[10px] font-bold text-gold">
-          <ShieldCheck className="h-3 w-3" />
-          قفل الأسلوب مفعّل
+        <span className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-1.5 text-[11px] font-bold text-accent-fg">
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>تعبئة بالذكاء الاصطناعي</span>
         </span>
       </div>
 
-      <div className="mt-3 space-y-3">
-        <div className="relative overflow-hidden rounded-xl border-2 border-ink bg-gradient-to-br from-[#292524] via-[#1C1917] to-[#44403C] p-4 text-white">
-          <div className="flex flex-col gap-3">
-            <div className="ms-auto max-w-[78%] rounded-[20px] border-2 border-ink bg-white px-3 py-2 text-right text-ink shadow-[2px_2px_0_var(--ink)]">
-              <span className="block text-[9.5px] font-bold text-gold">الحارس زين</span>
-              <span className="text-[11.5px] font-medium">
-                سلّمني المفتاح قبل أن يبتلع الضباب الجسر!
-              </span>
-            </div>
-
-            <div className="me-auto max-w-[78%] rounded-[20px] border-2 border-ink bg-white px-3 py-2 text-right text-ink shadow-[2px_2px_0_var(--ink)]">
-              <span className="block text-[9.5px] font-bold text-gold">آسر</span>
-              <span className="text-[11.5px] font-medium">
-                هذا الفانوس آخر ما تبقّى لنا… لن أسلّمه.
-              </span>
-            </div>
+      {/* Manga panel frame mockup */}
+      <div className="mt-4 overflow-hidden rounded-2xl border-2 border-ink bg-paper-2 p-3 sm:p-4">
+        <div className="screentone-soft relative rounded-xl border border-ink/20 bg-surface p-4">
+          <div className="mb-3 flex items-center justify-between text-[10.5px] font-bold text-muted">
+            <span className="brand-latin rounded bg-accent px-2 py-0.5 text-accent-fg">
+              PANEL 01
+            </span>
+            <span>مشهد ١ · الصخرة المنعزلة</span>
           </div>
 
-          <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-2 text-[10px] text-[#E7E5E4]">
-            <span>مشهد ١ · ستايل حبر وذهب عتيق</span>
-            <span>طبقة فقاعات عربية حرة</span>
+          <div className="space-y-3 py-2">
+            {/* Victor bubble */}
+            <div className="ms-auto max-w-[82%] rounded-2xl border-2 border-ink bg-surface px-3.5 py-2.5 shadow-[2px_2px_0_var(--ink)]">
+              <span className="brand-latin block text-[10px] font-black text-accent">
+                Victor
+              </span>
+              <p className="mt-0.5 text-[12px] font-bold leading-relaxed text-ink">
+                كفّ عن الاختباء خلف القناع! الليلة ستدفع ثمن وقوفك في طريقي.
+              </p>
+            </div>
+
+            {/* Center visual cue strip */}
+            <div className="mx-auto flex max-w-xs items-center justify-center gap-2 rounded-full border border-ink/15 bg-paper px-3 py-1 text-[10.5px] font-bold text-muted">
+              <Sparkles className="h-3 w-3 text-accent" />
+              <span>شرارة برق وماء أمام ظلال سوداء</span>
+            </div>
+
+            {/* Avatar bubble */}
+            <div className="me-auto max-w-[82%] rounded-2xl border-2 border-ink bg-surface px-3.5 py-2.5 shadow-[2px_2px_0_var(--ink)]">
+              <span className="brand-latin block text-[10px] font-black text-accent">
+                Avatar
+              </span>
+              <p className="mt-0.5 text-[12px] font-bold leading-relaxed text-ink">
+                تقدّم خطوة أخرى إذن... ولنرَ إن كانت ظلالك تصمد أمام العناصر الثمانية.
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
-          <span className="inline-flex items-center gap-1.5 text-muted">
-            <MessageSquareText className="h-3.5 w-3.5 text-gold" />
-            اسحب كل فقاعة وعدّل نصها بحرية
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <MessageSquareText className="h-3.5 w-3.5 text-accent" />
+            اضغط أي فقاعة لتعديل نصها أو سحب موضعها
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#1C1917] px-3 py-1 text-[10.5px] text-[#FAF7F0]">
-            <Download className="h-3 w-3 text-[#C99A4E]" />
-            حفظ اللوحة (PNG)
-          </span>
+          <span className="text-accent">جاهز للتصدير PNG</span>
         </div>
       </div>
     </div>
@@ -337,51 +368,42 @@ function GuideContent() {
 
   return (
     <div className="min-h-dvh bg-paper text-ink" dir="rtl">
-      <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-2 px-4 sm:px-5">
           <Link href="/" aria-label="Origin">
             <Brand withTagline={false} />
           </Link>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/onboarding"
-              className="hidden h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90 sm:inline-flex"
-            >
-              <PenTool className="h-3.5 w-3.5 text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
-              <span>ابدأ عالمك</span>
-            </Link>
-            <Link
-              href="/"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border-2 border-ink bg-surface px-3.5 text-[12px] font-bold text-ink shadow-[2px_2px_0_var(--ink)] transition-colors hover:bg-paper-2"
-            >
-              <span>رجوع</span>
-              <ArrowLeft className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          <Link
+            href="/"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3.5 text-[12px] font-bold text-ink transition-colors hover:border-ink/40"
+          >
+            <span>رجوع</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-4xl px-4 pb-16 pt-7 sm:px-5 sm:pt-10">
         <div className="animate-fade-up">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/45 bg-gold/10 px-3 py-1 text-[11px] font-bold text-gold">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-3 py-1 text-[11px] font-bold text-accent">
             <Sparkles className="h-3.5 w-3.5" />
-            دليل المبتدئ السريع
+            دليل المبدع السريع
           </span>
           <h1 className="mt-3 font-manga text-[28px] leading-tight text-ink sm:text-[36px]">
-            كيف تعمل مسارات Origin الثلاثة؟
+            شرح تفصيلي لمسارات Origin
           </h1>
           <p className="mt-2 max-w-2xl text-[13.5px] leading-[1.9] text-muted">
-            خطوات عملية وأمثلة واضحة تساعدك على بناء عالم متماسك، وعيش حواراته،
-            ورسم مشاهده من اليوم الأول.
+            تعلّم في ثلاث خطوات كيف يعمل كل مسار داخل الاستوديو مع معاينة تفاعلية
+            لشكله الفعلي.
           </p>
         </div>
 
-        {/* 3 Clean Tabs */}
+        {/* 3 Clean Tabs synced with ?tab= */}
         <div
           role="tablist"
           aria-label="مسارات الاستوديو"
-          className="mt-6 grid grid-cols-3 gap-1.5 rounded-2xl border-2 border-ink bg-surface p-1.5 shadow-[3px_3px_0_var(--ink)]"
+          className="pill-group mt-6"
         >
           {GUIDE_TRACKS.map((item) => {
             const Icon = item.icon;
@@ -393,35 +415,28 @@ function GuideContent() {
                 type="button"
                 aria-selected={selected}
                 onClick={() => selectTab(item.id)}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[12px] font-bold transition-colors sm:text-[13px]",
-                  selected
-                    ? "bg-[#1C1917] text-[#FAF7F0] shadow-sm"
-                    : "text-ink-soft hover:bg-paper-2",
-                )}
+                className={
+                  "pill-item inline-flex items-center justify-center gap-1.5 py-2.5 " +
+                  (selected ? "bg-accent text-accent-fg" : "")
+                }
               >
-                <Icon
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    selected ? "text-[#C99A4E]" : "text-gold",
-                  )}
-                />
+                <Icon className="h-4 w-4 shrink-0" />
                 <span className="truncate">{item.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Active Tab Content */}
+        {/* Active Tab Body */}
         <section
           key={track.id}
           role="tabpanel"
-          className="animate-fade-up mt-7 space-y-6"
+          className="animate-fade-up mt-6 space-y-6"
         >
-          {/* Overview banner */}
-          <div className="rounded-2xl border border-ink/15 bg-surface p-5">
+          {/* Intro summary */}
+          <div className="manga-panel-soft p-5">
             <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#1C1917] text-[#C99A4E]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-fg">
                 <TrackIcon className="h-5 w-5" />
               </span>
               <div className="min-w-0">
@@ -435,25 +450,25 @@ function GuideContent() {
             </div>
           </div>
 
-          {/* Step-by-step tutorial */}
+          {/* 3-Step Numbered Tutorial */}
           <div>
             <h3 className="flex items-center gap-2 font-manga text-[18px] text-ink">
-              <span className="h-4 w-1.5 bg-gold" aria-hidden />
-              خطوات البداية (1 – 4)
+              <span className="h-4 w-1.5 bg-accent" aria-hidden />
+              كيف تستخدم الميزة؟
             </h3>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {track.steps.map((step, index) => (
+            <div className="mt-3 grid gap-3 md:grid-cols-3">
+              {track.steps.map((step) => (
                 <div
-                  key={step.title}
-                  className="rounded-2xl border border-ink/15 bg-surface p-4"
+                  key={step.badge}
+                  className="manga-panel-soft p-4"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="brand-latin grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#1C1917] text-[12px] font-black text-[#C99A4E]">
-                      0{index + 1}
-                    </span>
-                    <h4 className="text-[13.5px] font-bold text-ink">{step.title}</h4>
-                  </div>
-                  <p className="mt-2 text-[12.5px] leading-[1.85] text-muted">
+                  <span className="inline-block rounded-lg bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-fg">
+                    {step.badge}
+                  </span>
+                  <h4 className="mt-2.5 text-[14px] font-bold text-ink">
+                    {step.title}
+                  </h4>
+                  <p className="mt-1.5 text-[12.5px] leading-[1.85] text-muted">
                     {step.detail}
                   </p>
                 </div>
@@ -461,62 +476,33 @@ function GuideContent() {
             </div>
           </div>
 
-          {/* Styled visual UI preview card */}
+          {/* Styled Visual UI Preview Mockup */}
           <div>
             <h3 className="mb-3 flex items-center gap-2 font-manga text-[18px] text-ink">
-              <span className="h-4 w-1.5 bg-gold" aria-hidden />
-              كيف يظهر داخل الاستوديو؟
+              <span className="h-4 w-1.5 bg-accent" aria-hidden />
+              معاينة الواجهة داخل الاستوديو
             </h3>
             <GuideVisualPreview tab={track.id} />
           </div>
 
-          {/* Complete practical example */}
-          <div className="rounded-2xl border border-gold/45 bg-surface p-5">
-            <div className="flex items-center gap-2 text-[13.5px] font-bold text-gold">
-              <CheckCircle2 className="h-4 w-4" />
-              <span>{track.exampleTitle}</span>
-            </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-ink/12 bg-paper p-3.5">
-                <p className="text-[11px] font-bold text-muted">ما تكتبه أنت:</p>
-                <p className="mt-1.5 whitespace-pre-line text-[12.5px] leading-[1.9] text-ink">
-                  {track.exampleInput}
-                </p>
-              </div>
-              <div className="rounded-xl border border-gold/35 bg-paper p-3.5">
-                <p className="text-[11px] font-bold text-gold">النتيجة في الاستوديو:</p>
-                <p className="mt-1.5 whitespace-pre-line text-[12.5px] leading-[1.9] text-ink">
-                  {track.exampleOutput}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom CTA */}
-          <div className="flex flex-col items-stretch justify-between gap-3 rounded-2xl border-2 border-ink bg-surface p-5 shadow-[4px_4px_0_var(--ink)] sm:flex-row sm:items-center">
+          {/* Clear CTA button linking to /dashboard */}
+          <div className="manga-panel flex flex-col items-stretch justify-between gap-3 p-5 sm:flex-row sm:items-center">
             <div>
-              <p className="font-manga text-[18px] text-ink">جاهز للتجربة بنفسك؟</p>
+              <p className="font-manga text-[19px] text-ink">
+                جاهز لخوض التجربة بنفسك؟
+              </p>
               <p className="mt-0.5 text-[12.5px] text-muted">
-                ادخل إلى عالم تجريبي جاهز أو أنشئ عالمك الخاص في ثلاث خطوات.
+                افتح لوحة العوالم وابدأ مباشرة على عالمك أو على المشروع التجريبي.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                href={track.ctaHref}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-accent-fg transition-opacity hover:opacity-90"
-              >
-                <Sparkles className="h-4 w-4 text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
-                <span>{track.ctaLabel}</span>
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href="/onboarding"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border-2 border-ink bg-paper px-4 text-[13px] font-bold text-ink hover:bg-paper-2"
-              >
-                <ArrowRight className="h-3.5 w-3.5" />
-                <span>أنشئ عالمًا جديدًا</span>
-              </Link>
-            </div>
+            <Link
+              href="/dashboard"
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-[13.5px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>جرّبها الآن</span>
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
           </div>
         </section>
       </main>

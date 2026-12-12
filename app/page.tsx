@@ -19,7 +19,7 @@ import { Brand } from "@/components/brand";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-type TrackSlug = "bible" | "roleplay" | "draw";
+type TrackSlug = "bible" | "roleplay" | "visual";
 
 interface FeatureTrack {
   slug: TrackSlug;
@@ -38,16 +38,16 @@ const features: FeatureTrack[] = [
     title: "landing.feature1.title",
     body: "landing.feature1.body",
     explanation:
-      "تجمع هنا قوانين عالمك وبطاقات شخصياتك وطريقة كلام كل شخصية. وعندما تكتب أي مشهد أو تستخدم المساعد، يقرأ هذا المرجع تلقائيًا كي لا تتغيّر التفاصيل أو تتناقض.",
-    exampleLabel: "مثال عملي داخل الكتاب المقدس:",
+      "احفظ قوانين عالمك وبطاقات شخصياتك وأسلوب حديث كل بطل في مرجع واحد.\nيقرأه الاستوديو تلقائيًا في كل مشهد حتى لا تتناقض القوى أو الطباع.",
+    exampleLabel: "مثال سريع (Avatar و Victor):",
     exampleLines: [
       {
         tag: "قانون العالم",
-        text: "نور الفانوس الذهبي هو الشيء الوحيد الذي يبعد الضباب، لكنه يضعف كل ساعة.",
+        text: "التحكم بالعناصر الثمانية يستنزف الطاقة، بينما تتغذى ظلال Victor على الخوف.",
       },
       {
-        tag: "صوت آسر",
-        text: "جمل قصيرة وحاسمة، قليل الكلام، ولا يقدّم وعودًا لا يقدر عليها.",
+        tag: "بطاقة Avatar",
+        text: "شاب هادئ يتكلم باختصار، ولا يكشف عن قوة البرق إلا في اللحظة الحاسمة.",
       },
     ],
   },
@@ -57,35 +57,35 @@ const features: FeatureTrack[] = [
     title: "landing.feature2.title",
     body: "landing.feature2.body",
     explanation:
-      "إذا توقف خيالك في منتصف مشهد، ادخل إليه بجلسة تمثيل حيّة: أنت تحرّك بطلك فقط، والمشرف يتقمّص العالم وبقية الشخصيات، ثم تحفظ الحوار في السيناريو بضغطة واحدة.",
-    exampleLabel: "مثال لجلسة عِش المشهد:",
+      "ادخل مشهدك مباشرة: أنت تحرك البطل فقط، والمشرف يحرك العالم والخصوم.\nوعندما يكتمل الحوار، احفظه في كراستك بضغطة زر.",
+    exampleLabel: "مثال حي (Avatar و Victor):",
     exampleLines: [
       {
-        tag: "أنت (آسر)",
-        text: "أرفع الفانوس أمام وجه زين وأتقدّم خطوة نحو حافة الجسر.",
+        tag: "Avatar (أنت)",
+        text: "أثبّت قدمي على الصخرة المتشققة وأجمع شرارة برق في كفّي.",
       },
       {
-        tag: "المشرف",
-        text: "يتراجع زين نصف خطوة ويتحسّس مقبض سيفه: «خطوة أخرى وسيبتلعنا الضباب معًا!»",
+        tag: "المشرف · Victor",
+        text: "تلتف الظلال حول ذراعي Victor ويضحك بسخرية: «ظننت أنك لن تجرؤ على المواجهة!»",
       },
     ],
   },
   {
-    slug: "draw",
+    slug: "visual",
     icon: ImageIcon,
     title: "landing.feature3.title",
     body: "landing.feature3.body",
     explanation:
-      "حوّل مشهدك إلى لوحة مانجا متناسقة تحافظ على أسلوب عالمك البصري، ثم ضع فوقها فقاعات الحوار العربية الواضحة وحرّكها كما تشاء قبل تنزيلها كصورة جاهزة.",
-    exampleLabel: "مثال لمخرجات ارسم المشهد:",
+      "حوّل مشهدك إلى لوحة مانجا بنفس الهوية البصرية لعالمك مع ألوان ثابتة.\nأضف فوقها فقاعات حوار عربية واضحة وحرّكها بحرية قبل التصدير.",
+    exampleLabel: "مثال لوحة (Avatar و Victor):",
     exampleLines: [
       {
-        tag: "أسلوب العالم",
-        text: "مانجا حبر داكن وإضاءة دافئة ذهبية — يُطبق تلقائيًا على كل لوحة.",
+        tag: "إطار المشهد",
+        text: "الصخرة المنعزلة ليلاً — شرارة برق زرقاء أمام ظلال Victor السوداء.",
       },
       {
-        tag: "النتيجة",
-        text: "لوحة للمشهد + فقاعات حوار عربية جاهزة للحفظ بصيغة PNG.",
+        tag: "فقاعات الحوار",
+        text: "فقاعة Victor في الأعلى، ورد Avatar في الأسفل جاهزة للتنزيل كصورة PNG.",
       },
     ],
   },
@@ -309,8 +309,8 @@ export default function LandingPage() {
                         className={cn(
                           "grid h-9 w-9 place-items-center border-2 border-ink transition-colors",
                           isOpen
-                            ? "bg-[#1C1917] text-[#C99A4E]"
-                            : "bg-paper-2 text-gold",
+                            ? "bg-accent text-accent-fg"
+                            : "bg-paper-2 text-accent",
                         )}
                       >
                         <Icon className="h-4 w-4" />
@@ -322,7 +322,7 @@ export default function LandingPage() {
                         <ChevronDown
                           className={cn(
                             "h-4 w-4 text-muted transition-transform duration-200",
-                            isOpen && "rotate-180 text-gold",
+                            isOpen && "rotate-180 text-accent",
                           )}
                         />
                       </div>
@@ -337,18 +337,18 @@ export default function LandingPage() {
 
                   {isOpen ? (
                     <div className="animate-fade-up border-t border-ink/10 bg-paper/65 px-4 pb-4 pt-3">
-                      <p className="text-[12.5px] leading-[1.85] text-ink-soft">
+                      <p className="whitespace-pre-line text-[12.5px] leading-[1.85] text-ink-soft">
                         {feature.explanation}
                       </p>
 
-                      <div className="mt-3 rounded-xl border border-gold/35 bg-surface p-3">
-                        <p className="text-[11px] font-bold text-gold">
+                      <div className="mt-3 rounded-xl border border-accent/35 bg-surface p-3">
+                        <p className="text-[11px] font-bold text-accent">
                           {feature.exampleLabel}
                         </p>
                         <div className="mt-2 space-y-2">
                           {feature.exampleLines.map((line) => (
                             <div key={line.tag} className="text-[12px] leading-relaxed">
-                              <span className="me-1.5 inline-block rounded bg-[#1C1917] px-1.5 py-0.5 text-[10px] font-bold text-[#FAF7F0]">
+                              <span className="me-1.5 inline-block rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-accent-fg">
                                 {line.tag}
                               </span>
                               <span className="text-ink">{line.text}</span>
@@ -361,7 +361,7 @@ export default function LandingPage() {
                         href={`/guide?tab=${feature.slug}`}
                         className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-3.5 py-2.5 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90"
                       >
-                        <Sparkles className="h-3.5 w-3.5 text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
+                        <Sparkles className="h-3.5 w-3.5" />
                         <span>شرح تفصيلي وتوتوريال</span>
                         <ArrowLeft className="h-3.5 w-3.5" />
                       </Link>
