@@ -228,7 +228,7 @@ export default function LandingPage() {
                 PANEL 01
               </span>
               <span className="text-[10.5px] font-bold text-muted">
-                مشهد ١ · جسر الضباب
+                مشهد ١ · الصخرة المنعزلة
               </span>
             </div>
             <div className="mt-3 space-y-2.5">
@@ -236,25 +236,25 @@ export default function LandingPage() {
                 dir="rtl"
                 className="border-2 border-ink bg-paper-2 px-3 py-2 text-[12.5px] leading-[1.9] text-ink-soft"
               >
-                تحت المطر الثقيل، يتوقف «آسر» عند حافة الجسر المعلّق؛ الفانوس
-                الذهبي في يده يرتجف، والظل الواقف أمامه يسدّ الطريق.
+                يتشقق الصخر تحت قدمي «Victor» والظلال السوداء تلتفّ حول ذراعيه،
+                بينما يرفع «Avatar» يده فتشتعل شرارة برقٍ وماء في الهواء.
               </p>
               <div className="speech-bubble ms-auto max-w-[95%] px-3 py-2">
                 <p dir="rtl" className="text-[12.5px] leading-[1.9] text-ink">
                   <span className="mb-1 inline-block rounded border-b-2 border-gold bg-[#1C1917] px-2 py-0.5 text-[10.5px] font-bold text-[#FAF7F0]">
-                    الحارس زين
+                    Victor
                   </span>
                   <br />
-                  سلّمني المفتاح قبل أن يبتلع الضباب ما تبقّى من المدينة، يا آسر!
+                  كفّ عن الاختباء خلف القناع! الليلة ستدفع ثمن وقوفك في طريقي.
                 </p>
               </div>
               <div className="speech-bubble me-auto max-w-[95%] px-3 py-2">
                 <p dir="rtl" className="text-[12.5px] leading-[1.9] text-ink">
                   <span className="mb-1 inline-block rounded border border-gold/55 bg-gold/15 px-2 py-0.5 text-[10.5px] font-bold text-ink">
-                    آسر
+                    Avatar
                   </span>
                   <br />
-                  إن أطفأتُ هذا الفانوس الآن، فلن يذكر أحد طريق العودة… لن أتراجع.
+                  تقدّم خطوة أخرى إذن... ولنرَ إن كانت ظلالك تصمد أمام العناصر الثمانية.
                 </p>
               </div>
             </div>
