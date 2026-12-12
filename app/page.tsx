@@ -38,16 +38,16 @@ const features: FeatureTrack[] = [
     title: "landing.feature1.title",
     body: "landing.feature1.body",
     explanation:
-      "احفظ قوانين عالمك وبطاقات شخصياتك وأسلوب حديث كل بطل في مرجع واحد.\nيقرأه الاستوديو تلقائيًا في كل مشهد حتى لا تتناقض القوى أو الطباع.",
-    exampleLabel: "مثال سريع (Avatar و Victor):",
+      "مرجع واحد يحفظ قوانين عالمك وصفات شخصياتك كي لا تتناقض الأحداث أبدًا.",
+    exampleLabel: "مثال (Avatar و Victor):",
     exampleLines: [
       {
         tag: "قانون العالم",
-        text: "التحكم بالعناصر الثمانية يستنزف الطاقة، بينما تتغذى ظلال Victor على الخوف.",
+        text: "لا يوجد سحر في العالم — القوة تعتمد على العناصر الثمانية فقط.",
       },
       {
         tag: "بطاقة Avatar",
-        text: "شاب هادئ يتكلم باختصار، ولا يكشف عن قوة البرق إلا في اللحظة الحاسمة.",
+        text: "هادئ، يتحكم بالعناصر الثمانية، ويرتدي قناعًا أسود.",
       },
     ],
   },
@@ -57,16 +57,16 @@ const features: FeatureTrack[] = [
     title: "landing.feature2.title",
     body: "landing.feature2.body",
     explanation:
-      "ادخل مشهدك مباشرة: أنت تحرك البطل فقط، والمشرف يحرك العالم والخصوم.\nوعندما يكتمل الحوار، احفظه في كراستك بضغطة زر.",
-    exampleLabel: "مثال حي (Avatar و Victor):",
+      "أنت تحرك Avatar فقط، والمشرف يحرك العالم وينطق بلسان Victor ثم تحفظ الحوار.",
+    exampleLabel: "مثال (Avatar و Victor):",
     exampleLines: [
       {
-        tag: "Avatar (أنت)",
-        text: "أثبّت قدمي على الصخرة المتشققة وأجمع شرارة برق في كفّي.",
+        tag: "أنت (Avatar)",
+        text: "أثبّت قدمي على الصخرة وأجمع شرارة برق في كفّي.",
       },
       {
         tag: "المشرف · Victor",
-        text: "تلتف الظلال حول ذراعي Victor ويضحك بسخرية: «ظننت أنك لن تجرؤ على المواجهة!»",
+        text: "تلتف الظلال حول ذراعيه: «كفّ عن الاختباء خلف القناع!»",
       },
     ],
   },
@@ -76,16 +76,16 @@ const features: FeatureTrack[] = [
     title: "landing.feature3.title",
     body: "landing.feature3.body",
     explanation:
-      "حوّل مشهدك إلى لوحة مانجا بنفس الهوية البصرية لعالمك مع ألوان ثابتة.\nأضف فوقها فقاعات حوار عربية واضحة وحرّكها بحرية قبل التصدير.",
-    exampleLabel: "مثال لوحة (Avatar و Victor):",
+      "ارسم المشهد بنفس هوية عالمك البصرية وأضف فقاعات عربية واضحة للتنزيل.",
+    exampleLabel: "مثال (Avatar و Victor):",
     exampleLines: [
       {
-        tag: "إطار المشهد",
-        text: "الصخرة المنعزلة ليلاً — شرارة برق زرقاء أمام ظلال Victor السوداء.",
+        tag: "اللوحة",
+        text: "جرف صخري مضاء بالقمر — شرارة برق أمام ظلال Victor.",
       },
       {
-        tag: "فقاعات الحوار",
-        text: "فقاعة Victor في الأعلى، ورد Avatar في الأسفل جاهزة للتنزيل كصورة PNG.",
+        tag: "الفقاعات",
+        text: "حوار Victor و Avatar فوق اللوحة جاهز للتصدير بصيغة PNG.",
       },
     ],
   },
@@ -362,7 +362,7 @@ export default function LandingPage() {
                         className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-3.5 py-2.5 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
-                        <span>شرح تفصيلي وتوتوريال</span>
+                        <span>افتح التوتوريال التفاعلي</span>
                         <ArrowLeft className="h-3.5 w-3.5" />
                       </Link>
                     </div>
