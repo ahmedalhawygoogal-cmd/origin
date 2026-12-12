@@ -12,8 +12,16 @@ import {
   noticeForError,
   requestSceneImage,
 } from "@/lib/ai/client";
+import {
+  DEFAULT_ASPECT_RATIO,
+  SCENE_ASPECT_RATIOS,
+  type SceneAspectRatio,
+} from "@/lib/ai/image/aspect";
+import { bubblesFromBrief, saveBubbles } from "@/lib/manga/bubbles";
+import { useAppSettings } from "@/lib/settings";
 import { t } from "@/lib/i18n";
 import { usesSupabase } from "@/lib/supabase/config";
+import { cn } from "@/lib/utils";
 import {
   activeSceneImage,
   projectCharacters,
@@ -44,8 +52,10 @@ export function ImagePanel({
   scene: Scene;
 }) {
   const { db, actions } = useStudio();
+  const { settings } = useAppSettings();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [aspectRatio, setAspectRatio] = useState<SceneAspectRatio>(DEFAULT_ASPECT_RATIO);
 
   const characters = projectCharacters(db, project.id);
   const active = activeSceneImage(db, scene.id);
@@ -72,6 +82,7 @@ export function ImagePanel({
         projectId: project.id,
         sceneId: scene.id,
         requestId: newRequestId(),
+        aspectRatio,
         mock: { project, scene, characters },
       });
 
@@ -87,6 +98,12 @@ export function ImagePanel({
         });
         setNotice(t("image.failed"));
       } else if (result.image) {
+        // The director sent the scene's lines with the panel. When auto-fill is
+        // on, the balloons are already in place before the overlay mounts, so
+        // the writer never makes a second request or another click.
+        if (settings.mangaAutoBubbles && result.bubbles.length > 0) {
+          saveBubbles(result.image.id, bubblesFromBrief(result.bubbles));
+        }
         actions.applyServerImage(result.image);
       } else {
         // Mock mode keeps its small delay so the loading state is visible.
@@ -167,6 +184,28 @@ export function ImagePanel({
               ? t("image.quotaLeft", { n: quota.remaining, limit: quota.limit })
               : t("image.noQuota")}
           </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-muted">{t("image.aspect")}</span>
+          {SCENE_ASPECT_RATIOS.map((ratio) => {
+            const selected = ratio === aspectRatio;
+            return (
+              <button
+                key={ratio}
+                type="button"
+                onClick={() => setAspectRatio(ratio)}
+                disabled={busy}
+                aria-pressed={selected}
+                className={cn(
+                  "h-7 shrink-0 border-2 border-ink px-2 text-[11px] font-bold transition-colors disabled:opacity-60",
+                  selected ? "bg-ink text-paper" : "bg-surface text-ink hover:bg-paper-2",
+                )}
+              >
+                {ratio}
+              </button>
+            );
+          })}
         </div>
 
         {notice ? (

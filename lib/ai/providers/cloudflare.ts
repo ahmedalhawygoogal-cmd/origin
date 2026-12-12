@@ -12,10 +12,11 @@ export const DEFAULT_CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schn
 const TIMEOUT_MS = 90_000;
 
 /**
- * Flux ignores `width`/`height`: the model rejects any property outside its
- * schema with a 400, so the request carries the prompt only and the UI fits the
- * still into the 16:9 frame. The answer comes back as base64 JPEG under a
- * `result.image` field, not as PNG, so the type is read from the bytes.
+ * Flux takes `prompt`, `width` and `height` (multiples of 8, up to 2048). A
+ * rejected frame is a normal failure: the router moves to Hugging Face or
+ * Pollinations, so the writer still gets a panel at the chosen aspect. The
+ * answer comes back as base64 JPEG under a `result.image` field, not as PNG,
+ * so the type is read from the bytes.
  */
 function sniffType(bytes: Uint8Array): string {
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
@@ -69,7 +70,11 @@ export function createCloudflareProvider(
             Authorization: `Bearer ${apiToken}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ prompt: request.prompt }),
+          body: JSON.stringify({
+            prompt: request.prompt,
+            width: request.width,
+            height: request.height,
+          }),
           signal: composed,
         });
       } catch (error) {

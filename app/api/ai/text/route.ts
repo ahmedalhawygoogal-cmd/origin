@@ -1,6 +1,12 @@
 import { NextRequest } from "next/server";
 import { buildTextProviders } from "@/lib/ai/providers";
-import { streamText } from "@/lib/ai/router";
+import {
+  buildCompactStoryContext,
+  isDirectorEnabled,
+  runDirectorWithGemini,
+  runFastOrchestratedLane,
+  type DirectorResult,
+} from "@/lib/ai/orchestrator";
 import { isFreeRetry, markDone, markFailed, markRunning } from "@/lib/ai/retries";
 import { ndjsonResponse } from "@/lib/ai/ndjson";
 import {
@@ -14,7 +20,6 @@ import {
   consumeQuota,
   createEventSink,
   jsonError,
-  loadStudioContext,
   readJson,
   refundQuota,
   safeRequestId,
@@ -54,13 +59,16 @@ export async function POST(request: NextRequest) {
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
 
-  const context = await loadStudioContext(auth.supabase, body.projectId, body.sceneId);
+  // One concurrent read builds the domain objects and the compact packet, so
+  // the lane needs no second round of queries.
+  const context = await buildCompactStoryContext(body.projectId, body.sceneId, auth.supabase);
   if (!context) return jsonError("not_found", 404);
+  const { project, scene, characters, packet } = context;
 
   const task =
     body.task === "scene" ? "scene" : body.task === "bubbles" ? "bubbles" : "block";
   const block = body.blockId
-    ? context.scene.blocks.find((item) => item.id === body.blockId)
+    ? scene.blocks.find((item) => item.id === body.blockId)
     : undefined;
   if (task === "block" && !block) return jsonError("bad_request", 400);
 
@@ -68,7 +76,7 @@ export async function POST(request: NextRequest) {
   if (providers.length === 0) {
     return jsonError("no_provider", 503, {
       message:
-        "No text provider configured. Add GROQ_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY.",
+        "No writing provider configured. Add GROQ_API_KEY, NVIDIA_TEXT_API_KEY or GEMINI_ORCHESTRATOR_API_KEY.",
     });
   }
 
@@ -87,16 +95,12 @@ export async function POST(request: NextRequest) {
 
   const prompt =
     task === "bubbles"
-      ? buildBubblesPrompt({
-          project: context.project,
-          characters: context.characters,
-          scene: context.scene,
-        })
+      ? buildBubblesPrompt({ project, characters, scene })
       : buildTextPrompt({
           task,
-          project: context.project,
-          characters: context.characters,
-          scene: context.scene,
+          project,
+          characters,
+          scene,
           block,
           withCanon: Boolean(body.withCanon) && task === "block",
           instruction: body.instruction?.slice(0, 2000),
@@ -104,6 +108,18 @@ export async function POST(request: NextRequest) {
 
   const log = createEventSink(auth.supabase, auth.user.id);
   const abort = request.signal;
+
+  // The director is a deep pass on Gemini, so it starts before the stream and
+  // overlaps it. Only scene work needs cross-scene continuity, and a missing
+  // orchestrator key means no pass at all.
+  const director: Promise<DirectorResult> | null =
+    task === "scene" && isDirectorEnabled()
+      ? runDirectorWithGemini({
+          packet,
+          focus: body.instruction?.slice(0, 600),
+          signal: abort,
+        })
+      : null;
 
   return ndjsonResponse(async (send) => {
     let streamed = 0;
@@ -138,9 +154,10 @@ export async function POST(request: NextRequest) {
     };
 
     try {
-      const result = await streamText({
+      const result = await runFastOrchestratedLane({
         surface: "text",
         providers,
+        packet,
         request: {
           system: prompt.system,
           messages: prompt.messages,
@@ -165,8 +182,8 @@ export async function POST(request: NextRequest) {
         const { data, error } = await auth.supabase
           .from("canon_proposals")
           .insert({
-            project_id: context.project.id,
-            scene_id: context.scene.id,
+            project_id: project.id,
+            scene_id: scene.id,
             items,
           })
           .select("id")
@@ -176,6 +193,9 @@ export async function POST(request: NextRequest) {
         else if (error) console.warn(`[origin] canon insert failed: ${error.message}`);
       }
 
+      // Whatever is left of the director's own 6s budget, never more.
+      const review = director ? await director : null;
+
       markDone(requestId);
       send({
         type: "done",
@@ -183,6 +203,10 @@ export async function POST(request: NextRequest) {
         switched: result.switched,
         text,
         canon,
+        director:
+          review && review.available
+            ? { findings: review.findings, summary: review.summary }
+            : undefined,
         quota: { surface: "text", charged: !freeRetry, used: usedAfterCharge },
       });
     } catch (error) {

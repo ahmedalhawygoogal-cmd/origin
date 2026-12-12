@@ -65,6 +65,32 @@ export function saveBubbles(imageId: string, bubbles: MangaBubble[]): void {
   }
 }
 
+/**
+ * Turns the balloons the visual director returned with a new panel into
+ * overlay bubbles. It is the same data the AI fill button produces, so the
+ * writer never waits for a second request: the lines arrive with the image.
+ */
+export function bubblesFromBrief(
+  items: Array<{ speaker?: string; text: string; x?: number; y?: number }>,
+): MangaBubble[] {
+  return items.slice(0, 3).map((item, index) => {
+    const preset = POSITION_PRESETS[SPREAD_ORDER[index % SPREAD_ORDER.length]];
+    return {
+      id:
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `bubble-${Date.now()}-${index}`,
+      kind: "bubble" as const,
+      text: item.text.trim().slice(0, 140),
+      speaker: (item.speaker ?? "").trim().slice(0, 80),
+      // Corner only: the director is told to avoid faces, and this clamp keeps
+      // a stray value from landing in the middle of one.
+      x: Math.max(16, Math.min(84, item.x ?? preset.x)),
+      y: Math.max(10, Math.min(30, item.y ?? preset.y)),
+    };
+  });
+}
+
 export function newBubble(kind: BubbleKind, index: number): MangaBubble {
   // Fill the corners first: on a 375px screen two balloons on the same row
   // would overlap, so successive balloons alternate between opposite corners.

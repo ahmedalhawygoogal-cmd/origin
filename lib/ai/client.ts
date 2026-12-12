@@ -9,6 +9,10 @@ import type {
 } from "@/lib/data/types";
 import { usesSupabase } from "@/lib/supabase/config";
 import {
+  DEFAULT_ASPECT_RATIO,
+  type SceneAspectRatio,
+} from "@/lib/ai/image/aspect";
+import {
   MOCK_IMAGE_PROVIDER,
   MOCK_TEXT_PROVIDERS,
   composeImagePrompt,
@@ -320,11 +324,22 @@ export async function transcribeHandwriting(
   };
 }
 
+/** One balloon the server-placed overlay can draw without another click. */
+export interface AiSceneBubble {
+  speaker: string;
+  text: string;
+  x: number;
+  y: number;
+}
+
 export interface AiImageResult {
   fallback: boolean;
   prompt: string;
   provider: string;
   image: SceneImage | null;
+  /** Dialogue the visual director read out of the active scene. */
+  bubbles: AiSceneBubble[];
+  aspectRatio: SceneAspectRatio;
   quota?: AiQuotaNotice;
 }
 
@@ -332,6 +347,7 @@ export interface AiImageInput {
   projectId: string;
   sceneId: string;
   requestId: string;
+  aspectRatio?: SceneAspectRatio;
   signal?: AbortSignal;
   mock: {
     project: Project;
@@ -341,6 +357,8 @@ export interface AiImageInput {
 }
 
 export async function requestSceneImage(input: AiImageInput): Promise<AiImageResult> {
+  const aspectRatio = input.aspectRatio ?? DEFAULT_ASPECT_RATIO;
+
   if (!usesSupabase) {
     return {
       fallback: false,
@@ -351,6 +369,8 @@ export async function requestSceneImage(input: AiImageInput): Promise<AiImageRes
       ),
       provider: MOCK_IMAGE_PROVIDER,
       image: null,
+      bubbles: [],
+      aspectRatio,
     };
   }
 
@@ -361,6 +381,7 @@ export async function requestSceneImage(input: AiImageInput): Promise<AiImageRes
       projectId: input.projectId,
       sceneId: input.sceneId,
       requestId: input.requestId,
+      aspectRatio,
     }),
     signal: input.signal,
   }).catch((error: unknown) => {
@@ -379,6 +400,8 @@ export async function requestSceneImage(input: AiImageInput): Promise<AiImageRes
     prompt: string;
     provider: string;
     image?: SceneImage | null;
+    bubbles?: unknown;
+    aspectRatio?: unknown;
     quota?: AiQuotaNotice;
   };
 
@@ -387,8 +410,26 @@ export async function requestSceneImage(input: AiImageInput): Promise<AiImageRes
     prompt: payload.prompt,
     provider: payload.provider,
     image: payload.image ?? null,
+    bubbles: isSceneBubbles(payload.bubbles) ? payload.bubbles : [],
+    aspectRatio:
+      typeof payload.aspectRatio === "string"
+        ? (payload.aspectRatio as SceneAspectRatio)
+        : aspectRatio,
     quota: isQuotaNotice(payload.quota) ? payload.quota : undefined,
   };
+}
+
+function isSceneBubbles(value: unknown): value is AiSceneBubble[] {
+  if (!Array.isArray(value)) return false;
+  return value.every((item) => {
+    if (!item || typeof item !== "object") return false;
+    const bubble = item as { text?: unknown; x?: unknown; y?: unknown };
+    return (
+      typeof bubble.text === "string" &&
+      typeof bubble.x === "number" &&
+      typeof bubble.y === "number"
+    );
+  });
 }
 
 /* ------------------------------------------------------------------ */

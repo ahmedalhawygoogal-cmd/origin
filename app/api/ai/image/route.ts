@@ -1,10 +1,16 @@
 import { NextRequest } from "next/server";
 import type { SceneImageRow } from "@/lib/data/supabase/rows";
 import { toSceneImage } from "@/lib/data/supabase/rows";
+import type { Scene } from "@/lib/data/types";
 import { buildImageProviders } from "@/lib/ai/providers";
 import { generateImage } from "@/lib/ai/router";
 import { isFreeRetry, markDone, markFailed, markRunning } from "@/lib/ai/retries";
 import { buildImagePrompt } from "@/lib/ai/promptsBuild";
+import {
+  buildSceneImageBrief,
+  type SceneImageBubble,
+} from "@/lib/ai/orchestrator";
+import { resolveAspect } from "@/lib/ai/image/aspect";
 import {
   authenticate,
   consumeQuota,
@@ -17,12 +23,17 @@ import {
 } from "@/lib/ai/server";
 
 /**
- * POST /api/ai/image — one cinematic still per scene.
+ * POST /api/ai/image — one manga panel per scene.
  *
- * The prompt is composed from the scene and the project's style lock; the pixel
- * data never passes through the browser. The bucket is private, so the route
- * uploads with the user's own session (the storage policy pins the first folder
- * to the user id) and returns a one-hour signed URL.
+ * The prompt comes from the scene-focused visual director: the active scene and
+ * the looks of the characters in it, nothing else. The provider chain is
+ * Cloudflare, Hugging Face, then Pollinations, and every provider receives the
+ * same width and height for the chosen aspect. A provider that rejects the
+ * frame simply hands over to the next one.
+ *
+ * The pixel data never passes through the browser. The bucket is private, so
+ * the route uploads with the user's own session (the storage policy pins the
+ * first folder to the user id) and returns a one-hour signed URL.
  */
 
 export const runtime = "nodejs";
@@ -30,13 +41,12 @@ export const dynamic = "force-dynamic";
 
 const BUCKET = "scene-images";
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
-const WIDTH = 1024;
-const HEIGHT = 576;
 
 interface ImageBody {
   projectId?: string;
   sceneId?: string;
   requestId?: string;
+  aspectRatio?: string;
 }
 
 interface FallbackPayload {
@@ -44,6 +54,32 @@ interface FallbackPayload {
   prompt: string;
   provider: string;
   reason: string;
+  bubbles: SceneImageBubble[];
+  aspectRatio: string;
+}
+
+/** The active scene as the director reads it: its own lines only. */
+function sceneScript(scene: Scene): string {
+  const lines = scene.blocks
+    .map((block) => {
+      if (block.type === "dialogue") {
+        return `${block.speaker_name || "؟"}: ${block.text}`;
+      }
+      if (block.type === "parenthetical") return `(${block.text})`;
+      if (block.type === "transition") return `[انتقال] ${block.text}`;
+      return block.text;
+    })
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  return [
+    scene.summary ? `الملخص: ${scene.summary}` : "",
+    scene.beat ? `الفكرة: ${scene.beat}` : "",
+    lines.join("\n"),
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 4000);
 }
 
 export async function POST(request: NextRequest) {
@@ -69,11 +105,27 @@ export async function POST(request: NextRequest) {
   }
   markRunning(requestId);
 
-  const prompt = buildImagePrompt({
-    project: context.project,
-    scene: context.scene,
-    characters: context.characters,
-  });
+  const aspect = resolveAspect(body.aspectRatio);
+
+  // The director reads the active scene alone and returns the image prompt and
+  // the Arabic balloon lines. Without its key, the style-lock prompt is used.
+  const brief = await buildSceneImageBrief(
+    body.projectId,
+    body.sceneId,
+    sceneScript(context.scene),
+    auth.supabase,
+    // The rows are already in memory; passing them avoids three extra reads.
+    { signal: request.signal, context },
+  );
+
+  const prompt =
+    brief.available && brief.visualPrompt
+      ? brief.visualPrompt
+      : buildImagePrompt({
+          project: context.project,
+          scene: context.scene,
+          characters: context.characters,
+        });
 
   const providers = buildImageProviders();
   const log = createEventSink(auth.supabase, auth.user.id);
@@ -86,6 +138,8 @@ export async function POST(request: NextRequest) {
       prompt,
       provider: "shot-card",
       reason,
+      bubbles: brief.bubbles,
+      aspectRatio: aspect.ratio,
     };
     // 200 on purpose: a shot card is a valid answer, not a broken page.
     return Response.json(payload, { headers: { "Cache-Control": "no-store" } });
@@ -96,7 +150,12 @@ export async function POST(request: NextRequest) {
   try {
     const result = await generateImage({
       providers,
-      request: { prompt, width: WIDTH, height: HEIGHT, seed: Date.now() % 1_000_000 },
+      request: {
+        prompt,
+        width: aspect.width,
+        height: aspect.height,
+        seed: Date.now() % 1_000_000,
+      },
       requestId,
       signal: request.signal,
       log,
@@ -169,6 +228,11 @@ export async function POST(request: NextRequest) {
         signedUrl: signed.data?.signedUrl ?? null,
         prompt,
         provider: result.provider,
+        // The overlay draws these without a second request or click.
+        bubbles: brief.bubbles,
+        aspectRatio: aspect.ratio,
+        width: aspect.width,
+        height: aspect.height,
         quota: { surface: "image", used: usedAfterCharge, charged: !freeRetry },
       },
       { headers: { "Cache-Control": "no-store" } },

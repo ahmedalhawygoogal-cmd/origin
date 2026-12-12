@@ -81,8 +81,13 @@ export function InkOverlay({
   );
 
   useEffect(() => {
-    paint(strokes);
-    onInkChange?.(strokes.some((stroke) => stroke.length > 0));
+    // One repaint per frame: a fast finger produces several pointer moves per
+    // frame, and painting each one would block the scroll thread on mobile.
+    const frame = window.requestAnimationFrame(() => {
+      paint(strokes);
+      onInkChange?.(strokes.some((stroke) => stroke.length > 0));
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [paint, strokes, onInkChange]);
 
   useEffect(() => {

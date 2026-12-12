@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
-import { buildTextProviders } from "@/lib/ai/providers";
-import { completeText, streamText } from "@/lib/ai/router";
+import { buildRoleplayProviders } from "@/lib/ai/providers";
+import {
+  buildCompactStoryContext,
+  runFastOrchestratedLane,
+} from "@/lib/ai/orchestrator";
 import { isFreeRetry, markDone, markFailed, markRunning } from "@/lib/ai/retries";
 import { ndjsonResponse } from "@/lib/ai/ndjson";
 import { buildCharacterLinePrompt, buildRoleplayPrompt } from "@/lib/ai/promptsBuild";
@@ -9,7 +12,6 @@ import {
   consumeQuota,
   createEventSink,
   jsonError,
-  loadStudioContext,
   readJson,
   refundQuota,
   safeRequestId,
@@ -69,13 +71,14 @@ export async function POST(request: NextRequest) {
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
 
-  const context = await loadStudioContext(auth.supabase, body.projectId, body.sceneId);
+  const context = await buildCompactStoryContext(body.projectId, body.sceneId, auth.supabase);
   if (!context) return jsonError("not_found", 404);
+  const { project, scene, characters, packet } = context;
 
-  const providers = buildTextProviders();
+  const providers = buildRoleplayProviders();
   if (providers.length === 0) {
     return jsonError("no_provider", 503, {
-      message: "No text provider configured.",
+      message: "No roleplay provider configured. Add SAMBANOVA_API_KEY or a Groq/NVIDIA key.",
     });
   }
 
@@ -97,24 +100,24 @@ export async function POST(request: NextRequest) {
   const transcript = sessionTail(body.transcript, body.message);
 
   const refereePrompt = buildRoleplayPrompt({
-    project: context.project,
-    characters: context.characters,
-    scene: context.scene,
+    project,
+    characters,
+    scene,
     transcript,
     message: body.message?.slice(0, 2000),
     mode,
   });
 
   const speaker =
-    context.characters.find((character) => character.role === "antagonist") ??
-    context.characters.find((character) => character.role !== "protagonist") ??
+    characters.find((character) => character.role === "antagonist") ??
+    characters.find((character) => character.role !== "protagonist") ??
     null;
 
   const log = createEventSink(auth.supabase, auth.user.id);
   let streamed = 0;
   let send: (frame: Record<string, unknown>) => void = () => {};
   const guard = createProtagonistGuard(
-    context.characters
+    characters
       .filter((character) => character.role === "protagonist")
       .map((character) => character.name),
     (text) => {
@@ -128,9 +131,10 @@ export async function POST(request: NextRequest) {
     send({ type: "meta", role: "referee", provider: providers[0].name });
 
     try {
-      const referee = await streamText({
+      const referee = await runFastOrchestratedLane({
         surface: "roleplay",
         providers,
+        packet,
         request: {
           system: refereePrompt.system,
           messages: refereePrompt.messages,
@@ -146,18 +150,19 @@ export async function POST(request: NextRequest) {
 
       if (speaker && mode === "reply") {
         const linePrompt = buildCharacterLinePrompt({
-          project: context.project,
+          project,
           character: speaker,
-          scene: context.scene,
+          scene,
           transcript: [
             { role: "user", text: body.message ?? "" },
             { role: "referee", speaker_name: "المشرف", text: referee.text },
           ],
         });
 
-        const line = await completeText({
+        const line = await runFastOrchestratedLane({
           surface: "roleplay",
           providers,
+          packet,
           request: {
             system: linePrompt.system,
             messages: linePrompt.messages,
@@ -166,6 +171,7 @@ export async function POST(request: NextRequest) {
           },
           requestId,
           signal: request.signal,
+          onDelta: () => {},
           log,
         });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 export type Theme = "warm" | "dark" | "crisp";
 export type NotebookFont = "modern" | "literary" | "ruqaa" | "manga" | "plex";
@@ -103,41 +103,56 @@ export function applySettings(settings: AppSettings) {
   root.style.setProperty("--notebook-ruled", settings.notebookRuledLines ? "1" : "0");
 }
 
+/**
+ * One cached snapshot per tab. `useSyncExternalStore` calls `getSnapshot` on
+ * every render, so it must return the same object until the settings change;
+ * parsing localStorage each time would loop forever.
+ */
+let cachedSettings: AppSettings | null = null;
+
+function readSnapshot(): AppSettings {
+  if (!cachedSettings) cachedSettings = readSettings();
+  return cachedSettings;
+}
+
+function subscribeSettings(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => {
+    cachedSettings = null;
+    onChange();
+  };
+  window.addEventListener(CHANGE_EVENT, handler);
+  window.addEventListener("storage", handler);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, handler);
+    window.removeEventListener("storage", handler);
+  };
+}
+
+/**
+ * Reads the writer's settings without a hydration mismatch.
+ *
+ * The server snapshot is always the defaults, so the prerendered HTML and the
+ * first client render agree. Once hydrated, React swaps in the stored settings
+ * and re-renders, which is exactly the one frame a saved theme may differ.
+ */
 export function useAppSettings() {
-  const [settings, setSettings] = useState<AppSettings>(() =>
-    typeof window === "undefined" ? DEFAULT_SETTINGS : readSettings(),
+  const settings = useSyncExternalStore(
+    subscribeSettings,
+    readSnapshot,
+    () => DEFAULT_SETTINGS,
   );
 
   useEffect(() => {
-    applySettings(readSettings());
-    const handler = (event: Event) => {
-      const detail = (event as CustomEvent<AppSettings>).detail;
-      const next = detail ?? readSettings();
-      setSettings(next);
-      applySettings(next);
-    };
-    window.addEventListener(CHANGE_EVENT, handler);
-    window.addEventListener("storage", handler);
-    return () => {
-      window.removeEventListener(CHANGE_EVENT, handler);
-      window.removeEventListener("storage", handler);
-    };
+    applySettings(settings);
+  }, [settings]);
+
+  const update = useCallback((patch: Partial<AppSettings>) => {
+    writeSettings({ ...readSnapshot(), ...patch });
   }, []);
 
-  const update = useCallback(
-    (patch: Partial<AppSettings>) => {
-      const next = { ...settings, ...patch };
-      setSettings(next);
-      writeSettings(next);
-      applySettings(next);
-    },
-    [settings],
-  );
-
   const reset = useCallback(() => {
-    setSettings(DEFAULT_SETTINGS);
     writeSettings(DEFAULT_SETTINGS);
-    applySettings(DEFAULT_SETTINGS);
   }, []);
 
   return { settings, update, reset };

@@ -42,22 +42,28 @@ export async function POST(request: NextRequest) {
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
 
-  const projectRes = await auth.supabase
-    .from("projects")
-    .select("*")
-    .eq("id", body.projectId)
-    .maybeSingle();
+  const day = cairoDayKey();
+
+  // Four independent reads: the project, today's stored spark, the cast and the
+  // writer's memory. They run together instead of one after another.
+  const [projectRes, cached, charactersRes, profile] = await Promise.all([
+    auth.supabase.from("projects").select("*").eq("id", body.projectId).maybeSingle(),
+    auth.supabase
+      .from("daily_sparks")
+      .select("text, provider")
+      .eq("day", day)
+      .maybeSingle(),
+    auth.supabase
+      .from("characters")
+      .select("*")
+      .eq("project_id", body.projectId)
+      .order("sort_order"),
+    loadWriterProfile(auth.supabase, auth.user.id).catch(() => null),
+  ]);
 
   if (projectRes.error || !projectRes.data) return jsonError("not_found", 404);
 
   const project = toProject(projectRes.data as ProjectRow);
-  const day = cairoDayKey();
-
-  const cached = await auth.supabase
-    .from("daily_sparks")
-    .select("text, provider")
-    .eq("day", day)
-    .maybeSingle();
 
   const cachedRow = cached.data as { text?: string; provider?: string } | null;
   if (!cached.error && cachedRow && typeof cachedRow.text === "string") {
@@ -71,17 +77,10 @@ export async function POST(request: NextRequest) {
     console.warn(`[origin] daily_sparks read failed: ${cached.error.message}`);
   }
 
-  const charactersRes = await auth.supabase
-    .from("characters")
-    .select("*")
-    .eq("project_id", project.id)
-    .order("sort_order");
-
   const characters = ((charactersRes.data ?? []) as CharacterRow[]).map(toCharacter);
 
   // The writer's memory: preferred genres/tones, the cast they work with, and
   // how earlier sparks were received. A missing row just means a fresh writer.
-  const profile = await loadWriterProfile(auth.supabase, auth.user.id);
   void recordActiveCharacters(
     auth.supabase,
     auth.user.id,

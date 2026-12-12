@@ -10,21 +10,29 @@ import {
   DEFAULT_CLOUDFLARE_IMAGE_MODEL,
 } from "./cloudflare";
 import { createPollinationsProvider } from "./pollinations";
+import { createNvidiaProvider, DEFAULT_NVIDIA_MODEL } from "./nvidia";
+import { createSambaNovaProvider, DEFAULT_SAMBANOVA_MODEL } from "./sambanova";
+import {
+  createHuggingFaceProvider,
+  HUGGINGFACE_IMAGE_MODEL,
+} from "./huggingface";
 import { ProviderError, type ImageProvider, type TextProvider } from "../types";
 
 /**
- * Provider registry. Only providers with the env they need are constructed, so
- * `AI_TEXT_PROVIDERS=groq,gemini` with just a Groq key simply skips Gemini
- * instead of failing at request time.
+ * Provider registry, split into the lanes the orchestrator owns:
+ *
+ *   text      scene writing, formatting, bubble text and canon checks
+ *   roleplay  «عِش المشهد»
+ *   spark     onboarding (six answers + story seed) and the daily spark
+ *
+ * Each lane is an ordered list; the first healthy provider answers. A provider
+ * with no key is skipped silently, so one key per lane is enough to start.
  */
 
-export const DEFAULT_TEXT_ORDER = ["groq", "gemini", "openrouter"];
-export const DEFAULT_IMAGE_ORDER = ["cloudflare", "pollinations"];
-/**
- * Onboarding and the daily spark share one lane. OpenRouter leads it and Gemini
- * is the backup, so Groq stays free for scene writing and roleplay.
- */
-export const DEFAULT_SPARK_ORDER = ["openrouter", "gemini", "groq"];
+export const DEFAULT_TEXT_ORDER = ["groq", "nvidia", "gemini_orchestrator"];
+export const DEFAULT_ROLEPLAY_ORDER = ["sambanova", "groq_roleplay", "nvidia"];
+export const DEFAULT_SPARK_ORDER = ["openrouter", "nvidia_spark", "gemini_orchestrator"];
+export const DEFAULT_IMAGE_ORDER = ["cloudflare", "huggingface", "pollinations"];
 
 export function hasTextProviders(): boolean {
   return buildTextProviders().length > 0;
@@ -39,13 +47,21 @@ function buildTextProvidersInOrder(order: string[]): TextProvider[] {
   return providers;
 }
 
+/** Lane 1: writing, formatting, bubble text and deep canon checks. */
 export function buildTextProviders(): TextProvider[] {
   return buildTextProvidersInOrder(
     parseProviderList(process.env.AI_TEXT_PROVIDERS, DEFAULT_TEXT_ORDER),
   );
 }
 
-/** Onboarding and the spark use the cheap lane; scene work keeps AI_TEXT_PROVIDERS. */
+/** Lane 2: roleplay keeps its own keys so scene writing is never blocked. */
+export function buildRoleplayProviders(): TextProvider[] {
+  return buildTextProvidersInOrder(
+    parseProviderList(process.env.AI_ROLEPLAY_PROVIDERS, DEFAULT_ROLEPLAY_ORDER),
+  );
+}
+
+/** Lane 3: onboarding and the daily spark. */
 function buildCreativeProviders(): TextProvider[] {
   return buildTextProvidersInOrder(
     parseProviderList(process.env.AI_SPARK_PROVIDERS, DEFAULT_SPARK_ORDER),
@@ -68,6 +84,38 @@ function buildTextProvider(name: string): TextProvider | null {
       if (!key) return null;
       return createGroqProvider(key, process.env.GROQ_MODEL);
     }
+    case "groq_roleplay": {
+      const key = process.env.GROQ_ROLEPLAY_API_KEY;
+      if (!key) return null;
+      return createGroqProvider(
+        key,
+        process.env.GROQ_ROLEPLAY_MODEL || process.env.GROQ_MODEL,
+      );
+    }
+    case "nvidia": {
+      const key = process.env.NVIDIA_TEXT_API_KEY;
+      if (!key) return null;
+      return createNvidiaProvider("nvidia", key, process.env.NVIDIA_TEXT_MODEL);
+    }
+    case "nvidia_spark": {
+      const key = process.env.NVIDIA_SPARK_API_KEY;
+      if (!key) return null;
+      return createNvidiaProvider("nvidia_spark", key, process.env.NVIDIA_SPARK_MODEL);
+    }
+    case "sambanova": {
+      const key = process.env.SAMBANOVA_API_KEY;
+      if (!key) return null;
+      return createSambaNovaProvider(key, process.env.SAMBANOVA_MODEL);
+    }
+    case "gemini_orchestrator": {
+      const key = process.env.GEMINI_ORCHESTRATOR_API_KEY;
+      if (!key) return null;
+      return createGeminiProvider(
+        key,
+        process.env.GEMINI_ORCHESTRATOR_MODEL,
+        "gemini_orchestrator",
+      );
+    }
     case "gemini": {
       const key = process.env.GEMINI_API_KEY;
       if (!key) return null;
@@ -79,7 +127,7 @@ function buildTextProvider(name: string): TextProvider | null {
       return createOpenRouterProvider(key, process.env.OPENROUTER_MODEL);
     }
     default:
-      console.warn(`[origin] unknown text provider in AI_TEXT_PROVIDERS: ${name}`);
+      console.warn(`[origin] unknown text provider: ${name}`);
       return null;
   }
 }
@@ -99,6 +147,14 @@ export function buildImageProviders(): ImageProvider[] {
         );
         break;
       }
+      case "huggingface": {
+        const key = process.env.HUGGINGFACE_API_KEY;
+        if (!key) break;
+        providers.push(
+          createHuggingFaceProvider(key, process.env.HUGGINGFACE_IMAGE_MODEL),
+        );
+        break;
+      }
       case "pollinations":
         providers.push(createPollinationsProvider());
         break;
@@ -113,9 +169,17 @@ export function buildImageProviders(): ImageProvider[] {
 export function providerModels() {
   return {
     groq: process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
+    groq_roleplay:
+      process.env.GROQ_ROLEPLAY_MODEL || process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
+    nvidia: process.env.NVIDIA_TEXT_MODEL || DEFAULT_NVIDIA_MODEL,
+    nvidia_spark: process.env.NVIDIA_SPARK_MODEL || DEFAULT_NVIDIA_MODEL,
+    sambanova: process.env.SAMBANOVA_MODEL || DEFAULT_SAMBANOVA_MODEL,
     gemini: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
+    gemini_orchestrator:
+      process.env.GEMINI_ORCHESTRATOR_MODEL || DEFAULT_GEMINI_MODEL,
     openrouter: process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
     cloudflare: process.env.CLOUDFLARE_IMAGE_MODEL || DEFAULT_CLOUDFLARE_IMAGE_MODEL,
+    huggingface: process.env.HUGGINGFACE_IMAGE_MODEL || HUGGINGFACE_IMAGE_MODEL,
     pollinations: "flux",
   } as Record<string, string>;
 }
@@ -125,6 +189,6 @@ export function noTextProviderError(): ProviderError {
     provider: "none",
     category: "auth",
     message:
-      "No text provider is configured. Add GROQ_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY to .env.local.",
+      "No text provider is configured for this lane. Add its key to .env.local (see .env.example).",
   });
 }

@@ -24,11 +24,16 @@ const DEFAULT_TIMEOUT_MS = 45_000;
  * The request shape is not OpenAI compatible anyway (`contents` / `parts`, the
  * system prompt in its own field), and it keeps the same error categories.
  */
-export function createGeminiProvider(apiKey: string, model?: string): TextProvider {
+export function createGeminiProvider(
+  apiKey: string,
+  model?: string,
+  /** Distinct name per key, so a cooldown never crosses lanes. */
+  name = "gemini",
+): TextProvider {
   const resolved = model || DEFAULT_GEMINI_MODEL;
 
   return {
-    name: "gemini",
+    name,
     async *stream(request: TextRequest, signal?: AbortSignal) {
       const timeout = AbortSignal.timeout(DEFAULT_TIMEOUT_MS);
       const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -62,7 +67,7 @@ export function createGeminiProvider(apiKey: string, model?: string): TextProvid
         );
       } catch (error) {
         throw new ProviderError({
-          provider: "gemini",
+          provider: name,
           category: isAbort(error) ? "timeout" : "server",
           message: error instanceof Error ? error.message : String(error),
         });
@@ -71,7 +76,7 @@ export function createGeminiProvider(apiKey: string, model?: string): TextProvid
       if (!response.ok || !response.body) {
         const text = await response.text().catch(() => "");
         throw new ProviderError({
-          provider: "gemini",
+          provider: name,
           category: categoryForStatus(response.status, text),
           message: `gemini ${response.status}: ${text.slice(0, 300)}`,
           status: response.status,
@@ -109,7 +114,7 @@ export function createGeminiProvider(apiKey: string, model?: string): TextProvid
 
           if (parsed.error) {
             throw new ProviderError({
-              provider: "gemini",
+              provider: name,
               category: categoryForStatus(429, parsed.error.message ?? ""),
               message: `gemini: ${parsed.error.message ?? "stream error"}`,
             });
@@ -119,7 +124,7 @@ export function createGeminiProvider(apiKey: string, model?: string): TextProvid
           // must move to the next provider instead of retrying the same prompt.
           if (parsed.promptFeedback?.blockReason) {
             throw new ProviderError({
-              provider: "gemini",
+              provider: name,
               category: "bad_output",
               message: `gemini blocked: ${parsed.promptFeedback.blockReason}`,
             });

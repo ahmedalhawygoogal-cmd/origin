@@ -312,6 +312,7 @@ export const ar = {
   "image.generating": "نرسم…",
   "image.regenerate": "أعد الرسم",
   "image.prompt": "الوصف المرسل للمزوّد",
+  "image.aspect": "مقاس اللوحة",
   "image.provider": "المزوّد",
   "image.empty": "لم تُرسم صورة لهذا المشهد بعد.",
   "image.quotaLeft": "متبقٍ {n} من {limit} صور اليوم",

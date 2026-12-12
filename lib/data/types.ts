@@ -160,7 +160,7 @@ export interface QuotaLimits {
 
 export const QUOTA_LIMITS: QuotaLimits = {
   text: 50,
-  image: 3,
+  image: 15,
 };
 
 export const SCENE_STATUSES: SceneStatus[] = [

@@ -73,7 +73,7 @@ export function emptyDatabase(): MockDatabase {
  * The seeded studio. Deliberately covers every screen and edge case:
  * mixed-language dialogue, a beats-only scene, a pending canon proposal,
  * a pending text proposal, a locked scene, a scene with an image, a scene
- * without one, and a partly-used quota (1 image left).
+ * without one, and a partly-used image quota.
  */
 export function seedDatabase(): MockDatabase {
   const now = Date.now();
