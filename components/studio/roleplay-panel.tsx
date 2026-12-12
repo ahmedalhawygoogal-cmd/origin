@@ -38,6 +38,9 @@ export function RoleplayPanel({
   const transcript = session?.transcript ?? [];
 
   const [input, setInput] = useState("");
+  // The writer meets whoever they choose. `narrator` keeps the scene open with
+  // the referee alone, so the antagonist is never forced onto the session.
+  const [targetId, setTargetId] = useState<string>("narrator");
   const [stream, setStream] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -71,9 +74,9 @@ export function RoleplayPanel({
     abortRef.current = controller;
 
     const speaker =
-      characters.find((character) => character.role === "antagonist") ??
-      characters.find((character) => character.role !== "protagonist") ??
-      characters[0];
+      targetId === "narrator"
+        ? undefined
+        : characters.find((character) => character.id === targetId);
 
     try {
       const result = await streamAiRoleplay({
@@ -82,6 +85,7 @@ export function RoleplayPanel({
         mode,
         message,
         requestId: newRequestId(),
+        targetCharacterId: targetId,
         signal: controller.signal,
         transcript: transcript.map((turn) => ({
           role: turn.role,
@@ -136,6 +140,53 @@ export function RoleplayPanel({
   return (
     <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
       <div className="manga-panel flex min-h-[420px] min-w-0 flex-col">
+        {/* Character selector: every Bible character plus the narrator. */}
+        <div className="border-b border-ink/10 px-3 py-2">
+          <p className="mb-1 px-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+            {t("roleplay.cast")}
+          </p>
+          <div
+            role="tablist"
+            aria-label={t("roleplay.cast")}
+            className="scroll-slim flex gap-1.5 overflow-x-auto pb-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={targetId === "narrator"}
+              onClick={() => setTargetId("narrator")}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11.5px] font-bold",
+                targetId === "narrator"
+                  ? "border-accent bg-accent text-accent-fg"
+                  : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
+              )}
+            >
+              {t("roleplay.narrator")}
+            </button>
+            {characters.map((character) => {
+              const active = targetId === character.id;
+              return (
+                <button
+                  key={character.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTargetId(character.id)}
+                  className={cn(
+                    "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11.5px] font-bold",
+                    active
+                      ? "border-accent bg-accent text-accent-fg"
+                      : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
+                  )}
+                >
+                  {character.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 px-4 py-3">
           <div className="min-w-0">
             <h3 className="font-manga text-[16px] leading-tight">

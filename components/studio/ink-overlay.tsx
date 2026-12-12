@@ -15,9 +15,20 @@ export interface InkApi {
 
 type Point = [number, number, number];
 
+/**
+ * Ink is one ordered list of operations, not one list of strokes: a pen op and
+ * an erase op are replayed in the order they were made. That is what makes the
+ * eraser a true pixel eraser. Deleting a whole stroke on touch was wrong — it
+ * removed a full word when the writer meant to rub out one letter.
+ */
+type Op =
+  | { kind: "pen"; points: Point[] }
+  | { kind: "erase"; points: Point[] };
+
 const MIN_POINT_DISTANCE = 2;
 const MAX_DPR = 1.5;
 const MAX_EXPORT_DIM = 1600;
+/** Eraser tip radius in CSS pixels; the drawn width is twice this. */
 const ERASER_RADIUS = 14;
 const MAX_HISTORY = 30;
 
@@ -39,58 +50,6 @@ function isFinitePoint(point: number[]): boolean {
     Number.isFinite(point[1]) &&
     (point.length < 3 || Number.isFinite(point[2]))
   );
-}
-
-/** Squared distance from point P to segment AB. */
-function distSqPointToSegment(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) {
-    const ox = px - ax;
-    const oy = py - ay;
-    return ox * ox + oy * oy;
-  }
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
-  const projX = ax + t * dx;
-  const projY = ay + t * dy;
-  const ox = px - projX;
-  const oy = py - projY;
-  return ox * ox + oy * oy;
-}
-
-/** True when any point of `stroke` comes within `radius` of eraser segment AB. */
-function strokeHitsEraser(
-  stroke: Point[],
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  radius: number,
-): boolean {
-  const rSq = radius * radius;
-  for (let i = 0; i < stroke.length; i++) {
-    const [sx, sy] = stroke[i];
-    if (distSqPointToSegment(sx, sy, ax, ay, bx, by) <= rSq) {
-      return true;
-    }
-    if (i > 0) {
-      const [px, py] = stroke[i - 1];
-      const midX = (px + sx) / 2;
-      const midY = (py + sy) / 2;
-      if (distSqPointToSegment(midX, midY, ax, ay, bx, by) <= rSq) {
-        return true;
-      }
-    }
-  }
-  return false;
 }
 
 function drawStroke(ctx: CanvasRenderingContext2D, rawPoints: Point[]) {
@@ -132,6 +91,41 @@ function drawStroke(ctx: CanvasRenderingContext2D, rawPoints: Point[]) {
   ctx.fill();
 }
 
+/**
+ * The partial eraser. `destination-out` removes only the pixels the tip
+ * touches, so half a word survives when the writer drags across half a word.
+ */
+function drawErase(ctx: CanvasRenderingContext2D, rawPoints: Point[]) {
+  const points = rawPoints.filter(isFinitePoint);
+  if (points.length === 0) return;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = ERASER_RADIUS * 2;
+
+  if (points.length === 1) {
+    ctx.beginPath();
+    ctx.arc(points[0][0], points[0][1], ERASER_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i][0], points[i][1]);
+    }
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function applyOp(ctx: CanvasRenderingContext2D, op: Op) {
+  if (op.kind === "pen") drawStroke(ctx, op.points);
+  else drawErase(ctx, op.points);
+}
+
 class InkErrorBoundary extends React.Component<
   { children: React.ReactNode },
   { hasError: boolean }
@@ -152,7 +146,7 @@ class InkErrorBoundary extends React.Component<
 }
 
 /**
- * A transparent ink layer that sits on the notebook page itself. Strokes are
+ * A transparent ink layer that sits on the notebook page itself. Operations are
  * stored in refs during active drawing/erasing and rendered via
  * requestAnimationFrame, committing only on pointerup/pointercancel so mobile
  * touch screens never trigger per-frame React re-renders or memory spikes.
@@ -171,13 +165,11 @@ function InkCanvas({
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const strokesRef = useRef<Point[][]>([]);
-  const historyRef = useRef<Point[][][]>([]);
-  const activeStrokeRef = useRef<Point[] | null>(null);
+  const opsRef = useRef<Op[]>([]);
+  const historyRef = useRef<Op[][]>([]);
+  const activeOpRef = useRef<Op | null>(null);
   const drawingRef = useRef(false);
   const erasingRef = useRef(false);
-  const eraserSnapTakenRef = useRef(false);
-  const lastEraserPointRef = useRef<[number, number] | null>(null);
   const rafRef = useRef<number | null>(null);
   const onInkChangeRef = useRef(onInkChange);
 
@@ -185,7 +177,7 @@ function InkCanvas({
     onInkChangeRef.current = onInkChange;
   }, [onInkChange]);
 
-  const pushHistory = useCallback((snapshot: Point[][]) => {
+  const pushHistory = useCallback((snapshot: Op[]) => {
     const next = [...historyRef.current, snapshot];
     historyRef.current = next.length > MAX_HISTORY ? next.slice(-MAX_HISTORY) : next;
   }, []);
@@ -210,14 +202,16 @@ function InkCanvas({
 
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#141418";
 
-    for (const stroke of strokesRef.current) {
-      drawStroke(ctx, stroke);
+    for (const op of opsRef.current) {
+      applyOp(ctx, op);
     }
-    if (activeStrokeRef.current) {
-      drawStroke(ctx, activeStrokeRef.current);
+    if (activeOpRef.current) {
+      applyOp(ctx, activeOpRef.current);
     }
+    ctx.globalCompositeOperation = "source-over";
   }, []);
 
   const schedulePaint = useCallback(() => {
@@ -229,7 +223,9 @@ function InkCanvas({
   }, [paint]);
 
   const notifyInk = useCallback(() => {
-    const has = strokesRef.current.some((stroke) => stroke.length > 0);
+    const has = opsRef.current.some(
+      (op) => op.kind === "pen" && op.points.length > 0,
+    );
     onInkChangeRef.current?.(has);
   }, []);
 
@@ -250,13 +246,13 @@ function InkCanvas({
   useEffect(() => {
     apiRef.current = {
       clear: () => {
-        if (strokesRef.current.length > 0) {
-          pushHistory(strokesRef.current);
+        if (opsRef.current.length > 0) {
+          pushHistory(opsRef.current);
         }
-        activeStrokeRef.current = null;
+        activeOpRef.current = null;
         drawingRef.current = false;
         erasingRef.current = false;
-        strokesRef.current = [];
+        opsRef.current = [];
         paint();
         notifyInk();
       },
@@ -264,16 +260,17 @@ function InkCanvas({
         if (historyRef.current.length > 0) {
           const prev = historyRef.current[historyRef.current.length - 1];
           historyRef.current = historyRef.current.slice(0, -1);
-          strokesRef.current = prev;
-        } else if (strokesRef.current.length > 0) {
-          strokesRef.current = strokesRef.current.slice(0, -1);
+          opsRef.current = prev;
+        } else if (opsRef.current.length > 0) {
+          opsRef.current = opsRef.current.slice(0, -1);
         } else {
           return;
         }
         paint();
         notifyInk();
       },
-      hasInk: () => strokesRef.current.some((stroke) => stroke.length > 0),
+      hasInk: () =>
+        opsRef.current.some((op) => op.kind === "pen" && op.points.length > 0),
       toPng: () => {
         const canvas = canvasRef.current;
         if (!canvas || canvas.width <= 0 || canvas.height <= 0) return null;
@@ -307,26 +304,6 @@ function InkCanvas({
     return [x, y, pressure];
   }
 
-  function eraseSegment(ax: number, ay: number, bx: number, by: number): boolean {
-    if (strokesRef.current.length === 0) return false;
-    const remaining: Point[][] = [];
-    let removed = false;
-    for (const stroke of strokesRef.current) {
-      if (strokeHitsEraser(stroke, ax, ay, bx, by, ERASER_RADIUS)) {
-        removed = true;
-      } else {
-        remaining.push(stroke);
-      }
-    }
-    if (!removed) return false;
-    if (!eraserSnapTakenRef.current) {
-      pushHistory(strokesRef.current);
-      eraserSnapTakenRef.current = true;
-    }
-    strokesRef.current = remaining;
-    return true;
-  }
-
   function start(event: React.PointerEvent<HTMLCanvasElement>) {
     if (!active) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -339,61 +316,45 @@ function InkCanvas({
     const first = point(event);
     if (!first) return;
 
+    // One snapshot per drag, so undo removes the drag and not the page.
+    pushHistory(opsRef.current);
+
     if (tool === "eraser") {
       erasingRef.current = true;
-      eraserSnapTakenRef.current = false;
-      lastEraserPointRef.current = [first[0], first[1]];
-      if (eraseSegment(first[0], first[1], first[0], first[1])) {
-        schedulePaint();
-      }
+      activeOpRef.current = { kind: "erase", points: [first] };
+      schedulePaint();
       return;
     }
 
     drawingRef.current = true;
-    activeStrokeRef.current = [first];
+    activeOpRef.current = { kind: "pen", points: [first] };
     schedulePaint();
   }
 
   function move(event: React.PointerEvent<HTMLCanvasElement>) {
-    if (erasingRef.current) {
-      event.preventDefault();
-      const next = point(event);
-      if (!next) return;
-      const prev = lastEraserPointRef.current;
-      if (prev && Math.hypot(next[0] - prev[0], next[1] - prev[1]) < MIN_POINT_DISTANCE) {
-        return;
-      }
-      const ax = prev ? prev[0] : next[0];
-      const ay = prev ? prev[1] : next[1];
-      lastEraserPointRef.current = [next[0], next[1]];
-      if (eraseSegment(ax, ay, next[0], next[1])) {
-        schedulePaint();
-      }
-      return;
-    }
-
-    if (!drawingRef.current || !activeStrokeRef.current) return;
+    if (!erasingRef.current && !drawingRef.current) return;
     event.preventDefault();
     const next = point(event);
     if (!next) return;
-    const current = activeStrokeRef.current;
-    const tail = current[current.length - 1];
+    const op = activeOpRef.current;
+    if (!op) return;
+    const tail = op.points[op.points.length - 1];
     if (tail && Math.hypot(next[0] - tail[0], next[1] - tail[1]) < MIN_POINT_DISTANCE) {
       return;
     }
-    current.push(next);
+    op.points.push(next);
     schedulePaint();
   }
 
   function end(event?: React.PointerEvent<HTMLCanvasElement>) {
     const wasDrawing = drawingRef.current;
     const wasErasing = erasingRef.current;
+    const op = activeOpRef.current;
     if (!wasDrawing && !wasErasing) return;
 
     drawingRef.current = false;
     erasingRef.current = false;
-    eraserSnapTakenRef.current = false;
-    lastEraserPointRef.current = null;
+    activeOpRef.current = null;
 
     if (event) {
       try {
@@ -408,11 +369,9 @@ function InkCanvas({
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    if (wasDrawing && activeStrokeRef.current && activeStrokeRef.current.length > 0) {
-      pushHistory(strokesRef.current);
-      strokesRef.current = [...strokesRef.current, activeStrokeRef.current];
+    if (op && op.points.length > 0) {
+      opsRef.current = [...opsRef.current, op];
     }
-    activeStrokeRef.current = null;
     paint();
     notifyInk();
   }

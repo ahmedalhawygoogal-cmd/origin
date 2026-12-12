@@ -50,7 +50,8 @@ export function createHuggingFaceProvider(apiKey: string, model?: string): Image
       const timeout = AbortSignal.timeout(TIMEOUT_MS);
       const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
 
-      const call = () =>
+      /** `frame` false drops the size, for models that reject fixed pixels. */
+      const call = (frame: boolean) =>
         fetch(endpoint, {
           method: "POST",
           headers: {
@@ -61,8 +62,9 @@ export function createHuggingFaceProvider(apiKey: string, model?: string): Image
           body: JSON.stringify({
             inputs: request.prompt.slice(0, MAX_PROMPT),
             parameters: {
-              width: request.width,
-              height: request.height,
+              ...(frame
+                ? { width: request.width, height: request.height }
+                : {}),
               num_inference_steps: 4,
               seed: request.seed,
             },
@@ -72,13 +74,17 @@ export function createHuggingFaceProvider(apiKey: string, model?: string): Image
 
       let response: Response;
       try {
-        response = await call();
+        response = await call(true);
+        // A rejected frame is not a rejected panel: retry once without it.
+        if (response.status === 400 || response.status === 422) {
+          response = await call(false);
+        }
         // Cold start: FLUX.1-schnell answers 503 while it loads. One short wait,
         // then one more try with the same budget; after that the router fails
         // over to Pollinations instead of stalling the writer.
         if (response.status === 503) {
           await sleep(RETRY_DELAY_MS, composed);
-          if (!composed.aborted) response = await call();
+          if (!composed.aborted) response = await call(true);
         }
       } catch (error) {
         throw new ProviderError({

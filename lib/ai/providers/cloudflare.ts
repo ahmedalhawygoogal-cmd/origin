@@ -12,6 +12,16 @@ export const DEFAULT_CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schn
 const TIMEOUT_MS = 90_000;
 
 /**
+ * FLUX.1 [schnell] has no size parameter: its schema rejects `width` and
+ * `height` outright (`additionalProperties: false`), so sending them is a 400
+ * for every panel. Newer Cloudflare image models do take the frame, so the
+ * dimensions are sent only where the model accepts them.
+ */
+function acceptsDimensions(model: string): boolean {
+  return !/flux-1-schnell/i.test(model);
+}
+
+/**
  * Flux takes `prompt`, `width` and `height` (multiples of 8, up to 2048). A
  * rejected frame is a normal failure: the router moves to Hugging Face or
  * Pollinations, so the writer still gets a panel at the chosen aspect. The
@@ -61,10 +71,10 @@ export function createCloudflareProvider(
       const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
 
       const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${resolved}`;
+      const withFrame = acceptsDimensions(resolved);
 
-      let response: Response;
-      try {
-        response = await fetch(url, {
+      const call = (frame: boolean) =>
+        fetch(url, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${apiToken}`,
@@ -72,11 +82,21 @@ export function createCloudflareProvider(
           },
           body: JSON.stringify({
             prompt: request.prompt,
-            width: request.width,
-            height: request.height,
+            ...(frame
+              ? { width: request.width, height: request.height }
+              : {}),
           }),
           signal: composed,
         });
+
+      let response: Response;
+      try {
+        response = await call(withFrame);
+        // A model that refuses the frame still draws the panel: ask again
+        // without the dimensions before handing over to the next provider.
+        if (withFrame && (response.status === 400 || response.status === 422)) {
+          response = await call(false);
+        }
       } catch (error) {
         throw new ProviderError({
           provider: "cloudflare",

@@ -227,6 +227,7 @@ export const ar = {
   "script.title": "السيناريو",
   "script.subtitle": "مشاهدك بالترتيب. كل مشهد يمكن كتابته يدويًا أو بمساعدة.",
   "script.addScene": "مشهد جديد",
+  "script.readAll": "قراءة الكل",
   "script.empty.title": "السيناريو فارغ",
   "script.empty.body": "ابدأ بمشهد واحد. يمكنك كتابته يدويًا بالكامل.",
   "script.empty.cta": "أضف المشهد الأول",
@@ -282,6 +283,8 @@ export const ar = {
 
   // Roleplay
   "roleplay.title": "عِش المشهد",
+  "roleplay.cast": "من تقابل؟",
+  "roleplay.narrator": "المشهد العام (الراوي)",
   "roleplay.subtitle": "المشرف يدير العالم والشخصيات — ولا يتكلم أبدًا عن بطلك.",
   "roleplay.start": "ابدأ المشهد",
   "roleplay.starting": "يجهّز المشهد…",

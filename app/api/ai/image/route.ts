@@ -109,6 +109,8 @@ export async function POST(request: NextRequest) {
 
   // The director reads the active scene alone and returns the image prompt and
   // the Arabic balloon lines. Without its key, the style-lock prompt is used.
+  // Best-effort and time-boxed: a Gemini failure or timeout returns an empty
+  // brief, and the panel is still drawn from the local prompt.
   const brief = await buildSceneImageBrief(
     body.projectId,
     body.sceneId,
@@ -131,6 +133,7 @@ export async function POST(request: NextRequest) {
   const log = createEventSink(auth.supabase, auth.user.id);
 
   const fallback = async (reason: string) => {
+    console.warn(`[origin] image fell back to the shot card: ${reason}`);
     markFailed(requestId);
     if (!freeRetry) await refundQuota(auth.supabase, "image");
     const payload: FallbackPayload = {
@@ -238,7 +241,10 @@ export async function POST(request: NextRequest) {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
-    console.error("[origin] image generation failed", error);
-    return fallback("provider");
+    // The router logs each provider status; this records why the panel became
+    // a shot card without ever printing a key.
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`[origin] image generation failed: ${detail.slice(0, 300)}`);
+    return fallback(`provider: ${detail.slice(0, 160)}`);
   }
 }

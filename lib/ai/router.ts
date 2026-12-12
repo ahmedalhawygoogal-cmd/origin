@@ -282,6 +282,13 @@ export async function generateImage(run: GenerateImageRun): Promise<ImageResult>
       if (run.signal?.aborted) throw providerError;
       lastError = providerError;
       coolDown("image", provider.name, providerError.category);
+      // Explicit console trace: status and provider message, never a secret.
+      // Without it a silent fallback to the shot card is impossible to debug.
+      console.warn(
+        `[origin] image ${provider.name} failed (${providerError.category}${
+          providerError.status ? ` ${providerError.status}` : ""
+        }): ${providerError.message}`,
+      );
       run.log({
         requestId: run.requestId,
         surface: "image",

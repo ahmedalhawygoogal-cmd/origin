@@ -129,6 +129,17 @@ export function SceneNotebook({
   const font =
     FONTS.find((item) => item.key === settings.notebookFont) ?? FONTS[0];
 
+  // The sheet is a modal: lock the page behind it, then put the page scroll
+  // back exactly as it was when the sheet closes.
+  useEffect(() => {
+    if (!fontOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [fontOpen]);
+
   useEffect(() => {
     if (!settings.notebookAutosave) return;
     if (locked || text === savedText.current) return;
@@ -276,7 +287,7 @@ export function SceneNotebook({
 
       {/* Spacious open ruled paper */}
       <div
-        className="notebook-paper relative flex min-h-[66vh] flex-1 flex-col overflow-hidden rounded-2xl border border-stone-300/75 shadow-sm [html[data-theme='dark']_&]:border-ink/20"
+        className="notebook-paper relative flex min-h-[66vh] max-h-[72dvh] flex-1 flex-col overflow-hidden rounded-2xl border border-stone-300/75 shadow-sm [html[data-theme='dark']_&]:border-ink/20"
         style={{
           ["--notebook-line-height" as string]: lineHeightPx,
         }}
@@ -316,7 +327,10 @@ export function SceneNotebook({
             }
           }}
           className={cn(
-            "relative flex flex-1 flex-col",
+            // Pen mode locks the surface so the ink never scrolls away from the
+            // writing; with the pen off the ruled paper scrolls on its own.
+            "relative flex min-h-0 flex-1 flex-col",
+            penOn ? "overflow-hidden" : "overflow-y-auto overscroll-contain",
             settings.notebookRuledLines && "notebook-page",
           )}
         >
@@ -563,7 +577,7 @@ export function SceneNotebook({
           />
 
           {/* Sheet */}
-          <div className="animate-fade-up relative z-10 mx-auto max-h-[82dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border-t border-ink/15 bg-surface px-4 pb-6 pt-3 shadow-[0_-12px_36px_-14px_rgba(20,20,24,0.35)]">
+          <div className="animate-fade-up relative z-10 mx-auto max-h-[75vh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-3xl border-t border-ink/15 bg-surface px-4 pb-6 pt-3 shadow-[0_-12px_36px_-14px_rgba(20,20,24,0.35)]">
             <div
               className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/20"
               aria-hidden="true"

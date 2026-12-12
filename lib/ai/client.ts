@@ -165,6 +165,8 @@ export interface AiRoleplayInput {
   message?: string;
   mode: "open" | "reply";
   requestId: string;
+  /** `"narrator"` or a character id from the project's Bible. */
+  targetCharacterId?: string;
   signal?: AbortSignal;
   /** Earlier turns of this session, so the referee does not restart the scene. */
   transcript?: { role: string; speakerName?: string; text: string }[];
@@ -233,6 +235,7 @@ export async function streamAiRoleplay(
       message: input.message,
       mode: input.mode,
       requestId: input.requestId,
+      targetCharacterId: input.targetCharacterId,
       transcript: input.transcript?.slice(-12).map((turn) => ({
         role: turn.role,
         speaker_name: turn.speakerName,
@@ -248,7 +251,7 @@ export async function streamAiRoleplay(
         case "turn":
           if (typeof frame.text === "string") {
             input.onTurn?.({
-              role: "character",
+              role: frame.role === "referee" ? "referee" : "character",
               characterId:
                 typeof frame.character_id === "string" ? frame.character_id : undefined,
               speakerName:

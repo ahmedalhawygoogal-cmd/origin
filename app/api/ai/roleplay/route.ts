@@ -36,6 +36,11 @@ interface RoleplayBody {
   message?: string;
   mode?: "open" | "reply";
   requestId?: string;
+  /**
+   * The character the writer chose to meet. `"narrator"` (or nothing) keeps
+   * the scene open with the referee only, so no enemy is forced on the writer.
+   */
+  targetCharacterId?: string | null;
   /** Last turns of the session, so the referee continues instead of restarting. */
   transcript?: { role?: string; speaker_name?: string; text?: string }[];
 }
@@ -108,10 +113,13 @@ export async function POST(request: NextRequest) {
     mode,
   });
 
+  // The writer picks the character; the server never picks an enemy for them.
   const speaker =
-    characters.find((character) => character.role === "antagonist") ??
-    characters.find((character) => character.role !== "protagonist") ??
-    null;
+    body.targetCharacterId && body.targetCharacterId !== "narrator"
+      ? (characters.find(
+          (character) => character.id === body.targetCharacterId,
+        ) ?? null)
+      : null;
 
   const log = createEventSink(auth.supabase, auth.user.id);
   let streamed = 0;
@@ -148,7 +156,20 @@ export async function POST(request: NextRequest) {
       });
       guard.flush();
 
-      if (speaker && mode === "reply") {
+      // The deltas give the live feel; this frame lets the client save the
+      // referee beat as one turn instead of losing it when the stream clears.
+      const refereeText = referee.text.trim();
+      if (refereeText) {
+        send({ type: "turn", role: "referee", text: refereeText });
+      }
+
+      if (speaker) {
+        send({
+          type: "meta",
+          role: "character",
+          character_id: speaker.id,
+          speaker_name: speaker.name,
+        });
         const linePrompt = buildCharacterLinePrompt({
           project,
           character: speaker,

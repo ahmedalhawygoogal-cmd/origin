@@ -4,7 +4,14 @@ import dynamic from "next/dynamic";
 import { use, useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Plus, Printer, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  Printer,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SceneStatusBadge } from "@/components/scene-status-badge";
@@ -24,6 +31,11 @@ const PrintSheet = dynamic(
   { ssr: false },
 );
 
+const StoryReader = dynamic(
+  () => import("@/components/studio/story-reader").then((mod) => mod.StoryReader),
+  { ssr: false, loading: () => null },
+);
+
 const ConfirmDialog = dynamic(
   () => import("@/components/ui/confirm-dialog").then((mod) => mod.ConfirmDialog),
   { ssr: false, loading: () => null },
@@ -39,7 +51,9 @@ export default function ScriptPage({
   const { db, hydrated, actions } = useStudio();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [readingAll, setReadingAll] = useState(false);
   const closePrint = useCallback(() => setPrinting(false), []);
+  const closeReader = useCallback(() => setReadingAll(false), []);
 
   if (!hydrated) {
     return <p className="py-20 text-center text-sm text-muted">{t("common.loading")}</p>;
@@ -52,7 +66,7 @@ export default function ScriptPage({
 
   return (
     <div className="animate-fade-up pt-1 sm:pt-0" dir="rtl">
-      <header className="mb-4 flex items-center justify-between gap-2 px-1">
+      <header className="mb-2 flex items-center justify-between gap-2 border-b border-ink/10 px-1 pb-3.5">
         <h1 className="shrink-0 font-manga text-[22px] leading-[1.35] sm:text-[26px]">
           {t("script.title")}
         </h1>
@@ -68,6 +82,16 @@ export default function ScriptPage({
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
             <span>{t("script.addScene")}</span>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-8 px-2.5 text-[11.5px] sm:h-9 sm:px-3 sm:text-[12px]"
+            onClick={() => setReadingAll(true)}
+            disabled={scenes.length === 0}
+          >
+            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+            <span>{t("script.readAll")}</span>
           </Button>
           <Button
             variant="secondary"
@@ -192,6 +216,15 @@ export default function ScriptPage({
           onConfirm={() => {
             if (pendingDelete) actions.deleteScene(pendingDelete);
           }}
+        />
+      ) : null}
+
+      {readingAll ? (
+        <StoryReader
+          project={project}
+          scenes={scenes}
+          images={db.images}
+          onClose={closeReader}
         />
       ) : null}
 

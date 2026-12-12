@@ -654,7 +654,11 @@ export interface SceneImageBriefOptions {
 export const NO_TEXT_CLAUSE =
   "no speech bubbles, no dialogue boxes, no text, no captions, no letters, clean borderless illustration only";
 
-const IMAGE_BRIEF_TIMEOUT_MS = 12_000;
+/**
+ * The brief is an enhancement, not a gate: the image route always has the
+ * local English prompt builder to fall back on, so this budget stays short.
+ */
+const IMAGE_BRIEF_TIMEOUT_MS = 5_000;
 const MAX_SCENE_TEXT = 4000;
 
 const IMAGE_DIRECTOR_SYSTEM = [
@@ -865,6 +869,7 @@ export async function buildSceneImageBrief(
 
     return { available: true, model, ...parsed };
   } catch (error) {
+    // Never blocks the panel: the caller draws with the local prompt builder.
     console.warn(`[origin] image brief failed: ${String(error)}`);
     return empty;
   }
