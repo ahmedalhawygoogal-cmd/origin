@@ -1,64 +1,99 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { Suspense, useState } from "react";
+import { FormEvent, Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   Check,
+  CheckCircle2,
   Download,
+  FileText,
   ImageIcon,
   MessagesSquare,
   RotateCcw,
-  Save,
   Send,
   ShieldCheck,
   Sparkles,
-  UserRound,
-  X,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 
 type GuideTab = "bible" | "roleplay" | "visual";
+type BibleMode = "compatible" | "contradiction";
+type ContradictionStatus = "alert" | "fixed" | "ignored";
+type DialoguePresetId = "confrontation" | "challenge";
 
-interface TabSummary {
+interface RoleplayEntry {
+  id: string;
+  role: "victor" | "user" | "narrator";
+  label: string;
+  text: string;
+}
+
+const TABS: {
   id: GuideTab;
   label: string;
   icon: typeof BookOpen;
+  title: string;
   summary: string;
-  steps: string[];
-}
-
-const TABS: TabSummary[] = [
+}[] = [
   {
     id: "bible",
     label: "الكتاب المقدس",
     icon: BookOpen,
+    title: "ما هو الكتاب المقدس؟",
     summary:
-      "مرجعك الدائم الذي يحفظ قوانين عالمك وصفات شخصياتك في مكان واحد. يقرأه الاستوديو مع كل مشهد كي لا يتناقض أي تفصيل مع قواعد قصتك.",
-    steps: ["خطوة ١", "خطوة ٢", "خطوة ٣"],
+      "مرجعك الدائم الذي يحفظ قوانين عالمك وصفات شخصياتك حتى لا يتناقض الذكاء الاصطناعي مع قصتك. كل قاعدة تضعها هنا يلتزم بها الاستوديو في كل مشهد تكتبه.",
   },
   {
     id: "roleplay",
     label: "عِش المشهد",
     icon: MessagesSquare,
+    title: "كيف تعيش المشهد؟",
     summary:
-      "تدخل داخل المشهد لتتقمّص بطلك وتجرّب المواجهة حيّةً قبل كتابتها. أنت تتحكم بـ Avatar فقط، بينما يدير الذكاء الاصطناعي العالم وينطق بلسان Victor.",
-    steps: ["خطوة ١", "خطوة ٢", "خطوة ٣"],
+      "أنت تتحكم في بطل القصة وتكتب أفعاله وحواره، بينما يتولى الذكاء الاصطناعي دور الخصم وتوجيه أحداث المشهد. بعدها يمكنك تحويل الحوار مباشرة إلى سيناريو منسّق.",
   },
   {
     id: "visual",
     label: "ارسم المشهد",
     icon: ImageIcon,
+    title: "كيف ترسم المشهد؟",
     summary:
-      "يحوّل مشهدك المكتوب إلى لوحة مانجا بنفس الهوية البصرية لعالمك. ثم تضع فوقها فقاعات حوار عربية واضحة وتحفظها كصورة جاهزة.",
-    steps: ["خطوة ١", "خطوة ٢", "خطوة ٣"],
+      "يحوّل هذا الاستوديو مشهدك إلى لوحة مانجا مع فقاعات حوار واضحة في الزوايا. اختر الحوار، اضبط الفقاعات، واحفظ اللوحة كصورة جاهزة بنقرة واحدة.",
   },
 ];
+
+const QUICK_ACTIONS = [
+  "أصدّ الهجوم بدرع صخري",
+  "أواجهه بهدوء",
+  "أطلق تيار الماء",
+] as const;
+
+const OPENING_VICTOR: RoleplayEntry = {
+  id: "opening-victor",
+  role: "victor",
+  label: "Victor · الخصم",
+  text: "«لن تخرج من هذه الصخرة سالماً!»",
+};
+
+const DIALOGUE_PRESETS: Record<
+  DialoguePresetId,
+  { label: string; victor: string; avatar: string }
+> = {
+  confrontation: {
+    label: "حوار المواجهة",
+    victor: "«لن تهرب الليلة!»",
+    avatar: "«لن أحتاج للهرب.»",
+  },
+  challenge: {
+    label: "حوار التحدي",
+    victor: "«أرني قوتك الحقيقية!»",
+    avatar: "«ستندم على طلبك.»",
+  },
+};
 
 function parseTab(value: string | null): GuideTab {
   if (value === "roleplay") return "roleplay";
@@ -66,68 +101,113 @@ function parseTab(value: string | null): GuideTab {
   return "bible";
 }
 
-function MangaPanelPreview({
-  showBubbles,
-  alt = "لوحة المواجهة",
-}: {
-  showBubbles: boolean;
-  alt?: string;
-}) {
-  return (
-    <div className="relative overflow-hidden rounded-xl border border-ink/20 bg-paper-2">
-      <img
-        src="/guide-manga-panel.jpg"
-        alt={alt}
-        className="block w-full rounded-xl object-cover"
-      />
-
-      {/* Overlaid Arabic speech bubbles positioned cleanly in the upper sky area */}
-      {showBubbles ? (
-        <div className="animate-fade-up pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-2 sm:inset-x-3 sm:top-3 sm:gap-3">
-          {/* Victor stands on the right half in RTL */}
-          <div className="max-w-[48%] rounded-xl border-2 border-ink bg-surface/95 px-2.5 py-1.5 text-right shadow-[2px_2px_0_var(--ink)] sm:max-w-[43%] sm:px-3 sm:py-2">
-            <span className="brand-latin block text-[9.5px] font-black text-accent sm:text-[10.5px]">
-              Victor
-            </span>
-            <p className="text-[10px] font-bold leading-snug text-ink sm:text-[12px]">
-              كفّ عن الاختباء خلف القناع! الليلة ستدفع ثمن وقوفك في طريقي.
-            </p>
-          </div>
-
-          {/* Avatar stands on the left half in RTL */}
-          <div className="max-w-[48%] rounded-xl border-2 border-ink bg-surface/95 px-2.5 py-1.5 text-right shadow-[2px_2px_0_var(--ink)] sm:max-w-[43%] sm:px-3 sm:py-2">
-            <span className="brand-latin block text-[9.5px] font-black text-accent sm:text-[10.5px]">
-              Avatar
-            </span>
-            <p className="text-[10px] font-bold leading-snug text-ink sm:text-[12px]">
-              تقدّم خطوة أخرى إذن... ولنرَ إن كانت ظلالك تصمد أمام العناصر الثمانية.
-            </p>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
+function getActionOutcome(action: string): {
+  narrator: string;
+  victor: string;
+} {
+  if (action.includes("درع") || action.includes("صخر")) {
+    return {
+      narrator:
+        "تنشقّ الصخرة تحت قدميك ويرتفع جدارٌ حجريٌ صلب، فتصطدم به شرارات الظلام وتتناثر في الهواء.",
+      victor: "«درع صلب... لكن إلى متى ستصمد خلف الصخور؟»",
+    };
+  }
+  if (action.includes("هدوء") || action.includes("أواجه")) {
+    return {
+      narrator:
+        "تثبّت نظرك خلف القناع الأسود وسط هدير الأمواج، وتتدفق طاقة العناصر بهدوء حول ذراعيك.",
+      victor: "«هذا البرود يثير غضبي... أرني ما لديك إذن!»",
+    };
+  }
+  if (action.includes("الماء") || action.includes("تيار")) {
+    return {
+      narrator:
+        "تندفع موجة ماءٍ هادرة من كفّك نحو الحافة الصخرية، فتُطفئ خيوط النار الملتفة حول عباءة Victor.",
+      victor: "«تباً! لم أتوقع سرعة العناصر الثمانية هذه!»",
+    };
+  }
+  return {
+    narrator:
+      "تتردد أصداء حركتك على الصخرة المنعزلة، وتتبدل تيارات الهواء والماء من حولكما استعداداً للاشتباك.",
+    victor: "«حركة جريئة يا Avatar... لكن الليلة لم تنتهِ بعد!»",
+  };
 }
 
 function GuideContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTab = parseTab(searchParams.get("tab"));
-  const [stepIndex, setStepIndex] = useState(0);
 
-  // Interactive states for each tab's demos
-  const [contradictionTested, setContradictionTested] = useState(false);
-  const [proposalAction, setProposalAction] = useState<
-    "pending" | "accepted" | "ignored"
-  >("pending");
-  const [roleplaySent, setRoleplaySent] = useState(false);
-  const [bubblesFilled, setBubblesFilled] = useState(false);
+  // Tab 1: الكتاب المقدس interactive state
+  const [bibleMode, setBibleMode] = useState<BibleMode>("contradiction");
+  const [contradictionStatus, setContradictionStatus] =
+    useState<ContradictionStatus>("alert");
+
+  // Tab 2: عِش المشهد interactive state
+  const [messages, setMessages] = useState<RoleplayEntry[]>([OPENING_VICTOR]);
+  const [customMove, setCustomMove] = useState("");
+  const [showScriptPreview, setShowScriptPreview] = useState(false);
+
+  // Tab 3: ارسم المشهد interactive state
+  const [showBubbles, setShowBubbles] = useState(true);
+  const [preset, setPreset] = useState<DialoguePresetId>("confrontation");
+  const [pngSaved, setPngSaved] = useState(false);
 
   const tabMeta = TABS.find((item) => item.id === activeTab) ?? TABS[0];
+  const hasUserMoved = messages.some((m) => m.role === "user");
+  const latestUser = [...messages].reverse().find((m) => m.role === "user");
+  const latestNarrator = [...messages]
+    .reverse()
+    .find((m) => m.role === "narrator");
+  const latestVictor = [...messages].reverse().find((m) => m.role === "victor");
+  const currentPreset = DIALOGUE_PRESETS[preset];
 
   function switchTab(next: GuideTab) {
-    setStepIndex(0);
     router.replace(`/guide?tab=${next}`, { scroll: false });
+  }
+
+  function handleSelectBibleMode(mode: BibleMode) {
+    setBibleMode(mode);
+    if (mode === "contradiction") {
+      setContradictionStatus("alert");
+    }
+  }
+
+  function sendMove(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const outcome = getActionOutcome(trimmed);
+    setMessages((prev) => {
+      const idx = prev.length;
+      return [
+        ...prev,
+        { id: `u-${idx}`, role: "user", label: "أنت · Avatar", text: trimmed },
+        {
+          id: `n-${idx}`,
+          role: "narrator",
+          label: "الراوي",
+          text: outcome.narrator,
+        },
+        {
+          id: `v-${idx}`,
+          role: "victor",
+          label: "Victor · الخصم",
+          text: outcome.victor,
+        },
+      ];
+    });
+    setCustomMove("");
+  }
+
+  function handleFormSubmit(event: FormEvent) {
+    event.preventDefault();
+    sendMove(customMove);
+  }
+
+  function resetRoleplay() {
+    setMessages([OPENING_VICTOR]);
+    setCustomMove("");
+    setShowScriptPreview(false);
   }
 
   return (
@@ -148,8 +228,8 @@ function GuideContent() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-5 sm:pt-9">
-        {/* 3 Clean Tabs synced with ?tab= — sized so الكتاب المقدس never truncates at 375px */}
+      <main className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-5 sm:pt-8">
+        {/* 3-tab pill bar */}
         <div
           role="tablist"
           aria-label="مسارات الاستوديو"
@@ -179,492 +259,391 @@ function GuideContent() {
           })}
         </div>
 
-        {/* Clear 2-sentence plain-Arabic summary */}
-        <section className="animate-fade-up mt-5 rounded-2xl border border-ink/12 bg-surface p-4 sm:p-5">
-          <h1 className="font-manga text-[23px] leading-tight text-ink sm:text-[26px]">
-            {tabMeta.label}
-          </h1>
-          <p className="mt-1.5 text-[13.5px] leading-[1.9] text-ink-soft">
-            {tabMeta.summary}
-          </p>
-        </section>
+        {/* 2-Card Layout per Tab */}
+        <div className="mt-5 space-y-4">
+          {/* Card 1: Top Explanation Card */}
+          <section className="manga-panel animate-fade-up p-4 sm:p-5">
+            <h1 className="font-manga text-[22px] leading-tight text-ink sm:text-[25px]">
+              {tabMeta.title}
+            </h1>
+            <p className="mt-2 text-[13.5px] leading-[1.9] text-ink-soft">
+              {tabMeta.summary}
+            </p>
+          </section>
 
-        {/* Interactive 3-Step Stepper */}
-        <section className="mt-5">
-          {/* Stepper Pills */}
-          <div className="grid grid-cols-3 gap-2">
-            {tabMeta.steps.map((label, idx) => {
-              const isCurrent = stepIndex === idx;
-              const isDone = stepIndex > idx;
-              return (
+          {/* Card 2: Rich Interactive Playground Card */}
+          {activeTab === "bible" ? (
+            <section className="manga-panel animate-fade-up space-y-4 p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-[11.5px] font-bold text-accent-fg">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>جرّب بنفسك الآن</span>
+                </span>
+              </div>
+
+              {/* Compact rule chip */}
+              <div className="flex items-start gap-2 rounded-xl border border-accent/35 bg-paper px-3 py-2.5 text-[12.5px] font-bold text-ink">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                <span>
+                  قانون العالم: لا يوجد سحر — القوة من العناصر الطبيعية الثمانية فقط
+                </span>
+              </div>
+
+              {/* 2 side-by-side clickable mode pills */}
+              <div className="grid grid-cols-2 gap-2">
                 <button
-                  key={label}
                   type="button"
-                  onClick={() => setStepIndex(idx)}
-                  aria-current={isCurrent ? "step" : undefined}
+                  onClick={() => handleSelectBibleMode("compatible")}
                   className={
-                    "flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-[12.5px] font-bold transition-colors " +
-                    (isCurrent
+                    "rounded-full border px-3 py-2 text-xs font-bold transition-colors sm:text-[13px] [html[data-style='comic']_&]:rounded-[6px] " +
+                    (bibleMode === "compatible"
                       ? "border-accent bg-accent text-accent-fg"
-                      : isDone
-                        ? "border-accent/45 bg-accent/10 text-accent"
-                        : "border-ink/15 bg-surface text-muted hover:border-ink/35 hover:text-ink")
+                      : "border-ink/20 bg-paper text-ink-soft hover:border-ink/40")
                   }
                 >
-                  {isDone ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
-                  <span>{label}</span>
+                  جملة متوافقة
                 </button>
-              );
-            })}
-          </div>
+                <button
+                  type="button"
+                  onClick={() => handleSelectBibleMode("contradiction")}
+                  className={
+                    "rounded-full border px-3 py-2 text-xs font-bold transition-colors sm:text-[13px] [html[data-style='comic']_&]:rounded-[6px] " +
+                    (bibleMode === "contradiction"
+                      ? "border-accent bg-accent text-accent-fg"
+                      : "border-ink/20 bg-paper text-ink-soft hover:border-ink/40")
+                  }
+                >
+                  جملة متناقضة ✕
+                </button>
+              </div>
 
-          {/* Focused Active Step Card */}
-          <div className="manga-panel animate-fade-up mt-3.5 p-4 sm:p-6">
-            {/* TAB 1: الكتاب المقدس */}
-            {activeTab === "bible" && stepIndex === 0 ? (
-              <div className="space-y-4">
-                <div>
-                  <span className="inline-block rounded-lg bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-fg">
-                    خطوة ١ · قانون العالم
-                  </span>
-                  <h2 className="mt-2 font-manga text-[20px] text-ink">
-                    اكتب القاعدة الأساسية التي تحكم عالمك
-                  </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                    بدل تشتّت الملاحظات، ضع القانون هنا مرة واحدة ليحترمه كل مشهد لاحق.
-                  </p>
-                </div>
+              {/* Sentence preview box */}
+              <div className="space-y-3 rounded-xl border border-ink/15 bg-paper p-3.5 sm:p-4">
+                <p className="text-[11px] font-bold text-muted">
+                  معاينة الجملة في المشهد:
+                </p>
+                <p className="text-[13.5px] font-bold leading-[1.9] text-ink">
+                  {bibleMode === "compatible"
+                    ? "«رفع Avatar يده فانفجر تيار من الماء والصخر حول الصخرة.»"
+                    : contradictionStatus === "fixed"
+                      ? "«استدعى البطل عاصفة من الضباب ليتوارى عن الأنظار.»"
+                      : "«تمتم البطل بتعويذة سحرية ليختفي في الهواء.»"}
+                </p>
 
-                <div className="rounded-xl border border-accent/40 bg-paper p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-accent">
-                      بطاقة قانون العالم
+                {bibleMode === "compatible" || contradictionStatus === "fixed" ? (
+                  <div className="animate-fade-up flex items-center justify-between gap-2 rounded-xl border border-success/35 bg-success/10 px-3 py-2.5 text-[12.5px] font-bold text-success">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>متوافق مع الكتاب المقدس ✓</span>
                     </span>
-                    <ShieldCheck className="h-4 w-4 text-accent" />
-                  </div>
-                  <p className="mt-2 text-[14px] font-bold leading-relaxed text-ink">
-                    «لا يوجد سحر في العالم — القوة تعتمد على العناصر الطبيعية الثمانية فقط»
-                  </p>
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === "bible" && stepIndex === 1 ? (
-              <div className="space-y-4">
-                <div>
-                  <span className="inline-block rounded-lg bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-fg">
-                    خطوة ٢ · بطاقة الشخصية
-                  </span>
-                  <h2 className="mt-2 font-manga text-[20px] text-ink">
-                    ثبّت شكل البطل وطباعه في كل مكان
-                  </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                    هكذا يتذكّر الاستوديو مظهر بطلك وأسلوب كلامه في الحوار والرسم معًا.
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-ink/15 bg-paper p-4">
-                  <div className="flex items-center justify-between border-b border-ink/10 pb-2.5">
-                    <div className="flex items-center gap-2">
-                      <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-accent-fg">
-                        <UserRound className="h-4 w-4" />
-                      </span>
-                      <span className="brand-latin text-[16px] font-black text-ink">
-                        Avatar
-                      </span>
-                    </div>
-                    <span className="rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-bold text-accent">
-                      البطل الرئيسي
-                    </span>
-                  </div>
-                  <p className="mt-3 text-[13.5px] font-bold leading-relaxed text-ink">
-                    هادئ، يتحكم بالعناصر الثمانية، بدلة خضراء وطوبية وقناع أسود
-                  </p>
-                  <p className="mt-1.5 text-[12px] text-muted">
-                    أسلوب الكلام: جمل قصيرة وحاسمة، ولا يتراجع أمام تهديدات Victor.
-                  </p>
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === "bible" && stepIndex === 2 ? (
-              <div className="space-y-4">
-                <div>
-                  <span className="inline-block rounded-lg bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-fg">
-                    خطوة ٣ · كشف التناقض
-                  </span>
-                  <h2 className="mt-2 font-manga text-[20px] text-ink">
-                    اختبر ما يحدث إذا خالف مشهدٌ قانون العالم
-                  </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                    تخيل أنك كتبت في المسودة سطرًا يذكر «سحرًا» رغم أن قانون عالمك يمنعه:
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-ink/15 bg-paper p-3.5">
-                  <p className="text-[11px] font-bold text-muted">مسودة المشهد:</p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-ink">
-                    «رفع <span className="brand-latin font-bold">Victor</span> يده وأطلق{" "}
-                    <span className="underline decoration-danger decoration-wavy underline-offset-4">
-                      تعويذة سحرية
-                    </span>{" "}
-                    مظلمة نحو الصخرة!»
-                  </p>
-                </div>
-
-                {!contradictionTested ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setContradictionTested(true);
-                      setProposalAction("pending");
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-[12.5px] font-bold text-accent-fg transition-opacity hover:opacity-90"
-                  >
-                    <AlertTriangle className="h-4 w-4" />
-                    <span>اختبر التناقض</span>
-                  </button>
-                ) : (
-                  <div className="animate-fade-up rounded-xl border border-accent/45 bg-paper-2/75 p-4">
-                    <div className="flex items-start gap-2.5">
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[12.5px] font-bold text-ink">
-                          تنبيه اتساق: «تعويذة سحرية» تخالف قانون العناصر الثمانية
-                        </p>
-                        <p className="mt-1 text-[12px] leading-relaxed text-ink-soft">
-                          التعديل المقترح: استبدالها بـ «موجة ظلال ولهب طبيعية» أو
-                          تحديث قانون العالم ليسمح بالاستثناء.
-                        </p>
-
-                        {proposalAction === "pending" ? (
-                          <div className="mt-3 flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setProposalAction("accepted")}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[12px] font-bold text-accent-fg"
-                            >
-                              <Check className="h-3.5 w-3.5" />
-                              <span>اعتماد</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setProposalAction("ignored")}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-ink/20 bg-surface px-3 py-1.5 text-[12px] font-bold text-muted hover:text-ink"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                              <span>تجاهل</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink/12 bg-surface px-3 py-2 text-[12px]">
-                            <span className="font-bold text-accent">
-                              {proposalAction === "accepted"
-                                ? "تم اعتماد التعديل وبقي العالم متسقًا."
-                                : "تم تجاهل الاقتراح مع بقاء مسودتك كما هي."}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setContradictionTested(false);
-                                setProposalAction("pending");
-                              }}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-muted hover:text-ink"
-                            >
-                              <RotateCcw className="h-3 w-3" />
-                              <span>إعادة</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : null}
-
-            {/* TAB 2: عِش المشهد */}
-            {activeTab === "roleplay" && stepIndex === 0 ? (
-              <div className="space-y-4">
-                <div>
-                  <span className="inline-block rounded-lg bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-fg">
-                    خطوة ١ · تقسيم الأدوار
-                  </span>
-                  <h2 className="mt-2 font-manga text-[20px] text-ink">
-                    أنت تقود Avatar فقط، والذكاء الاصطناعي يدير العالم
-                  </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                    لا يتكلم النظام أبدًا نيابة عن بطلك؛ أنت تحرّك{" "}
-                    <span className="brand-latin font-bold">Avatar</span> وحدك، بينما
-                    يصف المشرف الأجواء وينطق بلسان{" "}
-                    <span className="brand-latin font-bold">Victor</span>.
-                  </p>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-accent/40 bg-accent/10 p-3.5">
-                    <span className="text-[11px] font-bold text-accent">دورك أنت</span>
-                    <p className="mt-1 text-[13px] font-bold text-ink">
-                      التحكم الكامل في Avatar
-                    </p>
-                    <p className="mt-1 text-[12px] text-muted">
-                      تختار حركته وردة فعله وكلماته في كل جولة.
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-ink/15 bg-paper p-3.5">
-                    <span className="text-[11px] font-bold text-muted">
-                      دور الذكاء الاصطناعي
-                    </span>
-                    <p className="mt-1 text-[13px] font-bold text-ink">
-                      إدارة العالم وصوت Victor
-                    </p>
-                    <p className="mt-1 text-[12px] text-muted">
-                      يصف البيئة ويحرّك الخصوم وفق الكتاب المقدس.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === "roleplay" && stepIndex === 1 ? (
-              <div className="space-y-4">
-                <div>
-                  <span className="inline-block rounded-lg bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-fg">
-                    خطوة ٢ · تجربة المواجهة حيّةً
-                  </span>
-                  <h2 className="mt-2 font-manga text-[20px] text-ink">
-                    أرسل حركة لترى رد المشرف و Victor مباشرة
-                  </h2>
-                </div>
-
-                <div className="space-y-3 rounded-xl border border-ink/15 bg-paper p-3.5">
-                  <div className="flex justify-end">
-                    <div className="max-w-[88%] rounded-2xl bg-accent px-3.5 py-2.5 text-accent-fg">
-                      <span className="brand-latin block text-[10px] font-bold opacity-90">
-                        Avatar (أنت)
-                      </span>
-                      <p className="mt-0.5 text-[12.5px] leading-relaxed">
-                        أثبت قدمي على الصخرة المتشققة وأرفع يدي فتشتعل حلقة نار في
-                        يميني وكرة ماءٍ وبرق في يساري.
-                      </p>
-                    </div>
-                  </div>
-
-                  {!roleplaySent ? (
-                    <div className="flex justify-center pt-1">
+                    {bibleMode === "contradiction" ? (
                       <button
                         type="button"
-                        onClick={() => setRoleplaySent(true)}
-                        className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-[12.5px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+                        onClick={() => setContradictionStatus("alert")}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-soft hover:text-ink"
                       >
-                        <Send className="h-3.5 w-3.5 rotate-180" />
-                        <span>جرّب إرسال حركة</span>
+                        <RotateCcw className="h-3 w-3" />
+                        <span>إعادة</span>
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {bibleMode === "contradiction" &&
+                contradictionStatus === "alert" ? (
+                  <div className="animate-fade-up rounded-xl border border-danger/35 bg-danger/10 p-3.5">
+                    <div className="flex items-start gap-2 text-[12.5px] font-bold text-danger">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>تناقض مع قانون العالم: لا يوجد سحر!</span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setContradictionStatus("fixed")}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>تصحيح تلقائي</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setContradictionStatus("ignored")}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-ink/20 bg-surface px-3.5 py-2 text-[12px] font-bold text-ink-soft hover:text-ink"
+                      >
+                        <span>تجاهل</span>
                       </button>
                     </div>
-                  ) : (
-                    <div className="animate-fade-up space-y-2.5">
-                      <div className="caption-box p-3">
-                        <span className="block text-[10.5px] font-bold text-accent">
-                          مشرف المشهد
-                        </span>
-                        <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">
-                          يهتز الجرف الصخري تحت المطر وتضرب الأمواج أطرافه، بينما تلتف
-                          خيوط الظل والشرر المشتعل حول عباءة Victor.
-                        </p>
-                      </div>
-
-                      <div className="speech-bubble px-3.5 py-2.5">
-                        <span className="brand-latin mb-1 inline-block rounded bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-fg">
-                          Victor
-                        </span>
-                        <p className="text-[12.5px] leading-relaxed text-ink">
-                          كفّ عن الاختباء خلف القناع! الليلة ستدفع ثمن وقوفك في طريقي.
-                        </p>
-                      </div>
-
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setRoleplaySent(false)}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-muted hover:text-ink"
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                          <span>إعادة التجربة</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === "roleplay" && stepIndex === 2 ? (
-              <div className="space-y-4">
-                <div>
-                  <span className="inline-block rounded-lg bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-fg">
-                    خطوة ٣ · حفظ في الكراسة
-                  </span>
-                  <h2 className="mt-2 font-manga text-[20px] text-ink">
-                    حوّل الجلسة إلى سطور سيناريو مرتّبة
-                  </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                    بضغطة على «حفظ في الكراسة»، يُنقل الحوار والسرد مباشرة إلى صفحة
-                    الكتابة المسطرة بصيغة سيناريو نظيفة.
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-ink/15 bg-paper p-4">
-                  <div className="mb-3 flex items-center justify-between border-b border-ink/10 pb-2">
-                    <span className="text-[11.5px] font-bold text-accent">
-                      معاينة الكراسة بعد الحفظ
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-fg">
-                      <Save className="h-3 w-3" />
-                      <span>حفظ في الكراسة</span>
-                    </span>
                   </div>
-                  <div className="space-y-2 text-[12.5px] leading-[1.9] text-ink">
-                    <p className="text-ink-soft">
-                      يتشقق الصخر تحت قدمي Victor والظلال المشتعلة تلتف حول ذراعيه،
-                      بينما يرفع Avatar يده فتشتعل حلقة النار وشرارة الماء في الهواء.
-                    </p>
-                    <p>
-                      <strong className="brand-latin text-accent">Victor:</strong> كفّ
-                      عن الاختباء خلف القناع! الليلة ستدفع ثمن وقوفك في طريقي.
-                    </p>
-                    <p>
-                      <strong className="brand-latin text-accent">Avatar:</strong> تقدّم
-                      خطوة أخرى إذن... ولنرَ إن كانت ظلالك تصمد أمام العناصر الثمانية.
-                    </p>
+                ) : null}
+
+                {bibleMode === "contradiction" &&
+                contradictionStatus === "ignored" ? (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-ink/12 bg-surface px-3 py-2 text-[12px] text-muted">
+                    <span>تم تجاهل التنبيه وبقيت الجملة كما هي.</span>
+                    <button
+                      type="button"
+                      onClick={() => setContradictionStatus("alert")}
+                      className="inline-flex items-center gap-1 font-bold text-accent hover:underline"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>إعادة الفحص</span>
+                    </button>
                   </div>
-                </div>
+                ) : null}
               </div>
-            ) : null}
+            </section>
+          ) : null}
 
-            {/* TAB 3: ارسم المشهد */}
-            {activeTab === "visual" && stepIndex === 0 ? (
-              <div className="space-y-4">
-                <div>
-                  <span className="inline-block rounded-lg bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-fg">
-                    خطوة ١ · لوحة المشهد
-                  </span>
-                  <h2 className="mt-2 font-manga text-[20px] text-ink">
-                    توليد لوحة مانجا درامية بهوية عالمك
-                  </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                    يقرأ الاستوديو تفاصيل Avatar و Victor وأجواء الصخرة المنعزلة ليلاً
-                    ليرسم اللوحة صافيةً قبل إضافة الحوار.
-                  </p>
-                </div>
-
-                <img
-                  src="/guide-manga-panel.jpg"
-                  alt="لوحة المواجهة"
-                  className="w-full rounded-xl object-cover"
-                />
-              </div>
-            ) : null}
-
-            {activeTab === "visual" && stepIndex === 1 ? (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <span className="inline-block rounded-lg bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-fg">
-                      خطوة ٢ · فقاعات الحوار
-                    </span>
-                    <h2 className="mt-2 font-manga text-[20px] text-ink">
-                      أضف حوار Victor و Avatar في سماء اللوحة
-                    </h2>
-                  </div>
+          {activeTab === "roleplay" ? (
+            <section className="manga-panel animate-fade-up space-y-4 p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-[11.5px] font-bold text-accent-fg">
+                  <MessagesSquare className="h-3.5 w-3.5" />
+                  <span>محاكي المشهد الحي</span>
+                </span>
+                {hasUserMoved ? (
                   <button
                     type="button"
-                    onClick={() => setBubblesFilled((prev) => !prev)}
-                    aria-pressed={bubblesFilled}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+                    onClick={resetRoleplay}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-bold text-muted hover:text-ink"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>
-                      {bubblesFilled
-                        ? "إخفاء الفقاعات للمقارنة"
-                        : "تعبئة الفقاعات تلقائياً"}
-                    </span>
+                    <RotateCcw className="h-3 w-3" />
+                    <span>إعادة المحاولة</span>
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Live mini-chat container */}
+              <div className="max-h-80 space-y-2.5 overflow-y-auto rounded-xl border border-ink/15 bg-paper p-3.5">
+                {messages.map((entry) => {
+                  if (entry.role === "victor") {
+                    return (
+                      <div key={entry.id} className="animate-fade-up flex justify-start">
+                        <div className="max-w-[88%] rounded-2xl border border-ink/20 bg-[#262320] px-3.5 py-2.5 text-[#FAF7F0]">
+                          <span className="block text-[10px] font-bold text-[#E5B869]">
+                            {entry.label}
+                          </span>
+                          <p className="mt-0.5 text-[12.5px] leading-relaxed">
+                            {entry.text}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  }
+                  if (entry.role === "user") {
+                    return (
+                      <div key={entry.id} className="animate-fade-up flex justify-end">
+                        <div className="max-w-[88%] rounded-2xl bg-accent px-3.5 py-2.5 text-accent-fg">
+                          <span className="block text-[10px] font-bold opacity-90">
+                            أنت
+                          </span>
+                          <p className="mt-0.5 text-[12.5px] leading-relaxed">
+                            {entry.text}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div
+                      key={entry.id}
+                      className="animate-fade-up caption-box border border-ink/15 bg-surface px-3 py-2.5"
+                    >
+                      <span className="block text-[10.5px] font-bold text-accent">
+                        {entry.label}:
+                      </span>
+                      <p className="mt-0.5 text-[12px] leading-relaxed text-ink-soft">
+                        {entry.text}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 3 clickable quick-action chips */}
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_ACTIONS.map((action) => (
+                  <button
+                    key={action}
+                    type="button"
+                    onClick={() => sendMove(action)}
+                    className="rounded-full border border-ink/20 bg-paper px-3 py-1.5 text-[11.5px] font-bold text-ink transition-colors hover:border-accent hover:text-accent [html[data-style='comic']_&]:rounded-[6px]"
+                  >
+                    {action}
+                  </button>
+                ))}
+              </div>
+
+              {/* Real text input + var(--accent) Submit button */}
+              <form onSubmit={handleFormSubmit} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={customMove}
+                  onChange={(e) => setCustomMove(e.target.value)}
+                  placeholder="اكتب حركتك..."
+                  aria-label="اكتب حركتك"
+                  className="ink-input h-10 min-w-0 flex-1 px-3 text-[13px] text-ink placeholder:text-muted"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 text-[12.5px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+                >
+                  <Send className="h-3.5 w-3.5 rotate-180" />
+                  <span>إرسال</span>
+                </button>
+              </form>
+
+              {/* Full-width outline button to toggle script preview */}
+              <button
+                type="button"
+                onClick={() => setShowScriptPreview((prev) => !prev)}
+                aria-expanded={showScriptPreview}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-ink/25 bg-surface px-4 py-2.5 text-[12.5px] font-bold text-ink transition-colors hover:border-accent hover:text-accent"
+              >
+                <FileText className="h-4 w-4" />
+                <span>حوّل الحوار لسيناريو الكراسة</span>
+              </button>
+
+              {showScriptPreview ? (
+                <div className="animate-fade-up space-y-2 rounded-xl border border-accent/35 bg-paper p-4 text-[12.5px] leading-[1.9]">
+                  <p className="text-[11px] font-bold text-accent">
+                    معاينة السيناريو المنسّق:
+                  </p>
+                  <p className="text-ink-soft">
+                    <strong>وصف المشهد:</strong>{" "}
+                    {latestNarrator
+                      ? latestNarrator.text
+                      : "أمواج غاضبة تضرب الصخرة المنعزلة تحت ضوء القمر، والظلال المشتعلة تحيط بـ Victor."}
+                  </p>
+                  <p className="text-ink">
+                    <strong className="brand-latin text-accent">Victor:</strong>{" "}
+                    {latestVictor ? latestVictor.text : OPENING_VICTOR.text}
+                  </p>
+                  <p className="text-ink">
+                    <strong className="brand-latin text-accent">Avatar:</strong>{" "}
+                    {latestUser
+                      ? `«${latestUser.text}»`
+                      : "«تقدّم خطوة أخرى إذن... ولنرَ إن كانت ظلالك تصمد أمام العناصر الثمانية.»"}
+                  </p>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {activeTab === "visual" ? (
+            <section className="manga-panel animate-fade-up space-y-4 p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-manga text-[19px] text-ink sm:text-[21px]">
+                  استوديو اللوحة والفقاعات
+                </h2>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-accent-fg">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  <span>معاينة حيّة</span>
+                </span>
+              </div>
+
+              {/* Manga panel with 2 compact speech bubbles strictly in top-left & top-right sky corners */}
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-ink/20 bg-paper-2">
+                <img
+                  src="/guide-manga-panel.jpg"
+                  alt="لوحة المواجهة بين Avatar و Victor"
+                  className="h-full w-full object-cover"
+                />
+
+                {showBubbles ? (
+                  <>
+                    {/* Upper-left sky corner (above Avatar) */}
+                    <div className="animate-fade-up pointer-events-none absolute top-2 left-2 max-w-[36%] rounded-xl border border-ink/80 bg-white px-2.5 py-1 text-right text-[11px] font-bold leading-tight text-[#1C1917] shadow-sm sm:text-xs">
+                      {currentPreset.avatar}
+                    </div>
+
+                    {/* Upper-right sky corner (above Victor) */}
+                    <div className="animate-fade-up pointer-events-none absolute top-2 right-2 max-w-[36%] rounded-xl border border-ink/80 bg-white px-2.5 py-1 text-right text-[11px] font-bold leading-tight text-[#1C1917] shadow-sm sm:text-xs">
+                      {currentPreset.victor}
+                    </div>
+                  </>
+                ) : null}
+              </div>
+
+              {/* Interactive Controls */}
+              <div className="space-y-3">
+                {/* Toggle switch "إظهار الفقاعات" */}
+                <div className="flex items-center justify-between rounded-xl border border-ink/15 bg-paper px-3.5 py-2.5">
+                  <span className="text-[13px] font-bold text-ink">
+                    إظهار الفقاعات
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    dir="ltr"
+                    aria-checked={showBubbles}
+                    aria-label="إظهار الفقاعات"
+                    onClick={() => setShowBubbles((prev) => !prev)}
+                    className={
+                      "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-ink/20 transition-colors " +
+                      (showBubbles ? "bg-accent" : "bg-surface-3")
+                    }
+                  >
+                    <span
+                      className={
+                        "inline-block h-4 w-4 rounded-full bg-white shadow transition-transform " +
+                        (showBubbles ? "translate-x-6" : "translate-x-1")
+                      }
+                    />
                   </button>
                 </div>
 
-                <MangaPanelPreview
-                  showBubbles={bubblesFilled}
-                  alt="لوحة المواجهة مع فقاعات الحوار"
-                />
-              </div>
-            ) : null}
-
-            {activeTab === "visual" && stepIndex === 2 ? (
-              <div className="space-y-4">
-                <div>
-                  <span className="inline-block rounded-lg bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-fg">
-                    خطوة ٣ · التصدير النهائي
-                  </span>
-                  <h2 className="mt-2 font-manga text-[20px] text-ink">
-                    احفظ اللوحة كاملة كصورة PNG عالية الدقة
-                  </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                    تُدمج الرسمة مع الفقاعات العربية الواضحة في ملف واحد جاهز للنشر أو
-                    الطباعة.
-                  </p>
+                {/* 2 dialogue preset pills */}
+                <div className="grid grid-cols-2 gap-2">
+                  {(Object.keys(DIALOGUE_PRESETS) as DialoguePresetId[]).map(
+                    (key) => {
+                      const active = preset === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            setPreset(key);
+                            setShowBubbles(true);
+                          }}
+                          className={
+                            "rounded-full border px-3 py-2 text-xs font-bold transition-colors sm:text-[13px] [html[data-style='comic']_&]:rounded-[6px] " +
+                            (active
+                              ? "border-accent bg-accent text-accent-fg"
+                              : "border-ink/20 bg-paper text-ink-soft hover:border-ink/40")
+                          }
+                        >
+                          {DIALOGUE_PRESETS[key].label}
+                        </button>
+                      );
+                    },
+                  )}
                 </div>
 
-                <MangaPanelPreview
-                  showBubbles={true}
-                  alt="معاينة التصدير النهائي للوحة"
-                />
+                {/* Full-width var(--accent) Save PNG button */}
+                <button
+                  type="button"
+                  onClick={() => setPngSaved(true)}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>حفظ اللوحة كصورة PNG</span>
+                </button>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/40 bg-paper p-3.5">
-                  <div className="text-[12px]">
-                    <p className="font-bold text-ink">scene-01-cliff.png</p>
-                    <p className="text-muted">جاهزة بدقة عالية مع الفقاعات العربية</p>
+                {pngSaved ? (
+                  <div className="animate-fade-up flex items-center justify-between gap-2 rounded-xl border border-success/35 bg-success/10 px-3.5 py-2.5 text-[12.5px] font-bold text-success">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Check className="h-4 w-4 shrink-0" />
+                      <span>تم تجهيز اللوحة بصيغة PNG بدقة عالية ✓</span>
+                    </span>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-[12px] font-bold text-accent-fg">
-                    <Download className="h-3.5 w-3.5" />
-                    <span>حفظ كصورة PNG</span>
-                  </span>
-                </div>
+                ) : null}
               </div>
-            ) : null}
+            </section>
+          ) : null}
+        </div>
 
-            {/* Stepper Next / Previous Controls */}
-            <div className="mt-5 flex items-center justify-between border-t border-ink/10 pt-4">
-              <button
-                type="button"
-                disabled={stepIndex === 0}
-                onClick={() => setStepIndex((prev) => Math.max(0, prev - 1))}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-ink/20 bg-paper px-3.5 text-[12.5px] font-bold text-ink transition-colors hover:border-ink/40 disabled:opacity-40"
-              >
-                <ArrowRight className="h-3.5 w-3.5" />
-                <span>السابق</span>
-              </button>
-
-              <span className="text-[11.5px] font-bold text-muted">
-                {tabMeta.steps[stepIndex]} من ٣
-              </span>
-
-              <button
-                type="button"
-                disabled={stepIndex === tabMeta.steps.length - 1}
-                onClick={() =>
-                  setStepIndex((prev) =>
-                    Math.min(tabMeta.steps.length - 1, prev + 1),
-                  )
-                }
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-4 text-[12.5px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-40"
-              >
-                <span>التالي</span>
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Clean CTA Button to /dashboard */}
+        {/* Single Bottom CTA Button to /dashboard */}
         <div className="mt-6 flex justify-center">
           <Link
             href="/dashboard"
