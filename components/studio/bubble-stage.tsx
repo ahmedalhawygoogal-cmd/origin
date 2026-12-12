@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ImageDown,
   Loader2,
@@ -36,10 +36,16 @@ export function BubbleStage({
   project,
   scene,
   image,
+  aspectClassName = "aspect-video w-full max-h-[70vh] mx-auto",
+  autoFill = false,
+  onAutoFillDone,
 }: {
   project: Project;
   scene: Scene;
   image: SceneImage;
+  aspectClassName?: string;
+  autoFill?: boolean;
+  onAutoFillDone?: () => void;
 }) {
   const { db, actions } = useStudio();
   // Read once, lazily: this panel only renders on the client and is keyed by
@@ -49,6 +55,7 @@ export function BubbleStage({
   const [aiBusy, setAiBusy] = useState(false);
   const [pngBusy, setPngBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const autoFillFiredRef = useRef(false);
 
   useEffect(() => {
     saveBubbles(image.id, bubbles);
@@ -77,7 +84,7 @@ export function BubbleStage({
     setSelectedId((current) => (current === id ? null : current));
   }
 
-  async function fillWithAi() {
+  const fillWithAi = useCallback(async () => {
     setNotice(null);
     setAiBusy(true);
     try {
@@ -108,7 +115,17 @@ export function BubbleStage({
     } finally {
       setAiBusy(false);
     }
-  }
+  }, [actions, db, project.id, scene]);
+
+  useEffect(() => {
+    if (!autoFill || autoFillFiredRef.current) return;
+    autoFillFiredRef.current = true;
+    const timer = window.setTimeout(() => {
+      onAutoFillDone?.();
+      void fillWithAi();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [autoFill, fillWithAi, onAutoFillDone]);
 
   async function savePng() {
     if (!image.url) return;
@@ -132,11 +149,12 @@ export function BubbleStage({
 
   return (
     <div className="min-w-0 space-y-3">
-      <div className="relative">
+      <div className={cn("relative", aspectClassName)}>
         <ScenePoster
           scene={scene}
           projectTitle={project.title}
           image={image}
+          aspectClassName="h-full w-full"
           className="shadow-none"
         />
 

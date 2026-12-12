@@ -320,6 +320,8 @@ export async function transcribeHandwriting(
   };
 }
 
+export type ImageAspectRatio = "16:9" | "4:3" | "1:1" | "3:4" | "9:16";
+
 export interface AiImageResult {
   fallback: boolean;
   prompt: string;
@@ -332,6 +334,7 @@ export interface AiImageInput {
   projectId: string;
   sceneId: string;
   requestId: string;
+  aspectRatio?: ImageAspectRatio;
   signal?: AbortSignal;
   mock: {
     project: Project;
@@ -361,6 +364,7 @@ export async function requestSceneImage(input: AiImageInput): Promise<AiImageRes
       projectId: input.projectId,
       sceneId: input.sceneId,
       requestId: input.requestId,
+      ...(input.aspectRatio ? { aspectRatio: input.aspectRatio } : {}),
     }),
     signal: input.signal,
   }).catch((error: unknown) => {
