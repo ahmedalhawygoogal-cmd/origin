@@ -15,11 +15,13 @@ export function ScenePoster({
   scene,
   projectTitle,
   image,
+  aspectClassName = "aspect-[16/9]",
   className,
 }: {
   scene: Scene;
   projectTitle: string;
   image: SceneImage;
+  aspectClassName?: string;
   className?: string;
 }) {
   const [a, b, c] = image.style_lock_snapshot.palette;
@@ -30,7 +32,8 @@ export function ScenePoster({
     return (
       <div
         className={cn(
-          "relative aspect-[16/9] overflow-hidden border-2 border-ink bg-ink shadow-[4px_4px_0_var(--ink)]",
+          "relative overflow-hidden border-2 border-ink bg-ink shadow-[4px_4px_0_var(--ink)]",
+          aspectClassName,
           className,
         )}
       >
@@ -55,7 +58,8 @@ export function ScenePoster({
     return (
       <div
         className={cn(
-          "screentone-soft relative flex aspect-[16/9] flex-col justify-between overflow-hidden border-2 border-dashed border-ink bg-paper p-4 sm:p-5",
+          "screentone-soft relative flex flex-col justify-between overflow-hidden border-2 border-dashed border-ink bg-paper p-4 sm:p-5",
+          aspectClassName,
           className,
         )}
       >
@@ -84,7 +88,8 @@ export function ScenePoster({
   return (
     <div
       className={cn(
-        "relative aspect-[16/9] overflow-hidden border-2 border-ink shadow-[4px_4px_0_var(--ink)]",
+        "relative overflow-hidden border-2 border-ink shadow-[4px_4px_0_var(--ink)]",
+        aspectClassName,
         className,
       )}
       style={{

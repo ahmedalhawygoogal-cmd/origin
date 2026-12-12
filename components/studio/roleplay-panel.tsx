@@ -216,7 +216,7 @@ export function RoleplayPanel({
             return (
               <div key={turn.id} className="flex justify-end">
                 <div className="speech-bubble max-w-[88%] px-3.5 py-2.5">
-                  <p dir="auto" className="bidi mb-1 inline-block bg-accent px-1.5 py-0.5 text-[10.5px] font-bold text-accent-fg">
+                  <p dir="auto" className="bidi mb-1 inline-block rounded-md border-b-2 border-gold bg-accent px-1.5 py-0.5 text-[10.5px] font-bold text-accent-fg">
                     {turn.speaker_name}
                   </p>
                   <p dir="auto" className="bidi text-[13px] leading-[1.85]">
@@ -274,7 +274,7 @@ export function RoleplayPanel({
             )}
           </div>
           {notice ? (
-            <p className="mt-2 text-[11.5px] text-accent">{notice}</p>
+            <p className="mt-2 text-[11.5px] font-medium text-gold">{notice}</p>
           ) : null}
         </div>
       </div>

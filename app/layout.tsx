@@ -81,19 +81,51 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/icons/apple-touch-icon.png",
+    apple: "/apple-icon.png",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F7F4ED",
+  themeColor: "#FAF7F2",
   colorScheme: "light",
   width: "device-width",
   initialScale: 1,
 };
+
+const settingsBootScript = `(() => {
+  try {
+    var raw = window.localStorage.getItem("origin:app-settings");
+    var saved = raw ? JSON.parse(raw) : null;
+    var s = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    var root = document.documentElement;
+    var themeMap = { gold: "gold", crimson: "crimson", blue: "blue", dark: "dark", warm: "gold", crisp: "gold" };
+    var theme = themeMap[s.theme] || "gold";
+    root.setAttribute("data-theme", theme);
+    var style = s.uiStyle === "comic" ? "comic" : "soft";
+    root.setAttribute("data-style", style);
+    if (s.reduceMotion === true) {
+      root.setAttribute("data-reduce-motion", "true");
+    } else {
+      root.removeAttribute("data-reduce-motion");
+    }
+    var fonts = {
+      modern: "var(--font-cairo)",
+      literary: "var(--font-amiri)",
+      ruqaa: "var(--font-aref)",
+      manga: "var(--font-lalezar)",
+      plex: "var(--font-plex)"
+    };
+    var sizes = { small: "15px", normal: "17px", large: "20px" };
+    var heights = { compact: "30px", comfortable: "36px" };
+    root.style.setProperty("--notebook-font", fonts[s.notebookFont] || fonts.modern);
+    root.style.setProperty("--notebook-font-size", sizes[s.notebookFontSize] || sizes.normal);
+    root.style.setProperty("--notebook-line-height", heights[s.notebookLineSpacing] || heights.comfortable);
+    root.style.setProperty("--notebook-ruled", s.notebookRuledLines === false ? "0" : "1");
+  } catch (e) {}
+})();`;
 
 export default function RootLayout({
   children,
@@ -102,8 +134,12 @@ export default function RootLayout({
     <html
       lang="ar"
       dir="rtl"
+      suppressHydrationWarning
       className={`${plex.variable} ${cairo.variable} ${amiri.variable} ${arefRuqaa.variable} ${lalezar.variable} ${latin.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: settingsBootScript }} />
+      </head>
       <body>
         <DataProvider>{children}</DataProvider>
         <SettingsApplier />

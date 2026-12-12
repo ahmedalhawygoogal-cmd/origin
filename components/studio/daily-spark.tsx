@@ -48,7 +48,7 @@ export function DailySpark() {
     <section className="mb-5 rounded-2xl border border-ink/10 bg-surface p-3.5 sm:p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-manga text-[17px] leading-tight">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-accent-fg">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-gold-bright [html[data-theme='dark']_&]:text-accent-fg">
             <Sparkles className="h-4 w-4" />
           </span>
           {t("spark.title")}
@@ -80,7 +80,7 @@ export function DailySpark() {
             </>
           ) : (
             <>
-              <Wand2 className="h-3.5 w-3.5 text-accent" />
+              <Wand2 className="h-3.5 w-3.5 text-gold" />
               {spark ? t("spark.again") : t("spark.reveal")}
             </>
           )}

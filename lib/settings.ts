@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
-export type Theme = "warm" | "dark" | "crisp";
+export type Theme = "gold" | "crimson" | "blue" | "dark";
+export type UiStyle = "soft" | "comic";
 export type NotebookFont = "modern" | "literary" | "ruqaa" | "manga" | "plex";
 export type NotebookFontSize = "small" | "normal" | "large";
 export type NotebookLineSpacing = "compact" | "comfortable";
@@ -13,6 +14,7 @@ export type AiLanguage = "fusha" | "simple" | "english";
 
 export interface AppSettings {
   theme: Theme;
+  uiStyle: UiStyle;
   reduceMotion: boolean;
   notebookFont: NotebookFont;
   notebookFontSize: NotebookFontSize;
@@ -29,7 +31,8 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: "warm",
+  theme: "gold",
+  uiStyle: "soft",
   reduceMotion: false,
   notebookFont: "modern",
   notebookFontSize: "normal",
@@ -63,25 +66,60 @@ const NOTEBOOK_FONT_SIZE: Record<NotebookFontSize, string> = {
 };
 
 const NOTEBOOK_LINE_HEIGHT: Record<NotebookLineSpacing, string> = {
-  compact: "28px",
-  comfortable: "34px",
+  compact: "30px",
+  comfortable: "36px",
 };
+
+let cachedRaw: string | null | undefined = undefined;
+let cachedSettings: AppSettings = DEFAULT_SETTINGS;
+
+export function normalizeTheme(value: unknown): Theme {
+  if (value === "crimson" || value === "blue" || value === "dark" || value === "gold") {
+    return value;
+  }
+  return "gold";
+}
+
+export function normalizeUiStyle(value: unknown): UiStyle {
+  return value === "comic" ? "comic" : "soft";
+}
 
 export function readSettings(): AppSettings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    if (raw === cachedRaw) return cachedSettings;
+    cachedRaw = raw;
+    if (!raw) {
+      cachedSettings = DEFAULT_SETTINGS;
+      return cachedSettings;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      cachedSettings = DEFAULT_SETTINGS;
+      return cachedSettings;
+    }
+    const partial = parsed as Partial<AppSettings>;
+    cachedSettings = {
+      ...DEFAULT_SETTINGS,
+      ...partial,
+      theme: normalizeTheme(partial.theme),
+      uiStyle: normalizeUiStyle(partial.uiStyle),
+    };
+    return cachedSettings;
   } catch {
-    return DEFAULT_SETTINGS;
+    cachedSettings = DEFAULT_SETTINGS;
+    return cachedSettings;
   }
 }
 
 export function writeSettings(next: AppSettings) {
+  cachedSettings = next;
   if (typeof window === "undefined") return;
+  const serialized = JSON.stringify(next);
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(STORAGE_KEY, serialized);
+    cachedRaw = serialized;
   } catch {
     // ignore
   }
@@ -91,36 +129,31 @@ export function writeSettings(next: AppSettings) {
 export function applySettings(settings: AppSettings) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.setAttribute("data-theme", settings.theme);
+  root.setAttribute("data-theme", normalizeTheme(settings.theme));
+  root.setAttribute("data-style", normalizeUiStyle(settings.uiStyle));
   if (settings.reduceMotion) {
     root.setAttribute("data-reduce-motion", "true");
   } else {
     root.removeAttribute("data-reduce-motion");
   }
-  root.style.setProperty("--notebook-font", NOTEBOOK_FONT_FAMILY[settings.notebookFont]);
-  root.style.setProperty("--notebook-font-size", NOTEBOOK_FONT_SIZE[settings.notebookFontSize]);
-  root.style.setProperty("--notebook-line-height", NOTEBOOK_LINE_HEIGHT[settings.notebookLineSpacing]);
+  root.style.setProperty(
+    "--notebook-font",
+    NOTEBOOK_FONT_FAMILY[settings.notebookFont] ?? NOTEBOOK_FONT_FAMILY.modern,
+  );
+  root.style.setProperty(
+    "--notebook-font-size",
+    NOTEBOOK_FONT_SIZE[settings.notebookFontSize] ?? NOTEBOOK_FONT_SIZE.normal,
+  );
+  root.style.setProperty(
+    "--notebook-line-height",
+    NOTEBOOK_LINE_HEIGHT[settings.notebookLineSpacing] ?? NOTEBOOK_LINE_HEIGHT.comfortable,
+  );
   root.style.setProperty("--notebook-ruled", settings.notebookRuledLines ? "1" : "0");
-}
-
-/**
- * One cached snapshot per tab. `useSyncExternalStore` calls `getSnapshot` on
- * every render, so it must return the same object until the settings change;
- * parsing localStorage each time would loop forever.
- */
-let cachedSettings: AppSettings | null = null;
-
-function readSnapshot(): AppSettings {
-  if (!cachedSettings) cachedSettings = readSettings();
-  return cachedSettings;
 }
 
 function subscribeSettings(onChange: () => void) {
   if (typeof window === "undefined") return () => {};
-  const handler = () => {
-    cachedSettings = null;
-    onChange();
-  };
+  const handler = () => onChange();
   window.addEventListener(CHANGE_EVENT, handler);
   window.addEventListener("storage", handler);
   return () => {
@@ -139,7 +172,7 @@ function subscribeSettings(onChange: () => void) {
 export function useAppSettings() {
   const settings = useSyncExternalStore(
     subscribeSettings,
-    readSnapshot,
+    readSettings,
     () => DEFAULT_SETTINGS,
   );
 
@@ -148,7 +181,7 @@ export function useAppSettings() {
   }, [settings]);
 
   const update = useCallback((patch: Partial<AppSettings>) => {
-    writeSettings({ ...readSnapshot(), ...patch });
+    writeSettings({ ...readSettings(), ...patch });
   }, []);
 
   const reset = useCallback(() => {

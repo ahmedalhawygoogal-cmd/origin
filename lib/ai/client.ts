@@ -332,6 +332,8 @@ export interface AiSceneBubble {
   y: number;
 }
 
+export type ImageAspectRatio = SceneAspectRatio;
+
 export interface AiImageResult {
   fallback: boolean;
   prompt: string;
@@ -339,7 +341,7 @@ export interface AiImageResult {
   image: SceneImage | null;
   /** Dialogue the visual director read out of the active scene. */
   bubbles: AiSceneBubble[];
-  aspectRatio: SceneAspectRatio;
+  aspectRatio: ImageAspectRatio;
   quota?: AiQuotaNotice;
 }
 
@@ -347,7 +349,7 @@ export interface AiImageInput {
   projectId: string;
   sceneId: string;
   requestId: string;
-  aspectRatio?: SceneAspectRatio;
+  aspectRatio?: ImageAspectRatio;
   signal?: AbortSignal;
   mock: {
     project: Project;

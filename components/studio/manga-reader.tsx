@@ -102,7 +102,7 @@ export function MangaReader({
               return (
                 <div key={block.id} className="flex flex-col items-start pb-2">
                   {block.speaker_name ? (
-                    <span className="mb-1 ms-1 text-[11px] font-bold text-accent">
+                    <span className="mb-1 ms-1 text-[11px] font-bold text-gold">
                       {block.speaker_name}
                     </span>
                   ) : null}
