@@ -228,64 +228,7 @@ export default function SettingsPage() {
           />
         </Card>
 
-        {/* 2. الدفتر والكتابة */}
-        <Card title="الدفتر والكتابة">
-          <div>
-            <p className="mb-1.5 text-[11px] font-bold text-muted">
-              خط الدفتر الافتراضي
-            </p>
-            <Segmented
-              value={settings.notebookFont}
-              options={[
-                { value: "modern", label: "مودرن" },
-                { value: "literary", label: "أدبي" },
-                { value: "ruqaa", label: "رقعة" },
-                { value: "manga", label: "مانجا" },
-                { value: "plex", label: "Plex" },
-              ]}
-              onChange={(v) => update({ notebookFont: v as AppSettings["notebookFont"] })}
-            />
-          </div>
-          <div>
-            <p className="mb-1.5 text-[11px] font-bold text-muted">حجم الخط</p>
-            <Segmented
-              value={settings.notebookFontSize}
-              options={[
-                { value: "small", label: "صغير" },
-                { value: "normal", label: "عادي" },
-                { value: "large", label: "كبير" },
-              ]}
-              onChange={(v) =>
-                update({ notebookFontSize: v as AppSettings["notebookFontSize"] })
-              }
-            />
-          </div>
-          <div>
-            <p className="mb-1.5 text-[11px] font-bold text-muted">تباعد الأسطر</p>
-            <Segmented
-              value={settings.notebookLineSpacing}
-              options={[
-                { value: "compact", label: "مضغوط" },
-                { value: "comfortable", label: "مريح" },
-              ]}
-              onChange={(v) =>
-                update({ notebookLineSpacing: v as AppSettings["notebookLineSpacing"] })
-              }
-            />
-          </div>
-          <Toggle
-            label="خطوط مسطرة"
-            checked={settings.notebookRuledLines}
-            onChange={(v) => update({ notebookRuledLines: v })}
-          />
-          <Toggle
-            label="حفظ تلقائي"
-            checked={settings.notebookAutosave}
-            onChange={(v) => update({ notebookAutosave: v })}
-          />
-        </Card>
-
-        {/* 3. القراءة والمانجا */}
+        {/* 2. القراءة والمانجا */}
         <Card title="القراءة والمانجا">
           <div>
             <p className="mb-1.5 text-[11px] font-bold text-muted">

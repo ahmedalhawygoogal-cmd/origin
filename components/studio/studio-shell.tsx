@@ -133,8 +133,10 @@ export function StudioShell({
 
       <main
         className={cn(
-          "mx-auto flex w-full max-w-3xl flex-1 flex-col px-3 pt-3 sm:px-4 sm:pt-5",
-          isSceneRoute ? "pb-0" : "pb-28",
+          "mx-auto flex w-full max-w-3xl flex-1 flex-col",
+          isSceneRoute
+            ? "px-2 pb-0 pt-1.5 sm:px-4 sm:pt-3"
+            : "px-3 pb-28 pt-3 sm:px-4 sm:pt-5",
         )}
       >
         {children}

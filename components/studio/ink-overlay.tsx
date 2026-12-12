@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useRef } from "react";
 import { getStroke } from "perfect-freehand";
 import { cn } from "@/lib/utils";
 
+export type InkTool = "pen" | "eraser";
+
 export interface InkApi {
   clear: () => void;
   undo: () => void;
@@ -16,6 +18,8 @@ type Point = [number, number, number];
 const MIN_POINT_DISTANCE = 2;
 const MAX_DPR = 1.5;
 const MAX_EXPORT_DIM = 1600;
+const ERASER_RADIUS = 14;
+const MAX_HISTORY = 30;
 
 const STROKE = {
   size: 4,
@@ -35,6 +39,58 @@ function isFinitePoint(point: number[]): boolean {
     Number.isFinite(point[1]) &&
     (point.length < 3 || Number.isFinite(point[2]))
   );
+}
+
+/** Squared distance from point P to segment AB. */
+function distSqPointToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) {
+    const ox = px - ax;
+    const oy = py - ay;
+    return ox * ox + oy * oy;
+  }
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  const projX = ax + t * dx;
+  const projY = ay + t * dy;
+  const ox = px - projX;
+  const oy = py - projY;
+  return ox * ox + oy * oy;
+}
+
+/** True when any point of `stroke` comes within `radius` of eraser segment AB. */
+function strokeHitsEraser(
+  stroke: Point[],
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  radius: number,
+): boolean {
+  const rSq = radius * radius;
+  for (let i = 0; i < stroke.length; i++) {
+    const [sx, sy] = stroke[i];
+    if (distSqPointToSegment(sx, sy, ax, ay, bx, by) <= rSq) {
+      return true;
+    }
+    if (i > 0) {
+      const [px, py] = stroke[i - 1];
+      const midX = (px + sx) / 2;
+      const midY = (py + sy) / 2;
+      if (distSqPointToSegment(midX, midY, ax, ay, bx, by) <= rSq) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function drawStroke(ctx: CanvasRenderingContext2D, rawPoints: Point[]) {
@@ -97,31 +153,42 @@ class InkErrorBoundary extends React.Component<
 
 /**
  * A transparent ink layer that sits on the notebook page itself. Strokes are
- * stored in refs during active drawing and rendered via requestAnimationFrame,
- * committing only on pointerup/pointercancel so mobile touch screens never
- * trigger per-frame React re-renders or memory spikes.
+ * stored in refs during active drawing/erasing and rendered via
+ * requestAnimationFrame, committing only on pointerup/pointercancel so mobile
+ * touch screens never trigger per-frame React re-renders or memory spikes.
  */
 function InkCanvas({
   active,
+  tool = "pen",
   apiRef,
   onInkChange,
   className,
 }: {
   active: boolean;
+  tool?: InkTool;
   apiRef: React.RefObject<InkApi | null>;
   onInkChange?: (hasInk: boolean) => void;
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strokesRef = useRef<Point[][]>([]);
+  const historyRef = useRef<Point[][][]>([]);
   const activeStrokeRef = useRef<Point[] | null>(null);
   const drawingRef = useRef(false);
+  const erasingRef = useRef(false);
+  const eraserSnapTakenRef = useRef(false);
+  const lastEraserPointRef = useRef<[number, number] | null>(null);
   const rafRef = useRef<number | null>(null);
   const onInkChangeRef = useRef(onInkChange);
 
   useEffect(() => {
     onInkChangeRef.current = onInkChange;
   }, [onInkChange]);
+
+  const pushHistory = useCallback((snapshot: Point[][]) => {
+    const next = [...historyRef.current, snapshot];
+    historyRef.current = next.length > MAX_HISTORY ? next.slice(-MAX_HISTORY) : next;
+  }, []);
 
   const paint = useCallback(() => {
     const canvas = canvasRef.current;
@@ -183,15 +250,26 @@ function InkCanvas({
   useEffect(() => {
     apiRef.current = {
       clear: () => {
+        if (strokesRef.current.length > 0) {
+          pushHistory(strokesRef.current);
+        }
         activeStrokeRef.current = null;
         drawingRef.current = false;
+        erasingRef.current = false;
         strokesRef.current = [];
         paint();
         notifyInk();
       },
       undo: () => {
-        if (strokesRef.current.length === 0) return;
-        strokesRef.current = strokesRef.current.slice(0, -1);
+        if (historyRef.current.length > 0) {
+          const prev = historyRef.current[historyRef.current.length - 1];
+          historyRef.current = historyRef.current.slice(0, -1);
+          strokesRef.current = prev;
+        } else if (strokesRef.current.length > 0) {
+          strokesRef.current = strokesRef.current.slice(0, -1);
+        } else {
+          return;
+        }
         paint();
         notifyInk();
       },
@@ -217,7 +295,7 @@ function InkCanvas({
         return output.toDataURL("image/png");
       },
     };
-  }, [apiRef, notifyInk, paint]);
+  }, [apiRef, notifyInk, paint, pushHistory]);
 
   function point(event: React.PointerEvent<HTMLCanvasElement>): Point | null {
     const box = event.currentTarget.getBoundingClientRect();
@@ -227,6 +305,26 @@ function InkCanvas({
     const pressure = Number.isFinite(rawPressure) ? rawPressure : 0.5;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     return [x, y, pressure];
+  }
+
+  function eraseSegment(ax: number, ay: number, bx: number, by: number): boolean {
+    if (strokesRef.current.length === 0) return false;
+    const remaining: Point[][] = [];
+    let removed = false;
+    for (const stroke of strokesRef.current) {
+      if (strokeHitsEraser(stroke, ax, ay, bx, by, ERASER_RADIUS)) {
+        removed = true;
+      } else {
+        remaining.push(stroke);
+      }
+    }
+    if (!removed) return false;
+    if (!eraserSnapTakenRef.current) {
+      pushHistory(strokesRef.current);
+      eraserSnapTakenRef.current = true;
+    }
+    strokesRef.current = remaining;
+    return true;
   }
 
   function start(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -240,12 +338,40 @@ function InkCanvas({
     }
     const first = point(event);
     if (!first) return;
+
+    if (tool === "eraser") {
+      erasingRef.current = true;
+      eraserSnapTakenRef.current = false;
+      lastEraserPointRef.current = [first[0], first[1]];
+      if (eraseSegment(first[0], first[1], first[0], first[1])) {
+        schedulePaint();
+      }
+      return;
+    }
+
     drawingRef.current = true;
     activeStrokeRef.current = [first];
     schedulePaint();
   }
 
   function move(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (erasingRef.current) {
+      event.preventDefault();
+      const next = point(event);
+      if (!next) return;
+      const prev = lastEraserPointRef.current;
+      if (prev && Math.hypot(next[0] - prev[0], next[1] - prev[1]) < MIN_POINT_DISTANCE) {
+        return;
+      }
+      const ax = prev ? prev[0] : next[0];
+      const ay = prev ? prev[1] : next[1];
+      lastEraserPointRef.current = [next[0], next[1]];
+      if (eraseSegment(ax, ay, next[0], next[1])) {
+        schedulePaint();
+      }
+      return;
+    }
+
     if (!drawingRef.current || !activeStrokeRef.current) return;
     event.preventDefault();
     const next = point(event);
@@ -260,8 +386,15 @@ function InkCanvas({
   }
 
   function end(event?: React.PointerEvent<HTMLCanvasElement>) {
-    if (!drawingRef.current) return;
+    const wasDrawing = drawingRef.current;
+    const wasErasing = erasingRef.current;
+    if (!wasDrawing && !wasErasing) return;
+
     drawingRef.current = false;
+    erasingRef.current = false;
+    eraserSnapTakenRef.current = false;
+    lastEraserPointRef.current = null;
+
     if (event) {
       try {
         if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
@@ -275,7 +408,8 @@ function InkCanvas({
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    if (activeStrokeRef.current && activeStrokeRef.current.length > 0) {
+    if (wasDrawing && activeStrokeRef.current && activeStrokeRef.current.length > 0) {
+      pushHistory(strokesRef.current);
       strokesRef.current = [...strokesRef.current, activeStrokeRef.current];
     }
     activeStrokeRef.current = null;
@@ -292,7 +426,14 @@ function InkCanvas({
       onPointerLeave={end}
       onPointerCancel={end}
       aria-hidden
-      style={active ? { touchAction: "none", cursor: "crosshair" } : undefined}
+      style={
+        active
+          ? {
+              touchAction: "none",
+              cursor: tool === "eraser" ? "cell" : "crosshair",
+            }
+          : undefined
+      }
       className={cn(
         "absolute inset-0 h-full w-full",
         active ? "pointer-events-auto touch-none" : "pointer-events-none",
@@ -304,6 +445,7 @@ function InkCanvas({
 
 export function InkOverlay(props: {
   active: boolean;
+  tool?: InkTool;
   apiRef: React.RefObject<InkApi | null>;
   onInkChange?: (hasInk: boolean) => void;
   className?: string;

@@ -1,11 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Plus, Trash2 } from "lucide-react";
 import { Brand } from "@/components/brand";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DailySpark } from "@/components/studio/daily-spark";
 import { useAppSettings } from "@/lib/settings";
@@ -14,6 +14,11 @@ import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { usesSupabase } from "@/lib/supabase/config";
 import { projectStats, useStudio } from "@/lib/data";
+
+const ConfirmDialog = dynamic(
+  () => import("@/components/ui/confirm-dialog").then((mod) => mod.ConfirmDialog),
+  { ssr: false, loading: () => null },
+);
 
 /* Calm shelves: quiet covers, a thin rule, and the numbers as plain text. */
 export default function DashboardPage() {
@@ -116,7 +121,7 @@ export default function DashboardPage() {
                       router.push(`/p/${project.id}`);
                     }
                   }}
-                  className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-ink/10 bg-surface transition-colors hover:border-ink/30"
+                  className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-ink/10 bg-surface hover:border-ink/30"
                 >
                   <div className="relative">
                     <div
@@ -130,7 +135,7 @@ export default function DashboardPage() {
                       }}
                       aria-hidden
                     />
-                    <span className="brand-latin absolute start-3 top-3 rounded-full bg-paper/85 px-2 py-0.5 text-[10px] font-black text-ink backdrop-blur-sm">
+                    <span className="brand-latin absolute start-3 top-3 rounded-full bg-paper/95 px-2 py-0.5 text-[10px] font-black text-ink">
                       VOL {String(index + 1).padStart(2, "0")}
                     </span>
                   </div>
@@ -180,16 +185,18 @@ export default function DashboardPage() {
         )}
       </main>
 
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        title={t("dashboard.delete")}
-        body={t("dashboard.deleteConfirm")}
-        confirmLabel={t("dashboard.delete")}
-        onClose={() => setPendingDelete(null)}
-        onConfirm={() => {
-          if (pendingDelete) actions.deleteProject(pendingDelete);
-        }}
-      />
+      {pendingDelete !== null ? (
+        <ConfirmDialog
+          open={true}
+          title={t("dashboard.delete")}
+          body={t("dashboard.deleteConfirm")}
+          confirmLabel={t("dashboard.delete")}
+          onClose={() => setPendingDelete(null)}
+          onConfirm={() => {
+            if (pendingDelete) actions.deleteProject(pendingDelete);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

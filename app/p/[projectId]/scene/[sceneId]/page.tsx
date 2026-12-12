@@ -5,7 +5,6 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Share2 } from "lucide-react";
 import { SceneEditor } from "@/components/studio/scene-editor";
-import { ShareSceneDialog } from "@/components/studio/share-scene-dialog";
 import { t } from "@/lib/i18n";
 import {
   activeSceneImage,
@@ -14,7 +13,6 @@ import {
   sceneWordCount,
   useStudio,
 } from "@/lib/data";
-import { cn } from "@/lib/utils";
 
 /* Both side tabs carry their own AI code, so each loads on first open instead
    of in the scene route's first JS payload. */
@@ -37,6 +35,11 @@ const ImagePanel = dynamic(
 /* Reading mode is a full-screen layout the writer opens on purpose. */
 const MangaReader = dynamic(
   () => import("@/components/studio/manga-reader").then((mod) => mod.MangaReader),
+  { ssr: false, loading: () => null },
+);
+
+const ShareSceneDialog = dynamic(
+  () => import("@/components/studio/share-scene-dialog").then((mod) => mod.ShareSceneDialog),
   { ssr: false, loading: () => null },
 );
 
@@ -117,11 +120,13 @@ export default function ScenePage({
             projectTitle={project.title}
           />
 
-          <ShareSceneDialog
-            open={shareOpen}
-            scene={scene}
-            onClose={() => setShareOpen(false)}
-          />
+          {shareOpen ? (
+            <ShareSceneDialog
+              open={shareOpen}
+              scene={scene}
+              onClose={() => setShareOpen(false)}
+            />
+          ) : null}
         </div>
       </div>
     );
@@ -131,18 +136,18 @@ export default function ScenePage({
 
   return (
     <div className="flex flex-1 flex-col animate-fade-up">
-      <div className="mb-2.5 flex min-w-0 items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center justify-between gap-2 py-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <Link
             href={`/p/${projectId}/script`}
-            className="shrink-0 text-[13px] font-bold text-ink hover:text-gold"
+            className="shrink-0 text-[12.5px] font-bold text-ink hover:text-gold"
           >
             {t("script.scene", { n: scene.order_index + 1 })}
           </Link>
           <span className="text-muted/60" aria-hidden>
             ·
           </span>
-          <span className="truncate text-[12px] font-medium text-muted tabular-nums">
+          <span className="truncate text-[11.5px] font-medium text-muted tabular-nums">
             {t("script.wordCount", { count: words })}
           </span>
         </div>
@@ -153,7 +158,7 @@ export default function ScenePage({
             onClick={() => setReading(true)}
             aria-label={t("reader.enter")}
             title={t("reader.enter")}
-            className="grid h-8 w-8 place-items-center rounded-full border border-ink/20 bg-surface text-ink transition-colors hover:border-ink/45"
+            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink hover:border-ink/45"
           >
             <BookOpen className="h-3.5 w-3.5" />
           </button>
@@ -162,15 +167,15 @@ export default function ScenePage({
             onClick={() => setShareOpen(true)}
             aria-label={t("share.button")}
             title={t("share.button")}
-            className="grid h-8 w-8 place-items-center rounded-full border border-ink/20 bg-surface text-ink transition-colors hover:border-ink/45"
+            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink hover:border-ink/45"
           >
             <Share2 className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Same pill switcher on every scene view, at any width. */}
-      <div className="pill-group mb-3">
+      {/* Compact pill switcher */}
+      <div className="pill-group mb-2">
         {tabs.map((item) => {
           const active = tab === item.id;
           return (
@@ -179,7 +184,7 @@ export default function ScenePage({
               type="button"
               onClick={() => setTab(item.id)}
               aria-pressed={active}
-              className={cn("pill-item")}
+              className="pill-item !py-1.5 !text-[12px]"
             >
               {t(item.label)}
             </button>
@@ -193,11 +198,13 @@ export default function ScenePage({
       {tab === "roleplay" ? <RoleplayPanel project={project} scene={scene} /> : null}
       {tab === "image" ? <ImagePanel project={project} scene={scene} /> : null}
 
-      <ShareSceneDialog
-        open={shareOpen}
-        scene={scene}
-        onClose={() => setShareOpen(false)}
-      />
+      {shareOpen ? (
+        <ShareSceneDialog
+          open={shareOpen}
+          scene={scene}
+          onClose={() => setShareOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

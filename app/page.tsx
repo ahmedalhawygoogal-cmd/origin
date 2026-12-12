@@ -256,7 +256,7 @@ export default function LandingPage() {
                 <div
                   key={feature.slug}
                   className={cn(
-                    "manga-panel-soft overflow-hidden transition-colors",
+                    "manga-panel-soft overflow-hidden",
                     isOpen && "border-gold/70 shadow-[0_6px_22px_-14px_rgba(28,25,23,0.45)]",
                   )}
                 >
@@ -268,12 +268,12 @@ export default function LandingPage() {
                         current === feature.slug ? null : feature.slug,
                       )
                     }
-                    className="w-full p-4 text-right transition-colors hover:bg-paper-2/45"
+                    className="w-full p-4 text-right hover:bg-paper-2/45"
                   >
                     <div className="flex items-center justify-between">
                       <span
                         className={cn(
-                          "grid h-9 w-9 place-items-center border-2 border-ink transition-colors",
+                          "grid h-9 w-9 place-items-center border-2 border-ink",
                           isOpen
                             ? "bg-accent text-accent-fg"
                             : "bg-paper-2 text-accent",
@@ -314,15 +314,15 @@ export default function LandingPage() {
                               قانون العالم
                             </span>
                             <p className="mt-0.5 text-[11.5px] font-medium leading-relaxed text-ink">
-                              لا يوجد سحر — القوة تعتمد على العناصر الطبيعية الثمانية فقط.
+                              «لا يوجد سحر في هذا العالم — القوة تعتمد على العناصر الطبيعية الثمانية فقط (الماء، الصخر، النار، الهواء، البرق، الجليد، المعدن، والظلال).»
                             </p>
                           </div>
                           <div className="rounded-lg border border-ink/10 bg-paper px-2.5 py-2">
                             <span className="brand-latin block text-[10.5px] font-black text-accent">
-                              Avatar
+                              بطاقة الشخصية · Avatar
                             </span>
                             <p className="mt-0.5 text-[11.5px] leading-relaxed text-ink-soft">
-                              هادئ، يتحكم بالعناصر الثمانية، بدلة خضراء وطوبية وقناع أسود.
+                              «Avatar: هادئ، يتحكم بالعناصر الثمانية، يرتدي قناعاً داكناً ودرعاً أخضر وطوبياً — لا يتراجع أثناء المواجهة.»
                             </p>
                           </div>
                         </div>

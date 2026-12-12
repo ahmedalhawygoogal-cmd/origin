@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, Plus, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SceneStatusBadge } from "@/components/scene-status-badge";
 import { formatRelative } from "@/lib/format";
@@ -18,11 +17,16 @@ import {
   useStudio,
 } from "@/lib/data";
 
-/* The print sheet is only mounted while printing, so its layout code stays out
-   of the script route's first JS payload. */
+/* The print sheet and confirm dialog only mount on demand, keeping them out of
+   the script route's first JS payload. */
 const PrintSheet = dynamic(
   () => import("@/components/studio/print-sheet").then((mod) => mod.PrintSheet),
   { ssr: false },
+);
+
+const ConfirmDialog = dynamic(
+  () => import("@/components/ui/confirm-dialog").then((mod) => mod.ConfirmDialog),
+  { ssr: false, loading: () => null },
 );
 
 export default function ScriptPage({
@@ -103,7 +107,7 @@ export default function ScriptPage({
             return (
               <li
                 key={scene.id}
-                className="group overflow-hidden rounded-2xl border border-ink/12 bg-surface transition-colors hover:border-ink/25"
+                className="group overflow-hidden rounded-2xl border border-ink/12 bg-surface hover:border-ink/25"
               >
                 <Link
                   href={`/p/${projectId}/scene/${scene.id}`}
@@ -179,15 +183,17 @@ export default function ScriptPage({
         </ol>
       )}
 
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        title={t("scene.delete")}
-        body={t("scene.deleteConfirm")}
-        onClose={() => setPendingDelete(null)}
-        onConfirm={() => {
-          if (pendingDelete) actions.deleteScene(pendingDelete);
-        }}
-      />
+      {pendingDelete !== null ? (
+        <ConfirmDialog
+          open={true}
+          title={t("scene.delete")}
+          body={t("scene.deleteConfirm")}
+          onClose={() => setPendingDelete(null)}
+          onConfirm={() => {
+            if (pendingDelete) actions.deleteScene(pendingDelete);
+          }}
+        />
+      ) : null}
 
       {printing ? (
         <PrintSheet

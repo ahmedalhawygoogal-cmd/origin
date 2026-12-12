@@ -1,11 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, inputClass, textareaClass } from "@/components/ui/field";
+
+const ConfirmDialog = dynamic(
+  () => import("@/components/ui/confirm-dialog").then((mod) => mod.ConfirmDialog),
+  { ssr: false, loading: () => null },
+);
 import { t } from "@/lib/i18n";
 import {
   QUOTA_LIMITS,
@@ -328,17 +333,19 @@ export default function SettingsPage({
         </Button>
       </section>
 
-      <ConfirmDialog
-        open={confirmDelete}
-        title={t("dashboard.delete")}
-        body={t("dashboard.deleteConfirm")}
-        confirmLabel={t("dashboard.delete")}
-        onClose={() => setConfirmDelete(false)}
-        onConfirm={() => {
-          actions.deleteProject(project.id);
-          router.push("/dashboard");
-        }}
-      />
+      {confirmDelete ? (
+        <ConfirmDialog
+          open={true}
+          title={t("dashboard.delete")}
+          body={t("dashboard.deleteConfirm")}
+          confirmLabel={t("dashboard.delete")}
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            actions.deleteProject(project.id);
+            router.push("/dashboard");
+          }}
+        />
+      ) : null}
     </div>
   );
 }
