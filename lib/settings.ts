@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
-export type Theme = "warm" | "dark" | "crisp";
+export type Theme = "gold" | "crimson" | "blue" | "dark";
+export type UiStyle = "soft" | "comic";
 export type NotebookFont = "modern" | "literary" | "ruqaa" | "manga" | "plex";
 export type NotebookFontSize = "small" | "normal" | "large";
 export type NotebookLineSpacing = "compact" | "comfortable";
@@ -13,6 +14,7 @@ export type AiLanguage = "fusha" | "simple" | "english";
 
 export interface AppSettings {
   theme: Theme;
+  uiStyle: UiStyle;
   reduceMotion: boolean;
   notebookFont: NotebookFont;
   notebookFontSize: NotebookFontSize;
@@ -29,7 +31,8 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: "warm",
+  theme: "gold",
+  uiStyle: "soft",
   reduceMotion: false,
   notebookFont: "modern",
   notebookFontSize: "normal",
@@ -70,6 +73,17 @@ const NOTEBOOK_LINE_HEIGHT: Record<NotebookLineSpacing, string> = {
 let cachedRaw: string | null | undefined = undefined;
 let cachedSettings: AppSettings = DEFAULT_SETTINGS;
 
+export function normalizeTheme(value: unknown): Theme {
+  if (value === "crimson" || value === "blue" || value === "dark" || value === "gold") {
+    return value;
+  }
+  return "gold";
+}
+
+export function normalizeUiStyle(value: unknown): UiStyle {
+  return value === "comic" ? "comic" : "soft";
+}
+
 export function readSettings(): AppSettings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
@@ -85,7 +99,13 @@ export function readSettings(): AppSettings {
       cachedSettings = DEFAULT_SETTINGS;
       return cachedSettings;
     }
-    cachedSettings = { ...DEFAULT_SETTINGS, ...(parsed as Partial<AppSettings>) };
+    const partial = parsed as Partial<AppSettings>;
+    cachedSettings = {
+      ...DEFAULT_SETTINGS,
+      ...partial,
+      theme: normalizeTheme(partial.theme),
+      uiStyle: normalizeUiStyle(partial.uiStyle),
+    };
     return cachedSettings;
   } catch {
     cachedSettings = DEFAULT_SETTINGS;
@@ -109,7 +129,8 @@ export function writeSettings(next: AppSettings) {
 export function applySettings(settings: AppSettings) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.setAttribute("data-theme", settings.theme);
+  root.setAttribute("data-theme", normalizeTheme(settings.theme));
+  root.setAttribute("data-style", normalizeUiStyle(settings.uiStyle));
   if (settings.reduceMotion) {
     root.setAttribute("data-reduce-motion", "true");
   } else {

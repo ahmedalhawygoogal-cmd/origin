@@ -89,7 +89,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F7F4ED",
+  themeColor: "#FAF7F2",
   colorScheme: "light",
   width: "device-width",
   initialScale: 1,
@@ -101,8 +101,11 @@ const settingsBootScript = `(() => {
     var saved = raw ? JSON.parse(raw) : null;
     var s = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
     var root = document.documentElement;
-    var theme = s.theme === "dark" || s.theme === "crisp" || s.theme === "warm" ? s.theme : "warm";
+    var themeMap = { gold: "gold", crimson: "crimson", blue: "blue", dark: "dark", warm: "gold", crisp: "gold" };
+    var theme = themeMap[s.theme] || "gold";
     root.setAttribute("data-theme", theme);
+    var style = s.uiStyle === "comic" ? "comic" : "soft";
+    root.setAttribute("data-style", style);
     if (s.reduceMotion === true) {
       root.setAttribute("data-reduce-motion", "true");
     } else {

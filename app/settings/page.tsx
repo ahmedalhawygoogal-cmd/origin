@@ -6,15 +6,46 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Check,
-  Monitor,
-  Moon,
+  Layers,
   RotateCcw,
-  Sun,
+  Sparkles,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { t } from "@/lib/i18n";
 import { useAppSettings } from "@/lib/settings";
-import type { AppSettings } from "@/lib/settings";
+import type { AppSettings, Theme, UiStyle } from "@/lib/settings";
+
+const THEME_OPTIONS: {
+  value: Theme;
+  label: string;
+  paper: string;
+  accent: string;
+}[] = [
+  { value: "gold", label: "ذهب وورق", paper: "#FAF7F2", accent: "#C88A2E" },
+  { value: "crimson", label: "قرمزي دافئ", paper: "#FAF7F2", accent: "#C81E4C" },
+  { value: "blue", label: "أزرق كوميكس", paper: "#F8FAFC", accent: "#2563EB" },
+  { value: "dark", label: "ليلي هادئ", paper: "#141312", accent: "#D99B38" },
+];
+
+const UI_STYLE_OPTIONS: {
+  value: UiStyle;
+  label: string;
+  hint: string;
+  icon: typeof Sparkles;
+}[] = [
+  {
+    value: "soft",
+    label: "عادي ناعم",
+    hint: "حواف دائرية، إطارات رفيعة وظل هادئ",
+    icon: Sparkles,
+  },
+  {
+    value: "comic",
+    label: "ورقي / كوميكس",
+    hint: "زوايا حادة، حدود حبر وظل ورقي",
+    icon: Layers,
+  },
+];
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -121,33 +152,75 @@ export default function SettingsPage() {
 
         {/* 1. مظهر التطبيق */}
         <Card title="مظهر التطبيق">
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { value: "warm", label: "ورق دافئ", icon: Sun },
-              { value: "dark", label: "ليلي داكن", icon: Moon },
-              { value: "crisp", label: "ورق أبيض", icon: Monitor },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = settings.theme === item.value;
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => update({ theme: item.value as AppSettings["theme"] })}
-                  aria-pressed={active}
-                  className={
-                    "flex flex-col items-center gap-1.5 rounded-xl border p-3 text-[12px] font-bold transition-colors " +
-                    (active
-                      ? "border-ink bg-ink text-paper"
-                      : "border-ink/15 text-ink hover:border-ink/40")
-                  }
-                >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
-                </button>
-              );
-            })}
+          <div>
+            <p className="mb-2 text-[11.5px] font-bold text-muted">ألوان التطبيق</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {THEME_OPTIONS.map((item) => {
+                const active = settings.theme === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => update({ theme: item.value })}
+                    aria-pressed={active}
+                    className={
+                      "flex flex-col items-center gap-2 rounded-xl border p-3 text-[12px] font-bold transition-colors " +
+                      (active
+                        ? "border-accent bg-accent text-accent-fg"
+                        : "border-ink/15 bg-paper-2/40 text-ink hover:border-ink/40")
+                    }
+                  >
+                    <span
+                      className="flex h-6 w-11 overflow-hidden rounded-full border border-ink/25 shadow-sm"
+                      aria-hidden
+                    >
+                      <span className="h-full w-1/2" style={{ backgroundColor: item.paper }} />
+                      <span className="h-full w-1/2" style={{ backgroundColor: item.accent }} />
+                    </span>
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          <div>
+            <p className="mb-2 text-[11.5px] font-bold text-muted">شكل الواجهة</p>
+            <div className="grid grid-cols-2 gap-2">
+              {UI_STYLE_OPTIONS.map((item) => {
+                const Icon = item.icon;
+                const active = settings.uiStyle === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => update({ uiStyle: item.value })}
+                    aria-pressed={active}
+                    className={
+                      "flex flex-col items-start gap-1 rounded-xl border p-3 text-right transition-colors " +
+                      (active
+                        ? "border-accent bg-accent text-accent-fg"
+                        : "border-ink/15 bg-paper-2/40 text-ink hover:border-ink/40")
+                    }
+                  >
+                    <span className="flex items-center gap-1.5 text-[12.5px] font-bold">
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </span>
+                    <span
+                      className={
+                        "text-[11px] leading-snug " +
+                        (active ? "opacity-90" : "text-muted")
+                      }
+                    >
+                      {item.hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <Toggle
             label="تقليل الحركة"
             checked={settings.reduceMotion}
