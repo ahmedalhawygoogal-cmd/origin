@@ -473,7 +473,7 @@ function InkCanvas({
             }
       }
       className={cn(
-        "absolute inset-0 h-full w-full",
+        "absolute inset-0 block h-full w-full max-w-full",
         isPan ? "pointer-events-none touch-pan-y" : "pointer-events-auto touch-none",
         className,
       )}

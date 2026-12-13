@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
-import { ImagePlus, Loader2, Sparkles } from "lucide-react";
+import { Check, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScenePoster } from "@/components/studio/scene-poster";
@@ -27,7 +27,25 @@ import {
   useStudio,
   type Project,
   type Scene,
+  type SceneImage,
 } from "@/lib/data";
+
+type PendingPanel =
+  | {
+      kind: "server";
+      image: SceneImage;
+    }
+  | {
+      kind: "local";
+      preview: SceneImage;
+      input: {
+        sceneId: string;
+        prompt: string;
+        provider: string;
+        isFallback: boolean;
+        styleLock: Project["style_lock"];
+      };
+    };
 
 const ASPECT_OPTIONS: {
   value: ImageAspectRatio;
@@ -94,6 +112,7 @@ export function ImagePanel({
   const [autoFillOverride, setAutoFillOverride] = useState<boolean | null>(null);
   const autoFillBubbles = autoFillOverride ?? settings.mangaAutoBubbles;
   const [autoFillImageId, setAutoFillImageId] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingPanel | null>(null);
 
   const clearAutoFillId = useCallback(() => {
     setAutoFillImageId(null);
@@ -104,9 +123,43 @@ export function ImagePanel({
 
   const characters = projectCharacters(db, project.id);
   const active = activeSceneImage(db, scene.id);
+  const displayed = pending
+    ? pending.kind === "server"
+      ? pending.image
+      : pending.preview
+    : active;
   const history = sceneImages(db, scene.id).filter((image) => !image.is_active);
   const quota = quotaFor(db, "image");
   const prompt = composeImagePrompt(scene, project, characters);
+
+  function cleanupPending(current: PendingPanel | null) {
+    if (!current || current.kind !== "server") return;
+    saveBubbles(current.image.id, []);
+    actions.discardPendingServerImage(
+      current.image.id,
+      current.image.storage_path,
+      active?.id ?? null,
+    );
+  }
+
+  function savePending() {
+    if (!pending) return;
+    if (pending.kind === "server") {
+      actions.applyServerImage(pending.image);
+    } else {
+      actions.addSceneImage(pending.input);
+    }
+    setPending(null);
+    setNotice("تم حفظ اللوحة في المشهد.");
+  }
+
+  function discardPending() {
+    if (!pending) return;
+    cleanupPending(pending);
+    setPending(null);
+    setAutoFillImageId(null);
+    setNotice("تم تجاهل المعاينة والعودة للوحة المحفوظة.");
+  }
 
   async function generate() {
     setNotice(null);
@@ -119,6 +172,11 @@ export function ImagePanel({
     if (!usesSupabase && !(await actions.consumeQuota("image"))) {
       setNotice(t("image.noQuota"));
       return;
+    }
+
+    if (pending) {
+      cleanupPending(pending);
+      setPending(null);
     }
 
     setBusy(true);
@@ -143,13 +201,12 @@ export function ImagePanel({
         });
         setNotice(t("image.failed"));
       } else if (result.image) {
-        // The director sent the scene's lines with the panel. When auto-fill is
-        // on, the balloons are already in place before the overlay mounts, so
-        // the writer never makes a second request or another click.
+        // The director sent the scene's lines with the panel. Hold the panel in
+        // pending preview until the writer chooses "حفظ في المشهد" or "تجاهل".
         if (settings.mangaAutoBubbles && result.bubbles.length > 0) {
           saveBubbles(result.image.id, bubblesFromBrief(result.bubbles));
         }
-        actions.applyServerImage(result.image);
+        setPending({ kind: "server", image: result.image });
         if (autoFillBubbles) {
           setAutoFillImageId(result.image.id);
         }
@@ -157,14 +214,41 @@ export function ImagePanel({
         // Mock mode keeps its small delay so the loading state is visible.
         await new Promise((resolve) => setTimeout(resolve, 850));
         const fallback = db.simulateFailure;
-        actions.addSceneImage({
-          sceneId: scene.id,
-          prompt: result.prompt,
-          provider: fallback ? "fallback-shot-card" : result.provider,
-          isFallback: fallback,
-          styleLock: project.style_lock,
-        });
-        if (fallback) setNotice(t("image.failed"));
+        if (fallback) {
+          actions.addSceneImage({
+            sceneId: scene.id,
+            prompt: result.prompt,
+            provider: "fallback-shot-card",
+            isFallback: true,
+            styleLock: project.style_lock,
+          });
+          setNotice(t("image.failed"));
+        } else {
+          const input = {
+            sceneId: scene.id,
+            prompt: result.prompt,
+            provider: result.provider,
+            isFallback: false,
+            styleLock: project.style_lock,
+          };
+          setPending({
+            kind: "local",
+            input,
+            preview: {
+              id: `preview-${Date.now()}`,
+              project_id: scene.project_id,
+              scene_id: scene.id,
+              prompt: result.prompt,
+              provider: result.provider,
+              storage_path: null,
+              url: null,
+              style_lock_snapshot: project.style_lock,
+              is_active: false,
+              is_fallback: false,
+              created_at: new Date().toISOString(),
+            },
+          });
+        }
       }
     } catch (error) {
       setNotice(
@@ -185,27 +269,27 @@ export function ImagePanel({
               SPLASH · {String(scene.order_index + 1).padStart(2, "0")}
             </span>
             <span className="truncate text-[10px] font-bold text-muted">
-              {t("image.subtitle")}
+              {pending ? "معاينة قبل الحفظ" : t("image.subtitle")}
             </span>
           </div>
-          {active ? (
-            active.url && !active.is_fallback ? (
+          {displayed ? (
+            displayed.url && !displayed.is_fallback ? (
               // A real generated panel: same frame, plus the writer's Arabic
               // balloon layer on top of the blank balloons the model drew.
               <BubbleStage
-                key={active.id}
+                key={displayed.id}
                 project={project}
                 scene={scene}
-                image={active}
+                image={displayed}
                 aspectClassName={aspectConfig.frameClass}
-                autoFill={autoFillImageId === active.id}
+                autoFill={autoFillImageId === displayed.id}
                 onAutoFillDone={clearAutoFillId}
               />
             ) : (
               <ScenePoster
                 scene={scene}
                 projectTitle={project.title}
-                image={active}
+                image={displayed}
                 aspectClassName={aspectConfig.frameClass}
                 className="shadow-none"
               />
@@ -222,6 +306,24 @@ export function ImagePanel({
             </div>
           )}
         </div>
+
+        {pending ? (
+          <div className="animate-fade-up manga-panel-soft flex flex-wrap items-center justify-between gap-2.5 border-accent/35 p-3">
+            <p className="text-[12px] font-bold text-ink">
+              معاينة اللوحة الجديدة — احفظها لتظهر في القارئ والطباعة
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="primary" onClick={savePending}>
+                <Check className="h-4 w-4" />
+                حفظ في المشهد
+              </Button>
+              <Button variant="secondary" onClick={discardPending}>
+                <X className="h-4 w-4" />
+                تجاهل
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {/* Aspect ratio selector + Auto-fill bubbles toggle */}
         <div className="manga-panel-soft space-y-2.5 p-3">

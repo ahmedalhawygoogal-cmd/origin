@@ -266,6 +266,12 @@ export interface StudioActions {
   applyQuota: (surface: QuotaSurface, used: number) => void;
   /** A scene image row the server created and uploaded. */
   applyServerImage: (image: SceneImage) => void;
+  /** Removes an uncommitted server preview image and restores the previous active image. */
+  discardPendingServerImage: (
+    imageId: string,
+    storagePath: string | null,
+    restoreActiveId: string | null,
+  ) => void;
   /** A canon proposal the server stored after a continuity check. */
   applyServerCanonProposal: (input: {
     id: string;
@@ -886,6 +892,12 @@ const actions: StudioActions = {
           ),
       ],
     })),
+
+  discardPendingServerImage: (imageId, storagePath, restoreActiveId) => {
+    if (remote?.discardSceneImage) {
+      void remote.discardSceneImage({ imageId, storagePath, restoreActiveId });
+    }
+  },
 
   applyServerCanonProposal: ({ id, projectId, sceneId, items }) =>
     commit((db) => {

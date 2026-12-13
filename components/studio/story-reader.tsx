@@ -62,7 +62,7 @@ export function StoryReader({
 
   return (
     <div
-      className="print-sheet fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-paper"
+      className="print-sheet animate-fade-in fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-paper"
       dir="rtl"
       role="dialog"
       aria-modal="true"
@@ -83,7 +83,7 @@ export function StoryReader({
               type="button"
               onClick={onClose}
               aria-label={t("common.close")}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold text-ink hover:bg-paper-2"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2"
             >
               <X className="h-3.5 w-3.5" />
               {t("common.close")}
@@ -109,7 +109,10 @@ export function StoryReader({
             {t("reader.empty")}
           </p>
         ) : mode === "page" && activeScene ? (
-          <div className="flex min-h-[68vh] flex-col justify-between gap-5">
+          <div
+            key={`story-page-${safeIndex}`}
+            className="animate-fade-up flex min-h-[68vh] flex-col justify-between gap-5"
+          >
             <MangaReader
               key={activeScene.id}
               sceneId={activeScene.id}
@@ -130,7 +133,7 @@ export function StoryReader({
                 type="button"
                 disabled={safeIndex === 0}
                 onClick={() => setPageIndex((prev) => Math.max(0, prev - 1))}
-                className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/20 bg-surface px-4 text-[12px] font-bold text-ink hover:bg-paper-2 disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/20 bg-surface px-4 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-40"
               >
                 <ChevronRight className="h-4 w-4" />
                 <span>السابق</span>
@@ -146,7 +149,7 @@ export function StoryReader({
                 onClick={() =>
                   setPageIndex((prev) => Math.min(scenes.length - 1, prev + 1))
                 }
-                className="inline-flex h-9 items-center gap-1 rounded-full bg-accent px-4 text-[12px] font-bold text-accent-fg hover:opacity-90 disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1 rounded-full bg-accent px-4 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 <span>التالي</span>
                 <ChevronLeft className="h-4 w-4" />
@@ -154,7 +157,10 @@ export function StoryReader({
             </div>
           </div>
         ) : (
-          <div className={mode === "novel" ? "space-y-8" : "space-y-6"}>
+          <div
+            key={`story-${mode}`}
+            className={mode === "novel" ? "animate-fade-up space-y-8" : "animate-fade-up space-y-6"}
+          >
             {scenes.map((scene, index) => {
               const image = images.find(
                 (item) => item.scene_id === scene.id && item.is_active,

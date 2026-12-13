@@ -71,7 +71,7 @@ export function StudioShell({
   const isSceneRoute = pathname.includes("/scene/");
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh max-w-full flex-col overflow-x-hidden">
       <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
         <div className="mx-auto max-w-3xl px-3 sm:px-4">
           {/* Brand line: wordmark right, tools left. */}
@@ -133,7 +133,7 @@ export function StudioShell({
 
       <main
         className={cn(
-          "mx-auto flex w-full max-w-3xl flex-1 flex-col",
+          "mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col overflow-x-hidden",
           isSceneRoute
             ? "px-2 pb-0 pt-1.5 sm:px-4 sm:pt-3"
             : "px-3 pb-28 pt-3 sm:px-4 sm:pt-5",

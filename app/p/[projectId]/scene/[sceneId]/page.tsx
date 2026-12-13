@@ -136,7 +136,7 @@ export default function ScenePage({
   const words = sceneWordCount(scene);
 
   return (
-    <div className="flex flex-1 flex-col animate-fade-up">
+    <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-x-hidden animate-fade-up">
       <div className="flex min-w-0 items-center justify-between gap-2 py-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <Link
@@ -159,7 +159,7 @@ export default function ScenePage({
             onClick={() => setReading(true)}
             aria-label={t("reader.enter")}
             title={t("reader.enter")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink hover:border-ink/45"
+            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink transition-colors hover:border-ink/45"
           >
             <BookOpen className="h-3.5 w-3.5" />
           </button>
@@ -168,7 +168,7 @@ export default function ScenePage({
             onClick={() => setShareOpen(true)}
             aria-label={t("share.button")}
             title={t("share.button")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink hover:border-ink/45"
+            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink transition-colors hover:border-ink/45"
           >
             <Share2 className="h-3.5 w-3.5" />
           </button>
@@ -193,11 +193,13 @@ export default function ScenePage({
         })}
       </div>
 
-      {tab === "write" ? (
-        <SceneEditor key={scene.id} project={project} scene={scene} />
-      ) : null}
-      {tab === "roleplay" ? <RoleplayPanel project={project} scene={scene} /> : null}
-      {tab === "image" ? <ImagePanel project={project} scene={scene} /> : null}
+      <div key={tab} className="animate-fade-up flex min-w-0 max-w-full flex-1 flex-col">
+        {tab === "write" ? (
+          <SceneEditor key={scene.id} project={project} scene={scene} />
+        ) : null}
+        {tab === "roleplay" ? <RoleplayPanel project={project} scene={scene} /> : null}
+        {tab === "image" ? <ImagePanel project={project} scene={scene} /> : null}
+      </div>
 
       {shareOpen ? (
         <ShareSceneDialog

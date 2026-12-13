@@ -47,9 +47,6 @@ export function ScenePoster({
           onError={() => setBroken(true)}
           className="h-full w-full object-cover"
         />
-        <span className="absolute bottom-1.5 end-1.5 border border-ink/30 bg-paper/85 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-ink">
-          {image.provider}
-        </span>
       </div>
     );
   }
@@ -120,9 +117,9 @@ export function ScenePoster({
           <span className="brand-latin border border-white/40 px-1.5 py-0.5 tracking-[0.16em]">
             ORIGIN
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 text-[10px] font-bold">
             <Sparkles className="h-3 w-3" />
-            {image.provider}
+            {t("reader.scene", { n: scene.order_index + 1 })}
           </span>
         </div>
 

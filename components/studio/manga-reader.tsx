@@ -28,11 +28,11 @@ export function ReaderModeSwitcher({
   hasAnyImage?: boolean;
 }) {
   return (
-    <div className="no-print flex flex-wrap items-center justify-between gap-2">
+    <div className="no-print flex flex-wrap items-center justify-between gap-2.5">
       <div
         role="group"
         aria-label="وضع القراءة"
-        className="pill-group min-w-0 flex-1 sm:max-w-xs"
+        className="pill-group min-w-0 flex-1 gap-1 p-1 sm:max-w-sm"
       >
         {READER_MODES.map((item) => {
           const Icon = item.icon;
@@ -42,7 +42,7 @@ export function ReaderModeSwitcher({
               type="button"
               aria-pressed={mode === item.value}
               onClick={() => onModeChange(item.value)}
-              className="pill-item inline-flex items-center justify-center gap-1.5 !py-1.5 !text-[12px]"
+              className="pill-item inline-flex min-h-[38px] items-center justify-center gap-1.5 !px-3 !py-2 !text-[12.5px]"
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
               <span>{item.label}</span>
@@ -57,7 +57,7 @@ export function ReaderModeSwitcher({
           onClick={onToggleBubbles}
           aria-pressed={showBubbles}
           className={cn(
-            "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
+            "inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12px] font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
             showBubbles
               ? "border-accent bg-accent text-accent-fg"
               : "border-ink/20 bg-surface text-ink-soft hover:border-ink/40",
@@ -172,7 +172,7 @@ export function MangaReader({
 
       {/* 1. رواية — Centered editorial book typography */}
       {mode === "novel" ? (
-        <div className="rounded-2xl border border-ink/10 bg-surface px-5 py-8 shadow-sm sm:px-10 sm:py-10">
+        <div key="novel" className="animate-fade-up rounded-2xl border border-ink/10 bg-surface px-5 py-8 shadow-sm sm:px-10 sm:py-10">
           <header className="text-center">
             {sceneNumber != null ? (
               <p className="text-[11.5px] font-bold tracking-widest text-accent">
@@ -283,7 +283,7 @@ export function MangaReader({
 
       {/* 2. ويب تون — Seamless vertical manga panels with crisp narrator captions */}
       {mode === "vertical" ? (
-        <div className="space-y-3">
+        <div key="vertical" className="animate-fade-up space-y-3">
           <header className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 border-ink pb-2.5">
             <div className="min-w-0">
               {sceneNumber != null ? (
@@ -382,7 +382,10 @@ export function MangaReader({
 
       {/* 3. صفحات — Focused page-by-page comic view */}
       {mode === "page" ? (
-        <div className="manga-panel flex min-h-[60vh] flex-col justify-between p-4 sm:p-6">
+        <div
+          key={`page-${safePageIndex}`}
+          className="animate-fade-up manga-panel flex min-h-[60vh] flex-col justify-between p-4 sm:p-6"
+        >
           <div className="space-y-4">
             <header className="flex items-baseline justify-between gap-2 border-b border-ink/15 pb-2.5">
               <div className="min-w-0">

@@ -3,9 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, Send, Sparkles, UserRound } from "lucide-react";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { inputClass } from "@/components/ui/field";
 import { t } from "@/lib/i18n";
 import {
   isAbortError,
@@ -196,12 +194,19 @@ export function RoleplayPanel({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-      <div className="manga-panel flex min-h-[420px] min-w-0 flex-col">
+      <div className="manga-panel flex min-h-[58vh] max-h-[76dvh] min-w-0 flex-col overflow-hidden">
         {/* Character selector: every Bible character plus the narrator. */}
-        <div className="border-b border-ink/10 px-3 py-2">
-          <p className="mb-1 px-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
-            {t("roleplay.cast")}
-          </p>
+        <div className="shrink-0 border-b border-ink/10 bg-surface px-3 py-2.5">
+          <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
+            <p className="text-[10.5px] font-bold tracking-wide text-muted">
+              {t("roleplay.cast")}
+            </p>
+            {thread.length > 0 ? (
+              <span className="text-[10.5px] font-bold text-muted tabular-nums">
+                {t("roleplay.turns", { count: thread.length })}
+              </span>
+            ) : null}
+          </div>
           <div
             role="tablist"
             aria-label={t("roleplay.cast")}
@@ -213,10 +218,10 @@ export function RoleplayPanel({
               aria-selected={targetId === "narrator"}
               onClick={() => pick("narrator")}
               className={cn(
-                "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11.5px] font-bold",
+                "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors",
                 targetId === "narrator"
                   ? "border-accent bg-accent text-accent-fg"
-                  : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
+                  : "border-ink/15 bg-paper text-ink hover:border-ink/35",
               )}
             >
               {t("roleplay.narrator")}
@@ -231,10 +236,10 @@ export function RoleplayPanel({
                   aria-selected={active}
                   onClick={() => pick(character.id)}
                   className={cn(
-                    "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11.5px] font-bold",
+                    "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors",
                     active
                       ? "border-accent bg-accent text-accent-fg"
-                      : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
+                      : "border-ink/15 bg-paper text-ink hover:border-ink/35",
                   )}
                 >
                   {character.name}
@@ -242,36 +247,23 @@ export function RoleplayPanel({
               );
             })}
           </div>
-          <p className="mt-1 px-1 text-[10.5px] leading-snug text-muted">
-            {t("roleplay.threadHint")}
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 px-4 py-3">
-          <div className="min-w-0">
-            <h3 className="font-manga text-[16px] leading-tight">
-              {t("roleplay.title")}
-            </h3>
-            <p className="mt-0.5 text-[11px] leading-snug text-muted">
-              {t("roleplay.subtitle")}
-            </p>
-          </div>
-          {thread.length > 0 ? (
-            <Badge tone="muted">
-              {t("roleplay.turns", { count: thread.length })}
-            </Badge>
-          ) : null}
-        </div>
-
+        {/* Scrollable chat thread */}
         <div
           ref={scrollRef}
-          className="scroll-slim flex-1 space-y-3 overflow-y-auto px-4 py-4"
+          className="scroll-slim flex-1 space-y-3.5 overflow-y-auto overscroll-contain bg-paper/45 px-3.5 py-4 sm:px-5"
         >
           {thread.length === 0 && !stream.text ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-              <p className="max-w-xs text-[12.5px] leading-relaxed text-muted">
-                {t("roleplay.empty")}
-              </p>
+            <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-3.5 text-center">
+              <div className="space-y-1">
+                <h3 className="font-manga text-[18px] leading-tight text-ink">
+                  {t("roleplay.title")}
+                </h3>
+                <p className="max-w-xs text-[12.5px] leading-relaxed text-muted">
+                  {t("roleplay.empty")}
+                </p>
+              </div>
               <Button variant="primary" onClick={startScene} disabled={busy}>
                 {busy ? (
                   <>
@@ -291,13 +283,13 @@ export function RoleplayPanel({
           {thread.map((turn) => {
             if (turn.role === "user") {
               return (
-                <div key={turn.id} className="flex justify-start">
-                  <div className="speech-bubble max-w-[88%] px-3.5 py-2.5">
-                    <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-muted">
+                <div key={turn.id} className="animate-fade-up flex justify-start">
+                  <div className="max-w-[85%] rounded-2xl rounded-se-sm bg-accent px-4 py-2.5 text-accent-fg shadow-sm sm:max-w-[78%]">
+                    <p className="mb-1 flex items-center gap-1 text-[10px] font-bold opacity-85">
                       <UserRound className="h-3 w-3" />
-                      {t("roleplay.you")}
+                      <span>{t("roleplay.you")}</span>
                     </p>
-                    <p dir="auto" className="bidi text-[13px] leading-[1.85]">
+                    <p dir="auto" className="bidi text-[13.5px] leading-[1.8]">
                       {turn.text}
                     </p>
                   </div>
@@ -309,14 +301,14 @@ export function RoleplayPanel({
               return (
                 <div
                   key={turn.id}
-                  className="caption-box px-3 py-2"
+                  className="animate-fade-up mx-auto max-w-[92%] rounded-xl border border-ink/10 bg-surface/90 px-4 py-2.5 text-center"
                 >
-                  <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">
-                    {t("roleplay.referee")}
+                  <span className="mb-1 block text-[10px] font-bold tracking-wide text-muted">
+                    ✦ {t("roleplay.referee")}
                   </span>
                   <p
                     dir="auto"
-                    className="bidi text-[12.5px] leading-[1.9] text-ink-soft"
+                    className="bidi text-[12.5px] leading-[1.85] text-ink-soft"
                   >
                     {turn.text}
                   </p>
@@ -325,12 +317,12 @@ export function RoleplayPanel({
             }
 
             return (
-              <div key={turn.id} className="flex justify-end">
-                <div className="speech-bubble max-w-[88%] px-3.5 py-2.5">
-                  <p dir="auto" className="bidi mb-1 inline-block rounded-md border-b-2 border-gold bg-accent px-1.5 py-0.5 text-[10.5px] font-bold text-accent-fg">
+              <div key={turn.id} className="animate-fade-up flex justify-end">
+                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-surface px-4 py-2.5 text-ink shadow-sm sm:max-w-[78%]">
+                  <p dir="auto" className="bidi mb-1 text-[11px] font-black text-accent">
                     {turn.speaker_name}
                   </p>
-                  <p dir="auto" className="bidi text-[13px] leading-[1.85]">
+                  <p dir="auto" className="bidi text-[13.5px] leading-[1.8]">
                     {turn.text}
                   </p>
                 </div>
@@ -340,24 +332,24 @@ export function RoleplayPanel({
 
           {stream.text ? (
             stream.role === "character" ? (
-              <div className="flex justify-end">
-                <div className="speech-bubble max-w-[88%] px-3.5 py-2.5">
-                  <p
-                    dir="auto"
-                    className="bidi mb-1 inline-block rounded-md border-b-2 border-gold bg-accent px-1.5 py-0.5 text-[10.5px] font-bold text-accent-fg"
-                  >
+              <div className="animate-fade-up flex justify-end">
+                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-surface px-4 py-2.5 text-ink shadow-sm sm:max-w-[78%]">
+                  <p dir="auto" className="bidi mb-1 text-[11px] font-black text-accent">
                     {characters.find((character) => character.id === targetId)?.name ??
                       t("roleplay.referee")}
                   </p>
-                  <p dir="auto" className="bidi text-[13px] leading-[1.85]">
+                  <p dir="auto" className="bidi text-[13.5px] leading-[1.8]">
                     {stream.text}
                     <span className="animate-pulse-soft">▍</span>
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="caption-box animate-fade-up px-3 py-2">
-                <p dir="auto" className="bidi text-[12.5px] leading-[1.9] text-ink-soft">
+              <div className="animate-fade-up mx-auto max-w-[92%] rounded-xl border border-ink/10 bg-surface/90 px-4 py-2.5 text-center">
+                <span className="mb-1 block text-[10px] font-bold tracking-wide text-muted">
+                  ✦ {t("roleplay.referee")}
+                </span>
+                <p dir="auto" className="bidi text-[12.5px] leading-[1.85] text-ink-soft">
                   {stream.text}
                   <span className="animate-pulse-soft">▍</span>
                 </p>
@@ -366,8 +358,9 @@ export function RoleplayPanel({
           ) : null}
         </div>
 
-        <div className="border-t border-ink/10 p-3">
-          <div className="flex min-w-0 items-center gap-2">
+        {/* Sticky bottom input bar */}
+        <div className="sticky bottom-0 z-10 shrink-0 border-t border-ink/10 bg-surface/95 px-3 py-2.5 backdrop-blur-sm">
+          <div className="flex min-w-0 items-end gap-2 rounded-2xl border border-ink/15 bg-paper px-3 py-1.5 transition-colors focus-within:border-accent/60">
             <AutoTextarea
               dir="auto"
               value={input}
@@ -381,29 +374,32 @@ export function RoleplayPanel({
               placeholder={t("roleplay.placeholder")}
               disabled={busy}
               rows={1}
-              className={cn(inputClass, "bidi max-h-[32dvh] min-h-[42px] flex-1")}
+              className="bidi max-h-[26dvh] min-h-[38px] flex-1 resize-none border-0 bg-transparent py-1.5 text-[13px] leading-relaxed text-ink placeholder:text-muted focus:outline-none"
             />
             {busy ? (
               <Button
+                size="sm"
                 variant="secondary"
                 onClick={() => abortRef.current?.abort()}
                 aria-label={t("scene.stop")}
+                className="mb-0.5 shrink-0"
               >
                 {t("scene.stop")}
               </Button>
             ) : (
-              <Button
-                variant="primary"
+              <button
+                type="button"
                 onClick={send}
                 disabled={!input.trim()}
                 aria-label={t("roleplay.send")}
+                className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 <Send className="h-4 w-4 rotate-180" />
-              </Button>
+              </button>
             )}
           </div>
           {notice ? (
-            <p className="mt-2 text-[11.5px] font-medium text-gold">{notice}</p>
+            <p className="mt-1.5 px-1 text-[11.5px] font-medium text-gold">{notice}</p>
           ) : null}
         </div>
       </div>

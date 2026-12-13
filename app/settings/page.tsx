@@ -143,7 +143,7 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-4 px-3 pb-24 pt-4 sm:px-4 sm:pt-6">
+      <main className="animate-fade-up mx-auto max-w-3xl space-y-4 px-3 pb-24 pt-4 sm:px-4 sm:pt-6">
         <h1 className="font-manga text-[26px] leading-tight">الإعدادات</h1>
 
         {/* 1. مظهر التطبيق */}
@@ -226,22 +226,6 @@ export default function SettingsPage() {
 
         {/* 2. القراءة والمانجا */}
         <Card title="القراءة والمانجا">
-          <div>
-            <p className="mb-1.5 text-[11px] font-bold text-muted">
-              وضع قارئ المانجا الافتراضي
-            </p>
-            <Segmented
-              value={settings.mangaReaderMode}
-              options={[
-                { value: "vertical", label: "عمودي" },
-                { value: "page", label: "صفحة بصفحة" },
-                { value: "novel", label: "رواية" },
-              ]}
-              onChange={(v) =>
-                update({ mangaReaderMode: v as AppSettings["mangaReaderMode"] })
-              }
-            />
-          </div>
           <Toggle
             label="إظهار فقاعات الكلام تلقائياً"
             checked={settings.mangaAutoBubbles}

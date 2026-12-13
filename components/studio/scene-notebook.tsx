@@ -313,10 +313,10 @@ export function SceneNotebook({
         : "17px";
 
   return (
-    <div className="flex flex-1 flex-col" dir="rtl">
+    <div className="flex min-w-0 w-full max-w-full flex-1 flex-col overflow-x-hidden" dir="rtl">
       {/* Spacious open ruled paper */}
       <div
-        className="notebook-paper relative flex min-h-[66vh] max-h-[72dvh] flex-1 flex-col overflow-hidden rounded-2xl border border-stone-300/75 shadow-sm [html[data-theme='dark']_&]:border-ink/20"
+        className="notebook-paper relative flex min-h-[66vh] max-h-[72dvh] w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stone-300/75 shadow-sm [html[data-theme='dark']_&]:border-ink/20"
         style={{
           ["--notebook-line-height" as string]: lineHeightPx,
         }}
@@ -348,9 +348,9 @@ export function SceneNotebook({
 
         {/* Non-shifting subtle pen hint overlay */}
         {penOn && !inkHasInk ? (
-          <div className="pointer-events-none absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-accent/25 bg-surface/95 px-3 py-1 text-[10.5px] font-bold text-ink-soft shadow-sm">
+          <div className="animate-fade-in pointer-events-none absolute bottom-2.5 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-accent/25 bg-surface/95 px-3 py-1 text-[10.5px] font-bold text-ink-soft shadow-sm">
             <PenLine className="h-3 w-3 shrink-0 text-accent" />
-            <span>
+            <span className="truncate">
               {penTool === "pan"
                 ? "اسحب بإصبع واحد للتمرير"
                 : `${t("notebook.inkHint")} · مرّر بإصبعين`}
@@ -369,11 +369,11 @@ export function SceneNotebook({
             }
           }}
           className={cn(
-            "relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain",
+            "relative flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain",
             settings.notebookRuledLines && "notebook-page",
           )}
         >
-          <div className="relative flex min-h-full flex-1 flex-col">
+          <div className="relative flex min-h-full min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden">
             <AutoTextarea
               dir="auto"
               value={text}
@@ -462,7 +462,7 @@ export function SceneNotebook({
       ) : null}
 
       {/* Docked bottom toolbar (Normal vs Pen mode) */}
-      <div className="sticky bottom-0 z-20 -mx-2 mt-2 border-t border-ink/10 bg-paper px-2 py-2 sm:mx-0 sm:border-t-0 sm:bg-transparent sm:px-0 sm:pb-3 sm:pt-2">
+      <div className="sticky bottom-0 z-20 mt-2 w-full max-w-full overflow-hidden border-t border-ink/10 bg-paper px-1 py-2 sm:border-t-0 sm:bg-transparent sm:px-0 sm:pb-3 sm:pt-2">
         {locked || saveState === "saving" ? (
           <p className="mb-1.5 px-1 text-[10.5px] font-medium text-muted">
             {locked ? t("notebook.locked") : t("notebook.saving")}
@@ -470,15 +470,18 @@ export function SceneNotebook({
         ) : null}
 
         {penOn ? (
-          /* Dedicated Pen toolbar with قلم, ممحاة, تحريك ↕️ side-by-side */
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex shrink-0 items-center gap-1">
+          /* Dedicated Pen toolbar constrained strictly inside w-full max-w-full */
+          <div
+            key="pen-toolbar"
+            className="animate-fade-up flex w-full max-w-full flex-wrap items-center justify-between gap-1.5"
+          >
+            <div className="flex max-w-full flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setPenTool("pen")}
                 aria-pressed={penTool === "pen"}
                 className={cn(
-                  "inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-2.5 py-2 text-[11.5px] font-bold",
+                  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors",
                   penTool === "pen"
                     ? "border-accent bg-accent text-accent-fg"
                     : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
@@ -493,7 +496,7 @@ export function SceneNotebook({
                 onClick={() => setPenTool("eraser")}
                 aria-pressed={penTool === "eraser"}
                 className={cn(
-                  "inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-2.5 py-2 text-[11.5px] font-bold",
+                  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors",
                   penTool === "eraser"
                     ? "border-accent bg-accent text-accent-fg"
                     : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
@@ -508,7 +511,7 @@ export function SceneNotebook({
                 onClick={() => setPenTool("pan")}
                 aria-pressed={penTool === "pan"}
                 className={cn(
-                  "inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-2.5 py-2 text-[11.5px] font-bold",
+                  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors",
                   penTool === "pan"
                     ? "border-accent bg-accent text-accent-fg"
                     : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
@@ -519,12 +522,12 @@ export function SceneNotebook({
               </button>
             </div>
 
-            <div className="flex min-w-0 flex-1 items-center gap-1">
+            <div className="tab-strip max-w-full flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={convertInk}
                 disabled={inkBusy || !inkHasInk}
-                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-accent px-2.5 py-2 text-[11.5px] font-bold text-accent-fg hover:opacity-90 disabled:opacity-45"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-2.5 py-1.5 text-xs font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-45"
               >
                 {inkBusy ? (
                   <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
@@ -540,7 +543,7 @@ export function SceneNotebook({
                   inkApi.current?.undo();
                   setInkHasInk(inkApi.current?.hasInk() ?? false);
                 }}
-                className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2 py-2 text-[11.5px] font-bold text-ink hover:bg-paper-2"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2.5 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-paper-2"
               >
                 <Undo2 className="h-3.5 w-3.5 shrink-0" />
                 <span>تراجع</span>
@@ -552,7 +555,7 @@ export function SceneNotebook({
                   inkApi.current?.clear();
                   setInkHasInk(false);
                 }}
-                className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2 py-2 text-[11.5px] font-bold text-muted hover:text-ink"
+                className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2.5 py-1.5 text-xs font-bold text-muted transition-colors hover:text-ink"
               >
                 مسح الكل
               </button>
@@ -560,7 +563,7 @@ export function SceneNotebook({
               <button
                 type="button"
                 onClick={exitPenMode}
-                className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-ink/25 bg-paper-2 px-2.5 py-2 text-[11.5px] font-bold text-ink hover:bg-surface"
+                className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-ink/25 bg-paper-2 px-2.5 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-surface"
               >
                 تم
               </button>
@@ -568,12 +571,15 @@ export function SceneNotebook({
           </div>
         ) : (
           /* Single-row Normal writing toolbar */
-          <div className="flex items-center gap-1.5">
+          <div
+            key="write-toolbar"
+            className="animate-fade-up flex w-full max-w-full items-center gap-1.5"
+          >
             <button
               type="button"
               onClick={continueScene}
               disabled={locked || continueBusy}
-              className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-3 py-2 text-[12px] font-bold text-accent-fg hover:opacity-90 disabled:opacity-60"
+              className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-3 py-2 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {continueBusy ? (
                 <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
@@ -589,7 +595,7 @@ export function SceneNotebook({
               type="button"
               onClick={beautify}
               disabled={locked || !text.trim()}
-              className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-3 py-2 text-[11.5px] font-bold text-ink hover:bg-paper-2 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2.5 py-2 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-50"
             >
               <Wand2 className="h-3.5 w-3.5 shrink-0" />
               <span>{t("notebook.format")}</span>
@@ -603,7 +609,7 @@ export function SceneNotebook({
               }}
               aria-expanded={fontOpen}
               className={cn(
-                "inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-3 py-2 text-[11.5px] font-bold",
+                "inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-2.5 py-2 text-[11.5px] font-bold transition-colors",
                 fontOpen
                   ? "border-accent bg-accent text-accent-fg"
                   : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
@@ -622,7 +628,7 @@ export function SceneNotebook({
               type="button"
               onClick={enterPenMode}
               disabled={locked}
-              className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-3 py-2 text-[11.5px] font-bold text-ink hover:bg-paper-2 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2.5 py-2 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-50"
             >
               <PenLine className="h-3.5 w-3.5 shrink-0" />
               <span>{t("notebook.pen")}</span>
@@ -641,13 +647,13 @@ export function SceneNotebook({
         >
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-ink/45"
+            className="animate-fade-in fixed inset-0 bg-ink/45"
             onClick={() => setFontOpen(false)}
             aria-hidden="true"
           />
 
           {/* Sheet */}
-          <div className="animate-fade-up relative z-10 mx-auto max-h-[75vh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-3xl border-t border-ink/15 bg-surface px-4 pb-6 pt-3 shadow-[0_-12px_36px_-14px_rgba(20,20,24,0.35)]">
+          <div className="animate-drawer-up relative z-10 mx-auto max-h-[75vh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-3xl border-t border-ink/15 bg-surface px-4 pb-6 pt-3 shadow-[0_-12px_36px_-14px_rgba(20,20,24,0.35)]">
             <div
               className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/20"
               aria-hidden="true"
