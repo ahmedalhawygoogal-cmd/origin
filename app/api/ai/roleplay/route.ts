@@ -92,7 +92,8 @@ export async function POST(request: NextRequest) {
   const providers = buildRoleplayProviders();
   if (providers.length === 0) {
     return jsonError("no_provider", 503, {
-      message: "No roleplay provider configured. Add SAMBANOVA_API_KEY or a Groq/NVIDIA key.",
+      message:
+        "No roleplay provider configured. Add GROQ_ROLEPLAY_API_KEY (primary), then NVIDIA_TEXT_API_KEY or GEMINI_ORCHESTRATOR_API_KEY.",
     });
   }
 

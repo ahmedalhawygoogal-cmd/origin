@@ -1,10 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   ImageDown,
   Loader2,
   MessageSquarePlus,
+  Move,
   Sparkles,
   StickyNote,
   Trash2,
@@ -15,15 +23,23 @@ import { ScenePoster } from "@/components/studio/scene-poster";
 import { requestBubbleLines } from "@/lib/ai/bubbles";
 import { newRequestId } from "@/lib/ai/client";
 import {
+  clampPercent,
   newBubble,
   loadBubbles,
   saveBubbles,
-  POSITION_PRESETS,
   type MangaBubble,
 } from "@/lib/manga/bubbles";
 import { projectCharacters, useStudio, type Project, type Scene, type SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+/** Blank ink, pure paper white: the balloon belongs to the drawing, not the app. */
+const INK = "#111111";
+const PAPER = "#FFFFFF";
+const CAPTION_PAPER = "#FFF8E7";
+
+/** Organic balloon edge, so a bubble reads as drawn ink, not a UI card. */
+const BUBBLE_RADIUS = "46% 54% 48% 52% / 44% 46% 54% 56%";
 
 /**
  * The writer's layer over a generated manga panel.
@@ -31,6 +47,9 @@ import { cn } from "@/lib/utils";
  * The image model is told to leave blank balloons; this layer puts the real
  * Arabic inside them. Bubbles are annotation, saved per image on this device,
  * so adding one never touches the scene row or the quota.
+ *
+ * Each bubble is dragged freely with a finger or a pointer: its x/y are a
+ * percentage of the panel, clamped so the balloon never leaves the drawing.
  */
 export function BubbleStage({
   project,
@@ -56,6 +75,8 @@ export function BubbleStage({
   const [pngBusy, setPngBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const autoFillFiredRef = useRef(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ id: string; pointerId: number } | null>(null);
 
   useEffect(() => {
     saveBubbles(image.id, bubbles);
@@ -84,6 +105,32 @@ export function BubbleStage({
     setSelectedId((current) => (current === id ? null : current));
   }
 
+  function startDrag(event: ReactPointerEvent<HTMLButtonElement>, id: string) {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    setSelectedId(id);
+    dragRef.current = { id, pointerId: event.pointerId };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    const box = panelRef.current?.getBoundingClientRect();
+    if (!drag || drag.pointerId !== event.pointerId || !box || box.width === 0) return;
+    update(drag.id, {
+      x: clampPercent(((event.clientX - box.left) / box.width) * 100),
+      y: clampPercent(((event.clientY - box.top) / box.height) * 100),
+    });
+  }
+
+  function endDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
   const fillWithAi = useCallback(async () => {
     setNotice(null);
     setAiBusy(true);
@@ -102,11 +149,16 @@ export function BubbleStage({
         return;
       }
 
-      const next = result.lines.map((line, index) => ({
-        ...newBubble(line.kind, index),
-        text: line.text,
-        speaker: line.speaker,
-      }));
+      // Two or three short lines, in the upper corners, so faces stay clear.
+      const next = result.lines.slice(0, 3).map((line, index) => {
+        const bubble = newBubble(line.kind, index);
+        return {
+          ...bubble,
+          text: line.text.slice(0, 90),
+          speaker: line.speaker,
+          y: bubble.y <= 50 ? 16 : 26,
+        };
+      });
       setBubbles(next);
       setSelectedId(next[0]?.id ?? null);
       setNotice(t("image.aiBubblesDone", { n: next.length }));
@@ -149,7 +201,7 @@ export function BubbleStage({
 
   return (
     <div className="min-w-0 space-y-3">
-      <div className={cn("relative", aspectClassName)}>
+      <div ref={panelRef} className={cn("relative select-none", aspectClassName)}>
         <ScenePoster
           scene={scene}
           projectTitle={project.title}
@@ -161,48 +213,63 @@ export function BubbleStage({
         <div className="absolute inset-0">
           {bubbles.map((bubble) => {
             const isSelected = bubble.id === selectedId;
-            // The top row hangs down from its preset and the bottom row grows
-            // up, so a long Arabic line never spills outside the panel.
-            const anchor =
-              bubble.y <= 30 ? "top" : bubble.y >= 70 ? "bottom" : "middle";
-            const position =
-              anchor === "top"
-                ? { left: `${bubble.x}%`, top: `${bubble.y}%`, transform: "translate(-50%, 0)" }
-                : anchor === "bottom"
-                  ? { left: `${bubble.x}%`, bottom: `${100 - bubble.y}%`, transform: "translate(-50%, 0)" }
-                  : { left: `${bubble.x}%`, top: `${bubble.y}%`, transform: "translate(-50%, -50%)" };
+            const isSpeech = bubble.kind === "bubble";
             return (
               <button
                 key={bubble.id}
                 type="button"
                 onClick={() => setSelectedId(bubble.id)}
+                onPointerDown={(event) => startDrag(event, bubble.id)}
+                onPointerMove={moveDrag}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
                 aria-label={bubble.text || t("image.bubbleText")}
                 aria-pressed={isSelected}
-                style={position}
+                style={{
+                  left: `${bubble.x}%`,
+                  top: `${bubble.y}%`,
+                  transform: "translate(-50%, -50%)",
+                  touchAction: "none",
+                  borderColor: INK,
+                  backgroundColor: isSpeech ? PAPER : CAPTION_PAPER,
+                  borderRadius: isSpeech ? BUBBLE_RADIUS : "0px",
+                  boxShadow: isSelected ? `0 0 0 2px ${INK}` : "none",
+                }}
                 className={cn(
-                  "absolute max-w-[42%] min-w-[64px] border-2 border-ink text-center shadow-[2px_2px_0_rgba(20,20,24,0.35)]",
-                  bubble.kind === "caption"
-                    ? "rounded-none bg-white/95 px-2 py-1"
-                    : "rounded-[44%] bg-white px-3 py-2",
-                  isSelected && "outline-2 outline-offset-2 outline-gold",
+                  "absolute max-w-[46%] min-w-[64px] cursor-grab touch-none border-2 text-center active:cursor-grabbing",
+                  isSpeech ? "px-3.5 py-2.5" : "px-2.5 py-1.5",
                 )}
               >
-                {bubble.kind === "bubble" && bubble.speaker ? (
-                  <span className="block break-words text-[8.5px] font-bold leading-tight text-gold">
+                {isSpeech && bubble.speaker ? (
+                  <span
+                    className="mb-0.5 block break-words text-[9px] font-black leading-tight"
+                    style={{ color: INK }}
+                  >
                     {bubble.speaker}
                   </span>
                 ) : null}
                 <span
                   dir="auto"
-                  className="bidi block break-words text-[10.5px] leading-snug text-ink sm:text-[12px]"
+                  className="bidi block break-words text-[10.5px] font-medium leading-snug sm:text-[12px]"
+                  style={{ color: INK }}
                 >
                   {bubble.text || t("image.bubbleTextPlaceholder")}
                 </span>
-                {bubble.kind === "bubble" ? (
-                  <span
+                {isSpeech ? (
+                  <svg
                     aria-hidden
-                    className="absolute left-1/2 top-full h-3 w-3 -translate-x-1/2 -translate-y-1.5 rotate-45 border-b-2 border-r-2 border-ink bg-white"
-                  />
+                    viewBox="0 0 24 20"
+                    className="pointer-events-none absolute left-1/2 top-full -mt-[1.5px] h-3 w-4 -translate-x-1/2"
+                  >
+                    <path
+                      d="M2 0 L22 0 L12 19 Z"
+                      fill={PAPER}
+                      stroke={INK}
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 ) : null}
               </button>
             );
@@ -297,36 +364,10 @@ export function BubbleStage({
             </label>
           ) : null}
 
-          <div>
-            <p className="mb-1 text-[11px] font-bold text-muted">
-              {t("image.bubblePosition")}
-            </p>
-            <div className="grid w-[104px] grid-cols-3 gap-1">
-              {POSITION_PRESETS.map((preset, index) => {
-                const active = selected.x === preset.x && selected.y === preset.y;
-                const row = [t("image.pos.top"), t("image.pos.middle"), t("image.pos.bottom")][
-                  Math.floor(index / 3)
-                ];
-                // x grows to the right in CSS, so column 0 is the left side.
-                const column = [t("image.pos.left"), t("image.pos.center"), t("image.pos.right")][
-                  index % 3
-                ];
-                return (
-                  <button
-                    key={`${preset.x}-${preset.y}`}
-                    type="button"
-                    aria-label={`${row} ${column}`}
-                    aria-pressed={active}
-                    onClick={() => update(selected.id, preset)}
-                    className={cn(
-                      "h-6 border-2 border-ink transition-colors",
-                      active ? "bg-ink" : "bg-surface hover:bg-paper-2",
-                    )}
-                  />
-                );
-              })}
-            </div>
-          </div>
+          <p className="flex items-center gap-1.5 text-[11px] font-bold text-muted">
+            <Move className="h-3.5 w-3.5" />
+            {t("image.bubbleDragHint")}
+          </p>
         </div>
       ) : (
         <p className="text-[11.5px] leading-relaxed text-muted">

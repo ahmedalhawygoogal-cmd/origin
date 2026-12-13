@@ -1,17 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Sparkles, ThumbsDown, ThumbsUp, Wand2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Loader2, Sparkles, ThumbsDown, ThumbsUp, Wand2 } from "lucide-react";
 import { t } from "@/lib/i18n";
-import { projectCharacters, useStudio } from "@/lib/data";
+import { useStudio } from "@/lib/data";
+
+/** The spark idea, as returned by the route. Kept local so the card is light. */
+interface SparkIdea {
+  worldName: string;
+  heroName: string;
+  hook: string;
+}
 
 /**
- * "شرارة اليوم": one free idea per Cairo day for the most recent universe.
- * The generator module is imported on click, so the card adds no page weight.
+ * «شرارة اليوم»: one free, brand-new idea per Cairo day.
+ *
+ * The card is compact on purpose: two small badges (world and hero), a hook of
+ * two lines at most, and two short actions. The generator module is imported on
+ * click, so the card adds no page weight.
  */
 export function DailySpark() {
   const { db, hydrated } = useStudio();
-  const [spark, setSpark] = useState<string | null>(null);
+  const [idea, setIdea] = useState<SparkIdea | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
@@ -21,7 +32,6 @@ export function DailySpark() {
   const project = [...db.projects].sort((a, b) =>
     b.updated_at.localeCompare(a.updated_at),
   )[0];
-  const characters = projectCharacters(db, project.id);
 
   async function reveal() {
     if (busy) return;
@@ -31,11 +41,11 @@ export function DailySpark() {
       const mod = await import("@/lib/ai/spark");
       // The second click asks for a new spark, not the one already on screen.
       const result = await mod.requestDailySpark({
-        project,
-        characters,
-        refresh: spark !== null,
+        genre: project.genre,
+        tone: project.tone,
+        refresh: idea !== null,
       });
-      setSpark(result.spark);
+      setIdea(result.idea);
       setFeedback(null);
     } catch {
       setFailed(true);
@@ -61,23 +71,44 @@ export function DailySpark() {
         </h2>
       </div>
 
-      {spark ? (
-        <p
-          dir="auto"
-          className="bidi mt-2.5 whitespace-pre-line rounded-xl bg-paper-2/70 px-3 py-2.5 text-[13px] leading-[1.95]"
-        >
-          {spark}
-        </p>
+      {idea ? (
+        <div className="mt-2.5 space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex max-w-[52%] items-center gap-1 rounded-md border border-ink/15 bg-paper-2 px-2 py-0.5 text-[11px] font-bold">
+              <span className="shrink-0 text-muted">{t("spark.world")}</span>
+              <span dir="auto" className="truncate text-ink">
+                {idea.worldName}
+              </span>
+            </span>
+            <span className="inline-flex max-w-[40%] items-center gap-1 rounded-md border border-ink/15 bg-paper-2 px-2 py-0.5 text-[11px] font-bold">
+              <span className="shrink-0 text-muted">{t("spark.hero")}</span>
+              <span dir="auto" className="truncate text-ink">
+                {idea.heroName}
+              </span>
+            </span>
+          </div>
+
+          <p
+            dir="auto"
+            className="bidi rounded-lg bg-paper-2/70 px-3 py-2 text-[13px] font-medium leading-relaxed text-ink"
+          >
+            {idea.hook.split("\n").map((line, index) => (
+              <span key={index} className="block">
+                {line}
+              </span>
+            ))}
+          </p>
+        </div>
       ) : (
         <p className="mt-2.5 text-[12px] text-muted">{t("spark.empty")}</p>
       )}
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={reveal}
           disabled={busy}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/40 disabled:opacity-60"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-ink/20 bg-paper px-2.5 text-[11.5px] font-bold text-ink hover:border-ink/45 disabled:opacity-60"
         >
           {busy ? (
             <>
@@ -86,16 +117,28 @@ export function DailySpark() {
             </>
           ) : (
             <>
-              <Wand2 className="h-3.5 w-3.5 text-gold" />
-              {spark ? t("spark.again") : t("spark.reveal")}
+              <Wand2 className="h-3.5 w-3.5" />
+              {idea ? t("spark.again") : t("spark.reveal")}
             </>
           )}
         </button>
+
+        {idea ? (
+          <Link
+            href={`/onboarding?world=${encodeURIComponent(idea.worldName)}&hero=${encodeURIComponent(idea.heroName)}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-2.5 text-[11.5px] font-bold text-accent-fg hover:opacity-90"
+          >
+            {t("spark.startWorld")}
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </Link>
+        ) : null}
+
         {failed ? (
           <span className="text-[10.5px] font-bold text-danger">{t("spark.failed")}</span>
         ) : null}
-        {spark ? (
-          <div className="ms-auto flex items-center gap-1.5">
+
+        {idea ? (
+          <div className="ms-auto flex items-center gap-1">
             {feedback ? (
               <span className="text-[10.5px] text-muted">{t("spark.thanks")}</span>
             ) : (
@@ -103,18 +146,18 @@ export function DailySpark() {
                 <button
                   type="button"
                   onClick={() => rate("up")}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-ink/12 px-2 text-[10.5px] font-bold hover:border-ink/35"
+                  aria-label={t("spark.good")}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-ink/12 text-muted hover:border-ink/35 hover:text-ink"
                 >
                   <ThumbsUp className="h-3 w-3" />
-                  {t("spark.good")}
                 </button>
                 <button
                   type="button"
                   onClick={() => rate("down")}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-ink/12 px-2 text-[10.5px] font-bold hover:border-ink/35"
+                  aria-label={t("spark.bad")}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-ink/12 text-muted hover:border-ink/35 hover:text-ink"
                 >
                   <ThumbsDown className="h-3 w-3" />
-                  {t("spark.bad")}
                 </button>
               </>
             )}

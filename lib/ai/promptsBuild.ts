@@ -216,79 +216,53 @@ function canonProtocol(project: Project, scene: Scene): string {
 }
 
 export interface SparkPromptInput {
-  project: Project;
-  characters: Character[];
-  /** The writer's own memory, already formatted as prompt lines. */
-  writerMemory?: string;
+  /** Genre code only. The spark never reads the writer's world. */
+  genre: string;
+  /** Tone code only. */
+  tone: string;
   /** A creative angle chosen per call, so two calls never share a groove. */
   angle?: string;
 }
 
-/** One short creative spark a day: a hook, not a scene, and never canon changes. */
+/**
+ * One short creative spark a day: a brand-new world, a brand-new hero and a
+ * two-line hook.
+ *
+ * The prompt carries the genre and the tone and nothing else. No project title,
+ * no character names, no world rules, no summary, no writer memory. A model
+ * that reads the writer's story returns that story with new words; this prompt
+ * removes the story, so every spark is an original idea.
+ */
 export function buildSparkPrompt(input: SparkPromptInput): {
   system: string;
   messages: AiMessage[];
 } {
-  const { project, characters } = input;
-
-  /*
-   * The spark deliberately does NOT read the writer's story: no summary, no
-   * logline, no scene text, no character bios. A model that reads the story
-   * summarises it back with new words, which is exactly the complaint this
-   * prompt fixes. It gets the frame (genre, tone), the names of the world's
-   * fixed rules, and each character's voice — never the plot.
-   */
-  const rules = project.canon.slice(0, 6).map((fact) => `- ${fact.key}`).join("\n");
-  const cast =
-    characters
-      .slice(0, 6)
-      .map((character) => {
-        const voice = character.voice_card.style.slice(0, 90);
-        return `- ${character.name} (${ROLE_LABEL[character.role]})${voice ? `: ${voice}` : ""}`;
-      })
-      .join("\n") || "لا توجد شخصيات معرّفة.";
-
   const system = [
-    "أنت كاتب أفكار مانجا عربي، ومهمتك أن تفتح بابًا لم يطرقه الكاتب بعد.",
-    "أنت لا ترى حكاية الكاتب: لا تعرف أحداثها ولا مشاهدها ولا نهاية فصلها. لا تدّعِ أنك تعرفها.",
+    "أنت كاتب أفكار مانجا عربي سريع ودقيق. تبتكر عالمًا جديدًا من الصفر كل مرة.",
+    "قاعدة الشكل: كائن JSON صحيح فقط. لا نص قبله ولا بعده، ولا شرح، ولا أسوار ```.",
+    "أنت لا تعرف أي قصة كتبها المستخدم، ولا تريد أن تعرفها. فكرتك أصلية ومستقلة تمامًا.",
+    "اكتب بالعربية الفصحى الحديثة: جمل قصيرة، معنى واضح، بلا مجاز شعري غريب.",
     "",
-    "## إطار العالم (حدود فقط، بلا حبكة)",
-    `النوع: ${project.genre} · النبرة: ${project.tone}`,
-    project.title ? `اسم العالم: ${project.title}` : "",
-    rules ? `## قوانين ثابتة (بالاسم فقط)\n${rules}` : "",
-    `## شخصيات معروفة\n${cast}`,
-    input.writerMemory ? `\n## ذاكرة الكاتب\n${input.writerMemory}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const protagonist = characters.find((character) => character.role === "protagonist");
-  const canonKey = project.canon[0]?.key;
+    "## المفاتيح",
+    'worldName: اسم عالم جديد من كلمتين إلى أربع كلمات. اخترع الكلمة، لا تستخدم اسمًا شائعًا.',
+    'heroName: اسم بطل جديد من كلمة إلى ثلاث كلمات، عربي وطبيعي.',
+    'hook: سطران قصيران فقط (كل سطر أقل من 60 حرفًا)، بينهما \\n. السطر الأول يضع لحظة واضحة، والسطر الثاني يقلبها بمعلومة أو ثمن.',
+  ].join("\n");
 
   const content = [
-    "اكتب «شرارة اليوم»: التفافة جديدة لمشهد قادم، من ثلاثة إلى خمسة أسطر كاملة.",
-    "هدفك أن تفاجئ الكاتب باحتمال لم يفكر فيه، لا أن تعيد صياغة ما كتبه.",
+    "اكتب «شرارة اليوم»: عالم جديد كامل في ثلاث حقول فقط.",
+    `إطار الأجواء: نوع ${input.genre} · نبرة ${input.tone}.`,
+    input.angle
+      ? `استخدم هذه الزاوية للفكرة: ${input.angle}`
+      : "اختر زاوية واحدة: ثمن دُفع في الخفاء، أو حليف تنكشف نواياه، أو قاعدة تعمل بشكل لم يتوقعه أحد.",
     "شروط:",
-    "- لا تلخص العالم ولا الكتاب المقدس ولا تبدأ بتعريفه. أنت لا تعرف الحكاية، ولا تحاول تخمين أحداثها.",
-    "- لا تُعد صياغة جملة من الكتاب المقدس ولا من عنوان العالم. اذكر اسم القانون فقط إن احتجته.",
-    "- اقترح التفافة أو مأزقًا أو مدخلًا لفصل جديد يغيّر اتجاه الحكاية، بحيث يصبح ما بعدها مختلفًا عما كان سيكون.",
-    input.angle ? `- استخدم هذه الزاوية لهذه الشرارة: ${input.angle}` : "- اختر زاوية جديدة: عاقبة تأتي من زمن آخر، أو ثمن دُفع في الخفاء، أو حليف تنكشف نواياه، أو قاعدة من الكتاب المقدس تعمل بشكل لم يتوقعه أحد.",
-    "- اختر تفصيلًا واحدًا غريبًا ومحددًا: شيء في المكان، أو عادة، أو عَلم، أو وقت. التفصيل الملموس هو ما يجعل الفكرة جديدة.",
-    "- ابدأ بصورة أو فعل محدد في منتصف اللحظة، لا بفكرة مجردة ولا بمشهد تعريفي.",
-    `- اجعل ${protagonist?.name ?? "بطل الحكاية"} في قلب الشرارة: هو من يرى أو يفعل أو يدفع الثمن.`,
-    canonKey
-      ? `- اربطها بقانون واحد بالاسم: «${canonKey}». لا تشرحه ولا تقتبس نصه.`
-      : "- اربطها بقانون واحد من قوانين العالم، بالاسم كما هو مكتوب.",
-    "- اذكر اسم شخصية واحدة على الأقل من الشخصيات المعروفة، بالاسم الكامل كما هو.",
-    input.writerMemory
-      ? "- استخدم ذاكرة الكاتب (الأنواع والنبرات والشخصيات النشطة) كتوجيه للأجواء فقط، لا كموضوع تكرره."
-      : "",
-    "- اكتب الشرارة كاملة حتى نهايتها: جملة أخيرة مكتملة، لا تقطع النص في منتصف الجملة.",
-    "- لا عنوان، ولا شرح، ولا اقتراح تعديل على الكتاب المقدس.",
-    "- لا تكتب «ماذا لو»، ولا تسأل سؤالًا في النهاية.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+    "- لا تذكر أي عالم أو شخصية أو قانون أو قصة موجودة. لا تعرف عنها شيئًا، ولا تخمّن.",
+    "- الفكرة جديدة كليًا: عالم لم يظهر في القصة، وبطل آخر، وحدث مستقل.",
+    "- hook سطران فقط، كل سطر جملة واحدة مكتملة، ولا سطر ثالث.",
+    "- بلا عناوين، وبلا سؤال في النهاية، وبلا «ماذا لو». ",
+    "أخرج الآن JSON فقط بهذا الشكل الحرفي:",
+    '{"worldName":"...","heroName":"...","hook":"سطر أول\\nسطر ثانٍ"}',
+  ].join("\n");
 
   return { system, messages: [{ role: "user", content }] };
 }
@@ -396,7 +370,8 @@ export function buildRoleplayPrompt(input: RoleplayPromptInput): {
     "- تحدث بأصوات الشخصيات الأخرى فقط، كل واحدة ببطاقة صوتها ومعجمها، وبلا اسم قبل كل جملة إلا عند بدل المتحدث.",
     "- لا تحسم الصراع ولا تعطِ البطل النصر. كل رد يترك قرارًا معلقًا.",
     "- كل رد يدفع للأمام: معلومة جديدة أو تهديد أو اعتراف أو باب يُغلق. لا تعيد وصف ما فعله البطل.",
-    "- اكتب بحس سينمائي: تفصيل حسي واحد، ثم حوار، ثم صمت أو حركة. من 4 إلى 7 جمل، وبلا عناوين ولا نقاط.",
+    "- اكتب بعربية فصحى طبيعية وسهلة: جمل قصيرة ومباشرة، بلا مجاز شعري غريب وبلا كلمات مصطنعة.",
+    "- كل رد نتيجة منطقية لآخر فعل من البطل: سبب ثم نتيجة. من جملتين إلى أربع جمل قصيرة، وبلا عناوين ولا نقاط.",
     "- لا تخرج عن الشخصية إلى النصيحة، ولا تخرج من المشهد إلى التلخيص.",
     "",
     "## العالم",
@@ -533,9 +508,10 @@ export function buildCharacterScenePrompt(
     scene.blocks.length > 0 ? `النص حتى الآن:\n${numberedScript(scene)}` : "",
     "",
     "## شكل الرد",
-    "- من سطرين إلى أربعة: حركة أو إحساس واحد بصيغة الغائب، ثم كلامك أنت.",
+    "- من جملتين إلى أربع جمل قصيرة: حركة واحدة بصيغة الغائب، ثم كلامك أنت.",
+    "- نتيجة منطقية لآخر فعل من البطل: ماذا تفعل أنت الآن، ولماذا، بلا قفز في المكان أو الزمن.",
+    "- عربية فصحى طبيعية: كلمات يعرفها القارئ، وجمل واضحة، بلا مجاز شعري غريب.",
     "- بلا اسمك قبل الحوار، وبلا علامات اقتباس خارجية، وبلا شرح لما تشعر به.",
-    "- تفصيل حسي واحد ملموس أقوى من ثلاثة أوصاف عامة.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -654,9 +630,10 @@ export function buildBubblesPrompt(input: BubblesPromptInput): {
     .join("\n");
 
   const content = [
-    "اكتب من 3 إلى 5 فقاعات حوار قصيرة، وفقاعة تعليق سردي واحدة إن احتاج المشهد.",
+    "اكتب فقاعتين أو ثلاث فقط، كل واحدة قصيرة وحادة.",
     "قواعد:",
-    "- كل نص جملة واحدة: 90 حرفًا كحد أقصى. بلا مقدمات ولا شرح.",
+    "- كل نص جملة واحدة قصيرة: 70 حرفًا كحد أقصى، وسطر واحد فقط. بلا مقدمات ولا شرح.",
+    "- لا تكتب أكثر من ثلاث فقاعات مهما كان المشهد طويلًا؛ المهمة هي اللحظة، لا الحوار كله.",
     "- الحوار بصوت الشخصية من بطاقة صوتها، وبلا اسم المتحدث داخل النص.",
     "- الفقاعات تكمل آخر سطر في المشهد، ولا تعيده.",
     "- لا تكتب وصف مشهد داخل فقاعة الحوار.",

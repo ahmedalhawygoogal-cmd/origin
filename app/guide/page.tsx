@@ -102,7 +102,7 @@ const OPENING_VICTOR: RoleplayEntry = {
   id: "opening-victor",
   role: "victor",
   label: "Victor · الخصم",
-  text: "«لن تخرج من هذه الصخرة سالماً!»",
+  text: "«الطريق مسدود. لن تخرج من هذه الصخرة سالماً.»",
 };
 
 const DIALOGUE_PRESETS: Record<
@@ -111,13 +111,13 @@ const DIALOGUE_PRESETS: Record<
 > = {
   confrontation: {
     label: "حوار المواجهة",
-    victor: "«لن تهرب الليلة!»",
-    avatar: "«لن أحتاج للهرب.»",
+    victor: "«لن تخرج من هنا الليلة.»",
+    avatar: "«لن أهرب. أنا هنا لأجل هذا.»",
   },
   challenge: {
     label: "حوار التحدي",
-    victor: "«أرني قوتك الحقيقية!»",
-    avatar: "«ستندم على طلبك.»",
+    victor: "«أرني ما تستطيع فعله.»",
+    avatar: "«ستندم على هذا الطلب.»",
   },
 };
 
@@ -133,29 +133,25 @@ function getActionOutcome(action: string): {
 } {
   if (action.includes("درع") || action.includes("صخر")) {
     return {
-      narrator:
-        "تنشقّ الصخرة تحت قدميك ويرتفع جدارٌ حجريٌ صلب، فتصطدم به شرارات الظلام وتتناثر في الهواء.",
-      victor: "«درع صلب... لكن إلى متى ستصمد خلف الصخور؟»",
+      narrator: "تنشق الصخرة أمامك، فيرتفع جدار حجري صلب ويصد الضربة الأولى.",
+      victor: "«جدار حجري... جميل. لكنه لن يصمد مرتين.»",
     };
   }
   if (action.includes("هدوء") || action.includes("أواجه")) {
     return {
-      narrator:
-        "تثبّت نظرك خلف القناع الداكن وسط هدير الأمواج، وتتدفق طاقة العناصر بهدوء حول ذراعيك.",
-      victor: "«هذا البرود يثير غضبي... أرني ما لديك إذن!»",
+      narrator: "تثبت مكانك وتنظر إليه دون أن ترد. الأمواج تهدأ قليلًا حول الصخرة.",
+      victor: "«لا خوف في عينيك. هذا ما يجعل الأمر مثيرًا.»",
     };
   }
   if (action.includes("الماء") || action.includes("تيار")) {
     return {
-      narrator:
-        "تندفع موجة ماءٍ هادرة من كفّك نحو الحافة الصخرية، فتُطفئ خيوط النار الملتفة حول عباءة Victor.",
-      victor: "«تباً! لم أتوقع سرعة العناصر الثمانية هذه!»",
+      narrator: "ترسل موجة ماء من كفك، فتنطفئ النار التي كانت تشتعل على عباءته.",
+      victor: "«بارد وسريع. لم أتوقع ذلك منك.»",
     };
   }
   return {
-    narrator:
-      "تتردد أصداء حركتك على الصخرة المنعزلة، وتتبدل تيارات الهواء والماء من حولكما استعداداً للاشتباك.",
-    victor: "«حركة جريئة يا Avatar... لكن الليلة لم تنتهِ بعد!»",
+    narrator: "تهب ريح على الصخرة، ويتغير وقوف الخصم استعدادًا للهجوم.",
+    victor: "«حركة جيدة يا بطل... لكن المشهد لم ينتهِ بعد.»",
   };
 }
 
@@ -433,7 +429,7 @@ function GuideContent() {
                 </p>
                 <p className="text-[13.5px] font-bold leading-[1.9] text-ink">
                   {bibleMode === "compatible"
-                    ? "«رفع Avatar يده فانفجر تيار من الماء والصخر حول الصخرة.»"
+                    ? "«رفع البطل يده، فانفجر تيار من الماء والصخر حول الصخرة.»"
                     : contradictionStatus === "fixed"
                       ? "«استدعى البطل عاصفة من الضباب ليتوارى عن الأنظار.»"
                       : "«تمتم البطل بتعويذة سحرية ليختفي في الهواء.»"}
@@ -542,7 +538,9 @@ function GuideContent() {
 
                 {/* Fixed-height Scrollable Messages Area */}
                 <div className="scroll-slim h-64 space-y-3 overflow-y-auto p-3.5">
-                  {messages.map((entry) => {
+                  {messages
+                    .filter((entry) => entry.text.trim().length > 0)
+                    .map((entry) => {
                     if (entry.role === "victor") {
                       return (
                         <div key={entry.id} className="flex justify-start">
@@ -657,7 +655,7 @@ function GuideContent() {
                     {latestVictor ? latestVictor.text : OPENING_VICTOR.text}
                   </p>
                   <p className="text-ink">
-                    <strong className="brand-latin text-accent">Avatar:</strong>{" "}
+                    <strong className="text-accent">البطل:</strong>{" "}
                     {latestUser
                       ? `«${latestUser.text}»`
                       : "«تقدّم خطوة أخرى إذن... ولنرَ إن كانت ظلالك تصمد أمام العناصر الثمانية.»"}

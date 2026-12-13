@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -39,16 +39,18 @@ const ProposalPreview = dynamic(
   },
 );
 
-export default function OnboardingPage() {
+function OnboardingContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { actions } = useStudio();
   const [step, setStep] = useState(0);
   const [genre, setGenre] = useState<string>("scifi");
   const [tone, setTone] = useState<string>("dark");
   const [format, setFormat] = useState<string>("script");
   const [visualStyle, setVisualStyle] = useState<string>("anime_cinematic");
-  const [title, setTitle] = useState("");
-  const [hero, setHero] = useState("");
+  // A spark can hand over its new world and hero, so that button starts real.
+  const [title, setTitle] = useState(searchParams.get("world") ?? "");
+  const [hero, setHero] = useState(searchParams.get("hero") ?? "");
   const [idea, setIdea] = useState("");
   const [generating, setGenerating] = useState(false);
   const [proposal, setProposal] = useState<OnboardingProposal | null>(null);
@@ -130,28 +132,28 @@ export default function OnboardingPage() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-6 sm:px-5 sm:py-8">
-      <header className="flex items-center justify-between gap-2">
-        <Link href="/" aria-label="Origin" className="min-w-0">
+      <header className="flex min-h-11 items-center justify-between gap-3 border-b border-ink/10 pb-3">
+        <Link href="/" aria-label="Origin" className="min-w-0 shrink">
           <Brand withTagline={false} />
         </Link>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <Link
             href="/"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 leading-none text-[12px] font-bold hover:border-ink/35"
           >
             {t("common.back")}
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           </Link>
           <Link
             href="/dashboard"
-            className="shrink-0 text-[12px] font-bold text-muted transition-colors hover:text-ink"
+            className="shrink-0 text-[12px] font-bold leading-none text-muted transition-colors hover:text-ink"
           >
             {t("onboarding.skip")}
           </Link>
         </div>
       </header>
 
-      <div className="mt-7">
+      <div className="mt-5">
         <div className="flex items-center gap-1.5">
           {Array.from({ length: total }).map((_, index) => (
             <span
@@ -431,5 +433,19 @@ export default function OnboardingPage() {
         )}
       </footer>
     </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh items-center justify-center bg-paper text-sm text-muted">
+          {t("common.loading")}
+        </div>
+      }
+    >
+      <OnboardingContent />
+    </Suspense>
   );
 }

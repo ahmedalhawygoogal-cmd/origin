@@ -30,8 +30,21 @@ import { ProviderError, type ImageProvider, type TextProvider } from "../types";
  */
 
 export const DEFAULT_TEXT_ORDER = ["groq", "nvidia", "gemini_orchestrator"];
-export const DEFAULT_ROLEPLAY_ORDER = ["sambanova", "groq_roleplay", "nvidia"];
-export const DEFAULT_SPARK_ORDER = ["openrouter", "nvidia_spark", "gemini_orchestrator"];
+/* Groq's roleplay key speaks the most natural Arabic fastest; SambaNova's
+   gpt-oss-120b broke the phrasing, so it stays as the last resort. */
+export const DEFAULT_ROLEPLAY_ORDER = [
+  "groq_roleplay",
+  "nvidia",
+  "gemini_orchestrator",
+  "sambanova",
+];
+/* Speed first: Daily Spark must land in about a second. */
+export const DEFAULT_SPARK_ORDER = [
+  "groq",
+  "nvidia_spark",
+  "gemini_orchestrator",
+  "openrouter",
+];
 export const DEFAULT_IMAGE_ORDER = ["cloudflare", "huggingface", "pollinations"];
 
 export function hasTextProviders(): boolean {

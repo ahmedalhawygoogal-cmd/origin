@@ -39,7 +39,7 @@ export interface BubbleLinesResult {
 function mockLines(scene: Scene): BubbleDraft[] {
   const dialogue = scene.blocks
     .filter((block) => block.type === "dialogue" && block.text.trim())
-    .slice(0, 4)
+    .slice(0, 3)
     .map((block) => ({
       kind: "bubble" as const,
       speaker: block.speaker_name ?? "",
@@ -92,7 +92,7 @@ export function parseBubbleLines(raw: string): BubbleDraft[] {
             : typeof candidate.speaker === "string"
               ? candidate.speaker.trim()
               : "",
-        text: text.slice(0, 140),
+        text: text.slice(0, 90),
       },
     ];
   });

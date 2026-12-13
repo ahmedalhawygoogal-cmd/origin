@@ -26,6 +26,11 @@ export function bubbleStorageKey(imageId: string): string {
   return `${KEY_PREFIX}${imageId}`;
 }
 
+/** Keeps every bubble fully inside the panel while it is dragged. */
+export function clampPercent(value: number): number {
+  return Math.max(6, Math.min(94, value));
+}
+
 function isBubble(value: unknown): value is MangaBubble {
   if (!value || typeof value !== "object") return false;
   const raw = value as Partial<MangaBubble>;
@@ -48,8 +53,8 @@ export function loadBubbles(imageId: string): MangaBubble[] {
     return parsed.filter(isBubble).map((bubble) => ({
       ...bubble,
       speaker: typeof bubble.speaker === "string" ? bubble.speaker : "",
-      x: Math.max(6, Math.min(94, bubble.x)),
-      y: Math.max(8, Math.min(92, bubble.y)),
+      x: clampPercent(bubble.x),
+      y: clampPercent(bubble.y),
     }));
   } catch {
     return [];
@@ -81,12 +86,12 @@ export function bubblesFromBrief(
           ? crypto.randomUUID()
           : `bubble-${Date.now()}-${index}`,
       kind: "bubble" as const,
-      text: item.text.trim().slice(0, 140),
+      text: item.text.trim().slice(0, 90),
       speaker: (item.speaker ?? "").trim().slice(0, 80),
-      // Corner only: the director is told to avoid faces, and this clamp keeps
-      // a stray value from landing in the middle of one.
+      // Upper corners only: the director is told to keep faces clear, and this
+      // clamp keeps a stray value from landing in the middle of one.
       x: Math.max(16, Math.min(84, item.x ?? preset.x)),
-      y: Math.max(10, Math.min(30, item.y ?? preset.y)),
+      y: Math.max(10, Math.min(26, item.y ?? preset.y)),
     };
   });
 }

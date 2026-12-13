@@ -1,16 +1,10 @@
 import { NextRequest } from "next/server";
-import type { CharacterRow, ProjectRow } from "@/lib/data/supabase/rows";
-import { toCharacter, toProject } from "@/lib/data/supabase/rows";
 import { cairoDayKey } from "@/lib/format";
 import { buildSparkPrompt } from "@/lib/ai/promptsBuild";
 import { buildSparkProviders, buildTextProviders } from "@/lib/ai/providers";
 import { completeText } from "@/lib/ai/router";
 import { fallbackSpark } from "@/lib/ai/sparkFallback";
-import {
-  describeWriterProfile,
-  loadWriterProfile,
-  recordActiveCharacters,
-} from "@/lib/ai/writerProfile";
+import { parseSparkIdea, sparkIdeaToJson } from "@/lib/ai/sparkIdea";
 import {
   authenticate,
   createEventSink,
@@ -29,21 +23,26 @@ import {
  * a live provider for a different angle. A refresh is not stored, because the
  * day's row has no update policy and the next plain call must still answer.
  *
- * The prompt never carries the writer's story. It carries the frame (genre,
- * tone), the names of the fixed rules and the voices — so the model invents a
- * new hook instead of rephrasing the writer's own plot.
+ * The prompt carries the genre and the tone only. No project title, no cast, no
+ * world rules, no summary: the spark invents a new world instead of rewriting
+ * the writer's own story. Rows stored in the old long format fail to parse and
+ * are therefore bypassed.
  */
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 interface SparkBody {
-  projectId?: string;
+  genre?: string;
+  tone?: string;
   /** Ask for a new spark even when today's row exists. */
   refresh?: boolean;
 }
 
 const headers = { "Cache-Control": "no-store" };
+
+const GENRES = new Set(["scifi", "superhero", "fantasy", "thriller"]);
+const TONES = new Set(["dark", "epic", "mysterious", "satirical"]);
 
 /**
  * Angles are rotated per call so two sparks on the same day never share a
@@ -71,83 +70,70 @@ function pickAngle(day: string, refresh: boolean, variant: number): string {
 
 export async function POST(request: NextRequest) {
   const body = await readJson<SparkBody>(request);
-  if (!body?.projectId) return jsonError("bad_request", 400);
 
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
 
   const day = cairoDayKey();
-  const refresh = body.refresh === true;
+  const refresh = body?.refresh === true;
+  const genre = body?.genre && GENRES.has(body.genre) ? body.genre : "thriller";
+  const tone = body?.tone && TONES.has(body.tone) ? body.tone : "dark";
 
-  // Four independent reads: the project, today's stored spark, the cast and the
-  // writer's memory. They run together instead of one after another.
-  const [projectRes, cached, charactersRes, profile] = await Promise.all([
-    auth.supabase.from("projects").select("*").eq("id", body.projectId).maybeSingle(),
-    refresh
-      ? Promise.resolve({ data: null, error: null })
-      : auth.supabase
-          .from("daily_sparks")
-          .select("text, provider")
-          .eq("day", day)
-          .maybeSingle(),
-    auth.supabase
-      .from("characters")
-      .select("*")
-      .eq("project_id", body.projectId)
-      .order("sort_order"),
-    loadWriterProfile(auth.supabase, auth.user.id).catch(() => null),
-  ]);
+  // Today's stored card is read first: it is the whole point of the daily row.
+  const cached = refresh
+    ? { data: null, error: null }
+    : await auth.supabase
+        .from("daily_sparks")
+        .select("text, provider")
+        .eq("day", day)
+        .maybeSingle();
 
-  if (projectRes.error || !projectRes.data) return jsonError("not_found", 404);
-
-  const project = toProject(projectRes.data as ProjectRow);
-
-  const cachedRow = cached.data as { text?: string; provider?: string } | null;
-  if (!cached.error && cachedRow && typeof cachedRow.text === "string") {
-    return Response.json(
-      { spark: cachedRow.text, provider: cachedRow.provider ?? "ai", cached: true },
-      { headers },
-    );
-  }
   if (cached.error) {
     // The table may not be migrated yet: degrade to a fresh spark, never a 500.
     console.warn(`[origin] daily_sparks read failed: ${cached.error.message}`);
   }
 
-  const characters = ((charactersRes.data ?? []) as CharacterRow[]).map(toCharacter);
-
-  // The writer's memory: preferred genres/tones, the cast they work with, and
-  // how earlier sparks were received. A missing row just means a fresh writer.
-  void recordActiveCharacters(
-    auth.supabase,
-    auth.user.id,
-    characters.map((character) => character.name),
-  ).catch(() => {});
+  const cachedRow = cached.data as { text?: string; provider?: string } | null;
+  const cachedIdea = cachedRow ? parseSparkIdea(cachedRow.text) : null;
+  if (cachedIdea) {
+    return Response.json(
+      {
+        spark: cachedIdea.hook,
+        worldName: cachedIdea.worldName,
+        heroName: cachedIdea.heroName,
+        provider: cachedRow?.provider ?? "ai",
+        cached: true,
+      },
+      { headers },
+    );
+  }
 
   const variant = refresh ? Math.floor(Date.now() / 1000) % 97 : 0;
 
-  const fallback = () =>
+  const answer = (idea: ReturnType<typeof fallbackSpark>, provider: string) =>
     Response.json(
       {
-        // A rotating template, so "another one" is never the same card twice.
-        spark: fallbackSpark(project, characters, day, variant),
-        provider: "fallback",
+        spark: idea.hook,
+        worldName: idea.worldName,
+        heroName: idea.heroName,
+        provider,
         cached: false,
         refreshed: refresh,
       },
       { headers },
     );
 
-  // The spark lane falls over to NVIDIA Spark and the Gemini orchestrator key.
-  // If none of the three is configured, any working text key can still answer.
+  const fallback = () => answer(fallbackSpark(day, variant), "fallback");
+
+  // Speed first: Groq, then the NVIDIA Spark key, then the Gemini orchestrator,
+  // then OpenRouter. Any working text key can still answer as a last resort.
   const providers = buildSparkProviders();
   const usable = providers.length > 0 ? providers : buildTextProviders();
   if (usable.length === 0) return fallback();
 
   const prompt = buildSparkPrompt({
-    project,
-    characters,
-    writerMemory: describeWriterProfile(profile),
+    genre,
+    tone,
     angle: pickAngle(day, refresh, variant),
   });
   const log = createEventSink(auth.supabase, auth.user.id);
@@ -161,40 +147,34 @@ export async function POST(request: NextRequest) {
         messages: prompt.messages,
         // High creativity on purpose: a spark is an idea, not a safe answer.
         temperature: 1,
-        // A spark is 3-5 full lines, but the free model reasons first; 800 cut
-        // the answer out completely on the benchmark.
-        maxTokens: 4000,
+        // Two fields and two short lines; room for a model that reasons first.
+        maxTokens: 1200,
       },
       requestId: crypto.randomUUID(),
       signal: request.signal,
       log,
     });
 
-    const spark = result.text.trim();
-    if (!spark) return fallback();
+    const idea = parseSparkIdea(result.text);
+    if (!idea) return fallback();
 
     if (!refresh) {
-      const insert = await auth.supabase.from("daily_sparks").insert({
-        user_id: auth.user.id,
-        day,
-        project_id: project.id,
-        text: spark,
-        provider: result.provider,
-      });
-      if (insert.error) {
-        console.warn(`[origin] daily_sparks insert failed: ${insert.error.message}`);
+      // The day's row is written once. A stale old-format row already holds the
+      // key, so the insert is skipped rather than failing in the log.
+      if (!cachedRow) {
+        const insert = await auth.supabase.from("daily_sparks").insert({
+          user_id: auth.user.id,
+          day,
+          text: sparkIdeaToJson(idea),
+          provider: result.provider,
+        });
+        if (insert.error) {
+          console.warn(`[origin] daily_sparks insert failed: ${insert.error.message}`);
+        }
       }
     }
 
-    return Response.json(
-      {
-        spark,
-        provider: result.provider,
-        cached: false,
-        refreshed: refresh,
-      },
-      { headers },
-    );
+    return answer(idea, result.provider);
   } catch (error) {
     console.warn(
       `[origin] spark provider failed: ${
