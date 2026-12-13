@@ -71,7 +71,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-3 pb-24 pt-6 sm:px-5 sm:pt-9">
+      <main className="animate-fade-up mx-auto max-w-3xl px-3 pb-24 pt-6 sm:px-5 sm:pt-9">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-2 px-1">
           <div className="min-w-0">
             <h1 className="font-manga text-[27px] leading-tight sm:text-[31px]">

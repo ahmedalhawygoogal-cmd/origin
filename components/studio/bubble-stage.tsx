@@ -28,14 +28,13 @@ import {
   BUBBLE_RADIUS,
   BubbleTailSvg,
   CAPTION_PAPER,
+  bubblePixelWidth,
   bubbleSpeakerClass,
   bubbleTextClass,
-  bubbleWidthClass,
 } from "@/components/studio/panel-with-bubbles";
 import { requestBubbleLines } from "@/lib/ai/bubbles";
 import { newRequestId } from "@/lib/ai/client";
 import {
-  clampPercent,
   loadBubbles,
   newBubble,
   saveBubbles,
@@ -64,6 +63,7 @@ const WIDTH_OPTIONS: { value: BubbleWidth; label: string }[] = [
 const TAIL_OPTIONS: { value: BubbleTailDirection; label: string }[] = [
   { value: "right", label: "يمين" },
   { value: "left", label: "يسار" },
+  { value: "bottom", label: "أسفل" },
   { value: "none", label: "بدون ذيل" },
 ];
 
@@ -209,9 +209,20 @@ export function BubbleStage({
       setDraggingId(drag.id);
     }
 
+    const draggedBubble = bubbles.find((b) => b.id === drag.id);
+    const pxWidth = Math.min(
+      bubblePixelWidth(draggedBubble?.width),
+      Math.max(100, box.width - 16),
+    );
+    const halfWidthPct = Math.min(44, ((pxWidth / 2 + 8) / box.width) * 100);
+    const minX = Math.max(8, halfWidthPct);
+    const maxX = Math.min(92, 100 - halfWidthPct);
+    const rawX = ((event.clientX - box.left) / box.width) * 100;
+    const rawY = ((event.clientY - box.top) / box.height) * 100;
+
     update(drag.id, {
-      x: clampPercent(((event.clientX - box.left) / box.width) * 100),
-      y: clampPercent(((event.clientY - box.top) / box.height) * 100),
+      x: Math.max(minX, Math.min(maxX, rawX)),
+      y: Math.max(10, Math.min(88, rawY)),
     });
   }
 
@@ -303,7 +314,7 @@ export function BubbleStage({
       <div
         ref={panelRef}
         className={cn(
-          "relative select-none",
+          "relative overflow-hidden select-none",
           draggingId && "touch-none",
           aspectClassName,
         )}
@@ -317,7 +328,7 @@ export function BubbleStage({
         />
 
         {showBubbles ? (
-          <div className="absolute inset-0">
+          <div className="absolute inset-0 overflow-hidden">
             {bubbles.map((bubble) => {
               const isSelected = bubble.id === selectedId;
               const isSpeech = bubble.kind === "bubble";
@@ -335,17 +346,19 @@ export function BubbleStage({
                   style={{
                     left: `${bubble.x}%`,
                     top: `${bubble.y}%`,
+                    width: `${bubblePixelWidth(bubble.width)}px`,
+                    maxWidth: "calc(100% - 16px)",
+                    boxSizing: "border-box",
                     transform: "translate(-50%, -50%)",
                     touchAction: "none",
                     borderColor: BUBBLE_INK,
                     backgroundColor: isSpeech ? BUBBLE_PAPER : CAPTION_PAPER,
-                    borderRadius: isSpeech ? BUBBLE_RADIUS : "0px",
+                    borderRadius: isSpeech ? BUBBLE_RADIUS : "4px",
                     boxShadow: isSelected ? `0 0 0 2px ${BUBBLE_INK}` : "none",
                   }}
                   className={cn(
-                    "absolute cursor-grab touch-none border-2 text-center active:cursor-grabbing",
-                    bubbleWidthClass(bubble.width),
-                    isSpeech ? "px-3.5 py-2.5" : "px-2.5 py-1.5",
+                    "absolute shrink-0 cursor-grab touch-none border-2 text-center active:cursor-grabbing",
+                    isSpeech ? "px-4 py-2" : "px-3 py-1.5",
                   )}
                 >
                   {isSpeech && bubble.speaker ? (
@@ -479,7 +492,7 @@ export function BubbleStage({
           ) : null}
 
           {/* Compact quick controls for font size, width, and tail direction */}
-          <div className="grid gap-2.5 pt-0.5 sm:grid-cols-3">
+          <div className="grid gap-2.5 pt-0.5 sm:grid-cols-2">
             <div>
               <p className="mb-1 text-[10.5px] font-bold text-muted">حجم الخط</p>
               <div className="pill-group">
@@ -515,7 +528,7 @@ export function BubbleStage({
             </div>
 
             {selected.kind === "bubble" ? (
-              <div>
+              <div className="sm:col-span-2">
                 <p className="mb-1 text-[10.5px] font-bold text-muted">اتجاه الذيل</p>
                 <div className="pill-group">
                   {TAIL_OPTIONS.map((opt) => (
@@ -524,7 +537,7 @@ export function BubbleStage({
                       type="button"
                       aria-pressed={(selected.tail ?? "right") === opt.value}
                       onClick={() => update(selected.id, { tail: opt.value })}
-                      className="pill-item !py-1 !text-[11px]"
+                      className="pill-item !px-1.5 !py-1 !text-[11px]"
                     >
                       {opt.label}
                     </button>

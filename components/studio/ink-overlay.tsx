@@ -466,10 +466,13 @@ function InkCanvas({
       aria-hidden
       style={
         isPan
-          ? { touchAction: "pan-y" }
+          ? { touchAction: "pan-y", width: "100%", height: "100%", maxWidth: "100%" }
           : {
               touchAction: "none",
               cursor: tool === "eraser" ? "cell" : "crosshair",
+              width: "100%",
+              height: "100%",
+              maxWidth: "100%",
             }
       }
       className={cn(

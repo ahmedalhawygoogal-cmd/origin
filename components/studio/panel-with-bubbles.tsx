@@ -16,25 +16,25 @@ export const BUBBLE_INK = "#111111";
 export const BUBBLE_PAPER = "#FFFFFF";
 export const CAPTION_PAPER = "#FFF8E7";
 
-/** Organic balloon edge, so a bubble reads as drawn ink, not a UI card. */
-export const BUBBLE_RADIUS = "46% 54% 48% 52% / 44% 46% 54% 56%";
+/** Crisp comic speech balloon radius that holds multi-line Arabic without clipping. */
+export const BUBBLE_RADIUS = "32px";
 
-export function bubbleWidthClass(width: BubbleWidth = "medium"): string {
-  if (width === "narrow") return "max-w-[30%] min-w-[54px]";
-  if (width === "wide") return "max-w-[64%] min-w-[84px]";
-  return "max-w-[44%] min-w-[68px]";
+export function bubblePixelWidth(width: BubbleWidth = "medium"): number {
+  if (width === "narrow") return 130;
+  if (width === "wide") return 215;
+  return 170;
 }
 
 export function bubbleTextClass(fontSize: BubbleFontSize = "md"): string {
-  if (fontSize === "sm") return "text-[9.5px] sm:text-[10.5px]";
-  if (fontSize === "lg") return "text-[13px] sm:text-[15px]";
-  return "text-[11px] sm:text-[12.5px]";
+  if (fontSize === "sm") return "text-[10px] sm:text-[11px]";
+  if (fontSize === "lg") return "text-[13.5px] sm:text-[15px]";
+  return "text-[11.5px] sm:text-[12.5px]";
 }
 
 export function bubbleSpeakerClass(fontSize: BubbleFontSize = "md"): string {
-  if (fontSize === "sm") return "text-[8px]";
-  if (fontSize === "lg") return "text-[10px]";
-  return "text-[9px]";
+  if (fontSize === "sm") return "text-[8.5px]";
+  if (fontSize === "lg") return "text-[10.5px]";
+  return "text-[9.5px]";
 }
 
 export function BubbleTailSvg({
@@ -49,16 +49,17 @@ export function BubbleTailSvg({
       <svg
         aria-hidden
         viewBox="0 0 24 20"
-        className="pointer-events-none absolute left-4 top-full -mt-[1.5px] h-3 w-4"
+        className="pointer-events-none absolute left-5 top-full -mt-[2px] h-3.5 w-4"
       >
         <path
           d="M2 0 L20 0 L6 18 Z"
           fill={BUBBLE_PAPER}
           stroke={BUBBLE_INK}
-          strokeWidth="2"
+          strokeWidth="2.2"
           strokeLinejoin="round"
           strokeLinecap="round"
         />
+        <rect x="2" y="-1" width="18" height="3.5" fill={BUBBLE_PAPER} />
       </svg>
     );
   }
@@ -68,16 +69,17 @@ export function BubbleTailSvg({
       <svg
         aria-hidden
         viewBox="0 0 24 20"
-        className="pointer-events-none absolute left-1/2 top-full -mt-[1.5px] h-3 w-4 -translate-x-1/2"
+        className="pointer-events-none absolute left-1/2 top-full -mt-[2px] h-3.5 w-4 -translate-x-1/2"
       >
         <path
           d="M2 0 L22 0 L12 19 Z"
           fill={BUBBLE_PAPER}
           stroke={BUBBLE_INK}
-          strokeWidth="2"
+          strokeWidth="2.2"
           strokeLinejoin="round"
           strokeLinecap="round"
         />
+        <rect x="2" y="-1" width="20" height="3.5" fill={BUBBLE_PAPER} />
       </svg>
     );
   }
@@ -86,16 +88,17 @@ export function BubbleTailSvg({
     <svg
       aria-hidden
       viewBox="0 0 24 20"
-      className="pointer-events-none absolute right-4 top-full -mt-[1.5px] h-3 w-4"
+      className="pointer-events-none absolute right-5 top-full -mt-[2px] h-3.5 w-4"
     >
       <path
         d="M4 0 L22 0 L18 18 Z"
         fill={BUBBLE_PAPER}
         stroke={BUBBLE_INK}
-        strokeWidth="2"
+        strokeWidth="2.2"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
+      <rect x="4" y="-1" width="18" height="3.5" fill={BUBBLE_PAPER} />
     </svg>
   );
 }
@@ -138,7 +141,7 @@ export function PanelWithBubbles({
       />
 
       {visibleBubbles.length > 0 ? (
-        <div className="pointer-events-none absolute inset-0">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
           {visibleBubbles.map((bubble) => {
             const isSpeech = bubble.kind === "bubble";
             return (
@@ -147,15 +150,17 @@ export function PanelWithBubbles({
                 style={{
                   left: `${bubble.x}%`,
                   top: `${bubble.y}%`,
+                  width: `${bubblePixelWidth(bubble.width)}px`,
+                  maxWidth: "calc(100% - 16px)",
+                  boxSizing: "border-box",
                   transform: "translate(-50%, -50%)",
                   borderColor: BUBBLE_INK,
                   backgroundColor: isSpeech ? BUBBLE_PAPER : CAPTION_PAPER,
-                  borderRadius: isSpeech ? BUBBLE_RADIUS : "0px",
+                  borderRadius: isSpeech ? BUBBLE_RADIUS : "4px",
                 }}
                 className={cn(
-                  "print-bubble absolute border-2 text-center",
-                  bubbleWidthClass(bubble.width),
-                  isSpeech ? "px-3.5 py-2" : "px-2.5 py-1.5",
+                  "print-bubble absolute shrink-0 border-2 text-center",
+                  isSpeech ? "px-4 py-2" : "px-3 py-1.5",
                 )}
               >
                 {isSpeech && bubble.speaker ? (

@@ -148,10 +148,13 @@ html[data-reduce-motion="true"] *::after {
 
 html {
   color-scheme: light;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 body {
   min-height: 100dvh;
+  max-width: 100%;
   background-color: var(--paper);
   color: var(--fg);
   font-family: var(--font-sans);

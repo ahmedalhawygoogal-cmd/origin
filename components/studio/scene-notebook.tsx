@@ -379,6 +379,7 @@ export function SceneNotebook({
               value={text}
               onChange={(event) => setText(event.target.value)}
               readOnly={locked || penOn}
+              tabIndex={penOn ? -1 : undefined}
               placeholder={t("notebook.placeholder")}
               aria-label={t("scene.title")}
               style={{
@@ -565,7 +566,7 @@ export function SceneNotebook({
                 onClick={exitPenMode}
                 className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-ink/25 bg-paper-2 px-2.5 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-surface"
               >
-                تم
+                إغلاق
               </button>
             </div>
           </div>

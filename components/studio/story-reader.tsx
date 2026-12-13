@@ -62,7 +62,7 @@ export function StoryReader({
 
   return (
     <div
-      className="print-sheet animate-fade-in fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-paper"
+      className="print-sheet animate-fade-in fixed inset-0 z-50 flex max-w-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-paper"
       dir="rtl"
       role="dialog"
       aria-modal="true"
