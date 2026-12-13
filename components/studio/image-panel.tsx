@@ -1,9 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useState } from "react";
-import { ImagePlus, Loader2, Sparkles } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BookOpen, Check, ChevronDown, Copy, ImagePlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScenePoster } from "@/components/studio/scene-poster";
 import { composeImagePrompt } from "@/lib/ai/mockClient";
@@ -24,6 +23,7 @@ import {
   projectCharacters,
   quotaFor,
   sceneImages,
+  sceneWordCount,
   useStudio,
   type Project,
   type Scene,
@@ -113,6 +113,17 @@ export function ImagePanel({
   const autoFillBubbles = autoFillOverride ?? settings.mangaAutoBubbles;
   const [autoFillImageId, setAutoFillImageId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingPanel | null>(null);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const clearAutoFillId = useCallback(() => {
     setAutoFillImageId(null);
@@ -131,6 +142,22 @@ export function ImagePanel({
   const history = sceneImages(db, scene.id).filter((image) => !image.is_active);
   const quota = quotaFor(db, "image");
   const prompt = composeImagePrompt(scene, project, characters);
+  const words = sceneWordCount(scene);
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopiedPrompt(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedPrompt(false);
+      }, 2000);
+    } catch {
+      // Ignore clipboard failures in restricted environments.
+    }
+  }
 
   function cleanupPending(current: PendingPanel | null) {
     if (!current || current.kind !== "server") return;
@@ -259,92 +286,102 @@ export function ImagePanel({
     }
   }
 
-  const pendingActionsBar = pending ? (
-    <div className="animate-fade-up flex items-center gap-2 pt-1">
-      <Button
-        variant="primary"
-        onClick={savePending}
-        className="h-9 flex-1 px-3 text-[12.5px] whitespace-nowrap"
-      >
-        حفظ في المشهد ✓
-      </Button>
-      <Button
-        variant="outline"
-        onClick={discardPending}
-        className="h-9 shrink-0 px-3.5 text-[12.5px] whitespace-nowrap"
-      >
-        تجاهل ✕
-      </Button>
-    </div>
-  ) : null;
-
   return (
-    <div className="grid min-w-0 max-w-full gap-4 overflow-x-hidden lg:grid-cols-[1.4fr_1fr]" dir="rtl">
-      <div className="min-w-0 space-y-3">
-        {/* Splash panel: the drawing always sits inside an inked manga frame. */}
-        <div className="manga-panel p-2.5">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="shrink-0 whitespace-nowrap bg-ink px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.18em] text-paper">
-              SPLASH · {String(scene.order_index + 1).padStart(2, "0")}
-            </span>
-            <span className="truncate text-[10px] font-bold text-muted">
-              {pending ? "معاينة قبل الحفظ" : t("image.subtitle")}
-            </span>
-          </div>
-          {displayed ? (
-            displayed.url && !displayed.is_fallback ? (
-              // A real generated panel: same frame, plus the writer's Arabic
-              // balloon layer on top of the blank balloons the model drew.
-              <BubbleStage
-                key={displayed.id}
-                project={project}
-                scene={scene}
-                image={displayed}
-                aspectClassName={aspectConfig.frameClass}
-                autoFill={autoFillImageId === displayed.id}
-                onAutoFillDone={clearAutoFillId}
-                afterPanel={pendingActionsBar}
-              />
-            ) : (
-              <div className="space-y-2.5">
-                <ScenePoster
-                  scene={scene}
-                  projectTitle={project.title}
-                  image={displayed}
-                  aspectClassName={aspectConfig.frameClass}
-                  className="shadow-none"
-                />
-                {pendingActionsBar}
-              </div>
-            )
-          ) : (
-            <div
-              className={cn(
-                "screentone-soft flex flex-col items-center justify-center gap-2 border-2 border-dashed border-ink bg-paper px-5 text-center",
-                aspectConfig.frameClass,
-              )}
-            >
-              <ImagePlus className="h-6 w-6 text-ink" />
-              <p className="text-[12.5px] text-muted">{t("image.empty")}</p>
-            </div>
-          )}
+    <div className="mx-auto w-full min-w-0 max-w-2xl space-y-3 overflow-x-hidden pb-4" dir="rtl">
+      {/* 1. Manga Panel Card */}
+      <div className="manga-panel space-y-2.5 p-3">
+        <div className="flex items-center gap-2 text-ink">
+          <BookOpen className="h-4 w-4 shrink-0 text-muted" />
+          <span className="text-[13px] font-bold">
+            {t("script.scene", { n: scene.order_index + 1 })}
+          </span>
+          <span className="text-muted/60" aria-hidden>
+            ·
+          </span>
+          <span className="text-[12.5px] font-medium text-muted tabular-nums">
+            {t("script.wordCount", { count: words })}
+          </span>
         </div>
 
-        {/* Aspect ratio selector + Auto-fill bubbles toggle */}
-        <div className="manga-panel-soft space-y-2.5 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11.5px] font-bold text-ink">
-              أبعاد اللوحة
-            </span>
-            <span className="brand-latin text-[10.5px] font-bold text-muted">
-              {aspectRatio}
-            </span>
+        {displayed ? (
+          displayed.url && !displayed.is_fallback ? (
+            <BubbleStage
+              key={displayed.id}
+              project={project}
+              scene={scene}
+              image={displayed}
+              aspectClassName={aspectConfig.frameClass}
+              autoFill={autoFillImageId === displayed.id}
+              onAutoFillDone={clearAutoFillId}
+            />
+          ) : (
+            <ScenePoster
+              scene={scene}
+              projectTitle={project.title}
+              image={displayed}
+              aspectClassName={aspectConfig.frameClass}
+              className="shadow-none"
+            />
+          )
+        ) : (
+          <div
+            className={cn(
+              "screentone-soft flex flex-col items-center justify-center gap-2 border-2 border-dashed border-ink bg-paper px-5 text-center",
+              aspectConfig.frameClass,
+            )}
+          >
+            <ImagePlus className="h-6 w-6 text-ink" />
+            <p className="text-[12.5px] text-muted">{t("image.empty")}</p>
           </div>
+        )}
+      </div>
 
+      {/* 2. Pending Preview Save / Discard Bar */}
+      {pending ? (
+        <div className="animate-fade-up manga-panel-soft flex flex-wrap items-center justify-between gap-2 border-accent/40 bg-surface px-3.5 py-2.5">
+          <span className="text-[12.5px] font-bold text-ink">
+            معاينة اللوحة الجديدة
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="primary"
+              onClick={savePending}
+              className="h-8.5 px-3 text-[12px] whitespace-nowrap"
+            >
+              حفظ في المشهد ✓
+            </Button>
+            <Button
+              variant="outline"
+              onClick={discardPending}
+              className="h-8.5 px-3 text-[12px] whitespace-nowrap"
+            >
+              تجاهل ✕
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {notice ? (
+        <p
+          dir="auto"
+          role="status"
+          className="bidi border-2 border-ink bg-[#fdf3d7] px-3 py-2 text-[12px] font-bold leading-relaxed text-ink shadow-[2px_2px_0_var(--ink)]"
+        >
+          {notice}
+        </p>
+      ) : null}
+
+      {/* 3. Aspect Ratio & Generate Card */}
+      <div className="manga-panel-soft space-y-3.5 p-3.5">
+        <div className="space-y-2">
+          <span className="block text-[13px] font-bold text-ink">
+            أبعاد اللوحة
+          </span>
           <div
             role="radiogroup"
             aria-label="أبعاد اللوحة"
-            className="flex flex-wrap justify-center gap-2"
+            dir="ltr"
+            className="grid grid-cols-5 divide-x divide-ink/10 overflow-hidden rounded-xl border border-ink/15 bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
           >
             {ASPECT_OPTIONS.map((option) => {
               const activeOption = aspectRatio === option.value;
@@ -354,152 +391,165 @@ export function ImagePanel({
                   type="button"
                   role="radio"
                   aria-checked={activeOption}
+                  aria-label={`${option.value} ${option.label}`}
                   onClick={() => setAspectRatio(option.value)}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap [html[data-style='comic']_&]:rounded-[6px]",
+                    "brand-latin py-2 text-center text-[12px] font-bold transition-colors",
                     activeOption
-                      ? "border-accent bg-accent text-accent-fg"
-                      : "border-ink/20 bg-paper text-ink-soft hover:border-ink/40 hover:text-ink",
+                      ? "bg-accent text-accent-fg"
+                      : "text-ink-soft hover:bg-surface-3 hover:text-ink",
                   )}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "inline-block shrink-0 rounded-[2px] border-[1.5px] border-current",
-                      option.iconClass,
-                    )}
-                  />
-                  <span className="brand-latin">{option.value}</span>
-                  <span>·</span>
-                  <span>{option.label}</span>
+                  {option.value}
                 </button>
               );
             })}
           </div>
-
-          <div className="flex items-center justify-between gap-2 border-t border-ink/10 pt-2">
-            <span className="text-[12px] font-bold text-ink-soft">
-              ملء الفقاعات تلقائياً بعد الرسم
-            </span>
-            <button
-              type="button"
-              role="switch"
-              dir="ltr"
-              aria-checked={autoFillBubbles}
-              aria-label="ملء الفقاعات تلقائياً بعد الرسم"
-              onClick={() => setAutoFillOverride(!autoFillBubbles)}
-              className={cn(
-                "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-ink/20",
-                autoFillBubbles ? "bg-accent" : "bg-surface-3",
-              )}
-            >
-              <span
-                className={cn(
-                  "inline-block h-4 w-4 rounded-full bg-white shadow transition-transform",
-                  autoFillBubbles ? "translate-x-6" : "translate-x-1",
-                )}
-              />
-            </button>
-          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            onClick={generate}
-            disabled={busy || quota.remaining <= 0}
-          >
-            {busy ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {t("image.generating")}
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                {active ? t("image.regenerate") : t("image.generate")}
-              </>
-            )}
-          </Button>
-          <span className="text-[11.5px] text-muted">
-            {quota.remaining > 0
-              ? t("image.quotaLeft", { n: quota.remaining, limit: quota.limit })
-              : t("image.noQuota")}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[13px] font-bold text-ink">
+            ملء الفقاعات تلقائياً
           </span>
+          <button
+            type="button"
+            role="switch"
+            dir="ltr"
+            aria-checked={autoFillBubbles}
+            aria-label="ملء الفقاعات تلقائياً"
+            onClick={() => setAutoFillOverride(!autoFillBubbles)}
+            className={cn(
+              "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-ink/20 transition-colors",
+              autoFillBubbles ? "bg-accent" : "bg-surface-3",
+            )}
+          >
+            <span
+              className={cn(
+                "inline-block h-4 w-4 rounded-full bg-white shadow transition-transform",
+                autoFillBubbles ? "translate-x-6" : "translate-x-1",
+              )}
+            />
+          </button>
         </div>
 
-        {notice ? (
-          <p
-            dir="auto"
-            role="status"
-            className="bidi border-2 border-ink bg-[#fdf3d7] px-3 py-2 text-[12px] font-bold leading-relaxed text-ink shadow-[2px_2px_0_var(--ink)]"
-          >
-            {notice}
-          </p>
-        ) : null}
+        <Button
+          variant="primary"
+          onClick={generate}
+          disabled={busy || quota.remaining <= 0}
+          className="h-11 w-full rounded-xl text-[13.5px] font-bold [html[data-style='comic']_&]:rounded-[6px]"
+        >
+          {busy ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t("image.generating")}
+            </>
+          ) : (
+            <span>
+              {active ? t("image.regenerate") : t("image.generate")} · متبقي {quota.remaining} من {quota.limit}
+            </span>
+          )}
+        </Button>
+      </div>
 
-        {history.length > 0 ? (
-          <div className="pt-1">
-            <p className="mb-2 text-[11px] text-muted">{t("image.oneActive")}</p>
-            <div className="flex flex-wrap gap-2">
-              {history.map((image) => (
-                <div
-                  key={image.id}
-                  className="flex items-center gap-2 border-2 border-ink/25 bg-surface px-2.5 py-1.5 text-[11px] text-muted"
-                >
-                  <span className="h-2 w-2 bg-line-strong" />
-                  {image.provider}
-                  <span className="text-line-strong">·</span>
-                  {new Date(image.created_at).toLocaleDateString("ar-EG-u-nu-latn")}
-                </div>
+      {/* 4. Unified Collapsible Style Lock Card (with Provider Prompt & Copy) */}
+      <div className="manga-panel-soft overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setStyleOpen((open) => !open)}
+          aria-expanded={styleOpen}
+          className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-right transition-colors hover:bg-surface-2"
+        >
+          <span className="text-[13.5px] font-bold text-ink">
+            {t("image.styleLock")}
+          </span>
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              {project.style_lock.palette.slice(0, 4).map((color) => (
+                <span
+                  key={color}
+                  className="h-4 w-4 rounded-full border border-ink/15"
+                  style={{ background: color }}
+                />
               ))}
+            </div>
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 shrink-0 text-muted transition-transform duration-200",
+                styleOpen && "rotate-180",
+              )}
+            />
+          </div>
+        </button>
+
+        {styleOpen ? (
+          <div className="animate-fade-up space-y-3 border-t border-ink/10 px-3.5 pb-3.5 pt-3">
+            <div className="space-y-1.5">
+              <p dir="auto" className="bidi text-[12px] leading-relaxed text-muted">
+                {project.style_lock.descriptor}
+              </p>
+              <p dir="auto" className="bidi text-[11.5px] leading-relaxed text-muted/85">
+                <span className="font-bold text-ink-soft">تجنّب: </span>
+                {project.style_lock.negative}
+              </p>
+            </div>
+
+            <div className="space-y-2 border-t border-ink/10 pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-bold text-ink">
+                  {t("image.prompt")}
+                </span>
+                <button
+                  type="button"
+                  onClick={copyPrompt}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
+                    copiedPrompt
+                      ? "border-success/40 bg-surface text-success"
+                      : "border-ink/20 bg-surface text-ink hover:border-ink/40 hover:bg-paper-2",
+                  )}
+                >
+                  {copiedPrompt ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>تم النسخ</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>نسخ</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <pre
+                dir="auto"
+                className="bidi scroll-slim max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-ink/15 bg-paper-2 p-2.5 font-sans text-[11.5px] leading-relaxed text-muted"
+              >
+                {prompt}
+              </pre>
             </div>
           </div>
         ) : null}
       </div>
 
-      <aside className="min-w-0 space-y-4">
-        <div className="manga-panel-soft p-4">
-          <h3 className="font-manga text-[15px] leading-tight">
-            {t("image.styleLock")}
-          </h3>
-          <div className="mt-3 flex gap-1.5">
-            {project.style_lock.palette.map((color) => (
-              <span
-                key={color}
-                title={color}
-                className="h-7 flex-1 border-2 border-ink"
-                style={{ background: color }}
-              />
+      {history.length > 0 ? (
+        <div className="pt-1">
+          <p className="mb-2 text-[11px] text-muted">{t("image.oneActive")}</p>
+          <div className="flex flex-wrap gap-2">
+            {history.map((image) => (
+              <div
+                key={image.id}
+                className="flex items-center gap-2 rounded-lg border border-ink/15 bg-surface px-2.5 py-1 text-[11px] text-muted"
+              >
+                <span className="h-2 w-2 rounded-full bg-line-strong" />
+                {image.provider}
+                <span className="text-line-strong">·</span>
+                {new Date(image.created_at).toLocaleDateString("ar-EG-u-nu-latn")}
+              </div>
             ))}
           </div>
-          <p dir="auto" className="bidi mt-3 text-[12px] leading-relaxed text-muted">
-            {project.style_lock.descriptor}
-          </p>
-          <p dir="auto" className="bidi mt-2 text-[11px] leading-relaxed text-muted/80">
-            <span className="text-fg/60">تجنّب: </span>
-            {project.style_lock.negative}
-          </p>
         </div>
-
-        <div className="manga-panel-soft p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-manga text-[15px] leading-tight">
-              {t("image.prompt")}
-            </h3>
-            <Badge tone="info">{t("image.serverBadge")}</Badge>
-          </div>
-          <pre
-            dir="auto"
-            className="bidi scroll-slim mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words border border-ink/20 bg-paper-2 p-3 font-sans text-[11.5px] leading-relaxed text-muted"
-          >
-            {prompt}
-          </pre>
-          <p className="mt-2 text-[10.5px] text-muted/70">
-            {t(usesSupabase ? "image.serverNote" : "image.mockNote")}
-          </p>
-        </div>
-      </aside>
+      ) : null}
     </div>
   );
 }

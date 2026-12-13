@@ -9,19 +9,13 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
-  Eye,
-  EyeOff,
-  ImageDown,
   Loader2,
-  MessageSquarePlus,
   Move,
   Sparkles,
-  StickyNote,
   Trash2,
   X,
 } from "lucide-react";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
-import { Button } from "@/components/ui/button";
 import { ScenePoster } from "@/components/studio/scene-poster";
 import {
   BUBBLE_INK,
@@ -46,7 +40,6 @@ import {
 } from "@/lib/manga/bubbles";
 import { projectCharacters, useStudio, type Project, type Scene, type SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
-import { useAppSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
 const FONT_SIZE_OPTIONS: { value: BubbleFontSize; label: string }[] = [
@@ -85,7 +78,6 @@ export function BubbleStage({
   aspectClassName = "aspect-video w-full max-h-[70vh] mx-auto",
   autoFill = false,
   onAutoFillDone,
-  afterPanel,
 }: {
   project: Project;
   scene: Scene;
@@ -93,16 +85,13 @@ export function BubbleStage({
   aspectClassName?: string;
   autoFill?: boolean;
   onAutoFillDone?: () => void;
-  afterPanel?: React.ReactNode;
 }) {
   const { db, actions } = useStudio();
-  const { settings } = useAppSettings();
   // Read once, lazily: this panel only renders on the client and is keyed by
   // image id, so the saved bubbles belong to this exact panel.
   const [bubbles, setBubbles] = useState<MangaBubble[]>(() => loadBubbles(image.id));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [bubblesVisibleOverride, setBubblesVisibleOverride] = useState<boolean | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [pngBusy, setPngBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -116,8 +105,6 @@ export function BubbleStage({
     startY: number;
     moved: boolean;
   } | null>(null);
-
-  const showBubbles = bubblesVisibleOverride ?? settings.mangaAutoBubbles;
 
   useEffect(() => {
     saveBubbles(image.id, bubbles);
@@ -169,7 +156,6 @@ export function BubbleStage({
 
   function add(kind: MangaBubble["kind"]) {
     setNotice(null);
-    setBubblesVisibleOverride(true);
     const bubble = newBubble(kind, bubbles.length);
     setBubbles((prev) => [...prev, bubble]);
     setSelectedId(bubble.id);
@@ -272,7 +258,6 @@ export function BubbleStage({
         };
       });
       setBubbles(next);
-      setBubblesVisibleOverride(true);
       setSelectedId(next[0]?.id ?? null);
       setNotice(t("image.aiBubblesDone", { n: next.length }));
     } catch {
@@ -300,7 +285,7 @@ export function BubbleStage({
       const mod = await import("@/lib/export/manga-page");
       await mod.exportMangaPage({
         imageUrl: image.url,
-        bubbles: showBubbles ? bubbles : [],
+        bubbles,
         title: scene.title || t("script.untitled"),
         sceneNumber: scene.order_index + 1,
       });
@@ -330,7 +315,7 @@ export function BubbleStage({
           className="shadow-none"
         />
 
-        {showBubbles ? (
+        {bubbles.length > 0 ? (
           <div className="absolute inset-0 overflow-hidden">
             {bubbles.map((bubble) => {
               const isSelected = bubble.id === selectedId;
@@ -393,81 +378,58 @@ export function BubbleStage({
         ) : null}
       </div>
 
-      {afterPanel}
+      {/* Single balanced 4-button horizontal row directly below the manga panel */}
+      <div className="grid grid-cols-4 gap-1.5">
+        <button
+          type="button"
+          onClick={fillWithAi}
+          disabled={aiBusy}
+          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-ink/15 bg-paper-2 px-1.5 text-[11px] font-bold text-ink whitespace-nowrap transition-colors hover:border-ink/35 hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:px-2.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+        >
+          {aiBusy ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
+              <span className="truncate">جارٍ…</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-accent" />
+              <span>ملء AI</span>
+            </>
+          )}
+        </button>
 
-      <div className="space-y-2">
-        {/* Row 1: 2 equal-height primary/outline actions */}
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            variant="primary"
-            onClick={fillWithAi}
-            disabled={aiBusy}
-            className="h-9 w-full px-2 text-[11.5px] whitespace-nowrap sm:px-3 sm:text-[12.5px]"
-          >
-            {aiBusy ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                <span className="truncate">{t("image.aiBubblesBusy")}</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">املأ الفقاعات بالـ AI</span>
-              </>
-            )}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={savePng}
-            disabled={pngBusy || !image.url}
-            className="h-9 w-full px-2 text-[11.5px] whitespace-nowrap sm:px-3 sm:text-[12.5px]"
-          >
-            {pngBusy ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                <span className="truncate">{t("image.savePngBusy")}</span>
-              </>
-            ) : (
-              <>
-                <ImageDown className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">حفظ كصورة PNG</span>
-              </>
-            )}
-          </Button>
-        </div>
+        <button
+          type="button"
+          onClick={() => add("bubble")}
+          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-ink/15 bg-paper-2 px-1.5 text-[11px] font-bold text-ink whitespace-nowrap transition-colors hover:border-ink/35 hover:bg-surface-3 sm:h-9 sm:px-2.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+        >
+          <span>+ فقاعة</span>
+        </button>
 
-        {/* Row 2: 3 compact pill buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => add("bubble")}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11px] font-bold text-ink-soft transition-colors hover:border-ink/40 hover:text-ink sm:px-3 sm:text-[11.5px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
-          >
-            <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" />
-            <span>+ فقاعة</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => add("caption")}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11px] font-bold text-ink-soft transition-colors hover:border-ink/40 hover:text-ink sm:px-3 sm:text-[11.5px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
-          >
-            <StickyNote className="h-3.5 w-3.5 shrink-0" />
-            <span>+ تعليق</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setBubblesVisibleOverride(!showBubbles)}
-            aria-pressed={showBubbles}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11px] font-bold text-ink-soft transition-colors hover:border-ink/40 hover:text-ink sm:px-3 sm:text-[11.5px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
-          >
-            {showBubbles ? (
-              <EyeOff className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <Eye className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span>{showBubbles ? "إخفاء الفقاعات" : "إظهار الفقاعات"}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => add("caption")}
+          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-ink/15 bg-paper-2 px-1.5 text-[11px] font-bold text-ink whitespace-nowrap transition-colors hover:border-ink/35 hover:bg-surface-3 sm:h-9 sm:px-2.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+        >
+          <span>+ تعليق</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={savePng}
+          disabled={pngBusy || !image.url}
+          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-ink/15 bg-paper-2 px-1.5 text-[11px] font-bold text-ink whitespace-nowrap transition-colors hover:border-ink/35 hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:px-2.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+        >
+          {pngBusy ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              <span className="truncate">حفظ…</span>
+            </>
+          ) : (
+            <span>حفظ PNG</span>
+          )}
+        </button>
       </div>
 
       {notice ? (
