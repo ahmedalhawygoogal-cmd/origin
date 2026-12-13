@@ -122,11 +122,7 @@ export default function SettingsPage() {
   const [confirmReset, setConfirmReset] = useState(false);
 
   function back() {
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      router.back();
-    } else {
-      router.push("/");
-    }
+    router.push("/dashboard");
   }
 
   return (

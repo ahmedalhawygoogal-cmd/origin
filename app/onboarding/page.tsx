@@ -140,21 +140,13 @@ function OnboardingContent() {
         >
           <Brand withTagline={false} />
         </Link>
-        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap sm:gap-3">
-          <Link
-            href="/"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 bg-surface px-3 text-[12px] font-bold leading-none text-ink hover:border-ink/35"
-          >
-            <span>{t("common.back")}</span>
-            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-          </Link>
-          <Link
-            href="/dashboard"
-            className="inline-flex h-9 shrink-0 items-center px-1.5 text-[12px] font-bold leading-none text-muted transition-colors hover:text-ink"
-          >
-            {t("onboarding.skip")}
-          </Link>
-        </div>
+        <Link
+          href="/dashboard"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 bg-surface px-3.5 text-[12px] font-bold leading-none text-ink hover:border-ink/35"
+        >
+          <span>{t("common.back")}</span>
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+        </Link>
       </header>
 
       <div className="mt-5">
