@@ -18,6 +18,7 @@ import {
   Sparkles,
   StickyNote,
   Trash2,
+  X,
 } from "lucide-react";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,7 @@ export function BubbleStage({
   aspectClassName = "aspect-video w-full max-h-[70vh] mx-auto",
   autoFill = false,
   onAutoFillDone,
+  afterPanel,
 }: {
   project: Project;
   scene: Scene;
@@ -91,6 +93,7 @@ export function BubbleStage({
   aspectClassName?: string;
   autoFill?: boolean;
   onAutoFillDone?: () => void;
+  afterPanel?: React.ReactNode;
 }) {
   const { db, actions } = useStudio();
   const { settings } = useAppSettings();
@@ -390,55 +393,81 @@ export function BubbleStage({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button variant="secondary" onClick={() => add("bubble")}>
-          <MessageSquarePlus className="h-3.5 w-3.5" />
-          {t("image.addBubble")}
-        </Button>
-        <Button variant="secondary" onClick={() => add("caption")}>
-          <StickyNote className="h-3.5 w-3.5" />
-          {t("image.addCaption")}
-        </Button>
-        <Button variant="primary" onClick={fillWithAi} disabled={aiBusy}>
-          {aiBusy ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {t("image.aiBubblesBusy")}
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-3.5 w-3.5" />
-              {t("image.aiBubbles")}
-            </>
-          )}
-        </Button>
-        <Button variant="secondary" onClick={savePng} disabled={pngBusy || !image.url}>
-          {pngBusy ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {t("image.savePngBusy")}
-            </>
-          ) : (
-            <>
-              <ImageDown className="h-3.5 w-3.5" />
-              {t("image.savePng")}
-            </>
-          )}
-        </Button>
-        {bubbles.length > 0 ? (
+      {afterPanel}
+
+      <div className="space-y-2">
+        {/* Row 1: 2 equal-height primary/outline actions */}
+        <div className="grid grid-cols-2 gap-2">
           <Button
-            variant="secondary"
+            variant="primary"
+            onClick={fillWithAi}
+            disabled={aiBusy}
+            className="h-9 w-full px-2 text-[11.5px] whitespace-nowrap sm:px-3 sm:text-[12.5px]"
+          >
+            {aiBusy ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                <span className="truncate">{t("image.aiBubblesBusy")}</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">املأ الفقاعات بالـ AI</span>
+              </>
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={savePng}
+            disabled={pngBusy || !image.url}
+            className="h-9 w-full px-2 text-[11.5px] whitespace-nowrap sm:px-3 sm:text-[12.5px]"
+          >
+            {pngBusy ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                <span className="truncate">{t("image.savePngBusy")}</span>
+              </>
+            ) : (
+              <>
+                <ImageDown className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">حفظ كصورة PNG</span>
+              </>
+            )}
+          </Button>
+        </div>
+
+        {/* Row 2: 3 compact pill buttons */}
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => add("bubble")}
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11px] font-bold text-ink-soft transition-colors hover:border-ink/40 hover:text-ink sm:px-3 sm:text-[11.5px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+          >
+            <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" />
+            <span>+ فقاعة</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => add("caption")}
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11px] font-bold text-ink-soft transition-colors hover:border-ink/40 hover:text-ink sm:px-3 sm:text-[11.5px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+          >
+            <StickyNote className="h-3.5 w-3.5 shrink-0" />
+            <span>+ تعليق</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setBubblesVisibleOverride(!showBubbles)}
             aria-pressed={showBubbles}
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11px] font-bold text-ink-soft transition-colors hover:border-ink/40 hover:text-ink sm:px-3 sm:text-[11.5px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
           >
             {showBubbles ? (
-              <EyeOff className="h-3.5 w-3.5" />
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
             ) : (
-              <Eye className="h-3.5 w-3.5" />
+              <Eye className="h-3.5 w-3.5 shrink-0" />
             )}
             <span>{showBubbles ? "إخفاء الفقاعات" : "إظهار الفقاعات"}</span>
-          </Button>
-        ) : null}
+          </button>
+        </div>
       </div>
 
       {notice ? (
@@ -452,19 +481,29 @@ export function BubbleStage({
       ) : null}
 
       {selected ? (
-        <div className="manga-panel-soft space-y-3 p-3">
+        <div className="animate-fade-up manga-panel-soft space-y-3 p-3">
           <div className="flex items-center justify-between gap-2">
             <h4 className="font-manga text-[14px] leading-tight">
               {selected.kind === "caption" ? t("image.addCaption") : t("image.addBubble")}
             </h4>
-            <button
-              type="button"
-              onClick={() => remove(selected.id)}
-              className="inline-flex h-7 items-center gap-1 border-2 border-ink bg-surface px-2 text-[11px] font-bold text-danger hover:bg-paper-2"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              {t("image.bubbleDelete")}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => remove(selected.id)}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-danger/35 bg-surface px-2.5 text-[11px] font-bold text-danger hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t("image.bubbleDelete")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                aria-label="إغلاق محرر الفقاعة"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-ink/20 bg-surface text-muted hover:text-ink [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
           <label className="block text-[11px] font-bold text-muted">
@@ -552,11 +591,7 @@ export function BubbleStage({
             {t("image.bubbleDragHint")}
           </p>
         </div>
-      ) : (
-        <p className="text-[11.5px] leading-relaxed text-muted">
-          {bubbles.length === 0 ? t("image.bubblesEmpty") : t("image.bubblesSelectHint")}
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }

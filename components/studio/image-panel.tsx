@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
-import { Check, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
+import { ImagePlus, Loader2, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScenePoster } from "@/components/studio/scene-poster";
@@ -259,11 +259,30 @@ export function ImagePanel({
     }
   }
 
+  const pendingActionsBar = pending ? (
+    <div className="animate-fade-up flex items-center gap-2 pt-1">
+      <Button
+        variant="primary"
+        onClick={savePending}
+        className="h-9 flex-1 px-3 text-[12.5px] whitespace-nowrap"
+      >
+        حفظ في المشهد ✓
+      </Button>
+      <Button
+        variant="outline"
+        onClick={discardPending}
+        className="h-9 shrink-0 px-3.5 text-[12.5px] whitespace-nowrap"
+      >
+        تجاهل ✕
+      </Button>
+    </div>
+  ) : null;
+
   return (
-    <div className="grid min-w-0 gap-5 lg:grid-cols-[1.4fr_1fr]" dir="rtl">
+    <div className="grid min-w-0 max-w-full gap-4 overflow-x-hidden lg:grid-cols-[1.4fr_1fr]" dir="rtl">
       <div className="min-w-0 space-y-3">
         {/* Splash panel: the drawing always sits inside an inked manga frame. */}
-        <div className="manga-panel p-2">
+        <div className="manga-panel p-2.5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="shrink-0 whitespace-nowrap bg-ink px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.18em] text-paper">
               SPLASH · {String(scene.order_index + 1).padStart(2, "0")}
@@ -284,15 +303,19 @@ export function ImagePanel({
                 aspectClassName={aspectConfig.frameClass}
                 autoFill={autoFillImageId === displayed.id}
                 onAutoFillDone={clearAutoFillId}
+                afterPanel={pendingActionsBar}
               />
             ) : (
-              <ScenePoster
-                scene={scene}
-                projectTitle={project.title}
-                image={displayed}
-                aspectClassName={aspectConfig.frameClass}
-                className="shadow-none"
-              />
+              <div className="space-y-2.5">
+                <ScenePoster
+                  scene={scene}
+                  projectTitle={project.title}
+                  image={displayed}
+                  aspectClassName={aspectConfig.frameClass}
+                  className="shadow-none"
+                />
+                {pendingActionsBar}
+              </div>
             )
           ) : (
             <div
@@ -306,24 +329,6 @@ export function ImagePanel({
             </div>
           )}
         </div>
-
-        {pending ? (
-          <div className="animate-fade-up manga-panel-soft flex flex-wrap items-center justify-between gap-2.5 border-accent/35 p-3">
-            <p className="text-[12px] font-bold text-ink">
-              معاينة اللوحة الجديدة — احفظها لتظهر في القارئ والطباعة
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="primary" onClick={savePending}>
-                <Check className="h-4 w-4" />
-                حفظ في المشهد
-              </Button>
-              <Button variant="secondary" onClick={discardPending}>
-                <X className="h-4 w-4" />
-                تجاهل
-              </Button>
-            </div>
-          </div>
-        ) : null}
 
         {/* Aspect ratio selector + Auto-fill bubbles toggle */}
         <div className="manga-panel-soft space-y-2.5 p-3">
@@ -339,7 +344,7 @@ export function ImagePanel({
           <div
             role="radiogroup"
             aria-label="أبعاد اللوحة"
-            className="tab-strip gap-1.5 pb-0.5 sm:flex-wrap"
+            className="flex flex-wrap justify-center gap-2"
           >
             {ASPECT_OPTIONS.map((option) => {
               const activeOption = aspectRatio === option.value;
