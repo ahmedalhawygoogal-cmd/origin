@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -20,7 +19,7 @@ import { Brand } from "@/components/brand";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-type TrackSlug = "bible" | "roleplay" | "visual";
+type TrackSlug = "bible" | "roleplay" | "draw";
 
 interface FeatureTrack {
   slug: TrackSlug;
@@ -37,7 +36,7 @@ const features: FeatureTrack[] = [
     title: "landing.feature1.title",
     body: "landing.feature1.body",
     explanation:
-      "مرجع واحد يحفظ قوانين عالمك وصفات شخصياتك كي لا تتناقض الأحداث أبدًا.",
+      "مرجع دائم يحفظ قوانين عالمك وبطاقات شخصياتك في مكان واحد، ليمنع أي تناقض أثناء الكتابة.",
   },
   {
     slug: "roleplay",
@@ -45,15 +44,15 @@ const features: FeatureTrack[] = [
     title: "landing.feature2.title",
     body: "landing.feature2.body",
     explanation:
-      "أنت تحرك Avatar فقط، والذكاء الاصطناعي يدير العالم وينطق بلسان Victor ثم تحفظ الحوار.",
+      "مساحة لعب حوارية تتحكم فيها بالبطل ويجيبك المشرف الذكي بلسان العالم والخصوم، ثم تحفظ الحوار في الكراسة.",
   },
   {
-    slug: "visual",
+    slug: "draw",
     icon: ImageIcon,
     title: "landing.feature3.title",
     body: "landing.feature3.body",
     explanation:
-      "ارسم المشهد بنفس هوية عالمك البصرية وأضف فقاعات عربية واضحة جاهزة للتنزيل.",
+      "يحوّل مشهدك المكتوب إلى لوحة مانجا بنفس الهوية البصرية لعالمك مع فقاعات حوار عربية واضحة.",
   },
 ];
 
@@ -243,7 +242,7 @@ export default function LandingPage() {
               href="/guide"
               className="inline-flex items-center gap-1.5 text-[12px] font-bold text-gold hover:underline"
             >
-              <span>الدليل التفاعلي الكامل</span>
+              <span>الدليل الكامل</span>
               <ArrowLeft className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -307,67 +306,11 @@ export default function LandingPage() {
                         {feature.explanation}
                       </p>
 
-                      {feature.slug === "bible" ? (
-                        <div className="mt-3 space-y-2 rounded-xl border border-accent/30 bg-surface p-3">
-                          <div className="rounded-lg border border-ink/10 bg-paper px-2.5 py-2">
-                            <span className="block text-[10px] font-bold text-accent">
-                              قانون العالم
-                            </span>
-                            <p className="mt-0.5 text-[11.5px] font-medium leading-relaxed text-ink">
-                              «لا يوجد سحر في هذا العالم — القوة تعتمد على العناصر الطبيعية الثمانية فقط (الماء، الصخر، النار، الهواء، البرق، الجليد، المعدن، والظلال).»
-                            </p>
-                          </div>
-                          <div className="rounded-lg border border-ink/10 bg-paper px-2.5 py-2">
-                            <span className="brand-latin block text-[10.5px] font-black text-accent">
-                              بطاقة الشخصية · Avatar
-                            </span>
-                            <p className="mt-0.5 text-[11.5px] leading-relaxed text-ink-soft">
-                              «Avatar: هادئ، يتحكم بالعناصر الثمانية، يرتدي قناعاً داكناً ودرعاً أخضر وطوبياً — لا يتراجع أثناء المواجهة.»
-                            </p>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {feature.slug === "roleplay" ? (
-                        <div className="mt-3 space-y-2 rounded-xl border border-accent/30 bg-surface p-3">
-                          <div className="ms-auto max-w-[92%] rounded-xl bg-accent px-2.5 py-2 text-accent-fg">
-                            <span className="brand-latin block text-[9.5px] font-bold opacity-90">
-                              Avatar (أنت)
-                            </span>
-                            <p className="mt-0.5 text-[11.5px] leading-relaxed">
-                              أثبت قدمي على الصخرة وأشعل النار والماء في كفّي.
-                            </p>
-                          </div>
-                          <div className="me-auto max-w-[92%] rounded-xl border border-ink/15 bg-paper px-2.5 py-2 text-ink">
-                            <span className="brand-latin block text-[9.5px] font-black text-accent">
-                              المشرف · Victor
-                            </span>
-                            <p className="mt-0.5 text-[11.5px] leading-relaxed text-ink-soft">
-                              تلتف الظلال المشتعلة حول ذراعيه: «كفّ عن الاختباء خلف القناع!»
-                            </p>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {feature.slug === "visual" ? (
-                        <div className="mt-3 rounded-xl border border-accent/30 bg-surface p-2.5">
-                          <img
-                            src="/guide-manga-panel.jpg"
-                            alt="مثال لوحة المشهد"
-                            className="w-full rounded-xl object-cover"
-                          />
-                          <p className="mt-2 text-center text-[11.5px] font-medium text-muted">
-                            لوحة مواجهة Avatar و Victor جاهزة لوضع فقاعات الحوار وحفظها كصورة PNG.
-                          </p>
-                        </div>
-                      ) : null}
-
                       <Link
                         href={`/guide?tab=${feature.slug}`}
                         className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-3.5 py-2.5 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90"
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
-                        <span>افتح التوتوريال التفاعلي</span>
+                        <span>عرض التفاصيل والشرح</span>
                         <ArrowLeft className="h-3.5 w-3.5" />
                       </Link>
                     </div>

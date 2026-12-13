@@ -132,21 +132,25 @@ function OnboardingContent() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-6 sm:px-5 sm:py-8">
-      <header className="flex min-h-11 items-center justify-between gap-3 border-b border-ink/10 pb-3">
-        <Link href="/" aria-label="Origin" className="min-w-0 shrink">
+      <header className="flex items-center justify-between gap-2 border-b border-ink/10 py-3">
+        <Link
+          href="/"
+          aria-label="Origin"
+          className="inline-flex min-w-0 shrink-0 items-center"
+        >
           <Brand withTagline={false} />
         </Link>
-        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap sm:gap-3">
           <Link
             href="/"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 leading-none text-[12px] font-bold hover:border-ink/35"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 bg-surface px-3 text-[12px] font-bold leading-none text-ink hover:border-ink/35"
           >
-            {t("common.back")}
+            <span>{t("common.back")}</span>
             <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           </Link>
           <Link
             href="/dashboard"
-            className="shrink-0 text-[12px] font-bold leading-none text-muted transition-colors hover:text-ink"
+            className="inline-flex h-9 shrink-0 items-center px-1.5 text-[12px] font-bold leading-none text-muted transition-colors hover:text-ink"
           >
             {t("onboarding.skip")}
           </Link>

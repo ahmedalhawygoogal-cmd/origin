@@ -345,14 +345,21 @@ export default function SettingsPage() {
           ) : null}
         </Card>
 
-        {/* 6. عن التطبيق */}
-        <Card title="عن التطبيق">
+        {/* 6. حول Origin */}
+        <Card title="حول Origin">
           <div className="flex items-center justify-between">
             <span className="font-manga text-[18px]">Origin</span>
             <span className="rounded-full border border-ink/15 px-2.5 py-0.5 text-[11px] font-bold text-muted">
               v1.0
             </span>
           </div>
+          <Link
+            href="/about"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+          >
+            <span>عن Origin ومستقبله</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </Link>
         </Card>
       </main>
     </div>
