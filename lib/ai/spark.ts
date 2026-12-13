@@ -38,14 +38,19 @@ function writeLocal(key: string, value: string) {
 export async function requestDailySpark(input: {
   project: Project;
   characters: Character[];
+  /** Ask for a genuinely different spark, even inside the same day. */
+  refresh?: boolean;
 }): Promise<SparkResult> {
   const day = cairoDayKey();
+  const refresh = input.refresh === true;
 
   if (!usesSupabase) {
     const key = `${STORAGE_PREFIX}${input.project.id}:${day}`;
     const stored = readLocal(key);
-    if (stored) return { spark: stored, provider: "local", cached: true };
-    const spark = fallbackSpark(input.project, input.characters, day);
+    if (stored && !refresh) return { spark: stored, provider: "local", cached: true };
+    // The offline card rotates too, so "another one" is never the same line.
+    const variant = refresh ? Math.floor(Date.now() / 1000) % 97 : 0;
+    const spark = fallbackSpark(input.project, input.characters, day, variant);
     writeLocal(key, spark);
     return { spark, provider: "local", cached: false };
   }
@@ -53,7 +58,7 @@ export async function requestDailySpark(input: {
   const response = await fetch("/api/ai/spark", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ projectId: input.project.id }),
+    body: JSON.stringify({ projectId: input.project.id, refresh }),
   });
 
   if (!response.ok) throw new Error(`spark ${response.status}`);

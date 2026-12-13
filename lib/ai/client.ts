@@ -168,9 +168,10 @@ export interface AiRoleplayInput {
   /** `"narrator"` or a character id from the project's Bible. */
   targetCharacterId?: string;
   signal?: AbortSignal;
-  /** Earlier turns of this session, so the referee does not restart the scene. */
+  /** Earlier turns of this thread, so the speaker continues instead of restarting. */
   transcript?: { role: string; speakerName?: string; text: string }[];
-  onDelta?: (text: string) => void;
+  /** `role` is who is talking right now: the referee or the chosen character. */
+  onDelta?: (text: string, role: "referee" | "character") => void;
   onTurn?: (turn: AiRoleplayTurn) => void;
   mock: {
     project: Project;
@@ -197,7 +198,7 @@ export async function streamAiRoleplay(
         scene: input.mock.scene,
         characters: input.mock.characters,
       },
-      (chunk) => input.onDelta?.(chunk),
+      (chunk) => input.onDelta?.(chunk, "referee"),
       { signal: input.signal, simulateFailure: input.mock.simulateFailure },
     );
     input.onTurn?.({ role: "referee", text: referee.text });
@@ -246,7 +247,9 @@ export async function streamAiRoleplay(
     (frame) => {
       switch (frame.type) {
         case "delta":
-          if (typeof frame.text === "string") input.onDelta?.(frame.text);
+          if (typeof frame.text === "string") {
+            input.onDelta?.(frame.text, frame.role === "character" ? "character" : "referee");
+          }
           break;
         case "turn":
           if (typeof frame.text === "string") {

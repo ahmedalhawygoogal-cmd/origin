@@ -6,7 +6,10 @@ import {
 } from "@/lib/ai/orchestrator";
 import { isFreeRetry, markDone, markFailed, markRunning } from "@/lib/ai/retries";
 import { ndjsonResponse } from "@/lib/ai/ndjson";
-import { buildCharacterLinePrompt, buildRoleplayPrompt } from "@/lib/ai/promptsBuild";
+import {
+  buildCharacterScenePrompt,
+  buildRoleplayPrompt,
+} from "@/lib/ai/promptsBuild";
 import {
   authenticate,
   consumeQuota,
@@ -21,10 +24,16 @@ import { ProviderError } from "@/lib/ai/types";
 /**
  * POST /api/ai/roleplay — «عيش المشهد».
  *
- * One paid request produces one referee beat (streamed) and, in reply mode, one
- * line from a supporting character. The referee is hard-guarded: the server
- * removes any line the model attributes to the protagonist, because the
- * protagonist belongs to the user and to nobody else.
+ * Two shapes, one paid call each:
+ *
+ *   narrator  — the referee runs the world and never speaks for the protagonist.
+ *   character — the chosen character answers in person, from the full Bible
+ *               card, its own knowledge and its own goal. The client starts a
+ *               new thread per character, so two characters never share a chat.
+ *
+ * A provider failure is returned as an error frame. The route never invents a
+ * line to hide a dead key: a canned reply that looks like AI is worse than a
+ * clear failure.
  */
 
 export const runtime = "nodejs";
@@ -41,18 +50,18 @@ interface RoleplayBody {
    * the scene open with the referee only, so no enemy is forced on the writer.
    */
   targetCharacterId?: string | null;
-  /** Last turns of the session, so the referee continues instead of restarting. */
+  /** Last turns of this character's thread, so it continues instead of restarting. */
   transcript?: { role?: string; speaker_name?: string; text?: string }[];
 }
 
-/** Only the tail of the session, cleaned: the model needs the seam, not history. */
+/** Only the tail of the thread, cleaned: the model needs the seam, not history. */
 function sessionTail(
   raw: RoleplayBody["transcript"],
   lastMessage?: string,
 ): { role: string; speaker_name?: string; text: string }[] {
   if (!Array.isArray(raw)) return [];
   const turns = raw.slice(-12).flatMap((turn) => {
-    const text = typeof turn?.text === "string" ? turn.text.trim().slice(0, 600) : "";
+    const text = typeof turn?.text === "string" ? turn.text.trim().slice(0, 900) : "";
     if (!text) return [];
     const role = turn.role === "user" || turn.role === "character" ? turn.role : "referee";
     return [
@@ -101,25 +110,38 @@ export async function POST(request: NextRequest) {
   markRunning(requestId);
 
   const mode = body.mode === "reply" ? "reply" : "open";
-
   const transcript = sessionTail(body.transcript, body.message);
 
-  const refereePrompt = buildRoleplayPrompt({
-    project,
-    characters,
-    scene,
-    transcript,
-    message: body.message?.slice(0, 2000),
-    mode,
-  });
-
   // The writer picks the character; the server never picks an enemy for them.
+  // The protagonist is the writer's own seat, so it is never a target.
   const speaker =
     body.targetCharacterId && body.targetCharacterId !== "narrator"
       ? (characters.find(
-          (character) => character.id === body.targetCharacterId,
+          (character) =>
+            character.id === body.targetCharacterId && character.role !== "protagonist",
         ) ?? null)
       : null;
+
+  const prompt = speaker
+    ? buildCharacterScenePrompt({
+        project,
+        characters,
+        scene,
+        character: speaker,
+        transcript,
+        message: body.message?.slice(0, 2000),
+        mode,
+      })
+    : buildRoleplayPrompt({
+        project,
+        characters,
+        scene,
+        transcript,
+        message: body.message?.slice(0, 2000),
+        mode,
+      });
+
+  const role: "referee" | "character" = speaker ? "character" : "referee";
 
   const log = createEventSink(auth.supabase, auth.user.id);
   let streamed = 0;
@@ -130,24 +152,32 @@ export async function POST(request: NextRequest) {
       .map((character) => character.name),
     (text) => {
       streamed += text.length;
-      send({ type: "delta", role: "referee", text });
+      send({ type: "delta", role, text });
     },
   );
 
   return ndjsonResponse(async (sendFrame) => {
     send = sendFrame;
-    send({ type: "meta", role: "referee", provider: providers[0].name });
+    send({
+      type: "meta",
+      role,
+      provider: providers[0].name,
+      ...(speaker
+        ? { character_id: speaker.id, speaker_name: speaker.name }
+        : {}),
+    });
 
     try {
-      const referee = await runFastOrchestratedLane({
+      const result = await runFastOrchestratedLane({
         surface: "roleplay",
         providers,
         packet,
         request: {
-          system: refereePrompt.system,
-          messages: refereePrompt.messages,
-          temperature: 0.85,
-          maxTokens: 800,
+          system: prompt.system,
+          messages: prompt.messages,
+          // A character voice needs room; a referee beat needs rhythm.
+          temperature: speaker ? 1 : 0.9,
+          maxTokens: speaker ? 600 : 900,
         },
         requestId,
         signal: request.signal,
@@ -156,68 +186,33 @@ export async function POST(request: NextRequest) {
       });
       guard.flush();
 
-      // The deltas give the live feel; this frame lets the client save the
-      // referee beat as one turn instead of losing it when the stream clears.
-      const refereeText = referee.text.trim();
-      if (refereeText) {
-        send({ type: "turn", role: "referee", text: refereeText });
+      const text = speaker ? stripSpeakerPrefix(result.text.trim(), speaker.name) : result.text.trim();
+
+      if (!text) {
+        // No canned replacement: an empty answer is a failed answer.
+        markFailed(requestId);
+        if (!freeRetry) await refundQuota(auth.supabase, "text");
+        send({ type: "error", code: "bad_output", refunded: !freeRetry });
+        return;
       }
 
-      if (speaker) {
-        send({
-          type: "meta",
-          role: "character",
-          character_id: speaker.id,
-          speaker_name: speaker.name,
-        });
-        const linePrompt = buildCharacterLinePrompt({
-          project,
-          character: speaker,
-          scene,
-          transcript: [
-            { role: "user", text: body.message ?? "" },
-            { role: "referee", speaker_name: "المشرف", text: referee.text },
-          ],
-        });
-
-        const line = await runFastOrchestratedLane({
-          surface: "roleplay",
-          providers,
-          packet,
-          request: {
-            system: linePrompt.system,
-            messages: linePrompt.messages,
-            temperature: 0.85,
-            maxTokens: 220,
-          },
-          requestId,
-          signal: request.signal,
-          onDelta: () => {},
-          log,
-        });
-
-        const text = stripSpeakerPrefix(line.text, speaker.name);
-        if (text) {
-          send({
-            type: "turn",
-            role: "character",
-            character_id: speaker.id,
-            speaker_name: speaker.name,
-            text,
-          });
-        }
-      }
+      send({
+        type: "turn",
+        role,
+        ...(speaker ? { character_id: speaker.id, speaker_name: speaker.name } : {}),
+        text,
+      });
 
       markDone(requestId);
       send({
         type: "done",
-        provider: referee.provider,
+        provider: result.provider,
         guardTrimmed: guard.trimmed(),
         quota: { surface: "text", charged: !freeRetry, used: usedAfterCharge },
       });
     } catch (error) {
       const aborted = request.signal.aborted;
-      if (aborted || streamed > 0) {
+      if (aborted) {
         markDone(requestId);
         send({
           type: "done",
@@ -226,13 +221,29 @@ export async function POST(request: NextRequest) {
         });
         return;
       }
+
+      const category = error instanceof ProviderError ? error.category : "server";
+      const detail = error instanceof Error ? error.message : String(error);
+
+      // Logged without a key: status, category and the provider's own words.
+      console.warn(
+        `[origin] roleplay ${role} failed (${category}): ${detail.slice(0, 200)}`,
+      );
+
+      if (streamed > 0) {
+        // The user already has real tokens; keep them and stop honestly.
+        markDone(requestId);
+        send({
+          type: "done",
+          provider: "partial",
+          quota: { surface: "text", charged: true, used: usedAfterCharge },
+        });
+        return;
+      }
+
       markFailed(requestId);
       if (!freeRetry) await refundQuota(auth.supabase, "text");
-      send({
-        type: "error",
-        code: error instanceof ProviderError ? error.category : "server",
-        refunded: !freeRetry,
-      });
+      send({ type: "error", code: category, refunded: !freeRetry });
     }
   });
 }

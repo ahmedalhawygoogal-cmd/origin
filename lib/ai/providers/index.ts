@@ -61,11 +61,17 @@ export function buildRoleplayProviders(): TextProvider[] {
   );
 }
 
-/** Lane 3: onboarding and the daily spark. */
+/**
+ * Lane 3: onboarding and the daily spark.
+ *
+ * The creative lane always keeps its own fallbacks at the end of the env order.
+ * A deployment that sets AI_SPARK_PROVIDERS to a single vendor still fails over
+ * to NVIDIA Spark and the Gemini orchestrator key when that vendor is down.
+ */
 function buildCreativeProviders(): TextProvider[] {
-  return buildTextProvidersInOrder(
-    parseProviderList(process.env.AI_SPARK_PROVIDERS, DEFAULT_SPARK_ORDER),
-  );
+  const order = parseProviderList(process.env.AI_SPARK_PROVIDERS, DEFAULT_SPARK_ORDER);
+  const tail = DEFAULT_SPARK_ORDER.filter((name) => !order.includes(name));
+  return buildTextProvidersInOrder([...order, ...tail]);
 }
 
 export function buildOnboardingProviders(): TextProvider[] {
@@ -77,7 +83,8 @@ export function buildSparkProviders(): TextProvider[] {
   return buildCreativeProviders();
 }
 
-function buildTextProvider(name: string): TextProvider | null {
+/** One provider by lane name, for the diagnostic route and the registry. */
+export function buildTextProvider(name: string): TextProvider | null {
   switch (name) {
     case "groq": {
       const key = process.env.GROQ_API_KEY;
@@ -132,35 +139,39 @@ function buildTextProvider(name: string): TextProvider | null {
   }
 }
 
+/** One image provider by name, for the diagnostic route and the registry. */
+export function buildImageProvider(name: string): ImageProvider | null {
+  switch (name) {
+    case "cloudflare": {
+      const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+      const token = process.env.CLOUDFLARE_API_TOKEN;
+      if (!accountId || !token) return null;
+      return createCloudflareProvider(
+        accountId,
+        token,
+        process.env.CLOUDFLARE_IMAGE_MODEL,
+      );
+    }
+    case "huggingface": {
+      const key = process.env.HUGGINGFACE_API_KEY;
+      if (!key) return null;
+      return createHuggingFaceProvider(key, process.env.HUGGINGFACE_IMAGE_MODEL);
+    }
+    case "pollinations":
+      return createPollinationsProvider();
+    default:
+      console.warn(`[origin] unknown image provider: ${name}`);
+      return null;
+  }
+}
+
 export function buildImageProviders(): ImageProvider[] {
   const order = parseProviderList(process.env.AI_IMAGE_PROVIDERS, DEFAULT_IMAGE_ORDER);
   const providers: ImageProvider[] = [];
 
   for (const name of order) {
-    switch (name) {
-      case "cloudflare": {
-        const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-        const token = process.env.CLOUDFLARE_API_TOKEN;
-        if (!accountId || !token) break;
-        providers.push(
-          createCloudflareProvider(accountId, token, process.env.CLOUDFLARE_IMAGE_MODEL),
-        );
-        break;
-      }
-      case "huggingface": {
-        const key = process.env.HUGGINGFACE_API_KEY;
-        if (!key) break;
-        providers.push(
-          createHuggingFaceProvider(key, process.env.HUGGINGFACE_IMAGE_MODEL),
-        );
-        break;
-      }
-      case "pollinations":
-        providers.push(createPollinationsProvider());
-        break;
-      default:
-        console.warn(`[origin] unknown image provider in AI_IMAGE_PROVIDERS: ${name}`);
-    }
+    const provider = buildImageProvider(name);
+    if (provider) providers.push(provider);
   }
   return providers;
 }

@@ -29,8 +29,14 @@ export function DailySpark() {
     setFailed(false);
     try {
       const mod = await import("@/lib/ai/spark");
-      const result = await mod.requestDailySpark({ project, characters });
+      // The second click asks for a new spark, not the one already on screen.
+      const result = await mod.requestDailySpark({
+        project,
+        characters,
+        refresh: spark !== null,
+      });
       setSpark(result.spark);
+      setFeedback(null);
     } catch {
       setFailed(true);
     } finally {

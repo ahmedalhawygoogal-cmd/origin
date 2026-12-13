@@ -22,12 +22,17 @@ function daySeed(day: string): number {
   return seed;
 }
 
+/**
+ * `variant` rotates the template and the cast pick, so "another one" on the
+ * same day never returns the exact card the writer just read.
+ */
 export function fallbackSpark(
   project: Project,
   characters: Character[],
   day: string,
+  variant = 0,
 ): string {
-  const seed = daySeed(day);
+  const seed = daySeed(day) + variant * 7;
   const names = characters.map((character) => character.name).filter(Boolean);
   // Prefer the protagonist, so the spark speaks about the person the writer follows.
   const protagonist = characters.find((character) => character.role === "protagonist");

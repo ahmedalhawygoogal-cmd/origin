@@ -306,6 +306,10 @@ export const ar = {
   "roleplay.end": "أنهِ الجلسة",
   "roleplay.turns": "{count} جولة",
   "roleplay.quotaExhausted": "انتهت حصة النص اليوم. يمكنك متابعة الكتابة يدويًا.",
+  "roleplay.failed":
+    "لم يرد نموذج الذكاء الاصطناعي، ولم نعرض نصًا مزيّفًا. أعد المحاولة بعد لحظة.",
+  "roleplay.threadHint":
+    "لكل شخصية محادثة خاصة. تبديل الشخصية يبدأ محادثة جديدة من أولها.",
 
   // Image
   "image.title": "ارسم المشهد",

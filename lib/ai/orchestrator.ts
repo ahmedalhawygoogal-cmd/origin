@@ -668,12 +668,16 @@ const IMAGE_DIRECTOR_SYSTEM = [
   'Return JSON only: {"visualPrompt": "...", "bubbles": [{"speaker": "...", "text": "...", "x": 24, "y": 18}]}',
   "",
   "visualPrompt rules:",
-  "- English, 70 to 120 words, one focused comic/manga illustration prompt for this scene only.",
-  "- Describe the location, time of day, weather, camera angle, lighting and the action of this scene.",
-  "- Describe each listed character with the outfit, colours and hair exactly as given.",
+  "- English, 90 to 140 words, one cinematic comic/manga illustration prompt for this scene only.",
+  "- Open with the shot: name the camera angle and the composition (low-angle hero shot, over-the-shoulder, Dutch tilt, tight close-up on the eyes, wide establishing shot). Never a flat eye-level portrait.",
+  "- Describe the location, time of day, weather, and one or two concrete background details that put the reader in the place.",
+  "- Describe dramatic cinematic lighting: the direction and colour of the key light, a rim light, deep shadows, dust or rain in the air, and the mood it creates.",
+  "- Describe each listed character with the outfit, colours and hair exactly as given, plus the pose, gesture and expression for this beat.",
+  "- Ask for crisp ink linework, bold shadows, vivid but controlled colour, detailed faces and a print-ready manga finish.",
+  "- The moment must feel in motion, caught mid-action, never a posed group photo.",
   "- Keep the upper corners clear: leave headroom and sky or empty space there for speech balloons, and never cover a face.",
   `- End with exactly: ${NO_TEXT_CLAUSE}`,
-  "- No readable text of any language inside the picture.",
+  "- No readable text of any language inside the picture, no empty balloons, no captions.",
   "",
   "bubbles rules:",
   "- 1 to 3 very short Arabic lines, taken from this scene's own dialogue. Maximum 70 characters each.",
@@ -819,6 +823,7 @@ export async function buildSceneImageBrief(
           .join("\n")}`
       : "CHARACTERS IN THIS SCENE: none recorded. Draw the setting only.",
     styleLine,
+    "SHOT DIRECTION: pick the single strongest camera angle for this beat, place the characters inside it, and light it like a film frame. Draw the beat that is happening now, not a poster.",
     `Return one JSON object now. The visualPrompt must end with: ${NO_TEXT_CLAUSE}`,
   ]
     .filter(Boolean)

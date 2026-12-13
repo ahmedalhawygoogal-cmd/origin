@@ -25,6 +25,18 @@ import { cn } from "@/lib/utils";
 
 type SaveMode = "dialogue" | "full" | "summary";
 
+/** One visible turn of one character's own thread. */
+interface ThreadTurn {
+  id: string;
+  role: "user" | "referee" | "character";
+  character_id?: string;
+  speaker_name?: string;
+  text: string;
+}
+
+/** A stable empty array, so each render does not allocate a new one. */
+const EMPTY_THREAD: ThreadTurn[] = [];
+
 export function RoleplayPanel({
   project,
   scene,
@@ -34,14 +46,24 @@ export function RoleplayPanel({
 }) {
   const { db, actions } = useStudio();
   const characters = projectCharacters(db, project.id);
-  const session = sceneSession(db, scene.id);
-  const transcript = session?.transcript ?? [];
+  // The saved scene session is what "save to script" reads, so its size is
+  // what enables the button. The visible thread is per character.
+  const savedTurns = sceneSession(db, scene.id)?.transcript.length ?? 0;
 
   const [input, setInput] = useState("");
   // The writer meets whoever they choose. `narrator` keeps the scene open with
   // the referee alone, so the antagonist is never forced onto the session.
   const [targetId, setTargetId] = useState<string>("narrator");
-  const [stream, setStream] = useState("");
+  /**
+   * One clean thread per character. Switching the character starts a new
+   * conversation with a fresh opening beat, so an old scene or another
+   * character's lines never leak into the new thread.
+   */
+  const [threads, setThreads] = useState<Record<string, ThreadTurn[]>>({});
+  const [stream, setStream] = useState<{ text: string; role: "referee" | "character" }>({
+    text: "",
+    role: "referee",
+  });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -49,19 +71,32 @@ export function RoleplayPanel({
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const thread = threads[targetId] ?? EMPTY_THREAD;
+
   useEffect(() => {
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
       behavior: "smooth",
     });
-  }, [transcript.length, stream]);
+  }, [thread.length, stream.text]);
+
+  function appendLocal(target: string, turn: Omit<ThreadTurn, "id">) {
+    const entry: ThreadTurn = {
+      ...turn,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    };
+    setThreads((previous) => ({
+      ...previous,
+      [target]: [...(previous[target] ?? []), entry],
+    }));
+  }
 
   /**
-   * One paid request produces the referee beat, and in reply mode also the line
-   * from a supporting character. The protagonist is never voiced by the model:
-   * the server drops any line it tries to attribute to them.
+   * One paid request produces one beat: the referee's, or the chosen
+   * character's own. The protagonist is never voiced by the model.
    */
-  async function run(mode: "open" | "reply", message?: string) {
+  async function run(mode: "open" | "reply", message?: string, overrideTarget?: string) {
+    const target = overrideTarget ?? targetId;
     setNotice(null);
     if (!usesSupabase && !(await actions.consumeQuota("text"))) {
       setNotice(t("roleplay.quotaExhausted"));
@@ -69,14 +104,14 @@ export function RoleplayPanel({
     }
 
     setBusy(true);
-    setStream("");
+    setStream({ text: "", role: "referee" });
     const controller = new AbortController();
     abortRef.current = controller;
 
     const speaker =
-      targetId === "narrator"
+      target === "narrator"
         ? undefined
-        : characters.find((character) => character.id === targetId);
+        : characters.find((character) => character.id === target);
 
     try {
       const result = await streamAiRoleplay({
@@ -85,26 +120,30 @@ export function RoleplayPanel({
         mode,
         message,
         requestId: newRequestId(),
-        targetCharacterId: targetId,
+        targetCharacterId: target,
         signal: controller.signal,
-        transcript: transcript.map((turn) => ({
+        transcript: (threads[target] ?? EMPTY_THREAD).map((turn) => ({
           role: turn.role,
           speakerName: turn.speaker_name,
           text: turn.text,
         })),
-        onDelta: (chunk) => setStream((previous) => previous + chunk),
+        onDelta: (chunk, role) =>
+          setStream((previous) => ({ role, text: previous.text + chunk })),
         onTurn: (turn) => {
-          setStream("");
-          if (turn.role === "referee") {
-            actions.appendTurn(scene.id, { role: "referee", text: turn.text });
-          } else {
-            actions.appendTurn(scene.id, {
-              role: "character",
-              character_id: turn.characterId,
-              speaker_name: turn.speakerName,
-              text: turn.text,
-            });
-          }
+          setStream({ text: "", role: "referee" });
+          appendLocal(target, {
+            role: turn.role,
+            character_id: turn.characterId,
+            speaker_name: turn.speakerName,
+            text: turn.text,
+          });
+          // The scene session is still the source for "save to script".
+          actions.appendTurn(scene.id, {
+            role: turn.role === "referee" ? "referee" : "character",
+            character_id: turn.characterId,
+            speaker_name: turn.speakerName,
+            text: turn.text,
+          });
         },
         mock: { project, scene, characters, speaker },
       });
@@ -115,12 +154,12 @@ export function RoleplayPanel({
         setNotice(
           noticeForError(error) === "quota"
             ? t("roleplay.quotaExhausted")
-            : t("image.failed"),
+            : t("roleplay.failed"),
         );
       }
     } finally {
       setBusy(false);
-      setStream("");
+      setStream({ text: "", role: "referee" });
       abortRef.current = null;
     }
   }
@@ -129,9 +168,22 @@ export function RoleplayPanel({
     void run("open");
   }
 
+  /** Selecting a character opens a brand-new thread and its opening beat. */
+  function pick(id: string) {
+    if (id === targetId) return;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setTargetId(id);
+    setThreads((previous) => ({ ...previous, [id]: [] }));
+    setStream({ text: "", role: "referee" });
+    setNotice(null);
+    void run("open", undefined, id);
+  }
+
   function send() {
     const text = input.trim();
     if (!text || busy) return;
+    appendLocal(targetId, { role: "user", text });
     actions.appendTurn(scene.id, { role: "user", text });
     setInput("");
     void run("reply", text);
@@ -154,7 +206,7 @@ export function RoleplayPanel({
               type="button"
               role="tab"
               aria-selected={targetId === "narrator"}
-              onClick={() => setTargetId("narrator")}
+              onClick={() => pick("narrator")}
               className={cn(
                 "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11.5px] font-bold",
                 targetId === "narrator"
@@ -172,7 +224,7 @@ export function RoleplayPanel({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setTargetId(character.id)}
+                  onClick={() => pick(character.id)}
                   className={cn(
                     "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11.5px] font-bold",
                     active
@@ -185,6 +237,9 @@ export function RoleplayPanel({
               );
             })}
           </div>
+          <p className="mt-1 px-1 text-[10.5px] leading-snug text-muted">
+            {t("roleplay.threadHint")}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 px-4 py-3">
@@ -196,9 +251,9 @@ export function RoleplayPanel({
               {t("roleplay.subtitle")}
             </p>
           </div>
-          {transcript.length > 0 ? (
+          {thread.length > 0 ? (
             <Badge tone="muted">
-              {t("roleplay.turns", { count: transcript.length })}
+              {t("roleplay.turns", { count: thread.length })}
             </Badge>
           ) : null}
         </div>
@@ -207,7 +262,7 @@ export function RoleplayPanel({
           ref={scrollRef}
           className="scroll-slim flex-1 space-y-3 overflow-y-auto px-4 py-4"
         >
-          {transcript.length === 0 && !stream ? (
+          {thread.length === 0 && !stream.text ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
               <p className="max-w-xs text-[12.5px] leading-relaxed text-muted">
                 {t("roleplay.empty")}
@@ -228,7 +283,7 @@ export function RoleplayPanel({
             </div>
           ) : null}
 
-          {transcript.map((turn) => {
+          {thread.map((turn) => {
             if (turn.role === "user") {
               return (
                 <div key={turn.id} className="flex justify-start">
@@ -278,13 +333,31 @@ export function RoleplayPanel({
             );
           })}
 
-          {stream ? (
-            <div className="caption-box animate-fade-up px-3 py-2">
-              <p dir="auto" className="bidi text-[12.5px] leading-[1.9] text-ink-soft">
-                {stream}
-                <span className="animate-pulse-soft">▍</span>
-              </p>
-            </div>
+          {stream.text ? (
+            stream.role === "character" ? (
+              <div className="flex justify-end">
+                <div className="speech-bubble max-w-[88%] px-3.5 py-2.5">
+                  <p
+                    dir="auto"
+                    className="bidi mb-1 inline-block rounded-md border-b-2 border-gold bg-accent px-1.5 py-0.5 text-[10.5px] font-bold text-accent-fg"
+                  >
+                    {characters.find((character) => character.id === targetId)?.name ??
+                      t("roleplay.referee")}
+                  </p>
+                  <p dir="auto" className="bidi text-[13px] leading-[1.85]">
+                    {stream.text}
+                    <span className="animate-pulse-soft">▍</span>
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="caption-box animate-fade-up px-3 py-2">
+                <p dir="auto" className="bidi text-[12.5px] leading-[1.9] text-ink-soft">
+                  {stream.text}
+                  <span className="animate-pulse-soft">▍</span>
+                </p>
+              </div>
+            )
           ) : null}
         </div>
 
@@ -343,7 +416,7 @@ export function RoleplayPanel({
             <Button
               variant="secondary"
               className="mt-3 w-full"
-              disabled={transcript.length === 0}
+              disabled={savedTurns === 0}
               onClick={() => setSaveOpen(true)}
             >
               {t("roleplay.save")}
@@ -412,6 +485,7 @@ export function RoleplayPanel({
           <ul className="mt-2 space-y-1.5 text-[11.5px] leading-relaxed text-muted">
             <li>• المشرف يدير العالم، ولا يتكلم أو يقرر مكان بطلك.</li>
             <li>• الشخصيات تتحدث بصوتها وبطاقتها، لا بصوتك.</li>
+            <li>• لكل شخصية محادثة خاصة بها، وتبدأ من جديد عند تبديلها.</li>
             <li>• ما يحدث هنا لا يدخل السيناريو إلا إذا اخترت حفظه.</li>
           </ul>
         </div>

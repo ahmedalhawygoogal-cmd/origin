@@ -60,7 +60,16 @@ const CLEAR_SPACE_RULE = [
   "Leave clear headroom and empty sky or background space in the upper left and the upper right corners, so speech balloons can be placed there later.",
   "Never place a face in either upper corner.",
   "Draw NO speech bubbles, NO dialogue boxes, NO empty balloons, NO caption boxes, NO letters, NO numbers, NO text of any language, NO watermark, NO signature and NO logo.",
+  "Zero readable text anywhere in the picture.",
   "Clean borderless illustration only.",
+].join(" ");
+
+const ART_DIRECTION = [
+  "MASTERPIECE manga / comic panel: crisp black ink linework, hand-drawn on paper, confident tapered strokes, dense screentone shading, sharp spot blacks, high contrast.",
+  "Dynamic camera angle and strong diagonal composition with real depth: foreground, midground, background.",
+  "Dramatic cinematic lighting: one clear key light, a rim light on hair and shoulders, deep shadows, and atmosphere (dust, rain, smoke or haze) that separates the planes.",
+  "Vivid but controlled colour, detailed expressive faces, accurate anatomy, print-ready finish.",
+  "The moment is caught mid-action, full of motion and tension, never a static pose or a posed group photo.",
 ].join(" ");
 
 export function buildMangaImagePrompt(input: {
@@ -73,14 +82,16 @@ export function buildMangaImagePrompt(input: {
   const beats = scriptBeats(scene);
 
   const prompt = [
-    "Manga / comic panel artwork, black ink linework, hand-drawn, screentone shading, high contrast, detailed faces, dynamic camera angle, dramatic cinematic lighting, print-ready.",
-    "LAYOUT: one focused dramatic panel with a strong diagonal composition and clear depth.",
+    ART_DIRECTION,
+    "LAYOUT: one focused dramatic panel with a clear focal point and readable silhouette.",
     CLEAR_SPACE_RULE,
     `STORY: ${(scene.title || project.title).slice(0, 160)}`,
     scene.summary ? `SUMMARY: ${scene.summary.slice(0, 420)}` : "",
     scene.beat ? `BEAT: ${scene.beat.slice(0, 420)}` : "",
     beats ? `SCRIPT BEATS:\n${beats}` : "",
-    cast ? `CAST (keep their look consistent):\n${cast}` : "",
+    cast
+      ? `CAST (draw each one with the exact outfit, colours and hair written here):\n${cast}`
+      : "",
     `ART STYLE: ${project.style_lock.descriptor.slice(0, 320) || "classic manga ink"}`,
     project.style_lock.palette.length
       ? `PALETTE: ${project.style_lock.palette.join(" ")}`

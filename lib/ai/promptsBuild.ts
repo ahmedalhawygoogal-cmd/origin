@@ -220,6 +220,8 @@ export interface SparkPromptInput {
   characters: Character[];
   /** The writer's own memory, already formatted as prompt lines. */
   writerMemory?: string;
+  /** A creative angle chosen per call, so two calls never share a groove. */
+  angle?: string;
 }
 
 /** One short creative spark a day: a hook, not a scene, and never canon changes. */
@@ -229,21 +231,32 @@ export function buildSparkPrompt(input: SparkPromptInput): {
 } {
   const { project, characters } = input;
 
-  const system = [
-    WRITER_IDENTITY,
-    "",
-    HARD_RULES,
-    "",
-    "## العالم",
-    worldBlock(project, null),
-    "",
-    "## الكتاب المقدس (حقائق مقررة)",
-    canonBlock(project),
-    "",
-    "## الشخصيات",
+  /*
+   * The spark deliberately does NOT read the writer's story: no summary, no
+   * logline, no scene text, no character bios. A model that reads the story
+   * summarises it back with new words, which is exactly the complaint this
+   * prompt fixes. It gets the frame (genre, tone), the names of the world's
+   * fixed rules, and each character's voice — never the plot.
+   */
+  const rules = project.canon.slice(0, 6).map((fact) => `- ${fact.key}`).join("\n");
+  const cast =
     characters
-      .map((character) => formatVoiceCard(character, false))
-      .join("\n\n") || "لا توجد شخصيات معرّفة.",
+      .slice(0, 6)
+      .map((character) => {
+        const voice = character.voice_card.style.slice(0, 90);
+        return `- ${character.name} (${ROLE_LABEL[character.role]})${voice ? `: ${voice}` : ""}`;
+      })
+      .join("\n") || "لا توجد شخصيات معرّفة.";
+
+  const system = [
+    "أنت كاتب أفكار مانجا عربي، ومهمتك أن تفتح بابًا لم يطرقه الكاتب بعد.",
+    "أنت لا ترى حكاية الكاتب: لا تعرف أحداثها ولا مشاهدها ولا نهاية فصلها. لا تدّعِ أنك تعرفها.",
+    "",
+    "## إطار العالم (حدود فقط، بلا حبكة)",
+    `النوع: ${project.genre} · النبرة: ${project.tone}`,
+    project.title ? `اسم العالم: ${project.title}` : "",
+    rules ? `## قوانين ثابتة (بالاسم فقط)\n${rules}` : "",
+    `## شخصيات معروفة\n${cast}`,
     input.writerMemory ? `\n## ذاكرة الكاتب\n${input.writerMemory}` : "",
   ]
     .filter(Boolean)
@@ -256,16 +269,17 @@ export function buildSparkPrompt(input: SparkPromptInput): {
     "اكتب «شرارة اليوم»: التفافة جديدة لمشهد قادم، من ثلاثة إلى خمسة أسطر كاملة.",
     "هدفك أن تفاجئ الكاتب باحتمال لم يفكر فيه، لا أن تعيد صياغة ما كتبه.",
     "شروط:",
-    "- افترض أن الكاتب يعرف الملخص واللوغلاين والكتاب المقدس. لا تلخصها، ولا تعيد صياغتها، ولا تبدأ بتعريف العالم.",
+    "- لا تلخص العالم ولا الكتاب المقدس ولا تبدأ بتعريفه. أنت لا تعرف الحكاية، ولا تحاول تخمين أحداثها.",
+    "- لا تُعد صياغة جملة من الكتاب المقدس ولا من عنوان العالم. اذكر اسم القانون فقط إن احتجته.",
     "- اقترح التفافة أو مأزقًا أو مدخلًا لفصل جديد يغيّر اتجاه الحكاية، بحيث يصبح ما بعدها مختلفًا عما كان سيكون.",
-    "- اختر زاوية جديدة: عاقبة تأتي من زمن آخر، أو ثمن دُفع في الخفاء، أو حليف تنكشف نواياه، أو قاعدة من الكتاب المقدس تعمل بشكل لم يتوقعه أحد.",
-    "- لا تكرر حدثًا موجودًا في المشهد الافتتاحي ولا في الكتاب المقدس. استخدم القاعدة الثابتة كأرضية، ثم اكشف نتيجتها غير المتوقعة.",
+    input.angle ? `- استخدم هذه الزاوية لهذه الشرارة: ${input.angle}` : "- اختر زاوية جديدة: عاقبة تأتي من زمن آخر، أو ثمن دُفع في الخفاء، أو حليف تنكشف نواياه، أو قاعدة من الكتاب المقدس تعمل بشكل لم يتوقعه أحد.",
+    "- اختر تفصيلًا واحدًا غريبًا ومحددًا: شيء في المكان، أو عادة، أو عَلم، أو وقت. التفصيل الملموس هو ما يجعل الفكرة جديدة.",
     "- ابدأ بصورة أو فعل محدد في منتصف اللحظة، لا بفكرة مجردة ولا بمشهد تعريفي.",
     `- اجعل ${protagonist?.name ?? "بطل الحكاية"} في قلب الشرارة: هو من يرى أو يفعل أو يدفع الثمن.`,
     canonKey
-      ? `- اربطها بحقيقة محددة من الكتاب المقدس: «${canonKey}».`
-      : "- اربطها بقانون واحد من الكتاب المقدس، واستخدم اسمه كما هو مكتوب.",
-    "- اذكر اسم شخصية واحدة على الأقل من الشخصيات المعرّفة، بالاسم الكامل كما هو.",
+      ? `- اربطها بقانون واحد بالاسم: «${canonKey}». لا تشرحه ولا تقتبس نصه.`
+      : "- اربطها بقانون واحد من قوانين العالم، بالاسم كما هو مكتوب.",
+    "- اذكر اسم شخصية واحدة على الأقل من الشخصيات المعروفة، بالاسم الكامل كما هو.",
     input.writerMemory
       ? "- استخدم ذاكرة الكاتب (الأنواع والنبرات والشخصيات النشطة) كتوجيه للأجواء فقط، لا كموضوع تكرره."
       : "",
@@ -417,6 +431,128 @@ export function buildRoleplayPrompt(input: RoleplayPromptInput): {
           `آخر تصرف من الكاتب: ${input.message ?? ""}`,
           "تابع من هذه اللحظة بالضبط: رد فعل المكان والشخصيات الأخرى، بلا إعادة سرد لما جرى.",
           "أنهِ على ضغط جديد، لا على خلاصة.",
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+  return { system, messages: [{ role: "user", content }] };
+}
+
+export interface CharacterScenePromptInput {
+  project: Project;
+  characters: Character[];
+  scene: Scene;
+  character: Character;
+  transcript: { role: string; speaker_name?: string; text: string }[];
+  message?: string;
+  mode: "open" | "reply";
+}
+
+/**
+ * Deep per-character roleplay.
+ *
+ * The old lane streamed a referee beat and then added one short line from the
+ * chosen character as a second call. That reads like a narrator with a mask.
+ * This prompt hands the model the whole card of one character — who they are,
+ * how they speak, what they want, what they know, and how they stand next to
+ * the protagonist — and asks only for that character's own beat in the scene.
+ *
+ * Everything the character may use is in the prompt. Everything the character
+ * must not know (other scenes, the ending, another character's secrets) is not.
+ */
+export function buildCharacterScenePrompt(
+  input: CharacterScenePromptInput,
+): { system: string; messages: AiMessage[] } {
+  const { project, character, scene } = input;
+  const protagonist = input.characters.find((item) => item.role === "protagonist");
+  const others = input.characters.filter(
+    (item) => item.id !== character.id && item.role !== "protagonist",
+  );
+
+  // The relationship is read from the writer's own scene, never invented.
+  const shared = scene.blocks.filter(
+    (block) =>
+      block.type === "dialogue" &&
+      (block.speaker_name === character.name ||
+        block.speaker_name === protagonist?.name) &&
+      block.text.trim(),
+  );
+
+  const system = [
+    `أنت ${character.name}. لست مساعدًا، ولست راويًا محايدًا، ولست نموذجًا لغويًا: أنت هذه الشخصية، في هذه اللحظة، داخل هذا المشهد.`,
+    "",
+    "## قواعد لا تُخترق",
+    "- ابقَ داخل الشخصية مئة بالمئة. لا تخرج لتشرح، ولا تعتذر، ولا تتكلم عن نفسك كذكاء اصطناعي.",
+    "- لا تكتب البطل ولا تتكلم مكانه ولا تصف ما يشعر به من الداخل. البطل ملك الكاتب.",
+    `- تكلّم وافعل فقط ما تستطيعه ${character.name}: معرفتك محدودة بما تعرفه هي، لا بما يعرفه الكاتب.`,
+    "- ردّ على فعل البطل بالضبط وبمنطق شخصيتك: ما تريده أنت، وما تخفيه، وما تخاف أن يظهر.",
+    "- لا تخترع حقيقة جديدة عن العالم، ولا تناقض قوانينه. لو احتجت معلومة غير موجودة، تصرّف كأنك لا تعرفها.",
+    "- لا تحسم المشهد ولا تمنح البطل النصر. أنهِ على ضغط أو سؤال معلّق أو باب يُفتح.",
+    "- لا عناوين، ولا نقاط، ولا خيارات للكاتب، ولا سؤال موجّه إليه خارج المشهد.",
+    "",
+    "## بطاقتك الكاملة",
+    `الاسم: ${character.name}`,
+    `الدور: ${ROLE_LABEL[character.role]}`,
+    character.bio ? `من أنت (سيرتك): ${character.bio}` : "",
+    character.voice_card.style ? `أسلوب كلامك: ${character.voice_card.style}` : "",
+    character.voice_card.vocabulary ? `معجمك: ${character.voice_card.vocabulary}` : "",
+    character.voice_card.tics ? `علامتك المتكررة: ${character.voice_card.tics}` : "",
+    character.appearance_prompt ? `شكلك: ${character.appearance_prompt}` : "",
+    "",
+    "## هدفك الآن",
+    "استنتج ما تريده في هذه اللحظة من سيرتك والمشهد، ولا تعلنه صراحة. تصرّف كمنيسعى لما يريده ويخفي نصفه.",
+    "",
+    protagonist
+      ? [
+          "## علاقتك بالبطل",
+          `${protagonist.name} هو بطل هذه الحكاية، وأنت تعرفه كما تعرفه شخصيتك فقط.`,
+          shared.length > 0
+            ? `مما جرى بينكما في هذا المشهد حرفيًا:\n${shared
+                .slice(-6)
+                .map((block) => `${block.speaker_name}: ${block.text}`)
+                .join("\n")}`
+            : "لم يجرِ بينكما حوار بعد في هذا المشهد. علاقتك به تأتي من سيرتك وحدها.",
+          "لا تخترع ماضياً مشتركاً جديداً. استخدم ما هو مكتوب، وما تعرفه شخصيتك فقط.",
+        ].join("\n")
+      : "",
+    "",
+    "## العالم (قواعد ثابتة)",
+    worldBlock(project, scene),
+    "",
+    "## الكتاب المقدس (حقائق مقررة، لا تُنقض)",
+    canonBlock(project),
+    "",
+    "## من معك في المكان",
+    others.map((item) => formatVoiceCard(item, true)).join("\n\n") ||
+      "لا أحد آخر معروف. المكان نفسه هو الضغط.",
+    "",
+    "## المشهد",
+    `العنوان: ${scene.title || "(بلا عنوان)"}`,
+    `الفكرة: ${scene.beat || "(فارغة)"}`,
+    scene.summary ? `الملخص: ${scene.summary}` : "",
+    scene.blocks.length > 0 ? `النص حتى الآن:\n${numberedScript(scene)}` : "",
+    "",
+    "## شكل الرد",
+    "- من سطرين إلى أربعة: حركة أو إحساس واحد بصيغة الغائب، ثم كلامك أنت.",
+    "- بلا اسمك قبل الحوار، وبلا علامات اقتباس خارجية، وبلا شرح لما تشعر به.",
+    "- تفصيل حسي واحد ملموس أقوى من ثلاثة أوصاف عامة.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const history = formatTranscript(input.transcript, 10);
+
+  const content =
+    input.mode === "open"
+      ? [
+          `افتح اللحظة من مكانك أنت: أين تقف ${character.name}، وما تفعله الآن، وأول ما تقوله للبطل.`,
+          "لا تشرح المشهد من فوق. ادخل فيه مباشرة.",
+          "أنهِ على ما يجبر البطل على قرار.",
+        ].join("\n")
+      : [
+          history ? `ما جرى بينكما حتى الآن (اللحظات الأخيرة، لا تعده):\n${history}` : "",
+          `آخر فعل من البطل: ${input.message ?? ""}`,
+          "تابع من هذه اللحظة بالضبط، بقرارك أنت وردّ فعلك أنت، لا برد فعل المشرف.",
         ]
           .filter(Boolean)
           .join("\n");
