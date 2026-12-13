@@ -7,7 +7,7 @@ export type UiStyle = "soft" | "comic";
 export type NotebookFont = "modern" | "literary" | "ruqaa" | "manga" | "plex";
 export type NotebookFontSize = "small" | "normal" | "large";
 export type NotebookLineSpacing = "compact" | "comfortable";
-export type MangaReaderMode = "vertical" | "page";
+export type MangaReaderMode = "vertical" | "page" | "novel";
 export type AiLength = "short" | "balanced" | "detailed";
 export type RoleplayStyle = "cinematic" | "descriptive";
 export type AiLanguage = "fusha" | "simple" | "english";
@@ -84,6 +84,25 @@ export function normalizeUiStyle(value: unknown): UiStyle {
   return value === "comic" ? "comic" : "soft";
 }
 
+export function normalizeMangaReaderMode(value: unknown): MangaReaderMode {
+  if (value === "page" || value === "novel" || value === "vertical") return value;
+  return "vertical";
+}
+
+export function normalizeAiLength(value: unknown): AiLength {
+  if (value === "short" || value === "detailed" || value === "balanced") return value;
+  return "balanced";
+}
+
+export function normalizeRoleplayStyle(value: unknown): RoleplayStyle {
+  return value === "descriptive" ? "descriptive" : "cinematic";
+}
+
+export function normalizeAiLanguage(value: unknown): AiLanguage {
+  if (value === "simple" || value === "english" || value === "fusha") return value;
+  return "fusha";
+}
+
 export function readSettings(): AppSettings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
@@ -105,6 +124,10 @@ export function readSettings(): AppSettings {
       ...partial,
       theme: normalizeTheme(partial.theme),
       uiStyle: normalizeUiStyle(partial.uiStyle),
+      mangaReaderMode: normalizeMangaReaderMode(partial.mangaReaderMode),
+      aiLength: normalizeAiLength(partial.aiLength),
+      roleplayStyle: normalizeRoleplayStyle(partial.roleplayStyle),
+      aiLanguage: normalizeAiLanguage(partial.aiLanguage),
     };
     return cachedSettings;
   } catch {

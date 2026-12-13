@@ -25,6 +25,7 @@ import {
   safeRequestId,
 } from "@/lib/ai/server";
 import { ProviderError } from "@/lib/ai/types";
+import type { AiLanguage, AiLength } from "@/lib/settings";
 
 /**
  * POST /api/ai/text — streamed text for one block or one scene.
@@ -47,6 +48,8 @@ interface TextBody {
   task?: "block" | "scene" | "bubbles";
   withCanon?: boolean;
   instruction?: string;
+  aiLength?: AiLength;
+  aiLanguage?: AiLanguage;
   requestId?: string;
 }
 
@@ -93,9 +96,18 @@ export async function POST(request: NextRequest) {
   }
   markRunning(requestId);
 
+  const aiLength: AiLength =
+    body.aiLength === "short" || body.aiLength === "detailed"
+      ? body.aiLength
+      : "balanced";
+  const aiLanguage: AiLanguage =
+    body.aiLanguage === "simple" || body.aiLanguage === "english"
+      ? body.aiLanguage
+      : "fusha";
+
   const prompt =
     task === "bubbles"
-      ? buildBubblesPrompt({ project, characters, scene })
+      ? buildBubblesPrompt({ project, characters, scene, aiLanguage })
       : buildTextPrompt({
           task,
           project,
@@ -104,6 +116,8 @@ export async function POST(request: NextRequest) {
           block,
           withCanon: Boolean(body.withCanon) && task === "block",
           instruction: body.instruction?.slice(0, 2000),
+          aiLength,
+          aiLanguage,
         });
 
   const log = createEventSink(auth.supabase, auth.user.id);
@@ -163,7 +177,20 @@ export async function POST(request: NextRequest) {
           messages: prompt.messages,
           // Prose wants room and heat; strict JSON wants neither.
           temperature: task === "bubbles" ? 0.2 : 0.8,
-          maxTokens: task === "block" ? 900 : task === "bubbles" ? 700 : 1600,
+          maxTokens:
+            task === "bubbles"
+              ? 700
+              : task === "block"
+                ? aiLength === "short"
+                  ? 450
+                  : aiLength === "detailed"
+                    ? 1300
+                    : 900
+                : aiLength === "short"
+                  ? 900
+                  : aiLength === "detailed"
+                    ? 2400
+                    : 1600,
           json: task === "bubbles",
         },
         requestId,

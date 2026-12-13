@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef } from "react";
 import { getStroke } from "perfect-freehand";
 import { cn } from "@/lib/utils";
 
-export type InkTool = "pen" | "eraser";
+export type InkTool = "pen" | "eraser" | "pan";
 
 export interface InkApi {
   clear: () => void;
@@ -150,17 +150,23 @@ class InkErrorBoundary extends React.Component<
  * stored in refs during active drawing/erasing and rendered via
  * requestAnimationFrame, committing only on pointerup/pointercancel so mobile
  * touch screens never trigger per-frame React re-renders or memory spikes.
+ *
+ * Supports:
+ * - `"pan"` (`تحريك ↕️`): `pointer-events: none` / `touch-action: pan-y` for 1-finger scrolling.
+ * - `"pen"` / `"eraser"`: 1-finger ink + automatic 2-finger vertical scroll.
  */
 function InkCanvas({
   active,
   tool = "pen",
   apiRef,
+  scrollContainerRef,
   onInkChange,
   className,
 }: {
   active: boolean;
   tool?: InkTool;
   apiRef: React.RefObject<InkApi | null>;
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
   onInkChange?: (hasInk: boolean) => void;
   className?: string;
 }) {
@@ -170,6 +176,10 @@ function InkCanvas({
   const activeOpRef = useRef<Op | null>(null);
   const drawingRef = useRef(false);
   const erasingRef = useRef(false);
+  const pushedHistoryForStrokeRef = useRef(false);
+  const pointerPositionsRef = useRef<Map<number, number>>(new Map());
+  const twoFingerPanningRef = useRef(false);
+  const lastAvgYRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const onInkChangeRef = useRef(onInkChange);
 
@@ -252,6 +262,7 @@ function InkCanvas({
         activeOpRef.current = null;
         drawingRef.current = false;
         erasingRef.current = false;
+        pushedHistoryForStrokeRef.current = false;
         opsRef.current = [];
         paint();
         notifyInk();
@@ -294,6 +305,23 @@ function InkCanvas({
     };
   }, [apiRef, notifyInk, paint, pushHistory]);
 
+  function averagePointerY(): number {
+    const values = Array.from(pointerPositionsRef.current.values());
+    if (values.length === 0) return 0;
+    return values.reduce((sum, y) => sum + y, 0) / values.length;
+  }
+
+  function panVertically(deltaY: number) {
+    if (!Number.isFinite(deltaY) || deltaY === 0) return;
+    const container = scrollContainerRef?.current;
+    if (container && container.scrollHeight > container.clientHeight) {
+      const before = container.scrollTop;
+      container.scrollBy({ top: -deltaY, behavior: "auto" });
+      if (container.scrollTop !== before) return;
+    }
+    window.scrollBy(0, -deltaY);
+  }
+
   function point(event: React.PointerEvent<HTMLCanvasElement>): Point | null {
     const box = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - box.left;
@@ -305,8 +333,32 @@ function InkCanvas({
   }
 
   function start(event: React.PointerEvent<HTMLCanvasElement>) {
-    if (!active) return;
+    if (!active || tool === "pan") return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    pointerPositionsRef.current.set(event.pointerId, event.clientY);
+
+    // 2-finger gesture while قلم / ممحاة is active -> scroll instead of drawing
+    if (pointerPositionsRef.current.size >= 2) {
+      twoFingerPanningRef.current = true;
+      lastAvgYRef.current = averagePointerY();
+      if (drawingRef.current || erasingRef.current) {
+        drawingRef.current = false;
+        erasingRef.current = false;
+        activeOpRef.current = null;
+        if (pushedHistoryForStrokeRef.current && historyRef.current.length > 0) {
+          opsRef.current = historyRef.current[historyRef.current.length - 1];
+          historyRef.current = historyRef.current.slice(0, -1);
+        }
+        pushedHistoryForStrokeRef.current = false;
+        paint();
+      }
+      event.preventDefault();
+      return;
+    }
+
+    if (twoFingerPanningRef.current) return;
+
     event.preventDefault();
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -318,6 +370,7 @@ function InkCanvas({
 
     // One snapshot per drag, so undo removes the drag and not the page.
     pushHistory(opsRef.current);
+    pushedHistoryForStrokeRef.current = true;
 
     if (tool === "eraser") {
       erasingRef.current = true;
@@ -332,6 +385,21 @@ function InkCanvas({
   }
 
   function move(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (pointerPositionsRef.current.has(event.pointerId)) {
+      pointerPositionsRef.current.set(event.pointerId, event.clientY);
+    }
+
+    if (twoFingerPanningRef.current) {
+      if (pointerPositionsRef.current.size >= 2) {
+        event.preventDefault();
+        const nextAvgY = averagePointerY();
+        const prevAvgY = lastAvgYRef.current ?? nextAvgY;
+        lastAvgYRef.current = nextAvgY;
+        panVertically(nextAvgY - prevAvgY);
+      }
+      return;
+    }
+
     if (!erasingRef.current && !drawingRef.current) return;
     event.preventDefault();
     const next = point(event);
@@ -347,6 +415,14 @@ function InkCanvas({
   }
 
   function end(event?: React.PointerEvent<HTMLCanvasElement>) {
+    if (event) {
+      pointerPositionsRef.current.delete(event.pointerId);
+    }
+    if (pointerPositionsRef.current.size === 0) {
+      twoFingerPanningRef.current = false;
+      lastAvgYRef.current = null;
+    }
+
     const wasDrawing = drawingRef.current;
     const wasErasing = erasingRef.current;
     const op = activeOpRef.current;
@@ -355,6 +431,7 @@ function InkCanvas({
     drawingRef.current = false;
     erasingRef.current = false;
     activeOpRef.current = null;
+    pushedHistoryForStrokeRef.current = false;
 
     if (event) {
       try {
@@ -376,6 +453,8 @@ function InkCanvas({
     notifyInk();
   }
 
+  const isPan = !active || tool === "pan";
+
   return (
     <canvas
       ref={canvasRef}
@@ -386,16 +465,16 @@ function InkCanvas({
       onPointerCancel={end}
       aria-hidden
       style={
-        active
-          ? {
+        isPan
+          ? { touchAction: "pan-y" }
+          : {
               touchAction: "none",
               cursor: tool === "eraser" ? "cell" : "crosshair",
             }
-          : undefined
       }
       className={cn(
         "absolute inset-0 h-full w-full",
-        active ? "pointer-events-auto touch-none" : "pointer-events-none",
+        isPan ? "pointer-events-none touch-pan-y" : "pointer-events-auto touch-none",
         className,
       )}
     />
@@ -406,6 +485,7 @@ export function InkOverlay(props: {
   active: boolean;
   tool?: InkTool;
   apiRef: React.RefObject<InkApi | null>;
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
   onInkChange?: (hasInk: boolean) => void;
   className?: string;
 }) {

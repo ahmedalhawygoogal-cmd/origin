@@ -5,6 +5,7 @@ import type {
   Project,
   Scene,
 } from "@/lib/data/types";
+import type { AiLanguage, AiLength, RoleplayStyle } from "@/lib/settings";
 import type { AiMessage } from "./types";
 import { buildMangaImagePrompt } from "./prompts/image";
 import {
@@ -92,6 +93,34 @@ function worldBlock(project: Project, scene: Scene | null): string {
 
 const SYSTEM_PREAMBLE = [WRITER_IDENTITY, "", HARD_RULES, "", CRAFT_RULES].join("\n");
 
+function languageRule(aiLanguage: AiLanguage = "fusha"): string {
+  if (aiLanguage === "english") {
+    return "لغة الإخراج الإلزامية: اكتب السرد والحوار والتوجيهات باللغة الإنجليزية الطبيعية والواضحة فقط (مع الإبقاء على أسماء الشخصيات كما هي).";
+  }
+  if (aiLanguage === "simple") {
+    return "لغة الإخراج الإلزامية: اكتب بعربية بسيطة وواضحة ومباشرة قريبة من القارئ دون تكلّف لغوي أو تعقيد.";
+  }
+  return "لغة الإخراج الإلزامية: اكتب بالعربية الفصحى السليمة المعاصرة.";
+}
+
+function lengthRule(aiLength: AiLength = "balanced", task: "block" | "scene"): string {
+  if (task === "block") {
+    if (aiLength === "short") return "طول الإخراج المطلوب: مختصر جدًا ومركز (جملة واحدة قصيرة وحادة).";
+    if (aiLength === "detailed") return "طول الإخراج المطلوب: مفصل نسبيًا ضمن حدود الكتلة (سطران إلى ثلاثة أسطر غنية بالتفصيل البصري).";
+    return "طول الإخراج المطلوب: متوازن ومباشر.";
+  }
+  if (aiLength === "short") return "طول الإكمال المطلوب: مختصر ومكثف (من 3 إلى 5 كتل قصيرة فقط).";
+  if (aiLength === "detailed") return "طول الإكمال المطلوب: مفصل وغني بالأحداث والحوار (من 10 إلى 15 كتلة مترابطة).";
+  return "طول الإكمال المطلوب: متوازن (من 6 إلى 10 كتل متدرجة).";
+}
+
+function roleplayStyleRule(roleplayStyle: RoleplayStyle = "cinematic"): string {
+  if (roleplayStyle === "descriptive") {
+    return "أسلوب لعب الأدوار المطلوب: وصفي هادئ — تمهّل في تصوير المكان والإضاءة والنبرة النفسية والحالة الجوّية بوضوح وأناقة.";
+  }
+  return "أسلوب لعب الأدوار المطلوب: سينمائي مكثف — إيقاع سريع، تركيز على الفعل المرئي والصوت واللقطات المتلاحقة والتوتر الدرامي.";
+}
+
 export interface TextPromptInput {
   task: "block" | "scene";
   project: Project;
@@ -100,6 +129,8 @@ export interface TextPromptInput {
   block?: Block;
   withCanon?: boolean;
   instruction?: string;
+  aiLength?: AiLength;
+  aiLanguage?: AiLanguage;
 }
 
 export function buildTextPrompt(input: TextPromptInput): {
@@ -122,6 +153,10 @@ export function buildTextPrompt(input: TextPromptInput): {
     "",
     "## المشهد",
     sceneBlock(scene),
+    "",
+    "## تفضيلات الكاتب",
+    languageRule(input.aiLanguage),
+    lengthRule(input.aiLength, input.task),
   ]
     .filter(Boolean)
     .join("\n");
@@ -133,6 +168,8 @@ export function buildTextPrompt(input: TextPromptInput): {
 
   const content = [
     ...taskInstruction,
+    languageRule(input.aiLanguage),
+    lengthRule(input.aiLength, input.task),
     input.instruction ? `توجيه الكاتب: ${input.instruction}` : "",
     input.withCanon ? canonProtocol(project, scene) : "",
   ]
@@ -350,6 +387,9 @@ export interface RoleplayPromptInput {
   transcript: { role: string; speaker_name?: string; text: string }[];
   message?: string;
   mode: "open" | "reply";
+  roleplayStyle?: RoleplayStyle;
+  aiLanguage?: AiLanguage;
+  aiLength?: AiLength;
 }
 
 export function buildRoleplayPrompt(input: RoleplayPromptInput): {
@@ -359,6 +399,13 @@ export function buildRoleplayPrompt(input: RoleplayPromptInput): {
   const protagonist = input.characters.filter((c) => c.role === "protagonist");
   const protagonistNames = protagonist.map((c) => c.name).join("، ") || "الشخصية الرئيسية";
   const others = input.characters.filter((c) => c.role !== "protagonist");
+
+  const lengthDirective =
+    input.aiLength === "short"
+      ? "طول الرد: جملتان قصيرتان ومباشرتان فقط."
+      : input.aiLength === "detailed"
+        ? "طول الرد: من 4 إلى 6 جمل مترابطة غنية بالتفاصيل."
+        : "طول الرد: من جملتين إلى أربع جمل قصيرة.";
 
   const system = [
     WRITER_IDENTITY,
@@ -370,8 +417,9 @@ export function buildRoleplayPrompt(input: RoleplayPromptInput): {
     "- تحدث بأصوات الشخصيات الأخرى فقط، كل واحدة ببطاقة صوتها ومعجمها، وبلا اسم قبل كل جملة إلا عند بدل المتحدث.",
     "- لا تحسم الصراع ولا تعطِ البطل النصر. كل رد يترك قرارًا معلقًا.",
     "- كل رد يدفع للأمام: معلومة جديدة أو تهديد أو اعتراف أو باب يُغلق. لا تعيد وصف ما فعله البطل.",
-    "- اكتب بعربية فصحى طبيعية وسهلة: جمل قصيرة ومباشرة، بلا مجاز شعري غريب وبلا كلمات مصطنعة.",
-    "- كل رد نتيجة منطقية لآخر فعل من البطل: سبب ثم نتيجة. من جملتين إلى أربع جمل قصيرة، وبلا عناوين ولا نقاط.",
+    `- ${languageRule(input.aiLanguage)}`,
+    `- ${roleplayStyleRule(input.roleplayStyle)}`,
+    `- ${lengthDirective}`,
     "- لا تخرج عن الشخصية إلى النصيحة، ولا تخرج من المشهد إلى التلخيص.",
     "",
     "## العالم",
@@ -400,12 +448,16 @@ export function buildRoleplayPrompt(input: RoleplayPromptInput): {
       ? [
           "افتح المشهد الآن من اللحظة الأولى: صورة المكان، الضغط الموجود فيه، وشخصية واحدة تفتح فمها.",
           "لا تتحرك مكان البطل ولا تصف رد فعله. انتهِ على ما يجبره على الاختيار.",
+          languageRule(input.aiLanguage),
+          roleplayStyleRule(input.roleplayStyle),
         ].join("\n")
       : [
           history ? `ما جرى حتى الآن (آخر اللحظات فقط، لا تعده):\n${history}` : "",
           `آخر تصرف من الكاتب: ${input.message ?? ""}`,
           "تابع من هذه اللحظة بالضبط: رد فعل المكان والشخصيات الأخرى، بلا إعادة سرد لما جرى.",
           "أنهِ على ضغط جديد، لا على خلاصة.",
+          languageRule(input.aiLanguage),
+          roleplayStyleRule(input.roleplayStyle),
         ]
           .filter(Boolean)
           .join("\n");
@@ -421,6 +473,9 @@ export interface CharacterScenePromptInput {
   transcript: { role: string; speaker_name?: string; text: string }[];
   message?: string;
   mode: "open" | "reply";
+  roleplayStyle?: RoleplayStyle;
+  aiLanguage?: AiLanguage;
+  aiLength?: AiLength;
 }
 
 /**
@@ -508,9 +563,14 @@ export function buildCharacterScenePrompt(
     scene.blocks.length > 0 ? `النص حتى الآن:\n${numberedScript(scene)}` : "",
     "",
     "## شكل الرد",
-    "- من جملتين إلى أربع جمل قصيرة: حركة واحدة بصيغة الغائب، ثم كلامك أنت.",
+    input.aiLength === "short"
+      ? "- جملة إلى جملتين قصيرتين فقط."
+      : input.aiLength === "detailed"
+        ? "- من 4 إلى 6 جمل مترابطة تبرز الحركة والحوار."
+        : "- من جملتين إلى أربع جمل قصيرة: حركة واحدة بصيغة الغائب، ثم كلامك أنت.",
     "- نتيجة منطقية لآخر فعل من البطل: ماذا تفعل أنت الآن، ولماذا، بلا قفز في المكان أو الزمن.",
-    "- عربية فصحى طبيعية: كلمات يعرفها القارئ، وجمل واضحة، بلا مجاز شعري غريب.",
+    `- ${languageRule(input.aiLanguage)}`,
+    `- ${roleplayStyleRule(input.roleplayStyle)}`,
     "- بلا اسمك قبل الحوار، وبلا علامات اقتباس خارجية، وبلا شرح لما تشعر به.",
   ]
     .filter(Boolean)
@@ -524,11 +584,15 @@ export function buildCharacterScenePrompt(
           `افتح اللحظة من مكانك أنت: أين تقف ${character.name}، وما تفعله الآن، وأول ما تقوله للبطل.`,
           "لا تشرح المشهد من فوق. ادخل فيه مباشرة.",
           "أنهِ على ما يجبر البطل على قرار.",
+          languageRule(input.aiLanguage),
+          roleplayStyleRule(input.roleplayStyle),
         ].join("\n")
       : [
           history ? `ما جرى بينكما حتى الآن (اللحظات الأخيرة، لا تعده):\n${history}` : "",
           `آخر فعل من البطل: ${input.message ?? ""}`,
           "تابع من هذه اللحظة بالضبط، بقرارك أنت وردّ فعلك أنت، لا برد فعل المشرف.",
+          languageRule(input.aiLanguage),
+          roleplayStyleRule(input.roleplayStyle),
         ]
           .filter(Boolean)
           .join("\n");
@@ -595,10 +659,11 @@ export interface BubblesPromptInput {
   project: Project;
   characters: Character[];
   scene: Scene;
+  aiLanguage?: AiLanguage;
 }
 
 /**
- * Asks for the short Arabic lines that go inside the blank balloons the image
+ * Asks for the short lines that go inside the blank balloons the image
  * model drew. The answer is strict JSON so the overlay can place each line
  * without guessing where one speaker stops and the next starts.
  */
@@ -609,8 +674,9 @@ export function buildBubblesPrompt(input: BubblesPromptInput): {
   const { project, characters, scene } = input;
 
   const system = [
-    "أنت كاتب حوار مانجا عربي. تكتب النص الذي يوضع داخل فقاعات مرسومة على لوحة واحدة.",
+    "أنت كاتب حوار مانجا. تكتب النص الذي يوضع داخل فقاعات مرسومة على لوحة واحدة.",
     "قاعدة الشكل: JSON صحيح فقط. لا نص قبله ولا بعده. لا تعليق ولا شرح.",
+    languageRule(input.aiLanguage),
     "",
     "## العالم",
     worldBlock(project, scene),
@@ -637,6 +703,7 @@ export function buildBubblesPrompt(input: BubblesPromptInput): {
     "- الحوار بصوت الشخصية من بطاقة صوتها، وبلا اسم المتحدث داخل النص.",
     "- الفقاعات تكمل آخر سطر في المشهد، ولا تعيده.",
     "- لا تكتب وصف مشهد داخل فقاعة الحوار.",
+    languageRule(input.aiLanguage),
     'أخرج JSON فقط بهذا الشكل: {"bubbles":[{"kind":"bubble","speaker":"اسم الشخصية","text":"النص"},{"kind":"caption","text":"نص التعليق"}]}',
     'kind إما "bubble" (حوار) أو "caption" (تعليق سردي).',
   ].join("\n");

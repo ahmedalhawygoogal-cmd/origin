@@ -152,10 +152,25 @@ export async function exportMangaPage(input: {
     const text = bubble.text.trim();
     if (!text) continue;
 
-    const boxWidth = width * (bubble.kind === "caption" ? 0.42 : 0.36);
+    const widthFactor =
+      bubble.kind === "caption"
+        ? bubble.width === "narrow"
+          ? 0.3
+          : bubble.width === "wide"
+            ? 0.56
+            : 0.42
+        : bubble.width === "narrow"
+          ? 0.28
+          : bubble.width === "wide"
+            ? 0.52
+            : 0.36;
+    const fontScale =
+      bubble.fontSize === "sm" ? 0.84 : bubble.fontSize === "lg" ? 1.2 : 1;
+
+    const boxWidth = width * widthFactor;
     // Shrink the type until every line fits on the page; never drop a line.
     const maxBoxHeight = height * 0.64;
-    let size = baseFont;
+    let size = Math.round(baseFont * fontScale);
     let lines: string[] = [];
     let lineHeight = 0;
     let padding = 0;
@@ -201,19 +216,33 @@ export async function exportMangaPage(input: {
       ctx.fill();
       ctx.stroke();
 
-      // Tail pointing down to the speaker.
-      const tailX = left + boxWidth * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(tailX - stroke * 4, top + boxHeight - radius * 0.35);
-      ctx.lineTo(tailX + stroke * 2, top + boxHeight + stroke * 12);
-      ctx.lineTo(tailX + stroke * 7, top + boxHeight - radius * 0.35);
-      ctx.closePath();
-      ctx.fillStyle = PAPER;
-      ctx.fill();
-      ctx.stroke();
-      // Repaint the seam so the tail joins the balloon.
-      ctx.fillStyle = PAPER;
-      ctx.fillRect(tailX - stroke * 3, top + boxHeight - radius * 0.4, stroke * 8, stroke * 2);
+      const tailDir = bubble.tail ?? "right";
+      if (tailDir !== "none") {
+        const tailBaseX =
+          tailDir === "left"
+            ? left + boxWidth * 0.25
+            : tailDir === "bottom"
+              ? left + boxWidth * 0.5
+              : left + boxWidth * 0.75;
+        const tipOffset =
+          tailDir === "left" ? -stroke * 5 : tailDir === "bottom" ? 0 : stroke * 5;
+        ctx.beginPath();
+        ctx.moveTo(tailBaseX - stroke * 5, top + boxHeight - radius * 0.35);
+        ctx.lineTo(tailBaseX + tipOffset, top + boxHeight + stroke * 12);
+        ctx.lineTo(tailBaseX + stroke * 5, top + boxHeight - radius * 0.35);
+        ctx.closePath();
+        ctx.fillStyle = PAPER;
+        ctx.fill();
+        ctx.stroke();
+        // Repaint the seam so the tail joins the balloon.
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(
+          tailBaseX - stroke * 4,
+          top + boxHeight - radius * 0.4,
+          stroke * 8,
+          stroke * 2,
+        );
+      }
 
       if (bubble.speaker.trim()) {
         ctx.fillStyle = INK;

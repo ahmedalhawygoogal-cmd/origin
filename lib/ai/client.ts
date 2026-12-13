@@ -13,6 +13,12 @@ import {
   type SceneAspectRatio,
 } from "@/lib/ai/image/aspect";
 import {
+  readSettings,
+  type AiLanguage,
+  type AiLength,
+  type RoleplayStyle,
+} from "@/lib/settings";
+import {
   MOCK_IMAGE_PROVIDER,
   MOCK_TEXT_PROVIDERS,
   composeImagePrompt,
@@ -75,6 +81,8 @@ export interface AiTextInput {
   blockId?: string;
   withCanon?: boolean;
   instruction?: string;
+  aiLength?: AiLength;
+  aiLanguage?: AiLanguage;
   requestId: string;
   signal?: AbortSignal;
   onDelta?: (text: string) => void;
@@ -89,6 +97,10 @@ export interface AiTextInput {
 }
 
 export async function streamAiText(input: AiTextInput): Promise<AiTextResult> {
+  const settings = readSettings();
+  const aiLength = input.aiLength ?? settings.aiLength;
+  const aiLanguage = input.aiLanguage ?? settings.aiLanguage;
+
   if (!usesSupabase) {
     const result = await streamMockText(
       "block",
@@ -97,6 +109,8 @@ export async function streamAiText(input: AiTextInput): Promise<AiTextResult> {
         scene: input.mock.scene,
         characters: input.mock.characters,
         block: input.mock.block,
+        aiLength,
+        aiLanguage,
       },
       (chunk) => input.onDelta?.(chunk),
       { signal: input.signal, simulateFailure: input.mock.simulateFailure },
@@ -119,6 +133,8 @@ export async function streamAiText(input: AiTextInput): Promise<AiTextResult> {
       blockId: input.blockId,
       withCanon: input.withCanon,
       instruction: input.instruction,
+      aiLength,
+      aiLanguage,
       requestId: input.requestId,
     },
     input.signal,
@@ -167,6 +183,9 @@ export interface AiRoleplayInput {
   requestId: string;
   /** `"narrator"` or a character id from the project's Bible. */
   targetCharacterId?: string;
+  roleplayStyle?: RoleplayStyle;
+  aiLanguage?: AiLanguage;
+  aiLength?: AiLength;
   signal?: AbortSignal;
   /** Earlier turns of this thread, so the speaker continues instead of restarting. */
   transcript?: { role: string; speakerName?: string; text: string }[];
@@ -190,6 +209,11 @@ export interface AiRoleplayResult {
 export async function streamAiRoleplay(
   input: AiRoleplayInput,
 ): Promise<AiRoleplayResult> {
+  const settings = readSettings();
+  const roleplayStyle = input.roleplayStyle ?? settings.roleplayStyle;
+  const aiLanguage = input.aiLanguage ?? settings.aiLanguage;
+  const aiLength = input.aiLength ?? settings.aiLength;
+
   if (!usesSupabase) {
     const referee = await streamMockText(
       "roleplay",
@@ -197,6 +221,10 @@ export async function streamAiRoleplay(
         project: input.mock.project,
         scene: input.mock.scene,
         characters: input.mock.characters,
+        speaker: input.mock.speaker,
+        roleplayStyle,
+        aiLanguage,
+        aiLength,
       },
       (chunk) => input.onDelta?.(chunk, "referee"),
       { signal: input.signal, simulateFailure: input.mock.simulateFailure },
@@ -211,6 +239,9 @@ export async function streamAiRoleplay(
           scene: input.mock.scene,
           characters: input.mock.characters,
           speaker: input.mock.speaker,
+          roleplayStyle,
+          aiLanguage,
+          aiLength,
         },
         () => {},
         { signal: input.signal, simulateFailure: input.mock.simulateFailure },
@@ -237,6 +268,9 @@ export async function streamAiRoleplay(
       mode: input.mode,
       requestId: input.requestId,
       targetCharacterId: input.targetCharacterId,
+      roleplayStyle,
+      aiLanguage,
+      aiLength,
       transcript: input.transcript?.slice(-12).map((turn) => ({
         role: turn.role,
         speaker_name: turn.speakerName,

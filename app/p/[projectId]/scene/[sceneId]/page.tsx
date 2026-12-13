@@ -112,6 +112,7 @@ export default function ScenePage({
           </div>
 
           <MangaReader
+            sceneId={scene.id}
             title={scene.title || t("script.untitled")}
             beat={scene.beat}
             blocks={scene.blocks}

@@ -235,6 +235,7 @@ export default function SettingsPage() {
               options={[
                 { value: "vertical", label: "عمودي" },
                 { value: "page", label: "صفحة بصفحة" },
+                { value: "novel", label: "رواية" },
               ]}
               onChange={(v) =>
                 update({ mangaReaderMode: v as AppSettings["mangaReaderMode"] })

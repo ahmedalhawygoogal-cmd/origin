@@ -106,10 +106,14 @@ html[data-theme="dark"] {
   --info: #38bdf8;
 }
 
-html[data-reduce-motion="true"] .animate-fade-up,
-html[data-reduce-motion="true"] .animate-ink-in,
-html[data-reduce-motion="true"] .animate-pulse-soft {
-  animation: none;
+html[data-reduce-motion="true"],
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 @theme inline {
@@ -603,6 +607,11 @@ html[data-theme="dark"] .notebook-page {
   .print-sheet a {
     color: #000;
     text-decoration: none;
+  }
+
+  .print-bubble {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 

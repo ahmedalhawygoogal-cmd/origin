@@ -20,6 +20,7 @@ import {
   safeRequestId,
 } from "@/lib/ai/server";
 import { ProviderError } from "@/lib/ai/types";
+import type { AiLanguage, AiLength, RoleplayStyle } from "@/lib/settings";
 
 /**
  * POST /api/ai/roleplay — «عيش المشهد».
@@ -45,6 +46,9 @@ interface RoleplayBody {
   message?: string;
   mode?: "open" | "reply";
   requestId?: string;
+  roleplayStyle?: RoleplayStyle;
+  aiLanguage?: AiLanguage;
+  aiLength?: AiLength;
   /**
    * The character the writer chose to meet. `"narrator"` (or nothing) keeps
    * the scene open with the referee only, so no enemy is forced on the writer.
@@ -123,6 +127,17 @@ export async function POST(request: NextRequest) {
         ) ?? null)
       : null;
 
+  const roleplayStyle: RoleplayStyle =
+    body.roleplayStyle === "descriptive" ? "descriptive" : "cinematic";
+  const aiLanguage: AiLanguage =
+    body.aiLanguage === "simple" || body.aiLanguage === "english"
+      ? body.aiLanguage
+      : "fusha";
+  const aiLength: AiLength =
+    body.aiLength === "short" || body.aiLength === "detailed"
+      ? body.aiLength
+      : "balanced";
+
   const prompt = speaker
     ? buildCharacterScenePrompt({
         project,
@@ -132,6 +147,9 @@ export async function POST(request: NextRequest) {
         transcript,
         message: body.message?.slice(0, 2000),
         mode,
+        roleplayStyle,
+        aiLanguage,
+        aiLength,
       })
     : buildRoleplayPrompt({
         project,
@@ -140,6 +158,9 @@ export async function POST(request: NextRequest) {
         transcript,
         message: body.message?.slice(0, 2000),
         mode,
+        roleplayStyle,
+        aiLanguage,
+        aiLength,
       });
 
   const role: "referee" | "character" = speaker ? "character" : "referee";
@@ -178,7 +199,18 @@ export async function POST(request: NextRequest) {
           messages: prompt.messages,
           // A character voice needs room; a referee beat needs rhythm.
           temperature: speaker ? 1 : 0.9,
-          maxTokens: speaker ? 600 : 900,
+          maxTokens:
+            aiLength === "short"
+              ? speaker
+                ? 350
+                : 500
+              : aiLength === "detailed"
+                ? speaker
+                  ? 900
+                  : 1300
+                : speaker
+                  ? 600
+                  : 900,
         },
         requestId,
         signal: request.signal,

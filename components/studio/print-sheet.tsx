@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Printer, X } from "lucide-react";
+import { PanelWithBubbles } from "@/components/studio/panel-with-bubbles";
 import type { Project, Scene, SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
 
@@ -116,11 +117,13 @@ export function PrintSheet({
               ) : null}
 
               {image?.url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={image.url}
-                  alt={t("image.alt", { title: scene.title })}
-                  className="mt-2.5 aspect-[16/9] w-full border-2 border-ink object-cover"
+                <PanelWithBubbles
+                  scene={scene}
+                  projectTitle={project.title}
+                  image={image}
+                  showBubbles={true}
+                  aspectClassName="aspect-[16/9] w-full"
+                  className="mt-2.5 border-2 border-ink"
                 />
               ) : null}
 

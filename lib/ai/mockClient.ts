@@ -67,6 +67,9 @@ export interface MockTextContext {
   characters?: Character[];
   block?: Block;
   speaker?: Character;
+  aiLength?: "short" | "balanced" | "detailed";
+  roleplayStyle?: "cinematic" | "descriptive";
+  aiLanguage?: "fusha" | "simple" | "english";
 }
 
 export type MockTask = "block" | "roleplay" | "character";
@@ -92,6 +95,10 @@ export async function streamMockText(
     ? [MOCK_TEXT_PROVIDERS[1]]
     : [MOCK_TEXT_PROVIDERS[0]];
 
+  const lang = context.aiLanguage ?? "fusha";
+  const length = context.aiLength ?? "balanced";
+  const style = context.roleplayStyle ?? "cinematic";
+
   let full = "";
   if (task === "block" && context.block && context.scene) {
     full = draftBlockText(
@@ -102,11 +109,61 @@ export async function streamMockText(
   } else if (task === "roleplay" && context.scene) {
     const character = context.speaker;
     const beat = context.scene.beat || context.scene.title;
-    full = `ينكسر الصمت على صوت بعيد، ثم يعود. ${
-      beat || "المكان ينتظر قرارك"
-    }. ${character ? `${character.name} يقيس المسافة بينك وبين الباب نظرة واحدة.` : ""}`;
+    if (lang === "english") {
+      full =
+        style === "descriptive"
+          ? `The room settles into a heavy stillness as distant shadows shift across the floor. ${
+              beat || "Every detail waits on your next move"
+            }.${character ? ` ${character.name} studies your stance quietly before reacting.` : ""}`
+          : `Silence cracks under a sharp echo. ${
+              beat || "Time is running out"
+            }!${character ? ` ${character.name} locks eyes with you and steps closer.` : ""}`;
+    } else if (style === "descriptive") {
+      full = `يسكن المكان للحظة، وتتحرك الظلال ببطء على الجدار بينما تتضح ملامح التفاصيل الصغيرة حولك. ${
+        beat || "الهدوء يسبق القرار"
+      }. ${character ? `${character.name} يتأمل موقفك بهدوء قبل أن يتحرك.` : ""}`;
+    } else {
+      full = `ينكسر الصمت على صوت حاد ومفاجئ. ${
+        beat || "المكان ينتظر قرارك الآن"
+      }. ${character ? `${character.name} يقيس المسافة بينك وبين الباب بنظرة خاطفة.` : ""}`;
+    }
+  } else if (task === "character") {
+    if (lang === "english") {
+      full = "Say what you came to say, and do not expect mercy.";
+    } else if (lang === "simple") {
+      full = "احكِ اللي عندك بسرعة، بس لا تتوقع إني أوافق بسهولة.";
+    } else {
+      full = "«قل ما عندك. لكن لا تتوقع أن يبقى هذا بيننا.»";
+    }
   } else {
-    full = "«قل ما عندك. لكن لا تتوقع أن يبقى هذا بيننا.»";
+    if (lang === "english") {
+      const base =
+        "The air tightens as a sudden shadow cuts across the stone floor. Nobody speaks first, yet every hand moves closer to the edge.";
+      full =
+        length === "short"
+          ? "A sharp shadow cuts across the stone floor."
+          : length === "detailed"
+            ? `${base} Dust rises in the narrow beam of moonlight while footsteps echo outside the doorway, forcing a split-second choice.`
+            : base;
+    } else if (lang === "simple") {
+      const base =
+        "الهواء صار أثقل، والكل يتبادل نظرات سريعة قبل ما يبدأ الكلام. خطوة واحدة غلط الحين بتغيّر كل المشهد.";
+      full =
+        length === "short"
+          ? "ساد صمت ثقيل، والكل ينتظر الحركة الجاية."
+          : length === "detailed"
+            ? `${base} الضوء الخافت يكشف ملامح التوتر على الوجوه، وصوت الريح برا المكان يزيد الإحساس إن اللحظة الحاسمة قربت.`
+            : base;
+    } else {
+      const base =
+        "يتبدّل إيقاع المكان فجأة، وتلتف الأنظار نحو حافة الظلّ قبل أن ينطق أحد بكلمة. كل ثانية تمرّ تضع الثمن على الطاولة.";
+      full =
+        length === "short"
+          ? "يتصلّب الصمت في المكان بانتظار الخطوة التالية."
+          : length === "detailed"
+            ? `${base} ينساب الضوء البارد عبر الشقوق الحجرية كاشفًا ارتباكًا خفيًا في الوقفة، بينما تقترب الخطوات من الخارج ببطء محسوب.`
+            : base;
+    }
   }
 
   const chunks = full.match(/\S+\s*/g) ?? [full];

@@ -91,7 +91,8 @@ export function ImagePanel({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [aspectRatio, setAspectRatio] = useState<ImageAspectRatio>(DEFAULT_ASPECT_RATIO);
-  const [autoFillBubbles, setAutoFillBubbles] = useState(true);
+  const [autoFillOverride, setAutoFillOverride] = useState<boolean | null>(null);
+  const autoFillBubbles = autoFillOverride ?? settings.mangaAutoBubbles;
   const [autoFillImageId, setAutoFillImageId] = useState<string | null>(null);
 
   const clearAutoFillId = useCallback(() => {
@@ -279,7 +280,7 @@ export function ImagePanel({
               dir="ltr"
               aria-checked={autoFillBubbles}
               aria-label="ملء الفقاعات تلقائياً بعد الرسم"
-              onClick={() => setAutoFillBubbles((prev) => !prev)}
+              onClick={() => setAutoFillOverride(!autoFillBubbles)}
               className={cn(
                 "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-ink/20",
                 autoFillBubbles ? "bg-accent" : "bg-surface-3",

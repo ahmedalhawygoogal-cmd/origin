@@ -14,6 +14,7 @@ import {
   streamAiRoleplay,
 } from "@/lib/ai/client";
 import { usesSupabase } from "@/lib/supabase/config";
+import { useAppSettings } from "@/lib/settings";
 import {
   projectCharacters,
   sceneSession,
@@ -45,6 +46,7 @@ export function RoleplayPanel({
   scene: Scene;
 }) {
   const { db, actions } = useStudio();
+  const { settings } = useAppSettings();
   const characters = projectCharacters(db, project.id);
   // The saved scene session is what "save to script" reads, so its size is
   // what enables the button. The visible thread is per character.
@@ -76,9 +78,9 @@ export function RoleplayPanel({
   useEffect(() => {
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
-      behavior: "smooth",
+      behavior: settings.reduceMotion ? "auto" : "smooth",
     });
-  }, [thread.length, stream.text]);
+  }, [settings.reduceMotion, thread.length, stream.text]);
 
   function appendLocal(target: string, turn: Omit<ThreadTurn, "id">) {
     const entry: ThreadTurn = {
@@ -121,6 +123,9 @@ export function RoleplayPanel({
         message,
         requestId: newRequestId(),
         targetCharacterId: target,
+        roleplayStyle: settings.roleplayStyle,
+        aiLanguage: settings.aiLanguage,
+        aiLength: settings.aiLength,
         signal: controller.signal,
         transcript: (threads[target] ?? EMPTY_THREAD).map((turn) => ({
           role: turn.role,
