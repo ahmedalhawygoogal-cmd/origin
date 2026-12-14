@@ -27,16 +27,3 @@ export function consoleAiEvent(event: AiEvent): void {
       }),
   );
 }
-
-/** Runs every sink, and never lets logging break a request. */
-export function fanOutAiEvent(...sinks: AiEventSink[]): AiEventSink {
-  return (event) => {
-    for (const sink of sinks) {
-      try {
-        sink(event);
-      } catch {
-        // Logging is best-effort by definition.
-      }
-    }
-  };
-}

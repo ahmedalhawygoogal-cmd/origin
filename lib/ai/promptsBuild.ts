@@ -600,52 +600,6 @@ export function buildCharacterScenePrompt(
   return { system, messages: [{ role: "user", content }] };
 }
 
-export function buildCharacterLinePrompt(input: {
-  project: Project;
-  character: Character;
-  scene: Scene;
-  transcript: { role: string; speaker_name?: string; text: string }[];
-}): { system: string; messages: AiMessage[] } {
-  const { project, character, scene } = input;
-  const system = [
-    WRITER_IDENTITY,
-    "",
-    `أنت ${character.name} (${ROLE_LABEL[character.role]}) في مشهد حي.`,
-    character.bio ? `من أنت: ${character.bio}` : "",
-    formatVoiceCard(character, true),
-    "",
-    HARD_RULES,
-    "",
-    "## العالم",
-    worldBlock(project, scene),
-    "",
-    "قواعد السطر:",
-    "- سطر واحد فقط بصوتك، بلا اسم قبل الجملة، وبلا وصف حركة أكثر من ثلاث كلمات.",
-    "- 30 كلمة كحد أقصى. جملة قصيرة أفضل من شرح.",
-    "- قل أقل مما تعرف. لا تشرح المشاعر ولا تروي الماضي.",
-    "- ردّ على ما قاله البطل بالضبط، لا على المشهد كله.",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const history = formatTranscript(input.transcript, 6);
-
-  return {
-    system,
-    messages: [
-      {
-        role: "user",
-        content: [
-          history ? `ما جرى حتى الآن:\n${history}` : "",
-          "قل سطرك الآن، بصوت الشخصية فقط. بلا اسم، بلا مقدمة.",
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      },
-    ],
-  };
-}
-
 /** The image prompt is composed on the server so style lock cannot drift. */
 export function buildImagePrompt(input: {
   project: Project;

@@ -97,17 +97,6 @@ export async function recordOnboardingPreferences(
   });
 }
 
-/** Keeps the cast of the project the writer is actually working in. */
-export async function recordActiveCharacters(
-  supabase: SupabaseClient,
-  userId: string,
-  names: string[],
-) {
-  const clean = [...new Set(names.map((name) => name.trim()).filter(Boolean))].slice(0, 12);
-  if (clean.length === 0) return;
-  await merge(supabase, userId, { active_characters: clean });
-}
-
 export async function recordSparkFeedback(
   supabase: SupabaseClient,
   userId: string,
@@ -119,25 +108,4 @@ export async function recordSparkFeedback(
     spark_disliked: (current?.spark_disliked ?? 0) + (input.feedback === "down" ? 1 : 0),
     ...(input.note ? { spark_note: input.note.slice(0, 500) } : {}),
   });
-}
-
-/** The compact line a prompt gets; empty when there is nothing to say yet. */
-export function describeWriterProfile(profile: WriterProfile | null): string {
-  if (!profile) return "";
-  const lines: string[] = [];
-  if (profile.preferred_genres.length > 0) {
-    lines.push(`أنواع يفضلها الكاتب: ${profile.preferred_genres.join("، ")}.`);
-  }
-  if (profile.preferred_tones.length > 0) {
-    lines.push(`نبرات يفضلها: ${profile.preferred_tones.join("، ")}.`);
-  }
-  if (profile.active_characters.length > 0) {
-    lines.push(`شخصياته النشطة: ${profile.active_characters.join("، ")}.`);
-  }
-  if (profile.spark_liked > profile.spark_disliked) {
-    lines.push("الشرارات السابقة التي أعجبته كانت ملموسة وقريبة من شخصياته.");
-  } else if (profile.spark_disliked > profile.spark_liked) {
-    lines.push("تجنّب الفكرة العامة: الشرارات السابقة بدت بعيدة عن نصه.");
-  }
-  return lines.join("\n");
 }

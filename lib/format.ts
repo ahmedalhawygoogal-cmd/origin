@@ -14,26 +14,10 @@ export function cairoDayKey(date: Date = new Date()): string {
   }).format(date);
 }
 
-/** The reset moment, named in the same words Settings uses. */
-export function quotaResetLabel(): string {
-  return "منتصف الليل بتوقيت القاهرة";
-}
-
 const arabicNumber = new Intl.NumberFormat("ar-EG-u-nu-latn");
 
 export function formatNumber(value: number): string {
   return arabicNumber.format(value);
-}
-
-const dateFormatter = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
-  timeZone: QUOTA_TIMEZONE,
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-
-export function formatDate(iso: string): string {
-  return dateFormatter.format(new Date(iso));
 }
 
 const relativeFormatter = new Intl.RelativeTimeFormat("ar", {

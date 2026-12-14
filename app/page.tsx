@@ -14,7 +14,6 @@ import {
   UserRound,
 } from "lucide-react";
 import { usesSupabase } from "@/lib/supabase/config";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Brand } from "@/components/brand";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -62,12 +61,27 @@ export default function LandingPage() {
 
   useEffect(() => {
     if (!usesSupabase) return;
-    const supabase = getSupabaseBrowserClient();
-    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) =>
-      setSignedIn(!!session),
-    );
-    return () => sub.subscription.unsubscribe();
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+
+    // The auth client is the heaviest module this page uses, and only two
+    // header links depend on it. It loads after the first paint.
+    void import("@/lib/supabase/client").then(({ getSupabaseBrowserClient }) => {
+      if (!active) return;
+      const supabase = getSupabaseBrowserClient();
+      void supabase.auth.getSession().then(({ data }) => {
+        if (active) setSignedIn(!!data.session);
+      });
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) =>
+        setSignedIn(!!session),
+      );
+      unsubscribe = () => sub.subscription.unsubscribe();
+    });
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
 
   return (
