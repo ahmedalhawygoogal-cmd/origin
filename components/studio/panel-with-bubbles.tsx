@@ -11,30 +11,24 @@ import {
 } from "@/lib/manga/bubbles";
 import { cn } from "@/lib/utils";
 
-/** Blank ink, pure paper white: the balloon belongs to the drawing, not the app. */
-export const BUBBLE_INK = "#111111";
-export const BUBBLE_PAPER = "#FFFFFF";
-export const CAPTION_PAPER = "#FFF8E7";
+/** Authentic Japanese manga ink & paper tokens. */
+export const BUBBLE_INK = "#1a1a1a";
+export const BUBBLE_PAPER = "#ffffff";
+export const CAPTION_PAPER = "#fcfbf7";
 
-/** Crisp comic speech balloon radius that holds multi-line Arabic without clipping. */
-export const BUBBLE_RADIUS = "32px";
+/** Vertical-oval manga speech balloon radius; captions use sharp 2px corners. */
+export const BUBBLE_RADIUS = "50% / 38%";
 
 export function bubblePixelWidth(width: BubbleWidth = "medium"): number {
-  if (width === "narrow") return 130;
-  if (width === "wide") return 215;
-  return 170;
+  if (width === "narrow") return 85;
+  if (width === "wide") return 140;
+  return 110;
 }
 
 export function bubbleTextClass(fontSize: BubbleFontSize = "md"): string {
-  if (fontSize === "sm") return "text-[10px] sm:text-[11px]";
-  if (fontSize === "lg") return "text-[13.5px] sm:text-[15px]";
-  return "text-[11.5px] sm:text-[12.5px]";
-}
-
-export function bubbleSpeakerClass(fontSize: BubbleFontSize = "md"): string {
-  if (fontSize === "sm") return "text-[8.5px]";
-  if (fontSize === "lg") return "text-[10.5px]";
-  return "text-[9.5px]";
+  if (fontSize === "sm") return "text-[10px]";
+  if (fontSize === "lg") return "text-[12.5px]";
+  return "text-[11px]";
 }
 
 export function BubbleTailSvg({
@@ -48,18 +42,18 @@ export function BubbleTailSvg({
     return (
       <svg
         aria-hidden
-        viewBox="0 0 24 20"
-        className="pointer-events-none absolute left-5 top-full -mt-[2px] h-3.5 w-4"
+        viewBox="0 0 18 16"
+        className="pointer-events-none absolute left-3.5 top-full -mt-[1.5px] h-3 w-3"
       >
         <path
-          d="M2 0 L20 0 L6 18 Z"
+          d="M2 0 L15 0 L4 14 Z"
           fill={BUBBLE_PAPER}
           stroke={BUBBLE_INK}
-          strokeWidth="2.2"
+          strokeWidth="1.6"
           strokeLinejoin="round"
           strokeLinecap="round"
         />
-        <rect x="2" y="-1" width="18" height="3.5" fill={BUBBLE_PAPER} />
+        <rect x="2" y="-1" width="13" height="2.8" fill={BUBBLE_PAPER} />
       </svg>
     );
   }
@@ -68,18 +62,18 @@ export function BubbleTailSvg({
     return (
       <svg
         aria-hidden
-        viewBox="0 0 24 20"
-        className="pointer-events-none absolute left-1/2 top-full -mt-[2px] h-3.5 w-4 -translate-x-1/2"
+        viewBox="0 0 18 16"
+        className="pointer-events-none absolute left-1/2 top-full -mt-[1.5px] h-3 w-3 -translate-x-1/2"
       >
         <path
-          d="M2 0 L22 0 L12 19 Z"
+          d="M2 0 L16 0 L9 14 Z"
           fill={BUBBLE_PAPER}
           stroke={BUBBLE_INK}
-          strokeWidth="2.2"
+          strokeWidth="1.6"
           strokeLinejoin="round"
           strokeLinecap="round"
         />
-        <rect x="2" y="-1" width="20" height="3.5" fill={BUBBLE_PAPER} />
+        <rect x="2" y="-1" width="14" height="2.8" fill={BUBBLE_PAPER} />
       </svg>
     );
   }
@@ -87,25 +81,26 @@ export function BubbleTailSvg({
   return (
     <svg
       aria-hidden
-      viewBox="0 0 24 20"
-      className="pointer-events-none absolute right-5 top-full -mt-[2px] h-3.5 w-4"
+      viewBox="0 0 18 16"
+      className="pointer-events-none absolute right-3.5 top-full -mt-[1.5px] h-3 w-3"
     >
       <path
-        d="M4 0 L22 0 L18 18 Z"
+        d="M3 0 L16 0 L14 14 Z"
         fill={BUBBLE_PAPER}
         stroke={BUBBLE_INK}
-        strokeWidth="2.2"
+        strokeWidth="1.6"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      <rect x="4" y="-1" width="18" height="3.5" fill={BUBBLE_PAPER} />
+      <rect x="3" y="-1" width="13" height="2.8" fill={BUBBLE_PAPER} />
     </svg>
   );
 }
 
 /**
- * Shared read-only panel + saved bubbles overlay. Used across all 3 Reader
- * Modes and inside PrintSheet / PDF export so bubbles stay identical everywhere.
+ * Shared read-only panel + saved bubbles overlay. Used across single-scene
+ * Reader, StoryReader (`قراءة الكل`), and PrintSheet / PDF export so bubbles
+ * match the editor 1:1.
  */
 export function PanelWithBubbles({
   scene,
@@ -151,33 +146,25 @@ export function PanelWithBubbles({
                   left: `${bubble.x}%`,
                   top: `${bubble.y}%`,
                   width: `${bubblePixelWidth(bubble.width)}px`,
-                  maxWidth: "calc(100% - 16px)",
+                  maxWidth: "45%",
                   boxSizing: "border-box",
+                  whiteSpace: "normal",
+                  overflowWrap: "break-word",
+                  flexShrink: 0,
                   transform: "translate(-50%, -50%)",
-                  borderColor: BUBBLE_INK,
+                  border: `1.5px solid ${BUBBLE_INK}`,
                   backgroundColor: isSpeech ? BUBBLE_PAPER : CAPTION_PAPER,
-                  borderRadius: isSpeech ? BUBBLE_RADIUS : "4px",
+                  borderRadius: isSpeech ? BUBBLE_RADIUS : "2px",
                 }}
                 className={cn(
-                  "print-bubble absolute shrink-0 border-2 text-center",
-                  isSpeech ? "px-4 py-2" : "px-3 py-1.5",
+                  "print-bubble absolute shrink-0 text-center",
+                  isSpeech ? "px-2.5 py-2" : "px-2 py-1.5",
                 )}
               >
-                {isSpeech && bubble.speaker ? (
-                  <span
-                    className={cn(
-                      "mb-0.5 block break-words font-black leading-tight",
-                      bubbleSpeakerClass(bubble.fontSize),
-                    )}
-                    style={{ color: BUBBLE_INK }}
-                  >
-                    {bubble.speaker}
-                  </span>
-                ) : null}
                 <span
                   dir="auto"
                   className={cn(
-                    "bidi block break-words font-medium leading-snug",
+                    "bidi block break-words font-semibold leading-[1.25]",
                     bubbleTextClass(bubble.fontSize),
                   )}
                   style={{ color: BUBBLE_INK }}

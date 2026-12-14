@@ -24,7 +24,6 @@ import {
   BubbleTailSvg,
   CAPTION_PAPER,
   bubblePixelWidth,
-  bubbleSpeakerClass,
   bubbleTextClass,
 } from "@/components/studio/panel-with-bubbles";
 import { requestBubbleLines } from "@/lib/ai/bubbles";
@@ -198,20 +197,12 @@ export function BubbleStage({
       setDraggingId(drag.id);
     }
 
-    const draggedBubble = bubbles.find((b) => b.id === drag.id);
-    const pxWidth = Math.min(
-      bubblePixelWidth(draggedBubble?.width),
-      Math.max(100, box.width - 16),
-    );
-    const halfWidthPct = Math.min(44, ((pxWidth / 2 + 8) / box.width) * 100);
-    const minX = Math.max(8, halfWidthPct);
-    const maxX = Math.min(92, 100 - halfWidthPct);
     const rawX = ((event.clientX - box.left) / box.width) * 100;
     const rawY = ((event.clientY - box.top) / box.height) * 100;
 
     update(drag.id, {
-      x: Math.max(minX, Math.min(maxX, rawX)),
-      y: Math.max(10, Math.min(88, rawY)),
+      x: Math.max(10, Math.min(90, rawX)),
+      y: Math.max(10, Math.min(90, rawY)),
     });
   }
 
@@ -254,7 +245,7 @@ export function BubbleStage({
           ...bubble,
           text: line.text.slice(0, 90),
           speaker: line.speaker,
-          y: bubble.y <= 50 ? 16 : 26,
+          y: 22,
         };
       });
       setBubbles(next);
@@ -335,35 +326,27 @@ export function BubbleStage({
                     left: `${bubble.x}%`,
                     top: `${bubble.y}%`,
                     width: `${bubblePixelWidth(bubble.width)}px`,
-                    maxWidth: "calc(100% - 16px)",
+                    maxWidth: "45%",
                     boxSizing: "border-box",
+                    whiteSpace: "normal",
+                    overflowWrap: "break-word",
+                    flexShrink: 0,
                     transform: "translate(-50%, -50%)",
                     touchAction: "none",
-                    borderColor: BUBBLE_INK,
+                    border: `1.5px solid ${BUBBLE_INK}`,
                     backgroundColor: isSpeech ? BUBBLE_PAPER : CAPTION_PAPER,
-                    borderRadius: isSpeech ? BUBBLE_RADIUS : "4px",
-                    boxShadow: isSelected ? `0 0 0 2px ${BUBBLE_INK}` : "none",
+                    borderRadius: isSpeech ? BUBBLE_RADIUS : "2px",
+                    boxShadow: isSelected ? "0 0 0 2px var(--accent)" : "none",
                   }}
                   className={cn(
-                    "absolute shrink-0 cursor-grab touch-none border-2 text-center active:cursor-grabbing",
-                    isSpeech ? "px-4 py-2" : "px-3 py-1.5",
+                    "absolute shrink-0 cursor-grab touch-none text-center active:cursor-grabbing",
+                    isSpeech ? "px-2.5 py-2" : "px-2 py-1.5",
                   )}
                 >
-                  {isSpeech && bubble.speaker ? (
-                    <span
-                      className={cn(
-                        "mb-0.5 block break-words font-black leading-tight",
-                        bubbleSpeakerClass(bubble.fontSize),
-                      )}
-                      style={{ color: BUBBLE_INK }}
-                    >
-                      {bubble.speaker}
-                    </span>
-                  ) : null}
                   <span
                     dir="auto"
                     className={cn(
-                      "bidi block break-words font-medium leading-snug",
+                      "bidi block break-words font-semibold leading-[1.25]",
                       bubbleTextClass(bubble.fontSize),
                     )}
                     style={{ color: BUBBLE_INK }}

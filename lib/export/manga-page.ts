@@ -9,9 +9,9 @@ import type { MangaBubble } from "@/lib/manga/bubbles";
  * first payload.
  */
 
-const INK = "#1C1917";
+const INK = "#1a1a1a";
 const PAPER = "#ffffff";
-const ACCENT = "#B8863B";
+const CAPTION_PAPER = "#fcfbf7";
 
 function fontFamily(variable: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
@@ -90,27 +90,6 @@ function wrapText(
   return lines.length > 0 ? lines : [text];
 }
 
-function roundedBox(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  radius: number,
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + w - radius, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-  ctx.lineTo(x + w, y + h - radius);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-  ctx.lineTo(x + radius, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
-}
-
 export async function exportMangaPage(input: {
   imageUrl: string;
   bubbles: MangaBubble[];
@@ -145,74 +124,57 @@ export async function exportMangaPage(input: {
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
 
-  const stroke = Math.max(2, Math.round(width / 360));
-  const baseFont = Math.max(14, Math.round(width / 34));
+  const stroke = Math.max(1.5, Math.round(width / 520));
+  const baseFont = Math.max(13, Math.round(width / 46));
 
   for (const bubble of bubbles) {
     const text = bubble.text.trim();
     if (!text) continue;
 
     const widthFactor =
-      bubble.kind === "caption"
-        ? bubble.width === "narrow"
-          ? 0.3
-          : bubble.width === "wide"
-            ? 0.56
-            : 0.42
-        : bubble.width === "narrow"
-          ? 0.28
-          : bubble.width === "wide"
-            ? 0.52
-            : 0.36;
+      bubble.width === "narrow" ? 0.18 : bubble.width === "wide" ? 0.29 : 0.23;
     const fontScale =
-      bubble.fontSize === "sm" ? 0.84 : bubble.fontSize === "lg" ? 1.2 : 1;
+      bubble.fontSize === "sm" ? 0.91 : bubble.fontSize === "lg" ? 1.14 : 1;
 
     const boxWidth = width * widthFactor;
-    // Shrink the type until every line fits on the page; never drop a line.
     const maxBoxHeight = height * 0.64;
     let size = Math.round(baseFont * fontScale);
     let lines: string[] = [];
     let lineHeight = 0;
-    let padding = 0;
+    let padX = 0;
+    let padY = 0;
     let boxHeight = 0;
 
     for (;;) {
-      ctx.font = `700 ${size}px ${plex}`;
-      lines = wrapText(ctx, text, boxWidth - size * 1.6);
-      lineHeight = Math.round(size * 1.45);
-      padding = Math.round(size * 0.9);
-      boxHeight = lines.length * lineHeight + padding * 2;
-      if (boxHeight <= maxBoxHeight || size <= 11) break;
+      ctx.font = `600 ${size}px ${plex}`;
+      padX = bubble.kind === "bubble" ? Math.round(size * 1.1) : Math.round(size * 0.8);
+      padY = bubble.kind === "bubble" ? Math.round(size * 0.85) : Math.round(size * 0.6);
+      lines = wrapText(ctx, text, Math.max(24, boxWidth - padX * 2));
+      lineHeight = Math.round(size * 1.25);
+      boxHeight = lines.length * lineHeight + padY * 2;
+      if (boxHeight <= maxBoxHeight || size <= 10) break;
       size -= 1;
     }
 
     const centerX = (bubble.x / 100) * width;
     const anchorY = (bubble.y / 100) * height;
-    // Same anchoring as the on-screen layer: the top row hangs down, the bottom
-    // row grows up, and only the middle row is centered on its preset.
-    const wantedTop =
-      bubble.y <= 30
-        ? anchorY
-        : bubble.y >= 70
-          ? anchorY - boxHeight
-          : anchorY - boxHeight / 2;
+    // Match CSS `transform: translate(-50%, -50%)` identically.
     const left = Math.max(8, Math.min(width - boxWidth - 8, centerX - boxWidth / 2));
-    const top = Math.max(8, Math.min(height - boxHeight - 8, wantedTop));
+    const top = Math.max(8, Math.min(height - boxHeight - 8, anchorY - boxHeight / 2));
 
     ctx.save();
-    ctx.fillStyle = PAPER;
+    ctx.fillStyle = bubble.kind === "caption" ? CAPTION_PAPER : PAPER;
     ctx.strokeStyle = INK;
     ctx.lineWidth = stroke;
 
     if (bubble.kind === "caption") {
       ctx.fillRect(left, top, boxWidth, boxHeight);
       ctx.strokeRect(left, top, boxWidth, boxHeight);
-      // A thin accent bar on the reading side keeps captions distinct.
-      ctx.fillStyle = ACCENT;
-      ctx.fillRect(left + boxWidth - stroke * 2, top, stroke * 2, boxHeight);
     } else {
-      const radius = Math.min(boxWidth, boxHeight) * 0.45;
-      roundedBox(ctx, left, top, boxWidth, boxHeight, radius);
+      const cx = left + boxWidth / 2;
+      const cy = top + boxHeight / 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, boxWidth / 2, boxHeight / 2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
@@ -220,44 +182,32 @@ export async function exportMangaPage(input: {
       if (tailDir !== "none") {
         const tailBaseX =
           tailDir === "left"
-            ? left + boxWidth * 0.25
+            ? left + boxWidth * 0.28
             : tailDir === "bottom"
               ? left + boxWidth * 0.5
-              : left + boxWidth * 0.75;
+              : left + boxWidth * 0.72;
         const tipOffset =
-          tailDir === "left" ? -stroke * 5 : tailDir === "bottom" ? 0 : stroke * 5;
+          tailDir === "left" ? -stroke * 4 : tailDir === "bottom" ? 0 : stroke * 4;
+        const tailTopY = top + boxHeight * 0.88;
         ctx.beginPath();
-        ctx.moveTo(tailBaseX - stroke * 5, top + boxHeight - radius * 0.35);
-        ctx.lineTo(tailBaseX + tipOffset, top + boxHeight + stroke * 12);
-        ctx.lineTo(tailBaseX + stroke * 5, top + boxHeight - radius * 0.35);
+        ctx.moveTo(tailBaseX - stroke * 4, tailTopY);
+        ctx.lineTo(tailBaseX + tipOffset, top + boxHeight + stroke * 10);
+        ctx.lineTo(tailBaseX + stroke * 4, tailTopY);
         ctx.closePath();
         ctx.fillStyle = PAPER;
         ctx.fill();
         ctx.stroke();
-        // Repaint the seam so the tail joins the balloon.
+        // Mask seam inside the oval cleanly.
         ctx.fillStyle = PAPER;
-        ctx.fillRect(
-          tailBaseX - stroke * 4,
-          top + boxHeight - radius * 0.4,
-          stroke * 8,
-          stroke * 2,
-        );
-      }
-
-      if (bubble.speaker.trim()) {
-        ctx.fillStyle = INK;
-        ctx.font = `700 ${Math.round(size * 0.72)}px ${plex}`;
-        ctx.fillText(
-          bubble.speaker.trim(),
-          Math.max(8, Math.min(width - 8, centerX)),
-          Math.max(size * 0.9, top - size * 0.8),
-        );
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, boxWidth / 2 - stroke * 0.7, boxHeight / 2 - stroke * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
     ctx.fillStyle = INK;
-    ctx.font = `700 ${size}px ${plex}`;
-    const startY = top + padding + lineHeight / 2;
+    ctx.font = `600 ${size}px ${plex}`;
+    const startY = top + padY + lineHeight / 2;
     lines.forEach((line, index) => {
       ctx.fillText(line, left + boxWidth / 2, startY + index * lineHeight);
     });
