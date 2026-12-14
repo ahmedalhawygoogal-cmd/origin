@@ -93,6 +93,9 @@ export function MangaReader({
   showBubbles: showBubblesProp,
   hideToolbar = false,
   hideFooter = false,
+  pageCounter,
+  showImage: showImageProp,
+  pagination,
   className,
 }: {
   title: string;
@@ -106,6 +109,14 @@ export function MangaReader({
   showBubbles?: boolean;
   hideToolbar?: boolean;
   hideFooter?: boolean;
+  pageCounter?: string;
+  showImage?: boolean;
+  pagination?: {
+    page: number;
+    total: number;
+    onPrev: () => void;
+    onNext: () => void;
+  };
   className?: string;
 }) {
   const { settings } = useAppSettings();
@@ -146,6 +157,16 @@ export function MangaReader({
 
   const safePageIndex = Math.max(0, Math.min(pageIndex, pages.length - 1));
   const currentPage = pages[safePageIndex] ?? pages[0];
+  const shouldShowImage = (showImageProp ?? currentPage.showImage) && Boolean(image);
+  const activePagination = pagination ?? (!hideToolbar
+    ? {
+        page: safePageIndex + 1,
+        total: pages.length,
+        onPrev: () => setPageIndex((prev) => Math.max(0, prev - 1)),
+        onNext: () => setPageIndex((prev) => Math.min(pages.length - 1, prev + 1)),
+      }
+    : undefined);
+  const counterLabel = pageCounter ?? (activePagination ? `${activePagination.page} / ${activePagination.total}` : undefined);
 
   return (
     <article
@@ -383,7 +404,7 @@ export function MangaReader({
       {/* 3. صفحات — Distinct framed manga-page cards */}
       {mode === "page" ? (
         <div
-          key={`page-${safePageIndex}`}
+          key={`page-${activePagination?.page ?? safePageIndex}`}
           className="animate-fade-up flex min-h-[58vh] min-w-0 flex-col justify-between rounded-2xl border border-ink/15 bg-white p-3 shadow-sm sm:p-5 [html[data-theme='dark']_&]:bg-surface [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
         >
           <div className="min-w-0 space-y-3">
@@ -401,14 +422,14 @@ export function MangaReader({
                   {title}
                 </h1>
               </div>
-              {!hideToolbar ? (
+              {counterLabel ? (
                 <span className="shrink-0 text-[11px] font-bold text-muted tabular-nums">
-                  {safePageIndex + 1} / {pages.length}
+                  {counterLabel}
                 </span>
               ) : null}
             </header>
 
-            {currentPage.showImage && image ? (
+            {shouldShowImage && image ? (
               <figure className="overflow-hidden rounded-xl border border-ink/15 bg-ink [html[data-style='comic']_&]:rounded-[4px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink">
                 <PanelWithBubbles
                   scene={sceneStub}
@@ -481,12 +502,12 @@ export function MangaReader({
             </div>
           </div>
 
-          {!hideToolbar ? (
+          {activePagination ? (
             <div className="no-print mt-5 flex items-center justify-between gap-2 border-t border-ink/10 pt-3">
               <button
                 type="button"
-                disabled={safePageIndex === 0}
-                onClick={() => setPageIndex((prev) => Math.max(0, prev - 1))}
+                disabled={activePagination.page <= 1}
+                onClick={activePagination.onPrev}
                 className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/20 bg-surface px-3.5 text-[12px] font-bold text-ink hover:bg-paper-2 disabled:opacity-40"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -494,15 +515,13 @@ export function MangaReader({
               </button>
 
               <span className="text-[12px] font-bold text-muted tabular-nums">
-                صفحة {safePageIndex + 1} من {pages.length}
+                صفحة {activePagination.page} من {activePagination.total}
               </span>
 
               <button
                 type="button"
-                disabled={safePageIndex >= pages.length - 1}
-                onClick={() =>
-                  setPageIndex((prev) => Math.min(pages.length - 1, prev + 1))
-                }
+                disabled={activePagination.page >= activePagination.total}
+                onClick={activePagination.onNext}
                 className="inline-flex h-9 items-center gap-1 rounded-full bg-accent px-3.5 text-[12px] font-bold text-accent-fg hover:opacity-90 disabled:opacity-40"
               >
                 <span>التالي</span>

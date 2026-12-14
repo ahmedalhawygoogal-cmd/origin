@@ -224,6 +224,7 @@ export default function ScriptPage({
           project={project}
           scenes={scenes}
           images={db.images}
+          exitVariant="close"
           onClose={closeReader}
         />
       ) : null}

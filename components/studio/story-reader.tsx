@@ -1,48 +1,163 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Printer, Share2, X } from "lucide-react";
 import { MangaReader, ReaderModeSwitcher } from "@/components/studio/manga-reader";
-import type { Project, Scene, SceneImage } from "@/lib/data";
+import type { Block, Project, Scene, SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { useAppSettings, type MangaReaderMode } from "@/lib/settings";
 
+const ShareSceneDialog = dynamic(
+  () => import("@/components/studio/share-scene-dialog").then((mod) => mod.ShareSceneDialog),
+  { ssr: false, loading: () => null },
+);
+
+export type StoryReaderExitVariant = "close" | "back" | "none";
+
+interface PageEntry {
+  key: string;
+  scene: Scene;
+  sceneNumber: number;
+  image?: SceneImage;
+  showImage: boolean;
+  blocks: Block[];
+}
+
 /**
- * Whole-story reader (`قراءة الكل`).
- * Initialized from the writer's Settings (`mangaReaderMode` and `mangaAutoBubbles`),
- * and provides the 3 authentic reading styles: رواية, ويب تون, صفحات.
+ * Unified reader shared across:
+ * - Inline Scenario reader (`exitVariant="close"` -> `× إغلاق`)
+ * - Full-story reader route `/p/[projectId]/read` (`exitVariant="back"` -> `رجوع →`)
+ * - Optional read-only views (`exitVariant="none"`, `readOnly`)
  */
 export function StoryReader({
   project,
   scenes,
   images,
+  exitVariant = "close",
   onClose,
+  onBack,
+  readOnly = false,
 }: {
   project: Project;
   scenes: Scene[];
   images: SceneImage[];
-  onClose: () => void;
+  exitVariant?: StoryReaderExitVariant;
+  onClose?: () => void;
+  onBack?: () => void;
+  readOnly?: boolean;
 }) {
+  const router = useRouter();
   const { settings } = useAppSettings();
   const [modeOverride, setModeOverride] = useState<MangaReaderMode | null>(null);
   const [bubblesOverride, setBubblesOverride] = useState<boolean | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const mode = modeOverride ?? settings.mangaReaderMode;
   const showBubbles = bubblesOverride ?? settings.mangaAutoBubbles;
-  const safeIndex = Math.max(0, Math.min(pageIndex, Math.max(0, scenes.length - 1)));
-  const hasAnyImage = scenes.some((scene) =>
-    images.some((item) => item.scene_id === scene.id && item.is_active),
+
+  const hasAnyImage = useMemo(
+    () =>
+      scenes.some((scene) =>
+        images.some((item) => item.scene_id === scene.id && item.is_active),
+      ),
+    [images, scenes],
   );
+
+  const pageEntries = useMemo<PageEntry[]>(() => {
+    if (scenes.length === 0) return [];
+    if (scenes.length === 1) {
+      const scene = scenes[0];
+      const sceneImage = images.find(
+        (item) => item.scene_id === scene.id && item.is_active,
+      );
+      const sceneNumber = scene.order_index + 1;
+      if (scene.blocks.length === 0) {
+        return [
+          {
+            key: `${scene.id}-0`,
+            scene,
+            sceneNumber,
+            image: sceneImage,
+            showImage: true,
+            blocks: [],
+          },
+        ];
+      }
+      const firstChunkSize = sceneImage ? 3 : 5;
+      const chunks: PageEntry[] = [
+        {
+          key: `${scene.id}-0`,
+          scene,
+          sceneNumber,
+          image: sceneImage,
+          showImage: true,
+          blocks: scene.blocks.slice(0, firstChunkSize),
+        },
+      ];
+      for (let i = firstChunkSize; i < scene.blocks.length; i += 5) {
+        chunks.push({
+          key: `${scene.id}-${i}`,
+          scene,
+          sceneNumber,
+          image: sceneImage,
+          showImage: false,
+          blocks: scene.blocks.slice(i, i + 5),
+        });
+      }
+      return chunks;
+    }
+
+    return scenes.map((scene, index) => ({
+      key: scene.id,
+      scene,
+      sceneNumber: index + 1,
+      image: images.find((item) => item.scene_id === scene.id && item.is_active),
+      showImage: true,
+      blocks: scene.blocks,
+    }));
+  }, [images, scenes]);
+
+  const safeIndex = Math.max(
+    0,
+    Math.min(pageIndex, Math.max(0, pageEntries.length - 1)),
+  );
+  const activeEntry = pageEntries[safeIndex];
+  const activeSceneForShare =
+    mode === "page" ? activeEntry?.scene : scenes[0];
+
+  const handleBack = useCallback(() => {
+    if (onBack) {
+      onBack();
+      return;
+    }
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+      return;
+    }
+    router.push(`/p/${project.id}/script`);
+  }, [onBack, project.id, router]);
+
+  const handleExit = useCallback(() => {
+    if (exitVariant === "close") {
+      onClose?.();
+    } else if (exitVariant === "back") {
+      handleBack();
+    }
+  }, [exitVariant, handleBack, onClose]);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-      if (mode === "page" && scenes.length > 0) {
+      if (event.key === "Escape" && !shareOpen && exitVariant !== "none") {
+        handleExit();
+      }
+      if (mode === "page" && pageEntries.length > 0 && !shareOpen) {
         if (event.key === "ArrowLeft") {
-          setPageIndex((prev) => Math.min(scenes.length - 1, prev + 1));
+          setPageIndex((prev) => Math.min(pageEntries.length - 1, prev + 1));
         } else if (event.key === "ArrowRight") {
           setPageIndex((prev) => Math.max(0, prev - 1));
         }
@@ -53,12 +168,7 @@ export function StoryReader({
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
-  }, [mode, onClose, scenes.length]);
-
-  const activeScene = scenes[safeIndex];
-  const activeImage = activeScene
-    ? images.find((item) => item.scene_id === activeScene.id && item.is_active)
-    : undefined;
+  }, [exitVariant, handleExit, mode, pageEntries.length, shareOpen]);
 
   return (
     <div
@@ -66,28 +176,70 @@ export function StoryReader({
       dir="rtl"
       role="dialog"
       aria-modal="true"
-      aria-label={t("script.readAll")}
+      aria-label={project.title || t("script.readAll")}
     >
       <div className="no-print sticky top-0 z-20 w-full border-b border-ink/15 bg-paper/95 backdrop-blur-sm">
         <div className="mx-auto w-full max-w-3xl space-y-2 px-3 py-2.5 sm:px-5">
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-manga text-[15px] leading-tight text-ink">
-                {project.title || t("script.untitled")}
-              </p>
-              <p className="text-[10.5px] font-bold text-muted">
-                {t("script.title")} · {scenes.length}
-              </p>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {exitVariant === "close" ? (
+                <button
+                  type="button"
+                  onClick={handleExit}
+                  aria-label={t("common.close")}
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+                >
+                  <X className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t("common.close")}</span>
+                </button>
+              ) : exitVariant === "back" ? (
+                <button
+                  type="button"
+                  onClick={handleExit}
+                  aria-label={t("common.back")}
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+                >
+                  <span>{t("common.back")}</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                </button>
+              ) : null}
+
+              <div className="min-w-0 flex-1">
+                <p
+                  dir="auto"
+                  className="bidi truncate font-manga text-[15px] leading-tight text-ink"
+                >
+                  {project.title || t("script.untitled")}
+                </p>
+                {scenes.length > 1 ? (
+                  <p className="text-[10.5px] font-bold text-muted">
+                    {t("script.title")} · {scenes.length}
+                  </p>
+                ) : null}
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t("common.close")}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
-            >
-              <X className="h-3.5 w-3.5" />
-              <span>{t("common.close")}</span>
-            </button>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+              >
+                <Printer className="h-3.5 w-3.5 shrink-0" />
+                <span>{t("print.button")}</span>
+              </button>
+
+              {!readOnly && activeSceneForShare ? (
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+                >
+                  <Share2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t("share.button")}</span>
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <ReaderModeSwitcher
@@ -108,54 +260,29 @@ export function StoryReader({
           <p className="manga-panel-flat px-4 py-10 text-center text-[13px] text-muted">
             {t("reader.empty")}
           </p>
-        ) : mode === "page" && activeScene ? (
-          <div
-            key={`story-page-${safeIndex}`}
-            className="animate-fade-up flex min-h-[68vh] min-w-0 flex-col justify-between gap-4"
-          >
-            <MangaReader
-              key={activeScene.id}
-              sceneId={activeScene.id}
-              title={activeScene.title || t("script.untitled")}
-              beat={activeScene.beat}
-              blocks={activeScene.blocks}
-              sceneNumber={safeIndex + 1}
-              image={activeImage}
-              projectTitle={project.title}
-              mode="page"
-              showBubbles={showBubbles}
-              hideToolbar
-              hideFooter
-            />
-
-            <div className="no-print flex items-center justify-between gap-2 border-t border-ink/15 pt-3">
-              <button
-                type="button"
-                disabled={safeIndex === 0}
-                onClick={() => setPageIndex((prev) => Math.max(0, prev - 1))}
-                className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/20 bg-surface px-4 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-40"
-              >
-                <ChevronRight className="h-4 w-4" />
-                <span>السابق</span>
-              </button>
-
-              <span className="text-[12px] font-bold text-muted tabular-nums">
-                صفحة {safeIndex + 1} من {scenes.length}
-              </span>
-
-              <button
-                type="button"
-                disabled={safeIndex >= scenes.length - 1}
-                onClick={() =>
-                  setPageIndex((prev) => Math.min(scenes.length - 1, prev + 1))
-                }
-                className="inline-flex h-9 items-center gap-1 rounded-full bg-accent px-4 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-40"
-              >
-                <span>التالي</span>
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+        ) : mode === "page" && activeEntry ? (
+          <MangaReader
+            key={activeEntry.key}
+            sceneId={activeEntry.scene.id}
+            title={activeEntry.scene.title || t("script.untitled")}
+            beat={activeEntry.scene.beat}
+            blocks={activeEntry.blocks}
+            sceneNumber={activeEntry.sceneNumber}
+            image={activeEntry.image}
+            projectTitle={project.title}
+            mode="page"
+            showBubbles={showBubbles}
+            showImage={activeEntry.showImage}
+            hideToolbar
+            pageCounter={`${safeIndex + 1} / ${pageEntries.length}`}
+            pagination={{
+              page: safeIndex + 1,
+              total: pageEntries.length,
+              onPrev: () => setPageIndex((prev) => Math.max(0, prev - 1)),
+              onNext: () =>
+                setPageIndex((prev) => Math.min(pageEntries.length - 1, prev + 1)),
+            }}
+          />
         ) : (
           <div
             key={`story-${mode}`}
@@ -176,7 +303,9 @@ export function StoryReader({
                     title={scene.title || t("script.untitled")}
                     beat={scene.beat}
                     blocks={scene.blocks}
-                    sceneNumber={index + 1}
+                    sceneNumber={
+                      scenes.length === 1 ? scene.order_index + 1 : index + 1
+                    }
                     image={image}
                     projectTitle={project.title}
                     mode={mode}
@@ -200,6 +329,14 @@ export function StoryReader({
           </div>
         )}
       </div>
+
+      {!readOnly && shareOpen && activeSceneForShare ? (
+        <ShareSceneDialog
+          open={shareOpen}
+          scene={activeSceneForShare}
+          onClose={() => setShareOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
