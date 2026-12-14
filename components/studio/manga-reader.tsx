@@ -28,11 +28,11 @@ export function ReaderModeSwitcher({
   hasAnyImage?: boolean;
 }) {
   return (
-    <div className="no-print flex flex-wrap items-center justify-between gap-2.5">
+    <div className="no-print flex w-full min-w-0 items-center justify-between gap-2">
       <div
         role="group"
         aria-label="وضع القراءة"
-        className="pill-group min-w-0 flex-1 gap-1 p-1 sm:max-w-sm"
+        className="pill-group min-w-0 flex-1 gap-0.5 p-1 sm:max-w-sm sm:gap-1"
       >
         {READER_MODES.map((item) => {
           const Icon = item.icon;
@@ -42,7 +42,7 @@ export function ReaderModeSwitcher({
               type="button"
               aria-pressed={mode === item.value}
               onClick={() => onModeChange(item.value)}
-              className="pill-item inline-flex min-h-[38px] items-center justify-center gap-1.5 !px-3 !py-2 !text-[12.5px]"
+              className="pill-item inline-flex min-h-[36px] items-center justify-center gap-1 !px-2 !py-1.5 !text-[11.5px] sm:!px-3 sm:!text-[12.5px]"
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
               <span>{item.label}</span>
@@ -57,16 +57,16 @@ export function ReaderModeSwitcher({
           onClick={onToggleBubbles}
           aria-pressed={showBubbles}
           className={cn(
-            "inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12px] font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
+            "inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px]",
             showBubbles
               ? "border-accent bg-accent text-accent-fg"
               : "border-ink/20 bg-surface text-ink-soft hover:border-ink/40",
           )}
         >
           {showBubbles ? (
-            <Eye className="h-3.5 w-3.5" />
+            <Eye className="h-3.5 w-3.5 shrink-0" />
           ) : (
-            <EyeOff className="h-3.5 w-3.5" />
+            <EyeOff className="h-3.5 w-3.5 shrink-0" />
           )}
           <span>الفقاعات</span>
         </button>
@@ -150,7 +150,7 @@ export function MangaReader({
   return (
     <article
       className={cn(
-        "mx-auto w-full",
+        "mx-auto w-full min-w-0 max-w-full overflow-x-hidden",
         mode === "novel" ? "max-w-2xl" : "max-w-3xl",
         className,
       )}
@@ -172,7 +172,7 @@ export function MangaReader({
 
       {/* 1. رواية — Centered editorial book typography */}
       {mode === "novel" ? (
-        <div key="novel" className="animate-fade-up rounded-2xl border border-ink/10 bg-surface px-5 py-8 shadow-sm sm:px-10 sm:py-10">
+        <div key="novel" className="animate-fade-up rounded-2xl border border-ink/10 bg-surface px-4 py-7 shadow-sm sm:px-10 sm:py-10">
           <header className="text-center">
             {sceneNumber != null ? (
               <p className="text-[11.5px] font-bold tracking-widest text-accent">
@@ -181,7 +181,7 @@ export function MangaReader({
             ) : null}
             <h1
               dir="auto"
-              className="bidi mt-2 font-literary text-[26px] font-bold leading-snug text-ink sm:text-[32px]"
+              className="bidi mt-2 break-words font-literary text-[24px] font-bold leading-snug text-ink sm:text-[32px]"
             >
               {title}
             </h1>
@@ -194,14 +194,14 @@ export function MangaReader({
               <span className="h-px w-10 bg-ink/15" />
             </div>
             {beat ? (
-              <p dir="auto" className="bidi mx-auto mt-3 max-w-lg font-literary text-[14px] leading-[1.9] text-muted">
+              <p dir="auto" className="bidi mx-auto mt-3 max-w-lg break-words font-literary text-[14px] leading-relaxed text-muted">
                 {beat}
               </p>
             ) : null}
           </header>
 
           {image ? (
-            <figure className="my-6 overflow-hidden rounded-xl border border-ink/15">
+            <figure className="mx-auto my-6 w-full max-w-xl overflow-hidden rounded-xl border border-ink/15">
               <PanelWithBubbles
                 scene={sceneStub}
                 projectTitle={projectTitle}
@@ -227,7 +227,7 @@ export function MangaReader({
                       </p>
                       <p
                         dir="auto"
-                        className="bidi mt-1 font-literary text-[13px] font-bold text-muted"
+                        className="bidi mt-1 break-words font-literary text-[13px] font-bold text-muted"
                       >
                         {block.text}
                       </p>
@@ -240,7 +240,7 @@ export function MangaReader({
                     <p
                       key={block.id}
                       dir="auto"
-                      className="bidi text-center font-literary text-[13.5px] italic leading-[1.9] text-muted"
+                      className="bidi break-words text-center font-literary text-[13.5px] italic leading-relaxed text-muted"
                     >
                       ({block.text})
                     </p>
@@ -252,7 +252,7 @@ export function MangaReader({
                     <p
                       key={block.id}
                       dir="auto"
-                      className="bidi font-literary text-[16px] leading-[2.15] text-ink sm:text-[17px]"
+                      className="bidi break-words font-literary text-[16px] leading-relaxed text-ink sm:text-[17.5px]"
                     >
                       {block.speaker_name ? (
                         <strong className="font-bold text-ink">
@@ -270,7 +270,7 @@ export function MangaReader({
                   <p
                     key={block.id}
                     dir="auto"
-                    className="bidi font-literary text-[16px] leading-[2.15] text-ink/90 sm:text-[17px]"
+                    className="bidi break-words font-literary text-[16px] leading-relaxed text-ink/90 sm:text-[17.5px]"
                   >
                     {block.text}
                   </p>
@@ -281,30 +281,30 @@ export function MangaReader({
         </div>
       ) : null}
 
-      {/* 2. ويب تون — Seamless vertical manga panels with crisp narrator captions */}
+      {/* 2. ويب تون — Seamless vertical scroll stream with minimal gaps */}
       {mode === "vertical" ? (
-        <div key="vertical" className="animate-fade-up space-y-3">
-          <header className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 border-ink pb-2.5">
-            <div className="min-w-0">
+        <div key="vertical" className="animate-fade-up space-y-2">
+          <header className="flex min-w-0 items-baseline justify-between gap-2 px-1 py-1">
+            <div className="flex min-w-0 items-baseline gap-2">
               {sceneNumber != null ? (
-                <span className="text-[10.5px] font-bold text-accent">
+                <span className="shrink-0 text-[11px] font-bold text-accent">
                   {t("reader.scene", { n: sceneNumber })}
                 </span>
               ) : null}
               <h1
                 dir="auto"
-                className="bidi font-manga text-[22px] leading-tight text-ink sm:text-[26px]"
+                className="bidi truncate font-manga text-[18px] leading-tight text-ink sm:text-[22px]"
               >
                 {title}
               </h1>
             </div>
             {projectTitle ? (
-              <span className="text-[11px] font-bold text-muted">{projectTitle}</span>
+              <span className="shrink-0 text-[10.5px] font-bold text-muted">{projectTitle}</span>
             ) : null}
           </header>
 
           {image ? (
-            <figure className="overflow-hidden border-2 border-ink bg-ink">
+            <figure className="w-full overflow-hidden rounded-lg border border-ink/20 bg-ink">
               <PanelWithBubbles
                 scene={sceneStub}
                 projectTitle={projectTitle}
@@ -315,9 +315,9 @@ export function MangaReader({
             </figure>
           ) : null}
 
-          <div className="space-y-2.5">
+          <div className="space-y-1.5">
             {blocks.length === 0 ? (
-              <p className="manga-panel-flat px-4 py-8 text-center text-[13px] text-muted">
+              <p className="rounded-lg border border-ink/10 bg-surface px-4 py-6 text-center text-[13px] text-muted">
                 {t("reader.empty")}
               </p>
             ) : (
@@ -327,7 +327,7 @@ export function MangaReader({
                     <p
                       key={block.id}
                       dir="auto"
-                      className="bidi py-2 text-center text-[11.5px] font-bold tracking-[0.18em] text-muted"
+                      className="bidi break-words py-1 text-center text-[11px] font-bold tracking-[0.16em] text-muted"
                     >
                       — {block.text} —
                     </p>
@@ -339,7 +339,7 @@ export function MangaReader({
                     <p
                       key={block.id}
                       dir="auto"
-                      className="bidi px-3 text-center text-[12px] italic text-muted"
+                      className="bidi break-words px-3 text-center text-[11.5px] italic text-muted"
                     >
                       ({block.text})
                     </p>
@@ -350,14 +350,14 @@ export function MangaReader({
                   return (
                     <div
                       key={block.id}
-                      className="border-s-4 border-accent bg-surface px-4 py-2.5"
+                      className="border-s-4 border-accent bg-surface px-3.5 py-2"
                     >
                       {block.speaker_name ? (
-                        <span className="mb-0.5 block text-[11px] font-black text-accent">
+                        <span className="mb-0.5 block text-[10.5px] font-black text-accent">
                           {block.speaker_name}
                         </span>
                       ) : null}
-                      <p dir="auto" className="bidi text-[14px] leading-[1.9] text-ink">
+                      <p dir="auto" className="bidi break-words text-[13.5px] leading-[1.75] text-ink">
                         «{block.text}»
                       </p>
                     </div>
@@ -367,9 +367,9 @@ export function MangaReader({
                 return (
                   <div
                     key={block.id}
-                    className="border border-ink/20 bg-paper-2 px-4 py-2.5"
+                    className="border border-ink/15 bg-paper-2 px-3.5 py-2"
                   >
-                    <p dir="auto" className="bidi text-[13.5px] leading-[1.9] text-ink-soft">
+                    <p dir="auto" className="bidi break-words text-[13px] leading-[1.75] text-ink-soft">
                       {block.text}
                     </p>
                   </div>
@@ -380,23 +380,23 @@ export function MangaReader({
         </div>
       ) : null}
 
-      {/* 3. صفحات — Focused page-by-page comic view */}
+      {/* 3. صفحات — Distinct framed manga-page cards */}
       {mode === "page" ? (
         <div
           key={`page-${safePageIndex}`}
-          className="animate-fade-up manga-panel flex min-h-[60vh] flex-col justify-between p-4 sm:p-6"
+          className="animate-fade-up flex min-h-[58vh] min-w-0 flex-col justify-between rounded-2xl border border-ink/15 bg-white p-3 shadow-sm sm:p-5 [html[data-theme='dark']_&]:bg-surface [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
         >
-          <div className="space-y-4">
-            <header className="flex items-baseline justify-between gap-2 border-b border-ink/15 pb-2.5">
-              <div className="min-w-0">
+          <div className="min-w-0 space-y-3">
+            <header className="flex min-w-0 items-center justify-between gap-2 border-b border-ink/12 pb-2">
+              <div className="flex min-w-0 items-center gap-2">
                 {sceneNumber != null ? (
-                  <span className="text-[10.5px] font-bold text-accent">
+                  <span className="shrink-0 rounded-full bg-paper-2 px-2.5 py-0.5 text-[11px] font-bold text-accent">
                     {t("reader.scene", { n: sceneNumber })}
                   </span>
                 ) : null}
                 <h1
                   dir="auto"
-                  className="bidi font-manga text-[20px] leading-tight text-ink sm:text-[24px]"
+                  className="bidi truncate font-manga text-[18px] leading-tight text-ink sm:text-[22px]"
                 >
                   {title}
                 </h1>
@@ -409,7 +409,7 @@ export function MangaReader({
             </header>
 
             {currentPage.showImage && image ? (
-              <figure className="overflow-hidden border-2 border-ink bg-ink">
+              <figure className="overflow-hidden rounded-xl border border-ink/15 bg-ink [html[data-style='comic']_&]:rounded-[4px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink">
                 <PanelWithBubbles
                   scene={sceneStub}
                   projectTitle={projectTitle}
@@ -420,7 +420,7 @@ export function MangaReader({
               </figure>
             ) : null}
 
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {currentPage.blocks.length === 0 ? (
                 <p className="py-6 text-center text-[13px] text-muted">
                   {t("reader.empty")}
@@ -432,7 +432,7 @@ export function MangaReader({
                       <p
                         key={block.id}
                         dir="auto"
-                        className="bidi py-1.5 text-center text-[11.5px] font-bold tracking-[0.16em] text-muted"
+                        className="bidi break-words py-1 text-center text-[11px] font-bold tracking-[0.16em] text-muted"
                       >
                         — {block.text} —
                       </p>
@@ -443,7 +443,7 @@ export function MangaReader({
                       <p
                         key={block.id}
                         dir="auto"
-                        className="bidi text-center text-[12px] italic text-muted"
+                        className="bidi break-words text-center text-[12px] italic text-muted"
                       >
                         ({block.text})
                       </p>
@@ -453,14 +453,14 @@ export function MangaReader({
                     return (
                       <div
                         key={block.id}
-                        className="border-s-4 border-accent bg-paper-2/70 px-3.5 py-2"
+                        className="rounded-xl border-s-4 border-accent bg-paper-2/75 px-3 py-2"
                       >
                         {block.speaker_name ? (
-                          <span className="mb-0.5 block text-[11px] font-black text-accent">
+                          <span className="mb-0.5 block text-[10.5px] font-black text-accent">
                             {block.speaker_name}
                           </span>
                         ) : null}
-                        <p dir="auto" className="bidi text-[13.5px] leading-[1.85] text-ink">
+                        <p dir="auto" className="bidi break-words text-[13.5px] leading-[1.8] text-ink">
                           «{block.text}»
                         </p>
                       </div>
@@ -469,9 +469,9 @@ export function MangaReader({
                   return (
                     <div
                       key={block.id}
-                      className="border border-ink/15 bg-paper px-3.5 py-2"
+                      className="rounded-xl border border-ink/12 bg-paper px-3 py-2"
                     >
-                      <p dir="auto" className="bidi text-[13.5px] leading-[1.85] text-ink-soft">
+                      <p dir="auto" className="bidi break-words text-[13px] leading-[1.8] text-ink-soft">
                         {block.text}
                       </p>
                     </div>

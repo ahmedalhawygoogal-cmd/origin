@@ -193,10 +193,10 @@ export function RoleplayPanel({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-      <div className="manga-panel flex min-h-[58vh] max-h-[76dvh] min-w-0 flex-col overflow-hidden">
+    <div className="grid min-w-0 max-w-full gap-4 overflow-x-hidden lg:grid-cols-[1.5fr_1fr]">
+      <div className="manga-panel flex min-h-[58vh] max-h-[76dvh] w-full min-w-0 max-w-full flex-col overflow-hidden">
         {/* Character selector: every Bible character plus the narrator. */}
-        <div className="shrink-0 border-b border-ink/10 bg-surface px-3 py-2.5">
+        <div className="min-w-0 shrink-0 border-b border-ink/10 bg-surface px-3 py-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
             <p className="text-[10.5px] font-bold tracking-wide text-muted">
               {t("roleplay.cast")}
@@ -210,7 +210,7 @@ export function RoleplayPanel({
           <div
             role="tablist"
             aria-label={t("roleplay.cast")}
-            className="scroll-slim flex gap-1.5 overflow-x-auto pb-0.5"
+            className="tab-strip flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5"
           >
             <button
               type="button"
@@ -218,7 +218,7 @@ export function RoleplayPanel({
               aria-selected={targetId === "narrator"}
               onClick={() => pick("narrator")}
               className={cn(
-                "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors",
+                "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
                 targetId === "narrator"
                   ? "border-accent bg-accent text-accent-fg"
                   : "border-ink/15 bg-paper text-ink hover:border-ink/35",
@@ -236,7 +236,7 @@ export function RoleplayPanel({
                   aria-selected={active}
                   onClick={() => pick(character.id)}
                   className={cn(
-                    "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors",
+                    "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
                     active
                       ? "border-accent bg-accent text-accent-fg"
                       : "border-ink/15 bg-paper text-ink hover:border-ink/35",
@@ -284,12 +284,12 @@ export function RoleplayPanel({
             if (turn.role === "user") {
               return (
                 <div key={turn.id} className="animate-fade-up flex justify-start">
-                  <div className="max-w-[85%] rounded-2xl rounded-se-sm bg-accent px-4 py-2.5 text-accent-fg shadow-sm sm:max-w-[78%]">
-                    <p className="mb-1 flex items-center gap-1 text-[10px] font-bold opacity-85">
-                      <UserRound className="h-3 w-3" />
+                  <div className="max-w-[85%] rounded-2xl rounded-se-sm border border-accent/30 bg-accent/12 px-4 py-3 text-ink shadow-xs sm:max-w-[78%]">
+                    <p className="mb-1 flex items-center gap-1 text-[10.5px] font-bold text-accent">
+                      <UserRound className="h-3 w-3 shrink-0" />
                       <span>{t("roleplay.you")}</span>
                     </p>
-                    <p dir="auto" className="bidi text-[13.5px] leading-[1.8]">
+                    <p dir="auto" className="bidi break-words text-[13.5px] leading-[1.8]">
                       {turn.text}
                     </p>
                   </div>
@@ -308,7 +308,7 @@ export function RoleplayPanel({
                   </span>
                   <p
                     dir="auto"
-                    className="bidi text-[12.5px] leading-[1.85] text-ink-soft"
+                    className="bidi break-words text-[12.5px] leading-[1.85] text-ink-soft"
                   >
                     {turn.text}
                   </p>
@@ -318,11 +318,16 @@ export function RoleplayPanel({
 
             return (
               <div key={turn.id} className="animate-fade-up flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-surface px-4 py-2.5 text-ink shadow-sm sm:max-w-[78%]">
-                  <p dir="auto" className="bidi mb-1 text-[11px] font-black text-accent">
-                    {turn.speaker_name}
-                  </p>
-                  <p dir="auto" className="bidi text-[13.5px] leading-[1.8]">
+                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-white px-4 py-3 text-ink shadow-sm sm:max-w-[78%] [html[data-theme='dark']_&]:bg-surface">
+                  {turn.speaker_name ? (
+                    <span
+                      dir="auto"
+                      className="bidi mb-1.5 inline-flex items-center rounded-full border border-ink/10 bg-paper-2 px-2.5 py-0.5 text-[10.5px] font-black text-accent"
+                    >
+                      {turn.speaker_name}
+                    </span>
+                  ) : null}
+                  <p dir="auto" className="bidi break-words text-[13.5px] leading-[1.8]">
                     {turn.text}
                   </p>
                 </div>
@@ -333,12 +338,15 @@ export function RoleplayPanel({
           {stream.text ? (
             stream.role === "character" ? (
               <div className="animate-fade-up flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-surface px-4 py-2.5 text-ink shadow-sm sm:max-w-[78%]">
-                  <p dir="auto" className="bidi mb-1 text-[11px] font-black text-accent">
+                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-white px-4 py-3 text-ink shadow-sm sm:max-w-[78%] [html[data-theme='dark']_&]:bg-surface">
+                  <span
+                    dir="auto"
+                    className="bidi mb-1.5 inline-flex items-center rounded-full border border-ink/10 bg-paper-2 px-2.5 py-0.5 text-[10.5px] font-black text-accent"
+                  >
                     {characters.find((character) => character.id === targetId)?.name ??
                       t("roleplay.referee")}
-                  </p>
-                  <p dir="auto" className="bidi text-[13.5px] leading-[1.8]">
+                  </span>
+                  <p dir="auto" className="bidi break-words text-[13.5px] leading-[1.8]">
                     {stream.text}
                     <span className="animate-pulse-soft">▍</span>
                   </p>
@@ -349,7 +357,7 @@ export function RoleplayPanel({
                 <span className="mb-1 block text-[10px] font-bold tracking-wide text-muted">
                   ✦ {t("roleplay.referee")}
                 </span>
-                <p dir="auto" className="bidi text-[12.5px] leading-[1.85] text-ink-soft">
+                <p dir="auto" className="bidi break-words text-[12.5px] leading-[1.85] text-ink-soft">
                   {stream.text}
                   <span className="animate-pulse-soft">▍</span>
                 </p>
@@ -358,9 +366,9 @@ export function RoleplayPanel({
           ) : null}
         </div>
 
-        {/* Sticky bottom input bar */}
-        <div className="sticky bottom-0 z-10 shrink-0 border-t border-ink/10 bg-surface/95 px-3 py-2.5 backdrop-blur-sm">
-          <div className="flex min-w-0 items-end gap-2 rounded-2xl border border-ink/15 bg-paper px-3 py-1.5 transition-colors focus-within:border-accent/60">
+        {/* Sticky single-row bottom message composer */}
+        <div className="sticky bottom-0 z-10 w-full min-w-0 shrink-0 border-t border-ink/10 bg-surface/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur-sm">
+          <div className="flex w-full min-w-0 items-end gap-2 rounded-2xl border border-ink/15 bg-paper px-3 py-1.5 transition-colors focus-within:border-accent/60">
             <AutoTextarea
               dir="auto"
               value={input}
@@ -374,7 +382,7 @@ export function RoleplayPanel({
               placeholder={t("roleplay.placeholder")}
               disabled={busy}
               rows={1}
-              className="bidi max-h-[26dvh] min-h-[38px] flex-1 resize-none border-0 bg-transparent py-1.5 text-[13px] leading-relaxed text-ink placeholder:text-muted focus:outline-none"
+              className="bidi max-h-[26dvh] min-h-[38px] min-w-0 flex-1 resize-none border-0 bg-transparent py-1.5 text-[13px] leading-relaxed text-ink placeholder:text-muted focus:outline-none"
             />
             {busy ? (
               <Button

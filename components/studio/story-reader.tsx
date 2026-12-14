@@ -68,10 +68,10 @@ export function StoryReader({
       aria-modal="true"
       aria-label={t("script.readAll")}
     >
-      <div className="no-print sticky top-0 z-20 border-b border-ink/15 bg-paper/95 backdrop-blur-sm">
-        <div className="mx-auto max-w-3xl space-y-2.5 px-3 py-2.5 sm:px-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
+      <div className="no-print sticky top-0 z-20 w-full border-b border-ink/15 bg-paper/95 backdrop-blur-sm">
+        <div className="mx-auto w-full max-w-3xl space-y-2 px-3 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
               <p className="truncate font-manga text-[15px] leading-tight text-ink">
                 {project.title || t("script.untitled")}
               </p>
@@ -83,10 +83,10 @@ export function StoryReader({
               type="button"
               onClick={onClose}
               aria-label={t("common.close")}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
             >
               <X className="h-3.5 w-3.5" />
-              {t("common.close")}
+              <span>{t("common.close")}</span>
             </button>
           </div>
 
@@ -103,7 +103,7 @@ export function StoryReader({
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-3xl flex-1 px-3 py-5 sm:px-5 sm:py-7">
+      <div className="mx-auto w-full min-w-0 max-w-3xl flex-1 overflow-x-hidden px-3 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-6">
         {scenes.length === 0 ? (
           <p className="manga-panel-flat px-4 py-10 text-center text-[13px] text-muted">
             {t("reader.empty")}
@@ -111,7 +111,7 @@ export function StoryReader({
         ) : mode === "page" && activeScene ? (
           <div
             key={`story-page-${safeIndex}`}
-            className="animate-fade-up flex min-h-[68vh] flex-col justify-between gap-5"
+            className="animate-fade-up flex min-h-[68vh] min-w-0 flex-col justify-between gap-4"
           >
             <MangaReader
               key={activeScene.id}
@@ -159,14 +159,18 @@ export function StoryReader({
         ) : (
           <div
             key={`story-${mode}`}
-            className={mode === "novel" ? "animate-fade-up space-y-8" : "animate-fade-up space-y-6"}
+            className={
+              mode === "novel"
+                ? "animate-fade-up min-w-0 space-y-8"
+                : "animate-fade-up min-w-0 space-y-2"
+            }
           >
             {scenes.map((scene, index) => {
               const image = images.find(
                 (item) => item.scene_id === scene.id && item.is_active,
               );
               return (
-                <div key={scene.id}>
+                <div key={scene.id} className="min-w-0">
                   <MangaReader
                     sceneId={scene.id}
                     title={scene.title || t("script.untitled")}
