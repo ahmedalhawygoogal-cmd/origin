@@ -7,7 +7,6 @@ import { BookOpen, Share2 } from "lucide-react";
 import { SceneEditor } from "@/components/studio/scene-editor";
 import { t } from "@/lib/i18n";
 import {
-  activeSceneImage,
   getProject,
   getScene,
   sceneWordCount,
@@ -33,8 +32,8 @@ const ImagePanel = dynamic(
 );
 
 /* Reading mode is a full-screen layout the writer opens on purpose. */
-const MangaReader = dynamic(
-  () => import("@/components/studio/manga-reader").then((mod) => mod.MangaReader),
+const StoryReader = dynamic(
+  () => import("@/components/studio/story-reader").then((mod) => mod.StoryReader),
   { ssr: false, loading: () => null },
 );
 
@@ -79,63 +78,23 @@ export default function ScenePage({
     );
   }
 
-  /* Reading mode covers the studio shell, so no editor toolbar stays on screen. */
+  /* Reading mode covers the studio shell, using the exact same shared StoryReader. */
   if (reading) {
     return (
-      <div className="print-sheet fixed inset-0 z-50 animate-fade-up overflow-y-auto overscroll-contain bg-paper">
-        <div className="mx-auto max-w-3xl px-3 py-4 sm:px-5 sm:py-6">
-          <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setReading(false)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold hover:bg-paper-2"
-            >
-              {t("reader.exit")}
-            </button>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold hover:bg-paper-2"
-              >
-                {t("print.button")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShareOpen(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold hover:bg-paper-2"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                {t("share.button")}
-              </button>
-            </div>
-          </div>
-
-          <MangaReader
-            title={scene.title || t("script.untitled")}
-            beat={scene.beat}
-            blocks={scene.blocks}
-            sceneNumber={scene.order_index + 1}
-            image={activeSceneImage(db, scene.id)}
-            projectTitle={project.title}
-          />
-
-          {shareOpen ? (
-            <ShareSceneDialog
-              open={shareOpen}
-              scene={scene}
-              onClose={() => setShareOpen(false)}
-            />
-          ) : null}
-        </div>
-      </div>
+      <StoryReader
+        project={project}
+        scenes={[scene]}
+        images={db.images}
+        exitVariant="close"
+        onClose={() => setReading(false)}
+      />
     );
   }
 
   const words = sceneWordCount(scene);
 
   return (
-    <div className="flex flex-1 flex-col animate-fade-up">
+    <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-x-hidden animate-fade-up">
       <div className="flex min-w-0 items-center justify-between gap-2 py-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <Link
@@ -158,7 +117,7 @@ export default function ScenePage({
             onClick={() => setReading(true)}
             aria-label={t("reader.enter")}
             title={t("reader.enter")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink hover:border-ink/45"
+            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink transition-colors hover:border-ink/45"
           >
             <BookOpen className="h-3.5 w-3.5" />
           </button>
@@ -167,7 +126,7 @@ export default function ScenePage({
             onClick={() => setShareOpen(true)}
             aria-label={t("share.button")}
             title={t("share.button")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink hover:border-ink/45"
+            className="grid h-7 w-7 place-items-center rounded-full border border-ink/20 bg-surface text-ink transition-colors hover:border-ink/45"
           >
             <Share2 className="h-3.5 w-3.5" />
           </button>
@@ -192,11 +151,13 @@ export default function ScenePage({
         })}
       </div>
 
-      {tab === "write" ? (
-        <SceneEditor key={scene.id} project={project} scene={scene} />
-      ) : null}
-      {tab === "roleplay" ? <RoleplayPanel project={project} scene={scene} /> : null}
-      {tab === "image" ? <ImagePanel project={project} scene={scene} /> : null}
+      <div key={tab} className="animate-origin-enter flex min-w-0 max-w-full flex-1 flex-col">
+        {tab === "write" ? (
+          <SceneEditor key={scene.id} project={project} scene={scene} />
+        ) : null}
+        {tab === "roleplay" ? <RoleplayPanel project={project} scene={scene} /> : null}
+        {tab === "image" ? <ImagePanel project={project} scene={scene} /> : null}
+      </div>
 
       {shareOpen ? (
         <ShareSceneDialog

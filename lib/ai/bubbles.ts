@@ -1,4 +1,5 @@
 import type { Character, Scene } from "@/lib/data/types";
+import { readSettings } from "@/lib/settings";
 import { usesSupabase } from "@/lib/supabase/config";
 import {
   AiClientError,
@@ -108,6 +109,8 @@ export async function requestBubbleLines(
     };
   }
 
+  const { aiLanguage } = readSettings();
+
   const response = await fetch("/api/ai/text", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -115,6 +118,7 @@ export async function requestBubbleLines(
       projectId: input.projectId,
       sceneId: input.sceneId,
       task: "bubbles",
+      aiLanguage,
       requestId: input.requestId || newRequestId(),
     }),
     signal: input.signal,

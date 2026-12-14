@@ -60,17 +60,27 @@ function Segmented<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   return (
-    <div className="pill-group">
+    <div
+      className={
+        disabled
+          ? "pill-group pointer-events-none opacity-45"
+          : "pill-group"
+      }
+      aria-disabled={disabled || undefined}
+    >
       {options.map((opt) => (
         <button
           key={opt.value}
           type="button"
+          disabled={disabled}
           onClick={() => onChange(opt.value)}
           aria-pressed={value === opt.value}
           className="pill-item"
@@ -122,11 +132,7 @@ export default function SettingsPage() {
   const [confirmReset, setConfirmReset] = useState(false);
 
   function back() {
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      router.back();
-    } else {
-      router.push("/");
-    }
+    router.push("/");
   }
 
   return (
@@ -147,7 +153,7 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-4 px-3 pb-24 pt-4 sm:px-4 sm:pt-6">
+      <main className="animate-fade-up mx-auto max-w-3xl space-y-4 px-3 pb-24 pt-4 sm:px-4 sm:pt-6">
         <h1 className="font-manga text-[26px] leading-tight">الإعدادات</h1>
 
         {/* 1. مظهر التطبيق */}
@@ -221,30 +227,45 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <Toggle
-            label="تقليل الحركة"
-            checked={settings.reduceMotion}
-            onChange={(v) => update({ reduceMotion: v })}
-          />
+          <div>
+            <p className="mb-1.5 text-[11.5px] font-bold text-muted">
+              نوع الأنيميشن
+            </p>
+            <Segmented
+              value={settings.motionType}
+              disabled={settings.motionStrength === "none"}
+              options={[
+                { value: "slide", label: "انزلاق" },
+                { value: "fade", label: "تلاشي" },
+                { value: "zoom", label: "تكبير ناعم" },
+                { value: "spring", label: "ارتداد" },
+              ]}
+              onChange={(v) =>
+                update({ motionType: v as AppSettings["motionType"] })
+              }
+            />
+          </div>
+
+          <div>
+            <p className="mb-1.5 text-[11.5px] font-bold text-muted">
+              قوة الأنيميشن
+            </p>
+            <Segmented
+              value={settings.motionStrength}
+              options={[
+                { value: "none", label: "بدون" },
+                { value: "medium", label: "متوسط" },
+                { value: "extra", label: "إكسترا" },
+              ]}
+              onChange={(v) =>
+                update({ motionStrength: v as AppSettings["motionStrength"] })
+              }
+            />
+          </div>
         </Card>
 
         {/* 2. القراءة والمانجا */}
         <Card title="القراءة والمانجا">
-          <div>
-            <p className="mb-1.5 text-[11px] font-bold text-muted">
-              وضع قارئ المانجا الافتراضي
-            </p>
-            <Segmented
-              value={settings.mangaReaderMode}
-              options={[
-                { value: "vertical", label: "عمودي" },
-                { value: "page", label: "صفحة بصفحة" },
-              ]}
-              onChange={(v) =>
-                update({ mangaReaderMode: v as AppSettings["mangaReaderMode"] })
-              }
-            />
-          </div>
           <Toggle
             label="إظهار فقاعات الكلام تلقائياً"
             checked={settings.mangaAutoBubbles}
@@ -345,14 +366,21 @@ export default function SettingsPage() {
           ) : null}
         </Card>
 
-        {/* 6. عن التطبيق */}
-        <Card title="عن التطبيق">
+        {/* 6. حول Origin */}
+        <Card title="حول Origin">
           <div className="flex items-center justify-between">
             <span className="font-manga text-[18px]">Origin</span>
             <span className="rounded-full border border-ink/15 px-2.5 py-0.5 text-[11px] font-bold text-muted">
               v1.0
             </span>
           </div>
+          <Link
+            href="/about"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+          >
+            <span>عن Origin ومستقبله</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </Link>
         </Card>
       </main>
     </div>

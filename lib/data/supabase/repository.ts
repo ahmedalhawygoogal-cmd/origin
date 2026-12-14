@@ -366,5 +366,28 @@ export function createSupabaseRemote(): RemoteAdapter {
       const { error } = await supabase.auth.signOut();
       if (error) throw new Error(error.message);
     },
+
+    async discardSceneImage({ imageId, storagePath, restoreActiveId }) {
+      const supabase = getSupabaseBrowserClient();
+      const { error: delError } = await supabase
+        .from("scene_images")
+        .delete()
+        .eq("id", imageId);
+      if (delError) {
+        console.error(`[origin] scene_images discard failed: ${delError.message}`);
+      }
+      if (storagePath) {
+        await supabase.storage.from(BUCKET).remove([storagePath]);
+      }
+      if (restoreActiveId) {
+        const { error: restoreError } = await supabase
+          .from("scene_images")
+          .update({ is_active: true })
+          .eq("id", restoreActiveId);
+        if (restoreError) {
+          console.error(`[origin] scene_images restore failed: ${restoreError.message}`);
+        }
+      }
+    },
   };
 }

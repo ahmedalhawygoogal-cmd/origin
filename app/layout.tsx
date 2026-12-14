@@ -10,6 +10,7 @@ import {
 import "./globals.css";
 import { DataProvider } from "@/lib/data";
 import PwaRegister from "@/components/pwa-register";
+import { PageTransition } from "@/components/page-transition";
 import { SettingsApplier } from "@/components/settings-applier";
 
 /* Primary UI face: the only Arabic family that preloads, so the first paint is
@@ -106,11 +107,15 @@ const settingsBootScript = `(() => {
     root.setAttribute("data-theme", theme);
     var style = s.uiStyle === "comic" ? "comic" : "soft";
     root.setAttribute("data-style", style);
-    if (s.reduceMotion === true) {
-      root.setAttribute("data-reduce-motion", "true");
-    } else {
-      root.removeAttribute("data-reduce-motion");
-    }
+    var motion = (s.motionStrength === "none" || s.motionStrength === "medium" || s.motionStrength === "extra")
+      ? s.motionStrength
+      : (s.reduceMotion === true ? "none" : "medium");
+    root.setAttribute("data-motion", motion);
+    var motionType = (s.motionType === "slide" || s.motionType === "fade" || s.motionType === "zoom" || s.motionType === "spring")
+      ? s.motionType
+      : "slide";
+    root.setAttribute("data-motion-type", motionType);
+    root.removeAttribute("data-reduce-motion");
     var fonts = {
       modern: "var(--font-cairo)",
       literary: "var(--font-amiri)",
@@ -141,7 +146,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: settingsBootScript }} />
       </head>
       <body>
-        <DataProvider>{children}</DataProvider>
+        <DataProvider>
+          <PageTransition>{children}</PageTransition>
+        </DataProvider>
         <SettingsApplier />
         <PwaRegister />
       </body>

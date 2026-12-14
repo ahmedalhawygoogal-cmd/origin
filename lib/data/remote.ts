@@ -24,6 +24,11 @@ export interface RemoteAdapter {
   } | null>;
   refundQuota: (surface: QuotaSurface) => Promise<{ used: number } | null>;
   signOut: () => Promise<void>;
+  discardSceneImage?: (input: {
+    imageId: string;
+    storagePath: string | null;
+    restoreActiveId: string | null;
+  }) => Promise<void>;
   /**
    * Fires when the browser session appears or disappears, so the store can load
    * the studio after sign-in instead of showing an error on first mount.

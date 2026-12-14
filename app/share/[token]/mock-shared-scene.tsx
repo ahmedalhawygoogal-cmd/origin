@@ -39,6 +39,7 @@ export function MockSharedScene({ token }: { token: string }) {
 
   return (
     <MangaReader
+      sceneId={scene.id}
       title={scene.title || t("script.untitled")}
       beat={scene.beat}
       blocks={scene.blocks}

@@ -64,6 +64,18 @@ export default function ScriptPage({
 
   const scenes = projectScenes(db, projectId);
 
+  if (readingAll) {
+    return (
+      <StoryReader
+        project={project}
+        scenes={scenes}
+        images={db.images}
+        exitVariant="close"
+        onClose={closeReader}
+      />
+    );
+  }
+
   return (
     <div className="animate-fade-up pt-1 sm:pt-0" dir="rtl">
       <header className="mb-2 flex items-center justify-between gap-2 border-b border-ink/10 px-1 pb-3.5">
@@ -216,15 +228,6 @@ export default function ScriptPage({
           onConfirm={() => {
             if (pendingDelete) actions.deleteScene(pendingDelete);
           }}
-        />
-      ) : null}
-
-      {readingAll ? (
-        <StoryReader
-          project={project}
-          scenes={scenes}
-          images={db.images}
-          onClose={closeReader}
         />
       ) : null}
 
