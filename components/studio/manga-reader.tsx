@@ -32,7 +32,7 @@ export function ReaderModeSwitcher({
       <div
         role="group"
         aria-label="وضع القراءة"
-        className="pill-group min-w-0 flex-1 gap-0.5 p-1 sm:max-w-sm sm:gap-1"
+        className="pill-group min-w-0 flex-1 gap-0.5 bg-paper-2/60 p-1 sm:max-w-[300px] sm:gap-1"
       >
         {READER_MODES.map((item) => {
           const Icon = item.icon;
@@ -42,9 +42,9 @@ export function ReaderModeSwitcher({
               type="button"
               aria-pressed={mode === item.value}
               onClick={() => onModeChange(item.value)}
-              className="pill-item inline-flex min-h-[36px] items-center justify-center gap-1 !px-2 !py-1.5 !text-[11.5px] sm:!px-3 sm:!text-[12.5px]"
+              className="pill-item inline-flex min-h-[32px] items-center justify-center gap-1 !px-2.5 !py-1 !text-[12px] sm:!px-3"
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:inline-block" />
               <span>{item.label}</span>
             </button>
           );
@@ -57,14 +57,14 @@ export function ReaderModeSwitcher({
           onClick={onToggleBubbles}
           aria-pressed={showBubbles}
           className={cn(
-            "inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px]",
+            "inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold whitespace-nowrap transition-colors sm:px-3.5 [html[data-style='comic']_&]:rounded-[6px]",
             showBubbles
-              ? "border-accent bg-accent text-accent-fg"
-              : "border-ink/20 bg-surface text-ink-soft hover:border-ink/40",
+              ? "border-accent/65 bg-accent/10 text-ink"
+              : "border-ink/20 bg-surface text-muted hover:border-ink/40",
           )}
         >
           {showBubbles ? (
-            <Eye className="h-3.5 w-3.5 shrink-0" />
+            <Eye className="h-3.5 w-3.5 shrink-0 text-accent" />
           ) : (
             <EyeOff className="h-3.5 w-3.5 shrink-0" />
           )}

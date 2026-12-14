@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Printer, Share2, X } from "lucide-react";
+import { ArrowLeft, Printer, Share2 } from "lucide-react";
 import { MangaReader, ReaderModeSwitcher } from "@/components/studio/manga-reader";
 import type { Block, Project, Scene, SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
@@ -27,8 +27,8 @@ interface PageEntry {
 
 /**
  * Unified reader shared across:
- * - Inline Scenario reader (`exitVariant="close"` -> `× إغلاق`)
- * - Full-story reader route `/p/[projectId]/read` (`exitVariant="back"` -> `رجوع →`)
+ * - Inline Scenario reader inside StudioShell (Header 1 above, Header 2 card below)
+ * - Standalone `/p/[projectId]/read` page (Header 2 card at top)
  * - Optional read-only views (`exitVariant="none"`, `readOnly`)
  */
 export function StoryReader({
@@ -149,8 +149,6 @@ export function StoryReader({
   }, [exitVariant, handleBack, onClose]);
 
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !shareOpen && exitVariant !== "none") {
         handleExit();
@@ -165,83 +163,81 @@ export function StoryReader({
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
   }, [exitVariant, handleExit, mode, pageEntries.length, shareOpen]);
 
+  const showExitButton = !readOnly && exitVariant !== "none";
+  const showShareButton = !readOnly && Boolean(activeSceneForShare);
+
   return (
     <div
-      className="print-sheet animate-fade-in fixed inset-0 z-50 flex max-w-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-paper"
+      className="print-sheet animate-fade-in w-full min-w-0 max-w-full overflow-x-hidden pb-6"
       dir="rtl"
-      role="dialog"
-      aria-modal="true"
-      aria-label={project.title || t("script.readAll")}
     >
-      <div className="no-print sticky top-0 z-20 w-full border-b border-ink/15 bg-paper/95 backdrop-blur-sm">
-        <div className="mx-auto w-full max-w-3xl space-y-2 px-3 py-2.5 sm:px-5">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              {exitVariant === "close" ? (
-                <button
-                  type="button"
-                  onClick={handleExit}
-                  aria-label={t("common.close")}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
-                >
-                  <X className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t("common.close")}</span>
-                </button>
-              ) : exitVariant === "back" ? (
-                <button
-                  type="button"
-                  onClick={handleExit}
-                  aria-label={t("common.back")}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
-                >
-                  <span>{t("common.back")}</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                </button>
-              ) : null}
-
-              <div className="min-w-0 flex-1">
-                <p
-                  dir="auto"
-                  className="bidi truncate font-manga text-[15px] leading-tight text-ink"
-                >
-                  {project.title || t("script.untitled")}
-                </p>
-                {scenes.length > 1 ? (
-                  <p className="text-[10.5px] font-bold text-muted">
-                    {t("script.title")} · {scenes.length}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
-              >
-                <Printer className="h-3.5 w-3.5 shrink-0" />
-                <span>{t("print.button")}</span>
-              </button>
-
-              {!readOnly && activeSceneForShare ? (
-                <button
-                  type="button"
-                  onClick={() => setShareOpen(true)}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/20 bg-surface px-2.5 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
-                >
-                  <Share2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t("share.button")}</span>
-                </button>
-              ) : null}
-            </div>
+      {/* Header 2: Compact Reader Header Card flowing cleanly in document flow */}
+      <section
+        aria-label={project.title || t("script.readAll")}
+        className="no-print mb-4 mt-1 rounded-2xl border border-ink/15 bg-surface p-3.5 shadow-sm sm:p-4 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+      >
+        {/* Row 1: Project title & subtitle (right) + رجوع ← pill (left) */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h2
+              dir="auto"
+              className="bidi truncate font-manga text-[20px] leading-snug text-ink sm:text-[22px]"
+            >
+              {project.title || t("script.untitled")}
+            </h2>
+            <p className="mt-0.5 text-[12px] font-medium text-muted">
+              {t("script.title")} · {scenes.length}
+            </p>
           </div>
 
+          {showExitButton ? (
+            <button
+              type="button"
+              onClick={handleExit}
+              aria-label={t("common.back")}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+            >
+              <span>{t("common.back")}</span>
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            </button>
+          ) : null}
+        </div>
+
+        {/* Row 2: Equal-width PDF/Print + Share pills */}
+        <div
+          className={
+            showShareButton
+              ? "mt-3 grid grid-cols-2 gap-2"
+              : "mt-3 grid grid-cols-1 gap-2"
+          }
+        >
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-ink/20 bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+          >
+            <Printer className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{t("print.button")}</span>
+          </button>
+
+          {showShareButton ? (
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-ink/20 bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+            >
+              <Share2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{t("share.button")}</span>
+            </button>
+          ) : null}
+        </div>
+
+        {/* Row 3: 3-mode switcher (right) + الفقاعات toggle (left) */}
+        <div className="mt-3 border-t border-ink/10 pt-2.5">
           <ReaderModeSwitcher
             mode={mode}
             onModeChange={(next) => {
@@ -253,9 +249,10 @@ export function StoryReader({
             hasAnyImage={hasAnyImage}
           />
         </div>
-      </div>
+      </section>
 
-      <div className="mx-auto w-full min-w-0 max-w-3xl flex-1 overflow-x-hidden px-3 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-6">
+      {/* Scene Content */}
+      <div className="w-full min-w-0 max-w-full overflow-x-hidden">
         {scenes.length === 0 ? (
           <p className="manga-panel-flat px-4 py-10 text-center text-[13px] text-muted">
             {t("reader.empty")}
