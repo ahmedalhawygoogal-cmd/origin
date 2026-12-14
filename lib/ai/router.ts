@@ -37,8 +37,13 @@ const cooldowns = new Map<string, number>();
 
 const key = (surface: AiSurface, provider: string) => `${surface}:${provider}`;
 
-export function coolDown(surface: AiSurface, provider: string, category: ProviderErrorCategory) {
-  cooldowns.set(key(surface, provider), Date.now() + COOLDOWN_MS[category]);
+export function coolDown(
+  surface: AiSurface,
+  provider: string,
+  category: ProviderErrorCategory,
+  durationMs?: number,
+) {
+  cooldowns.set(key(surface, provider), Date.now() + (durationMs ?? COOLDOWN_MS[category]));
 }
 
 export function isCooling(surface: AiSurface, provider: string): boolean {
@@ -227,6 +232,13 @@ export async function completeText(
   return streamText({ ...run, onDelta: () => {} });
 }
 
+/**
+ * A 402 means the account behind the key is out of credit. Retrying it costs a
+ * full image timeout every time, so the provider is parked for an hour instead
+ * of the usual ten minutes.
+ */
+const IMAGE_OUT_OF_CREDIT_MS = 60 * 60_000;
+
 export interface GenerateImageRun {
   providers: ImageProvider[];
   request: ImageRequest;
@@ -281,7 +293,12 @@ export async function generateImage(run: GenerateImageRun): Promise<ImageResult>
             });
       if (run.signal?.aborted) throw providerError;
       lastError = providerError;
-      coolDown("image", provider.name, providerError.category);
+      coolDown(
+        "image",
+        provider.name,
+        providerError.category,
+        providerError.status === 402 ? IMAGE_OUT_OF_CREDIT_MS : undefined,
+      );
       // Explicit console trace: status and provider message, never a secret.
       // Without it a silent fallback to the shot card is impossible to debug.
       console.warn(

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Sparkles, ThumbsDown, ThumbsUp, Wand2 } from "lucide-react";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import { useStudio } from "@/lib/data";
+import type { SparkStoryType } from "@/lib/ai/sparkType";
 
 /** The spark idea, as returned by the route. Kept local so the card is light. */
 interface SparkIdea {
@@ -12,6 +13,16 @@ interface SparkIdea {
   heroName: string;
   hook: string;
 }
+
+/** The card's chips: one shape per idea, `random` keeps the day's stored card. */
+const TYPE_CHIPS: { value: SparkStoryType | "random"; label: MessageKey }[] = [
+  { value: "random", label: "spark.type.random" },
+  { value: "hero_adventure", label: "spark.type.hero_adventure" },
+  { value: "mystery", label: "spark.type.mystery" },
+  { value: "world_conflict", label: "spark.type.world_conflict" },
+  { value: "drama_relations", label: "spark.type.drama_relations" },
+  { value: "scifi_horror", label: "spark.type.scifi_horror" },
+];
 
 /**
  * «شرارة اليوم»: one free, brand-new idea per Cairo day.
@@ -26,6 +37,7 @@ export function DailySpark() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
+  const [storyType, setStoryType] = useState<SparkStoryType | "random">("random");
 
   if (!hydrated || db.projects.length === 0) return null;
 
@@ -44,6 +56,7 @@ export function DailySpark() {
         genre: project.genre,
         tone: project.tone,
         refresh: idea !== null,
+        storyType: storyType === "random" ? null : storyType,
       });
       setIdea(result.idea);
       setFeedback(null);
@@ -71,6 +84,32 @@ export function DailySpark() {
         </h2>
       </div>
 
+      <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label={t("spark.typeLabel")}>
+        {TYPE_CHIPS.map((chip) => {
+          const active = storyType === chip.value;
+          return (
+            <button
+              key={chip.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setStoryType(chip.value);
+                // The old card belongs to another shape: ask again.
+                setIdea(null);
+                setFailed(false);
+              }}
+              className={`inline-flex h-7 items-center rounded-full border px-2.5 text-[11px] font-bold transition-colors ${
+                active
+                  ? "border-accent bg-accent text-accent-fg"
+                  : "border-ink/15 bg-paper-2 text-muted hover:border-ink/40 hover:text-ink"
+              }`}
+            >
+              {t(chip.label)}
+            </button>
+          );
+        })}
+      </div>
+
       {idea ? (
         <div className="mt-2.5 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -81,7 +120,9 @@ export function DailySpark() {
               </span>
             </span>
             <span className="inline-flex max-w-[40%] items-center gap-1 rounded-md border border-ink/15 bg-paper-2 px-2 py-0.5 text-[11px] font-bold">
-              <span className="shrink-0 text-muted">{t("spark.hero")}</span>
+              <span className="shrink-0 text-muted">
+                {t(storyType === "world_conflict" ? "spark.axis" : "spark.hero")}
+              </span>
               <span dir="auto" className="truncate text-ink">
                 {idea.heroName}
               </span>

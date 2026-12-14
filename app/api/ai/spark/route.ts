@@ -5,6 +5,7 @@ import { buildSparkProviders, buildTextProviders } from "@/lib/ai/providers";
 import { completeText } from "@/lib/ai/router";
 import { fallbackSpark } from "@/lib/ai/sparkFallback";
 import { parseSparkIdea, sparkIdeaToJson } from "@/lib/ai/sparkIdea";
+import { isSparkStoryType } from "@/lib/ai/sparkType";
 import {
   authenticate,
   createEventSink,
@@ -23,6 +24,9 @@ import {
  * a live provider for a different angle. A refresh is not stored, because the
  * day's row has no update policy and the next plain call must still answer.
  *
+ * A `storyType` from the card's chips skips the stored row and is never stored:
+ * the day's row keeps one idea, and a typed card is a different shape of idea.
+ *
  * The prompt carries the genre and the tone only. No project title, no cast, no
  * world rules, no summary: the spark invents a new world instead of rewriting
  * the writer's own story. Rows stored in the old long format fail to parse and
@@ -37,6 +41,8 @@ interface SparkBody {
   tone?: string;
   /** Ask for a new spark even when today's row exists. */
   refresh?: boolean;
+  /** The card's chip. `random` (or nothing) keeps the daily stored card. */
+  storyType?: string;
 }
 
 const headers = { "Cache-Control": "no-store" };
@@ -78,9 +84,12 @@ export async function POST(request: NextRequest) {
   const refresh = body?.refresh === true;
   const genre = body?.genre && GENRES.has(body.genre) ? body.genre : "thriller";
   const tone = body?.tone && TONES.has(body.tone) ? body.tone : "dark";
+  // A chosen type is a new idea, not today's stored idea.
+  const storyType = isSparkStoryType(body?.storyType) ? body.storyType : null;
 
   // Today's stored card is read first: it is the whole point of the daily row.
-  const cached = refresh
+  // A typed request skips it, because the stored card has no type of its own.
+  const cached = refresh || storyType
     ? { data: null, error: null }
     : await auth.supabase
         .from("daily_sparks")
@@ -103,6 +112,7 @@ export async function POST(request: NextRequest) {
         heroName: cachedIdea.heroName,
         provider: cachedRow?.provider ?? "ai",
         cached: true,
+        storyType: null,
       },
       { headers },
     );
@@ -119,11 +129,12 @@ export async function POST(request: NextRequest) {
         provider,
         cached: false,
         refreshed: refresh,
+        storyType,
       },
       { headers },
     );
 
-  const fallback = () => answer(fallbackSpark(day, variant), "fallback");
+  const fallback = () => answer(fallbackSpark(day, variant, storyType), "fallback");
 
   // Speed first: Groq, then the NVIDIA Spark key, then the Gemini orchestrator,
   // then OpenRouter. Any working text key can still answer as a last resort.
@@ -135,6 +146,7 @@ export async function POST(request: NextRequest) {
     genre,
     tone,
     angle: pickAngle(day, refresh, variant),
+    storyType,
   });
   const log = createEventSink(auth.supabase, auth.user.id);
 
@@ -158,7 +170,8 @@ export async function POST(request: NextRequest) {
     const idea = parseSparkIdea(result.text);
     if (!idea) return fallback();
 
-    if (!refresh) {
+    // A typed card is not the day's card, so it is never stored.
+    if (!refresh && !storyType) {
       // The day's row is written once. A stale old-format row already holds the
       // key, so the insert is skipped rather than failing in the log.
       if (!cachedRow) {

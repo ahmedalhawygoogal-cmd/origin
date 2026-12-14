@@ -43,7 +43,10 @@ export const DEFAULT_SPARK_ORDER = [
   "gemini_orchestrator",
   "openrouter",
 ];
-export const DEFAULT_IMAGE_ORDER = ["cloudflare", "huggingface", "pollinations"];
+/* Cloudflare first, then the keyless Pollinations, then Hugging Face. HF answers
+  402 when the account is out of credit, and the router parks a provider that
+  answers 402 at once, so the slow third lane never delays a panel. */
+export const DEFAULT_IMAGE_ORDER = ["cloudflare", "pollinations", "huggingface"];
 
 export function hasTextProviders(): boolean {
   return buildTextProviders().length > 0;

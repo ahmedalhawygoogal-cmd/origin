@@ -2,6 +2,7 @@ import { cairoDayKey } from "@/lib/format";
 import { usesSupabase } from "@/lib/supabase/config";
 import { fallbackSpark } from "./sparkFallback";
 import { parseSparkIdea, sparkIdeaToJson, type SparkIdea } from "./sparkIdea";
+import { isSparkStoryType, type SparkStoryType } from "./sparkType";
 
 export type { SparkIdea } from "./sparkIdea";
 
@@ -39,23 +40,29 @@ function writeLocal(key: string, value: string) {
  *
  * A stored card in the old long format is not a valid spark any more, so it is
  * ignored and replaced with a fresh structured one.
+ *
+ * `storyType` is the card's chip. A typed request is never served from the
+ * day's stored card, because that card was invented for a different shape.
  */
 export async function requestDailySpark(input: {
   genre: string;
   tone: string;
   /** Ask for a genuinely different spark, even inside the same day. */
   refresh?: boolean;
+  /** `random` behaves exactly like no type at all. */
+  storyType?: SparkStoryType | "random" | null;
 }): Promise<SparkResult> {
   const day = cairoDayKey();
   const refresh = input.refresh === true;
+  const storyType = isSparkStoryType(input.storyType) ? input.storyType : null;
 
   if (!usesSupabase) {
-    const key = `${STORAGE_PREFIX}local:${day}`;
+    const key = `${STORAGE_PREFIX}local:${day}${storyType ? `:${storyType}` : ""}`;
     const stored = parseSparkIdea(readLocal(key));
     if (stored && !refresh) return { idea: stored, provider: "local", cached: true };
     // The offline card rotates too, so "another one" is never the same idea.
     const variant = refresh ? Math.floor(Date.now() / 1000) % 97 : 0;
-    const idea = fallbackSpark(day, variant);
+    const idea = fallbackSpark(day, variant, storyType);
     writeLocal(key, sparkIdeaToJson(idea));
     return { idea, provider: "local", cached: false };
   }
@@ -63,7 +70,12 @@ export async function requestDailySpark(input: {
   const response = await fetch("/api/ai/spark", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ genre: input.genre, tone: input.tone, refresh }),
+    body: JSON.stringify({
+      genre: input.genre,
+      tone: input.tone,
+      refresh,
+      ...(storyType ? { storyType } : {}),
+    }),
   });
 
   if (!response.ok) throw new Error(`spark ${response.status}`);

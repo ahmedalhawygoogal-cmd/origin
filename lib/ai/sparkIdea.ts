@@ -1,5 +1,5 @@
 /**
- * The shape of one «شرارة اليوم»: two compact labels and a two-line hook.
+ * The shape of one «شرارة اليوم»: two compact labels and a short hook.
  *
  * The idea is new on purpose. It never reads the writer's project, so it can
  * never rephrase an existing story. The model returns strict JSON, the route
@@ -11,7 +11,7 @@ export interface SparkIdea {
   worldName: string;
   /** A brand-new lead character name. */
   heroName: string;
-  /** Exactly one or two short lines. */
+  /** Two or three short lines, each under 90 characters. */
   hook: string;
 }
 
@@ -19,13 +19,16 @@ function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
 }
 
-/** Two lines at most, each on its own row. */
+/** Three lines at most, each on its own row and inside the card's width. */
+export const HOOK_MAX_LINES = 3;
+export const HOOK_MAX_LINE_CHARS = 90;
+
 export function trimHook(value: string): string {
   return value
     .split(/\n+/)
-    .map((line) => line.trim())
+    .map((line) => line.replace(/\s+/g, " ").trim().slice(0, HOOK_MAX_LINE_CHARS))
     .filter(Boolean)
-    .slice(0, 2)
+    .slice(0, HOOK_MAX_LINES)
     .join("\n");
 }
 
@@ -50,7 +53,7 @@ export function parseSparkIdea(raw: string | null | undefined): SparkIdea | null
   const record = parsed as Record<string, unknown>;
   const worldName = clean(record.worldName, 60);
   const heroName = clean(record.heroName, 60);
-  const hook = trimHook(clean(record.hook, 240));
+  const hook = trimHook(clean(record.hook, HOOK_MAX_LINES * HOOK_MAX_LINE_CHARS));
 
   if (!worldName || !heroName || !hook) return null;
   return { worldName, heroName, hook };

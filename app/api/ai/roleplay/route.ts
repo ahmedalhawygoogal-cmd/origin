@@ -19,6 +19,7 @@ import {
   refundQuota,
   safeRequestId,
 } from "@/lib/ai/server";
+import { classifyRoleplayIntent } from "@/lib/ai/roleplayIntent";
 import { ProviderError } from "@/lib/ai/types";
 import type { AiLanguage, AiLength, RoleplayStyle } from "@/lib/settings";
 
@@ -137,6 +138,8 @@ export async function POST(request: NextRequest) {
     body.aiLength === "short" || body.aiLength === "detailed"
       ? body.aiLength
       : "balanced";
+  // A greeting is not a scene move: the answer stays small and in character.
+  const intent = classifyRoleplayIntent(body.message);
 
   const prompt = speaker
     ? buildCharacterScenePrompt({
@@ -150,6 +153,7 @@ export async function POST(request: NextRequest) {
         roleplayStyle,
         aiLanguage,
         aiLength,
+        intent,
       })
     : buildRoleplayPrompt({
         project,
@@ -161,6 +165,7 @@ export async function POST(request: NextRequest) {
         roleplayStyle,
         aiLanguage,
         aiLength,
+        intent,
       });
 
   const role: "referee" | "character" = speaker ? "character" : "referee";
@@ -199,18 +204,22 @@ export async function POST(request: NextRequest) {
           messages: prompt.messages,
           // A character voice needs room; a referee beat needs rhythm.
           temperature: speaker ? 1 : 0.9,
+          // A short greeting gets a small budget, so no model spends it on a
+          // scene nobody asked for.
           maxTokens:
-            aiLength === "short"
-              ? speaker
-                ? 350
-                : 500
-              : aiLength === "detailed"
+            intent === "simple"
+              ? 300
+              : aiLength === "short"
                 ? speaker
-                  ? 900
-                  : 1300
-                : speaker
-                  ? 600
-                  : 900,
+                  ? 350
+                  : 500
+                : aiLength === "detailed"
+                  ? speaker
+                    ? 900
+                    : 1300
+                  : speaker
+                    ? 600
+                    : 900,
         },
         requestId,
         signal: request.signal,

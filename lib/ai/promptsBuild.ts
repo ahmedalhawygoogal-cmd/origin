@@ -7,6 +7,8 @@ import type {
 } from "@/lib/data/types";
 import type { AiLanguage, AiLength, RoleplayStyle } from "@/lib/settings";
 import type { AiMessage } from "./types";
+import type { RoleplayIntent } from "./roleplayIntent";
+import { SPARK_TYPE_GUIDE, type SparkStoryType } from "./sparkType";
 import { buildMangaImagePrompt } from "./prompts/image";
 import {
   CRAFT_RULES,
@@ -119,6 +121,33 @@ function roleplayStyleRule(roleplayStyle: RoleplayStyle = "cinematic"): string {
     return "أسلوب لعب الأدوار المطلوب: وصفي هادئ — تمهّل في تصوير المكان والإضاءة والنبرة النفسية والحالة الجوّية بوضوح وأناقة.";
   }
   return "أسلوب لعب الأدوار المطلوب: سينمائي مكثف — إيقاع سريع، تركيز على الفعل المرئي والصوت واللقطات المتلاحقة والتوتر الدرامي.";
+}
+
+/**
+ * The length the settings ask for is a ceiling, never a target.
+ *
+ * A greeting is a greeting: the answer stays in character inside the scene,
+ * one to three natural sentences, whatever «مفصل» asks for. Only a real move
+ * in the scene lets the writer's length and style pick the size of the beat.
+ */
+function roleplayReplyRule(
+  intent: RoleplayIntent = "complex",
+  aiLength: AiLength = "balanced",
+): string {
+  if (intent === "simple") {
+    return [
+      "طول الرد: آخر سطر من الكاتب تحية أو جملة قصيرة، وليس نقلة في المشهد.",
+      "ردّ داخل الشخصية بجملة إلى ثلاث جمل طبيعية فقط، بلا وصف طويل وبلا سرد جديد وبلا مشهد جديد.",
+      "سقف الطول: إعداد الطول عند الكاتب لا يرفع هذا السقف في تحية قصيرة.",
+    ].join("\n");
+  }
+  if (aiLength === "short") {
+    return "سقف الطول: جملتان قصيرتان ومباشرتان، ولا تزد عنهما.";
+  }
+  if (aiLength === "detailed") {
+    return "سقف الطول: من 4 إلى 6 جمل مترابطة غنية بالتفاصيل، ولا تزد عنها.";
+  }
+  return "سقف الطول: من جملتين إلى أربع جمل قصيرة، ولا تزد عنها.";
 }
 
 export interface TextPromptInput {
@@ -259,11 +288,13 @@ export interface SparkPromptInput {
   tone: string;
   /** A creative angle chosen per call, so two calls never share a groove. */
   angle?: string;
+  /** The card's chip: the shape of the story this spark invents. */
+  storyType?: SparkStoryType | null;
 }
 
 /**
- * One short creative spark a day: a brand-new world, a brand-new hero and a
- * two-line hook.
+ * One short creative spark a day: a brand-new world, a brand-new hero (or
+ * axis) and a hook of two or three short lines.
  *
  * The prompt carries the genre and the tone and nothing else. No project title,
  * no character names, no world rules, no summary, no writer memory. A model
@@ -282,8 +313,10 @@ export function buildSparkPrompt(input: SparkPromptInput): {
     "",
     "## المفاتيح",
     'worldName: اسم عالم جديد من كلمتين إلى أربع كلمات. اخترع الكلمة، لا تستخدم اسمًا شائعًا.',
-    'heroName: اسم بطل جديد من كلمة إلى ثلاث كلمات، عربي وطبيعي.',
-    'hook: سطران قصيران فقط (كل سطر أقل من 60 حرفًا)، بينهما \\n. السطر الأول يضع لحظة واضحة، والسطر الثاني يقلبها بمعلومة أو ثمن.',
+    input.storyType === "world_conflict"
+      ? "heroName: اسم المحور: فصيل أو مدينة أو مكان جديد من كلمة إلى ثلاث كلمات. ليس شخصًا واحدًا."
+      : "heroName: اسم بطل جديد من كلمة إلى ثلاث كلمات، عربي وطبيعي.",
+    'hook: من سطرين إلى ثلاثة أسطر قصيرة (كل سطر أقل من 90 حرفًا)، بينها \\n. السطر الأول يضع لحظة واضحة، والسطر الثاني يقلبها، والثالث — إن لزم — يكشف الثمن.',
   ].join("\n");
 
   const content = [
@@ -295,11 +328,14 @@ export function buildSparkPrompt(input: SparkPromptInput): {
     "شروط:",
     "- لا تذكر أي عالم أو شخصية أو قانون أو قصة موجودة. لا تعرف عنها شيئًا، ولا تخمّن.",
     "- الفكرة جديدة كليًا: عالم لم يظهر في القصة، وبطل آخر، وحدث مستقل.",
-    "- hook سطران فقط، كل سطر جملة واحدة مكتملة، ولا سطر ثالث.",
+    "- hook من سطرين إلى ثلاثة، كل سطر جملة واحدة مكتملة، ولا سطر رابع.",
+    input.storyType ? `- شكل الحكاية المطلوب: ${SPARK_TYPE_GUIDE[input.storyType]}` : "",
     "- بلا عناوين، وبلا سؤال في النهاية، وبلا «ماذا لو». ",
     "أخرج الآن JSON فقط بهذا الشكل الحرفي:",
     '{"worldName":"...","heroName":"...","hook":"سطر أول\\nسطر ثانٍ"}',
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   return { system, messages: [{ role: "user", content }] };
 }
@@ -390,6 +426,8 @@ export interface RoleplayPromptInput {
   roleplayStyle?: RoleplayStyle;
   aiLanguage?: AiLanguage;
   aiLength?: AiLength;
+  /** Greeting or short line: keep the beat small. */
+  intent?: RoleplayIntent;
 }
 
 export function buildRoleplayPrompt(input: RoleplayPromptInput): {
@@ -400,12 +438,7 @@ export function buildRoleplayPrompt(input: RoleplayPromptInput): {
   const protagonistNames = protagonist.map((c) => c.name).join("، ") || "الشخصية الرئيسية";
   const others = input.characters.filter((c) => c.role !== "protagonist");
 
-  const lengthDirective =
-    input.aiLength === "short"
-      ? "طول الرد: جملتان قصيرتان ومباشرتان فقط."
-      : input.aiLength === "detailed"
-        ? "طول الرد: من 4 إلى 6 جمل مترابطة غنية بالتفاصيل."
-        : "طول الرد: من جملتين إلى أربع جمل قصيرة.";
+  const lengthDirective = roleplayReplyRule(input.intent, input.aiLength);
 
   const system = [
     WRITER_IDENTITY,
@@ -476,6 +509,7 @@ export interface CharacterScenePromptInput {
   roleplayStyle?: RoleplayStyle;
   aiLanguage?: AiLanguage;
   aiLength?: AiLength;
+  intent?: RoleplayIntent;
 }
 
 /**
@@ -563,11 +597,13 @@ export function buildCharacterScenePrompt(
     scene.blocks.length > 0 ? `النص حتى الآن:\n${numberedScript(scene)}` : "",
     "",
     "## شكل الرد",
-    input.aiLength === "short"
-      ? "- جملة إلى جملتين قصيرتين فقط."
-      : input.aiLength === "detailed"
-        ? "- من 4 إلى 6 جمل مترابطة تبرز الحركة والحوار."
-        : "- من جملتين إلى أربع جمل قصيرة: حركة واحدة بصيغة الغائب، ثم كلامك أنت.",
+    input.intent === "simple"
+      ? "- جملة إلى ثلاث جمل طبيعية فقط: حركة واحدة خفيفة، ثم كلامك أنت عن اللحظة نفسها. لا مشهد جديد ولا سرد طويل."
+      : input.aiLength === "short"
+        ? "- جملة إلى جملتين قصيرتين فقط."
+        : input.aiLength === "detailed"
+          ? "- من 4 إلى 6 جمل مترابطة تبرز الحركة والحوار."
+          : "- من جملتين إلى أربع جمل قصيرة: حركة واحدة بصيغة الغائب، ثم كلامك أنت.",
     "- نتيجة منطقية لآخر فعل من البطل: ماذا تفعل أنت الآن، ولماذا، بلا قفز في المكان أو الزمن.",
     `- ${languageRule(input.aiLanguage)}`,
     `- ${roleplayStyleRule(input.roleplayStyle)}`,
