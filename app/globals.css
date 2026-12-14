@@ -567,20 +567,77 @@ html:not([data-motion="none"]) :is(button:not(:disabled):not(.cursor-grab), [rol
   display: none;
 }
 
-@keyframes originEnter {
+@keyframes originSlide {
   from {
     opacity: 0;
-    transform: translateY(var(--motion-distance, 14px)) scale(var(--motion-scale-enter, 0.97));
+    transform: translateY(var(--motion-distance, 14px));
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
+@keyframes originFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes originZoom {
+  from {
+    opacity: 0;
+    transform: scale(var(--motion-scale-enter, 0.97));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes originSpring {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--motion-distance, 14px)) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-transition,
 .animate-origin-enter,
-.animate-fade-up {
-  animation: originEnter var(--motion-duration, 280ms) var(--motion-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+.animate-fade-up,
+html[data-motion-type="slide"] .page-transition,
+html[data-motion-type="slide"] .animate-origin-enter,
+html[data-motion-type="slide"] .animate-fade-up {
+  animation: originSlide var(--motion-duration, 280ms) var(--motion-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+html[data-motion-type="fade"] .page-transition,
+html[data-motion-type="fade"] .animate-origin-enter,
+html[data-motion-type="fade"] .animate-fade-up {
+  animation: originFade var(--motion-duration, 280ms) var(--motion-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+html[data-motion-type="zoom"] .page-transition,
+html[data-motion-type="zoom"] .animate-origin-enter,
+html[data-motion-type="zoom"] .animate-fade-up {
+  animation: originZoom var(--motion-duration, 280ms) var(--motion-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+html[data-motion-type="spring"] .page-transition,
+html[data-motion-type="spring"] .animate-origin-enter,
+html[data-motion-type="spring"] .animate-fade-up {
+  animation: originSpring var(--motion-duration, 280ms) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 
 @keyframes origin-fade-in {
@@ -707,6 +764,7 @@ html:not([data-motion="none"]) :is(button:not(:disabled):not(.cursor-grab), [rol
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .page-transition,
   .animate-origin-enter,
   .animate-fade-up,
   .animate-fade-in,

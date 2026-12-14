@@ -60,17 +60,27 @@ function Segmented<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   return (
-    <div className="pill-group">
+    <div
+      className={
+        disabled
+          ? "pill-group pointer-events-none opacity-45"
+          : "pill-group"
+      }
+      aria-disabled={disabled || undefined}
+    >
       {options.map((opt) => (
         <button
           key={opt.value}
           type="button"
+          disabled={disabled}
           onClick={() => onChange(opt.value)}
           aria-pressed={value === opt.value}
           className="pill-item"
@@ -215,6 +225,25 @@ export default function SettingsPage() {
                 );
               })}
             </div>
+          </div>
+
+          <div>
+            <p className="mb-1.5 text-[11.5px] font-bold text-muted">
+              نوع الأنيميشن
+            </p>
+            <Segmented
+              value={settings.motionType}
+              disabled={settings.motionStrength === "none"}
+              options={[
+                { value: "slide", label: "انزلاق" },
+                { value: "fade", label: "تلاشي" },
+                { value: "zoom", label: "تكبير ناعم" },
+                { value: "spring", label: "ارتداد" },
+              ]}
+              onChange={(v) =>
+                update({ motionType: v as AppSettings["motionType"] })
+              }
+            />
           </div>
 
           <div>

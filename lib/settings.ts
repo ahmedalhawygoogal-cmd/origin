@@ -5,6 +5,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 export type Theme = "gold" | "crimson" | "blue" | "dark";
 export type UiStyle = "soft" | "comic";
 export type MotionStrength = "none" | "medium" | "extra";
+export type MotionType = "slide" | "fade" | "zoom" | "spring";
 export type NotebookFont = "modern" | "literary" | "ruqaa" | "manga" | "plex";
 export type NotebookFontSize = "small" | "normal" | "large";
 export type NotebookLineSpacing = "compact" | "comfortable";
@@ -17,6 +18,7 @@ export interface AppSettings {
   theme: Theme;
   uiStyle: UiStyle;
   motionStrength: MotionStrength;
+  motionType: MotionType;
   notebookFont: NotebookFont;
   notebookFontSize: NotebookFontSize;
   notebookLineSpacing: NotebookLineSpacing;
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: "gold",
   uiStyle: "soft",
   motionStrength: "medium",
+  motionType: "slide",
   notebookFont: "modern",
   notebookFontSize: "normal",
   notebookLineSpacing: "comfortable",
@@ -98,6 +101,13 @@ export function normalizeMotionStrength(
   return "medium";
 }
 
+export function normalizeMotionType(value: unknown): MotionType {
+  if (value === "slide" || value === "fade" || value === "zoom" || value === "spring") {
+    return value;
+  }
+  return "slide";
+}
+
 export function normalizeMangaReaderMode(value: unknown): MangaReaderMode {
   if (value === "page" || value === "novel" || value === "vertical") return value;
   return "vertical";
@@ -142,6 +152,7 @@ export function readSettings(): AppSettings {
         partial.motionStrength,
         partial.reduceMotion,
       ),
+      motionType: normalizeMotionType(partial.motionType),
       mangaReaderMode: normalizeMangaReaderMode(partial.mangaReaderMode),
       aiLength: normalizeAiLength(partial.aiLength),
       roleplayStyle: normalizeRoleplayStyle(partial.roleplayStyle),
@@ -173,6 +184,7 @@ export function applySettings(settings: AppSettings) {
   root.setAttribute("data-theme", normalizeTheme(settings.theme));
   root.setAttribute("data-style", normalizeUiStyle(settings.uiStyle));
   root.setAttribute("data-motion", normalizeMotionStrength(settings.motionStrength));
+  root.setAttribute("data-motion-type", normalizeMotionType(settings.motionType));
   root.removeAttribute("data-reduce-motion");
   root.style.setProperty(
     "--notebook-font",
