@@ -303,20 +303,27 @@ export function SceneNotebook({
     }
   }
 
-  const lineHeightPx =
-    settings.notebookLineSpacing === "compact" ? "30px" : "36px";
-  const fontSizePx =
+  const fontSizeNum =
     settings.notebookFontSize === "small"
-      ? "15px"
+      ? 14
       : settings.notebookFontSize === "large"
-        ? "20px"
-        : "17px";
+        ? 18
+        : 15.5;
+  const lineHeightNum =
+    settings.notebookLineSpacing === "compact"
+      ? Math.round(fontSizeNum * 1.55)
+      : Math.round(fontSizeNum * 1.75);
+  const fontSizePx = `${fontSizeNum}px`;
+  const lineHeightPx = `${lineHeightNum}px`;
 
   return (
-    <div className="flex min-w-0 w-full max-w-full flex-1 flex-col overflow-x-hidden" dir="rtl">
-      {/* Spacious open ruled paper */}
+    <div
+      className="flex min-w-0 w-full max-w-full flex-1 flex-col overflow-x-clip pb-1"
+      dir="rtl"
+    >
+      {/* Spacious open notebook paper */}
       <div
-        className="notebook-paper relative flex min-h-[66vh] max-h-[72dvh] w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stone-300/75 shadow-sm [html[data-theme='dark']_&]:border-ink/20"
+        className="notebook-paper relative flex min-h-[62vh] w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stone-300/75 shadow-sm [html[data-theme='dark']_&]:border-ink/20"
         style={{
           ["--notebook-line-height" as string]: lineHeightPx,
         }}
@@ -325,12 +332,12 @@ export function SceneNotebook({
         {settings.notebookRuledLines ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-3 z-10 w-px bg-[rgba(184,134,59,0.22)] sm:right-4"
+            className="pointer-events-none absolute inset-y-0 right-1.5 z-10 w-px bg-[rgba(184,134,59,0.2)] sm:right-3"
           />
         ) : null}
 
-        {/* Top of paper: right-aligned bold editable scene title */}
-        <div className="border-b border-stone-300/60 px-4 pb-2 pt-3 sm:px-6 [html[data-theme='dark']_&]:border-ink/15">
+        {/* Top of paper: refined scene title + subtle divider */}
+        <div className="px-3 pt-3 sm:px-6 sm:pt-4">
           <input
             dir="auto"
             value={title}
@@ -342,13 +349,14 @@ export function SceneNotebook({
             disabled={locked}
             aria-label={t("scene.title")}
             style={{ fontFamily: font.family }}
-            className="bidi w-full border-0 bg-transparent text-right text-[20px] font-bold leading-snug text-neutral-900 placeholder:text-neutral-500 focus:outline-none disabled:opacity-60 sm:text-[22px] [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted"
+            className="bidi mb-3 w-full border-0 bg-transparent text-right text-lg font-bold leading-snug text-neutral-900 placeholder:text-neutral-500 focus:outline-none disabled:opacity-60 sm:text-xl [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted"
           />
+          <div className="h-px w-full bg-ink/10" aria-hidden="true" />
         </div>
 
         {/* Non-shifting subtle pen hint overlay */}
         {penOn && !inkHasInk ? (
-          <div className="animate-fade-in pointer-events-none absolute bottom-2.5 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-accent/25 bg-surface/95 px-3 py-1 text-[10.5px] font-bold text-ink-soft shadow-sm">
+          <div className="animate-fade-in pointer-events-none absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-accent/25 bg-surface/95 px-3 py-1 text-[10.5px] font-bold text-ink-soft shadow-sm">
             <PenLine className="h-3 w-3 shrink-0 text-accent" />
             <span className="truncate">
               {penTool === "pan"
@@ -388,7 +396,7 @@ export function SceneNotebook({
                 lineHeight: lineHeightPx,
               }}
               className={cn(
-                "notebook-text bidi block min-h-[56vh] w-full resize-none bg-transparent px-4 pb-10 pt-[2px] text-neutral-900 placeholder:text-neutral-500 focus:outline-none sm:px-6 [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted",
+                "notebook-text bidi block min-h-[54vh] w-full resize-none bg-transparent px-3 pb-24 pt-2.5 leading-[1.75] text-neutral-900 placeholder:text-neutral-500 focus:outline-none sm:px-6 [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted",
                 (locked || penOn) && "opacity-95",
               )}
             />
@@ -462,180 +470,173 @@ export function SceneNotebook({
         </section>
       ) : null}
 
-      {/* Docked bottom toolbar (Normal vs Pen mode) */}
-      <div className="sticky bottom-0 z-20 mt-2 w-full max-w-full overflow-hidden border-t border-ink/10 bg-paper px-1 py-2 sm:border-t-0 sm:bg-transparent sm:px-0 sm:pb-3 sm:pt-2">
+      {/* Docked floating bottom toolbar (Normal vs Pen mode) */}
+      <div className="sticky bottom-0 z-20 mt-3 w-full max-w-full bg-gradient-to-t from-paper via-paper/95 to-transparent pt-3 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
         {locked || saveState === "saving" ? (
           <p className="mb-1.5 px-1 text-[10.5px] font-medium text-muted">
             {locked ? t("notebook.locked") : t("notebook.saving")}
           </p>
         ) : null}
 
-        {penOn ? (
-          /* Dedicated Pen toolbar constrained strictly inside w-full max-w-full */
-          <div
-            key="pen-toolbar"
-            className="animate-fade-up flex w-full max-w-full flex-wrap items-center justify-between gap-1.5"
-          >
-            <div className="flex max-w-full flex-wrap items-center gap-1.5">
+        <div className="w-full max-w-full rounded-2xl border border-ink/15 bg-surface/95 p-2 shadow-lg backdrop-blur-sm [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink">
+          {penOn ? (
+            /* Pen mode: 2 clean, evenly spaced rows */
+            <div key="pen-toolbar" className="animate-fade-up space-y-2">
+              {/* Row 1: Active Tools (قلم | ممحاة | تحريك ↕️) */}
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPenTool("pen")}
+                  aria-pressed={penTool === "pen"}
+                  className={cn(
+                    "inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
+                    penTool === "pen"
+                      ? "border-accent bg-accent text-accent-fg"
+                      : "border-ink/20 bg-paper text-ink hover:bg-paper-2",
+                  )}
+                >
+                  <PenLine className="h-3.5 w-3.5 shrink-0" />
+                  <span>قلم</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPenTool("eraser")}
+                  aria-pressed={penTool === "eraser"}
+                  className={cn(
+                    "inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
+                    penTool === "eraser"
+                      ? "border-accent bg-accent text-accent-fg"
+                      : "border-ink/20 bg-paper text-ink hover:bg-paper-2",
+                  )}
+                >
+                  <Eraser className="h-3.5 w-3.5 shrink-0" />
+                  <span>ممحاة</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPenTool("pan")}
+                  aria-pressed={penTool === "pan"}
+                  className={cn(
+                    "inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
+                    penTool === "pan"
+                      ? "border-accent bg-accent text-accent-fg"
+                      : "border-ink/20 bg-paper text-ink hover:bg-paper-2",
+                  )}
+                >
+                  <MoveVertical className="h-3.5 w-3.5 shrink-0" />
+                  <span>تحريك ↕️</span>
+                </button>
+              </div>
+
+              {/* Row 2: Actions (تراجع | مسح الكل | تحويل لنص | إغلاق) */}
+              <div className="flex w-full items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    inkApi.current?.undo();
+                    setInkHasInk(inkApi.current?.hasInk() ?? false);
+                  }}
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-ink/20 bg-paper px-2.5 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px]"
+                >
+                  <Undo2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>تراجع</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    inkApi.current?.clear();
+                    setInkHasInk(false);
+                  }}
+                  className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-ink/20 bg-paper px-2.5 text-[11.5px] font-bold text-muted transition-colors hover:text-ink [html[data-style='comic']_&]:rounded-[6px]"
+                >
+                  مسح الكل
+                </button>
+
+                <button
+                  type="button"
+                  onClick={convertInk}
+                  disabled={inkBusy || !inkHasInk}
+                  className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-3 text-[11.5px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-45 [html[data-style='comic']_&]:rounded-[6px]"
+                >
+                  {inkBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                  ) : (
+                    <Wand2 className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span className="truncate">
+                    {inkBusy ? "نحول…" : "تحويل لنص"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={exitPenMode}
+                  className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-ink/25 bg-paper-2 px-2.5 text-[11.5px] font-bold text-ink transition-colors hover:bg-surface [html[data-style='comic']_&]:rounded-[6px]"
+                >
+                  إغلاق
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* Standard typing mode: clean single-row bar (Aa الخط | قلم | أكمل المشهد) */
+            <div
+              key="write-toolbar"
+              className="animate-fade-up flex w-full max-w-full items-center gap-2"
+            >
               <button
                 type="button"
-                onClick={() => setPenTool("pen")}
-                aria-pressed={penTool === "pen"}
+                onClick={() => {
+                  setFontOpen((open) => !open);
+                  setPenOn(false);
+                }}
+                aria-expanded={fontOpen}
                 className={cn(
-                  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors",
-                  penTool === "pen"
+                  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[12px] font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
+                  fontOpen
                     ? "border-accent bg-accent text-accent-fg"
-                    : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
+                    : "border-ink/20 bg-paper text-ink hover:bg-paper-2",
                 )}
+              >
+                <span
+                  className="text-[13px] font-bold leading-none"
+                  style={{ fontFamily: font.family }}
+                >
+                  Aa
+                </span>
+                <span>{t("notebook.font")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={enterPenMode}
+                disabled={locked}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-ink/20 bg-paper px-3 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-50 [html[data-style='comic']_&]:rounded-[6px]"
               >
                 <PenLine className="h-3.5 w-3.5 shrink-0" />
-                <span>قلم</span>
+                <span>{t("notebook.pen")}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setPenTool("eraser")}
-                aria-pressed={penTool === "eraser"}
-                className={cn(
-                  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors",
-                  penTool === "eraser"
-                    ? "border-accent bg-accent text-accent-fg"
-                    : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
-                )}
+                onClick={continueScene}
+                disabled={locked || continueBusy}
+                className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-3.5 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-60 [html[data-style='comic']_&]:rounded-[6px]"
               >
-                <Eraser className="h-3.5 w-3.5 shrink-0" />
-                <span>ممحاة</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPenTool("pan")}
-                aria-pressed={penTool === "pan"}
-                className={cn(
-                  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors",
-                  penTool === "pan"
-                    ? "border-accent bg-accent text-accent-fg"
-                    : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
-                )}
-              >
-                <MoveVertical className="h-3.5 w-3.5 shrink-0" />
-                <span>تحريك ↕️</span>
-              </button>
-            </div>
-
-            <div className="tab-strip max-w-full flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={convertInk}
-                disabled={inkBusy || !inkHasInk}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-2.5 py-1.5 text-xs font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-45"
-              >
-                {inkBusy ? (
-                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                {continueBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
                 ) : (
-                  <Wand2 className="h-3.5 w-3.5 shrink-0" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
                 )}
-                <span>{inkBusy ? "نحول…" : "تحويل لنص"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  inkApi.current?.undo();
-                  setInkHasInk(inkApi.current?.hasInk() ?? false);
-                }}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2.5 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-paper-2"
-              >
-                <Undo2 className="h-3.5 w-3.5 shrink-0" />
-                <span>تراجع</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  inkApi.current?.clear();
-                  setInkHasInk(false);
-                }}
-                className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2.5 py-1.5 text-xs font-bold text-muted transition-colors hover:text-ink"
-              >
-                مسح الكل
-              </button>
-
-              <button
-                type="button"
-                onClick={exitPenMode}
-                className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-ink/25 bg-paper-2 px-2.5 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-surface"
-              >
-                إغلاق
+                <span className="truncate">
+                  {continueBusy ? t("notebook.continuing") : t("notebook.continue")}
+                </span>
               </button>
             </div>
-          </div>
-        ) : (
-          /* Single-row Normal writing toolbar */
-          <div
-            key="write-toolbar"
-            className="animate-fade-up flex w-full max-w-full items-center gap-1.5"
-          >
-            <button
-              type="button"
-              onClick={continueScene}
-              disabled={locked || continueBusy}
-              className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-3 py-2 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-60"
-            >
-              {continueBusy ? (
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
-              )}
-              <span className="truncate">
-                {continueBusy ? t("notebook.continuing") : t("notebook.continue")}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={beautify}
-              disabled={locked || !text.trim()}
-              className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2.5 py-2 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-50"
-            >
-              <Wand2 className="h-3.5 w-3.5 shrink-0" />
-              <span>{t("notebook.format")}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setFontOpen((open) => !open);
-                setPenOn(false);
-              }}
-              aria-expanded={fontOpen}
-              className={cn(
-                "inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-2.5 py-2 text-[11.5px] font-bold transition-colors",
-                fontOpen
-                  ? "border-accent bg-accent text-accent-fg"
-                  : "border-ink/20 bg-surface text-ink hover:bg-paper-2",
-              )}
-            >
-              <span
-                className="text-[13px] font-bold leading-none"
-                style={{ fontFamily: font.family }}
-              >
-                Aa
-              </span>
-              <span>{t("notebook.font")}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={enterPenMode}
-              disabled={locked}
-              className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-ink/20 bg-surface px-2.5 py-2 text-[11.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-50"
-            >
-              <PenLine className="h-3.5 w-3.5 shrink-0" />
-              <span>{t("notebook.pen")}</span>
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Slide-up Bottom Sheet / Drawer for الدفتر والكتابة (0px when closed) */}
@@ -819,6 +820,19 @@ export function SceneNotebook({
                     />
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    beautify();
+                    setFontOpen(false);
+                  }}
+                  disabled={locked || !text.trim()}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-ink/15 bg-paper px-3.5 py-2.5 text-[12.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-45"
+                >
+                  <Wand2 className="h-3.5 w-3.5 shrink-0 text-accent" />
+                  <span>تنسيق النص وعلامات الترقيم</span>
+                </button>
               </div>
             </div>
           </div>

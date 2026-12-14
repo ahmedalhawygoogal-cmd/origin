@@ -115,6 +115,20 @@ const settingsBootScript = `(() => {
       ? s.motionType
       : "slide";
     root.setAttribute("data-motion-type", motionType);
+    root.setAttribute("data-wide-landscape", s.wideLandscape === true ? "true" : "false");
+    var nativeVp = window.screen.width < 768 ? "mobile" : "desktop";
+    var vp = (s.viewportMode === "mobile" || s.viewportMode === "desktop") ? s.viewportMode : nativeVp;
+    root.setAttribute("data-viewport-mode", vp);
+    root.setAttribute("data-viewport-forced", vp !== nativeVp ? "true" : "false");
+    var vpMeta = document.querySelector('meta[name="viewport"]');
+    if (vpMeta) {
+      if (vp === "desktop" && nativeVp === "mobile") {
+        var scale = Math.min(1, window.screen.width / 1024).toFixed(3);
+        vpMeta.setAttribute("content", "width=1024, initial-scale=" + scale);
+      } else {
+        vpMeta.setAttribute("content", "width=device-width, initial-scale=1");
+      }
+    }
     root.removeAttribute("data-reduce-motion");
     var fonts = {
       modern: "var(--font-cairo)",
@@ -123,8 +137,8 @@ const settingsBootScript = `(() => {
       manga: "var(--font-lalezar)",
       plex: "var(--font-plex)"
     };
-    var sizes = { small: "15px", normal: "17px", large: "20px" };
-    var heights = { compact: "30px", comfortable: "36px" };
+    var sizes = { small: "14px", normal: "15.5px", large: "18px" };
+    var heights = { compact: "24px", comfortable: "27px" };
     root.style.setProperty("--notebook-font", fonts[s.notebookFont] || fonts.modern);
     root.style.setProperty("--notebook-font-size", sizes[s.notebookFontSize] || sizes.normal);
     root.style.setProperty("--notebook-line-height", heights[s.notebookLineSpacing] || heights.comfortable);

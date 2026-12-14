@@ -6,6 +6,7 @@ export type Theme = "gold" | "crimson" | "blue" | "dark";
 export type UiStyle = "soft" | "comic";
 export type MotionStrength = "none" | "medium" | "extra";
 export type MotionType = "slide" | "fade" | "zoom" | "spring";
+export type ViewportMode = "auto" | "mobile" | "desktop";
 export type NotebookFont = "modern" | "literary" | "ruqaa" | "manga" | "plex";
 export type NotebookFontSize = "small" | "normal" | "large";
 export type NotebookLineSpacing = "compact" | "comfortable";
@@ -19,6 +20,8 @@ export interface AppSettings {
   uiStyle: UiStyle;
   motionStrength: MotionStrength;
   motionType: MotionType;
+  wideLandscape: boolean;
+  viewportMode: ViewportMode;
   notebookFont: NotebookFont;
   notebookFontSize: NotebookFontSize;
   notebookLineSpacing: NotebookLineSpacing;
@@ -38,6 +41,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   uiStyle: "soft",
   motionStrength: "medium",
   motionType: "slide",
+  wideLandscape: false,
+  viewportMode: "auto",
   notebookFont: "modern",
   notebookFontSize: "normal",
   notebookLineSpacing: "comfortable",
@@ -64,14 +69,14 @@ const NOTEBOOK_FONT_FAMILY: Record<NotebookFont, string> = {
 };
 
 const NOTEBOOK_FONT_SIZE: Record<NotebookFontSize, string> = {
-  small: "15px",
-  normal: "17px",
-  large: "20px",
+  small: "14px",
+  normal: "15.5px",
+  large: "18px",
 };
 
 const NOTEBOOK_LINE_HEIGHT: Record<NotebookLineSpacing, string> = {
-  compact: "30px",
-  comfortable: "36px",
+  compact: "24px",
+  comfortable: "27px",
 };
 
 let cachedRaw: string | null | undefined = undefined;
@@ -106,6 +111,65 @@ export function normalizeMotionType(value: unknown): MotionType {
     return value;
   }
   return "slide";
+}
+
+export function normalizeViewportMode(value: unknown): ViewportMode {
+  if (value === "mobile" || value === "desktop" || value === "auto") {
+    return value;
+  }
+  return "auto";
+}
+
+export function detectNativeDeviceViewport(): "mobile" | "desktop" {
+  if (typeof window === "undefined") return "desktop";
+  return window.screen.width < 768 ? "mobile" : "desktop";
+}
+
+export function resolveViewportMode(mode: ViewportMode): "mobile" | "desktop" {
+  if (mode === "mobile" || mode === "desktop") return mode;
+  return detectNativeDeviceViewport();
+}
+
+export async function setLandscapeOrientationLock(enable: boolean) {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  try {
+    const orientation = window.screen?.orientation as
+      | (ScreenOrientation & {
+          lock?: (orientation: string) => Promise<void>;
+          unlock?: () => void;
+        })
+      | undefined;
+
+    if (enable) {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen().catch(() => {});
+      }
+      await orientation?.lock?.("landscape")?.catch?.(() => {});
+    } else {
+      orientation?.unlock?.();
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen().catch(() => {});
+      }
+    }
+  } catch {
+    // Ignore on browsers/platforms that do not support Fullscreen / Screen Orientation lock
+  }
+}
+
+function updateViewportMeta(effectiveViewport: "mobile" | "desktop", nativeDevice: "mobile" | "desktop") {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  let meta = document.querySelector('meta[name="viewport"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute("name", "viewport");
+    document.head.appendChild(meta);
+  }
+  if (effectiveViewport === "desktop" && nativeDevice === "mobile") {
+    const scale = Math.min(1, window.screen.width / 1024).toFixed(3);
+    meta.setAttribute("content", `width=1024, initial-scale=${scale}`);
+  } else {
+    meta.setAttribute("content", "width=device-width, initial-scale=1");
+  }
 }
 
 export function normalizeMangaReaderMode(value: unknown): MangaReaderMode {
@@ -153,6 +217,8 @@ export function readSettings(): AppSettings {
         partial.reduceMotion,
       ),
       motionType: normalizeMotionType(partial.motionType),
+      wideLandscape: Boolean(partial.wideLandscape),
+      viewportMode: normalizeViewportMode(partial.viewportMode),
       mangaReaderMode: normalizeMangaReaderMode(partial.mangaReaderMode),
       aiLength: normalizeAiLength(partial.aiLength),
       roleplayStyle: normalizeRoleplayStyle(partial.roleplayStyle),
@@ -185,6 +251,17 @@ export function applySettings(settings: AppSettings) {
   root.setAttribute("data-style", normalizeUiStyle(settings.uiStyle));
   root.setAttribute("data-motion", normalizeMotionStrength(settings.motionStrength));
   root.setAttribute("data-motion-type", normalizeMotionType(settings.motionType));
+  root.setAttribute("data-wide-landscape", settings.wideLandscape ? "true" : "false");
+
+  const nativeDevice = detectNativeDeviceViewport();
+  const effectiveViewport = resolveViewportMode(normalizeViewportMode(settings.viewportMode));
+  root.setAttribute("data-viewport-mode", effectiveViewport);
+  root.setAttribute(
+    "data-viewport-forced",
+    effectiveViewport !== nativeDevice ? "true" : "false",
+  );
+  updateViewportMeta(effectiveViewport, nativeDevice);
+
   root.removeAttribute("data-reduce-motion");
   root.style.setProperty(
     "--notebook-font",
@@ -239,4 +316,22 @@ export function useAppSettings() {
   }, []);
 
   return { settings, update, reset };
+}
+
+function subscribeViewport(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("resize", onChange);
+  window.addEventListener("orientationchange", onChange);
+  return () => {
+    window.removeEventListener("resize", onChange);
+    window.removeEventListener("orientationchange", onChange);
+  };
+}
+
+export function useNativeDeviceViewport(): "mobile" | "desktop" {
+  return useSyncExternalStore(
+    subscribeViewport,
+    detectNativeDeviceViewport,
+    () => "desktop",
+  );
 }

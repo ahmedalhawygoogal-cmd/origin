@@ -30,7 +30,7 @@ export default function DashboardPage() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
-        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-2 px-3 sm:px-5">
+        <div className="workspace-container mx-auto flex h-16 max-w-3xl items-center justify-between gap-2 px-3 sm:px-5">
           <span className="min-w-0 shrink-0" aria-label="Origin">
             <Brand withTagline={false} />
           </span>
@@ -71,7 +71,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <main className="animate-fade-up mx-auto max-w-3xl px-3 pb-24 pt-6 sm:px-5 sm:pt-9">
+      <main className="workspace-container animate-fade-up mx-auto max-w-3xl px-3 pb-24 pt-6 sm:px-5 sm:pt-9">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-2 px-1">
           <div className="min-w-0">
             <h1 className="font-manga text-[27px] leading-tight sm:text-[31px]">
@@ -105,7 +105,7 @@ export default function DashboardPage() {
             }
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="dashboard-projects-grid grid gap-4 sm:grid-cols-2">
             {db.projects.map((project, index) => {
               const stats = projectStats(db, project.id);
               const palette = project.style_lock.palette;
