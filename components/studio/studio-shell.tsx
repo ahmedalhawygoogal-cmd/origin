@@ -144,7 +144,9 @@ export function StudioShell({
               : "px-3 pb-28 pt-3 sm:px-4 sm:pt-5",
         )}
       >
-        {children}
+        <div key={activeTab} className="animate-origin-enter flex min-w-0 flex-1 flex-col">
+          {children}
+        </div>
       </main>
 
       {!isSceneRoute && !isReadRoute && settings.showQuotaPill ? (

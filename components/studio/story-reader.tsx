@@ -285,8 +285,8 @@ export function StoryReader({
             key={`story-${mode}`}
             className={
               mode === "novel"
-                ? "animate-fade-up min-w-0 space-y-8"
-                : "animate-fade-up min-w-0 space-y-2"
+                ? "animate-origin-enter min-w-0 space-y-8"
+                : "animate-origin-enter min-w-0 space-y-2"
             }
           >
             {scenes.map((scene, index) => {

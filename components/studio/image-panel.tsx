@@ -483,7 +483,10 @@ export function ImagePanel({
 
         <div className="collapsible-grid" data-open={styleOpen ? "true" : "false"}>
           <div className="collapsible-inner">
-            <div className="space-y-3 border-t border-ink/10 px-3.5 pb-3.5 pt-3">
+            <div
+              key={styleOpen ? "style-open" : "style-closed"}
+              className="animate-origin-enter space-y-3 border-t border-ink/10 px-3.5 pb-3.5 pt-3"
+            >
               <div className="space-y-1.5">
                 <p dir="auto" className="bidi text-[12px] leading-relaxed text-muted">
                   {project.style_lock.descriptor}

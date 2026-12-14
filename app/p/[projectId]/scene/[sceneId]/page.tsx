@@ -151,7 +151,7 @@ export default function ScenePage({
         })}
       </div>
 
-      <div key={tab} className="animate-fade-up flex min-w-0 max-w-full flex-1 flex-col">
+      <div key={tab} className="animate-origin-enter flex min-w-0 max-w-full flex-1 flex-col">
         {tab === "write" ? (
           <SceneEditor key={scene.id} project={project} scene={scene} />
         ) : null}
