@@ -39,7 +39,7 @@ export function serializeNotebook(
       return text;
     })
     .filter(Boolean)
-    .join("\n\n");
+    .join("\n");
 }
 
 export function parseNotebook(text: string, characters: Character[]): NotebookLine[] {

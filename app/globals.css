@@ -440,8 +440,8 @@ html[data-theme="dark"] .notebook-paper {
     rgba(120, 113, 108, 0.2) 1px,
     transparent 1px
   );
-  background-size: 100% var(--notebook-line-height, 36px);
-  background-position: 0 calc(var(--notebook-line-height, 36px) - 1px);
+  background-size: 100% var(--notebook-line-height, 27px);
+  background-position: 0 calc(var(--notebook-line-height, 27px) - 1px);
   background-attachment: local;
 }
 
@@ -456,7 +456,7 @@ html[data-theme="dark"] .notebook-page {
 }
 
 .notebook-text {
-  line-height: var(--notebook-line-height, 36px);
+  line-height: var(--notebook-line-height, 27px);
   background: transparent;
 }
 

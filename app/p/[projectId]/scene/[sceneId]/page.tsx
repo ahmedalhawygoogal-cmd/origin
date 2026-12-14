@@ -94,7 +94,7 @@ export default function ScenePage({
   const words = sceneWordCount(scene);
 
   return (
-    <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-x-hidden animate-fade-up">
+    <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-x-clip animate-fade-up">
       <div className="flex min-w-0 items-center justify-between gap-2 py-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <Link

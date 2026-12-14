@@ -123,8 +123,8 @@ const settingsBootScript = `(() => {
       manga: "var(--font-lalezar)",
       plex: "var(--font-plex)"
     };
-    var sizes = { small: "15px", normal: "17px", large: "20px" };
-    var heights = { compact: "30px", comfortable: "36px" };
+    var sizes = { small: "14px", normal: "15.5px", large: "18px" };
+    var heights = { compact: "24px", comfortable: "27px" };
     root.style.setProperty("--notebook-font", fonts[s.notebookFont] || fonts.modern);
     root.style.setProperty("--notebook-font-size", sizes[s.notebookFontSize] || sizes.normal);
     root.style.setProperty("--notebook-line-height", heights[s.notebookLineSpacing] || heights.comfortable);

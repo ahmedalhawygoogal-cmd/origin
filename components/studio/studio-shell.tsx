@@ -72,7 +72,7 @@ export function StudioShell({
   const isReadRoute = pathname === `/p/${projectId}/read` || pathname.endsWith("/read");
 
   return (
-    <div className="flex min-h-dvh max-w-full flex-col overflow-x-hidden">
+    <div className="flex min-h-dvh max-w-full flex-col overflow-x-clip">
       {!isReadRoute ? (
         <header className="no-print sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
           <div className="mx-auto max-w-3xl px-3 sm:px-4">
@@ -136,7 +136,7 @@ export function StudioShell({
 
       <main
         className={cn(
-          "mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col overflow-x-hidden",
+          "mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col overflow-x-clip",
           isReadRoute
             ? "px-3 pb-10 pt-3 sm:px-4 sm:pt-6"
             : isSceneRoute

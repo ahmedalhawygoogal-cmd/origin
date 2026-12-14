@@ -64,14 +64,14 @@ const NOTEBOOK_FONT_FAMILY: Record<NotebookFont, string> = {
 };
 
 const NOTEBOOK_FONT_SIZE: Record<NotebookFontSize, string> = {
-  small: "15px",
-  normal: "17px",
-  large: "20px",
+  small: "14px",
+  normal: "15.5px",
+  large: "18px",
 };
 
 const NOTEBOOK_LINE_HEIGHT: Record<NotebookLineSpacing, string> = {
-  compact: "30px",
-  comfortable: "36px",
+  compact: "24px",
+  comfortable: "27px",
 };
 
 let cachedRaw: string | null | undefined = undefined;
