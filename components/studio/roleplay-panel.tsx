@@ -54,6 +54,15 @@ export function RoleplayPanel({
   // The writer meets whoever they choose. `narrator` keeps the scene open with
   // the referee alone, so the antagonist is never forced onto the session.
   const [targetId, setTargetId] = useState<string>("narrator");
+  // The voice the writer speaks with. `protagonist` resolves to the Bible's
+  // hero, so a project with no hero still has the anonymous passerby option.
+  const [speakerId, setSpeakerId] = useState<string>("protagonist");
+  const protagonist = characters.find((character) => character.role === "protagonist") ?? null;
+  const speakerCharacterId =
+    speakerId === "protagonist" ? (protagonist?.id ?? "passerby") : speakerId;
+  // The AI character never answers itself, and the list never offers a person
+  // who is already the one listening.
+  const speakerOptions = characters.filter((character) => character.id !== targetId);
   /**
    * One clean thread per character. Switching the character starts a new
    * conversation with a fresh opening beat, so an old scene or another
@@ -70,6 +79,8 @@ export function RoleplayPanel({
   const [saveMode, setSaveMode] = useState<SaveMode>("full");
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // A monotonic counter keeps turn ids stable and pure: no clock, no random.
+  const turnSeq = useRef(0);
 
   const thread = threads[targetId] ?? EMPTY_THREAD;
 
@@ -81,10 +92,8 @@ export function RoleplayPanel({
   }, [settings.motionStrength, thread.length, stream.text]);
 
   function appendLocal(target: string, turn: Omit<ThreadTurn, "id">) {
-    const entry: ThreadTurn = {
-      ...turn,
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    };
+    turnSeq.current += 1;
+    const entry: ThreadTurn = { ...turn, id: `turn-${turnSeq.current}` };
     setThreads((previous) => ({
       ...previous,
       [target]: [...(previous[target] ?? []), entry],
@@ -121,6 +130,7 @@ export function RoleplayPanel({
         message,
         requestId: newRequestId(),
         targetCharacterId: target,
+        speakerCharacterId,
         roleplayStyle: settings.roleplayStyle,
         aiLanguage: settings.aiLanguage,
         aiLength: settings.aiLength,
@@ -177,6 +187,8 @@ export function RoleplayPanel({
     abortRef.current?.abort();
     abortRef.current = null;
     setTargetId(id);
+    // You cannot speak as the person you are talking to.
+    if (speakerId === id) setSpeakerId("protagonist");
     setThreads((previous) => ({ ...previous, [id]: [] }));
     setStream({ text: "", role: "referee" });
     setNotice(null);
@@ -246,6 +258,33 @@ export function RoleplayPanel({
                 </button>
               );
             })}
+          </div>
+          {/* Who the writer speaks as: the hero, another character, or a stranger. */}
+          <div className="mt-2 flex flex-wrap items-center gap-2 px-1">
+            <span className="shrink-0 text-[10.5px] font-bold tracking-wide text-muted">
+              {t("roleplay.speakAs")}
+            </span>
+            <select
+              value={speakerId}
+              onChange={(event) => setSpeakerId(event.target.value)}
+              disabled={busy}
+              aria-label={t("roleplay.speakAs")}
+              className="min-w-0 flex-1 rounded-lg border border-ink/15 bg-paper px-2 py-1 text-[11.5px] font-bold text-ink outline-none transition-colors focus:border-accent/60 disabled:opacity-50 sm:max-w-[240px]"
+            >
+              <option value="protagonist">
+                {protagonist?.name ?? t("roleplay.speakerPasserby")}
+              </option>
+              {speakerOptions
+                .filter((character) => character.role !== "protagonist")
+                .map((character) => (
+                  <option key={character.id} value={character.id}>
+                    {character.name}
+                  </option>
+                ))}
+              {protagonist ? (
+                <option value="passerby">{t("roleplay.speakerPasserby")}</option>
+              ) : null}
+            </select>
           </div>
         </div>
 

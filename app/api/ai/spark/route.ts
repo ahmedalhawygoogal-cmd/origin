@@ -157,8 +157,10 @@ export async function POST(request: NextRequest) {
       request: {
         system: prompt.system,
         messages: prompt.messages,
-        // High creativity on purpose: a spark is an idea, not a safe answer.
-        temperature: 1,
+        // Creative, but not chaotic: a spark needs one coherent premise, and a
+        // hotter temperature is what produced the vague, self-contradicting
+        // hooks the prompt now forbids.
+        temperature: 0.9,
         // Two fields and two short lines; room for a model that reasons first.
         maxTokens: 1200,
       },

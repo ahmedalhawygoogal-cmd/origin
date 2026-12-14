@@ -84,7 +84,9 @@ function failure(id: string, lane: DiagLane, error: string, status = 0): DiagRes
 
 /** Reads the first token of a real completion. That is the whole probe. */
 async function probeText(id: string): Promise<DiagResult> {
-  const provider = buildTextProvider(id);
+  // The only place where reasoning may stand in for an answer: a health check
+  // wants to know the lane is alive, not to show thinking to a writer.
+  const provider = buildTextProvider(id, { reasoningFallback: true });
   if (!provider) return failure(id, "text", "missing key in this deployment");
 
   const started = Date.now();

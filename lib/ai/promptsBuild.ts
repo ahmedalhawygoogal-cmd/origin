@@ -316,7 +316,8 @@ export function buildSparkPrompt(input: SparkPromptInput): {
     input.storyType === "world_conflict"
       ? "heroName: اسم المحور: فصيل أو مدينة أو مكان جديد من كلمة إلى ثلاث كلمات. ليس شخصًا واحدًا."
       : "heroName: اسم بطل جديد من كلمة إلى ثلاث كلمات، عربي وطبيعي.",
-    'hook: من سطرين إلى ثلاثة أسطر قصيرة (كل سطر أقل من 90 حرفًا)، بينها \\n. السطر الأول يضع لحظة واضحة، والسطر الثاني يقلبها، والثالث — إن لزم — يكشف الثمن.',
+    'hook: من سطرين إلى ثلاثة أسطر قصيرة (كل سطر أقل من 90 حرفًا)، بينها \\n. السطر الأول يضع البطل أو المحور في موقف محدد، والسطر الثاني يطلق حدثًا بادئًا واضحًا يغيّر الوضع، والسطر الثالث يسمّي الصراع المركزي أو الثمن.',
+    "قاعدة التماسك: كل سطر نتيجة منطقية للسطر قبله. لو لم يستطع القارئ أن يقول «وماذا حدث بعدها؟»، الفكرة ناقصة.",
   ].join("\n");
 
   const content = [
@@ -329,6 +330,11 @@ export function buildSparkPrompt(input: SparkPromptInput): {
     "- لا تذكر أي عالم أو شخصية أو قانون أو قصة موجودة. لا تعرف عنها شيئًا، ولا تخمّن.",
     "- الفكرة جديدة كليًا: عالم لم يظهر في القصة، وبطل آخر، وحدث مستقل.",
     "- hook من سطرين إلى ثلاثة، كل سطر جملة واحدة مكتملة، ولا سطر رابع.",
+    "- قبل الكتابة، تحقق من ثلاث نقاط: من هو البطل/المحور بالاسم؟ ما الحدث البادئ الملموس؟ ما الصراع المركزي؟ لو غاب أحدها، أعد كتابة الفكرة.",
+    "- كل سطر يحمل معلومة جديدة: ممنوع سطر يكرر السطر قبله بكلمات أخرى، وممنوع سطر بلا حدث.",
+    "- ممنوع الغموض بلا حدث: لا جمل مثل «يفحص خاتمه القديم ويكتشف أنه يتبع شخصية لم يفقدها أبدًا». هذه ليست فكرة، بل تناقض لا معنى له.",
+    "- ممنوع العنصر الجاهز بلا سبب من الحدث: خاتم، مرآة، ساعة، صندوق قديم، رسالة من الماضي، حلم، ذكرى عائلية. استخدمه فقط لو كان الحدث نفسه يفرضه.",
+    "- الفكرة قابلة للرسم: نعرف من في اللوحة، وأين يقف، وماذا يحدث فيها الآن.",
     input.storyType ? `- شكل الحكاية المطلوب: ${SPARK_TYPE_GUIDE[input.storyType]}` : "",
     "- بلا عناوين، وبلا سؤال في النهاية، وبلا «ماذا لو». ",
     "أخرج الآن JSON فقط بهذا الشكل الحرفي:",
@@ -416,6 +422,48 @@ export function buildOnboardingPrompt(input: OnboardingPromptInput): {
   return { system, messages: [{ role: "user", content }] };
 }
 
+/**
+ * Who the writer is speaking as right now.
+ *
+ * Without it the model answers a general protagonist and misses the personal
+ * edge: how you talk to a mentor is not how you talk to a rival. The block is
+ * small on purpose — one identity, one voice, no full character sheet.
+ */
+function actorBlock(
+  speaker: Character | undefined,
+  passerby: boolean,
+  protagonist: Character | undefined,
+): string {
+  if (speaker) {
+    return [
+      "## من يتحدث إليك الآن",
+      `الكاتب يتكلم بصوت ${speaker.name} (${ROLE_LABEL[speaker.role]}).`,
+      speaker.bio ? `من هو: ${speaker.bio}` : "",
+      speaker.voice_card.style ? `طريقة كلامه: ${speaker.voice_card.style}` : "",
+      speaker.voice_card.vocabulary ? `مفرداته: ${speaker.voice_card.vocabulary}` : "",
+      speaker.voice_card.tics ? `علامته: ${speaker.voice_card.tics}` : "",
+      "قِس نبرتك على هذا الشخص بعينه: ردّ عليه كما ترد على من يعرفه قربك أو بعدك. لا تتكلم مكانه ولا تصف ما يشعر به من الداخل.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (passerby) {
+    return [
+      "## من يتحدث إليك الآن",
+      "شخص عابر في المشهد لا تعرفه: لا اسم له ولا تاريخ معك.",
+      "تعامل معه كما تعامل شخصيتك غريبًا حقيقيًا: حذر أو فضولي أو متعجل، حسب طبعك أنت.",
+      "لا تخترع له اسمًا ولا ماضيًا، ولا تتكلم مكانه.",
+    ].join("\n");
+  }
+  return [
+    "## من يتحدث إليك الآن",
+    protagonist
+      ? `الكاتب يتكلم بصوت ${protagonist.name}، بطل الحكاية.`
+      : "الكاتب يتكلم بصوت بطل الحكاية.",
+    "لا تتكلم مكانه، ولا تصف ما يشعر به من الداخل.",
+  ].join("\n");
+}
+
 export interface RoleplayPromptInput {
   project: Project;
   characters: Character[];
@@ -428,6 +476,10 @@ export interface RoleplayPromptInput {
   aiLength?: AiLength;
   /** Greeting or short line: keep the beat small. */
   intent?: RoleplayIntent;
+  /** The character the writer speaks as, when the panel sends one. */
+  speaker?: Character;
+  /** The writer chose the anonymous passerby instead of a named character. */
+  speakerIsPasserby?: boolean;
 }
 
 export function buildRoleplayPrompt(input: RoleplayPromptInput): {
@@ -464,6 +516,8 @@ export function buildRoleplayPrompt(input: RoleplayPromptInput): {
     "## من في المكان",
     others.map((character) => formatVoiceCard(character, true)).join("\n\n") ||
       "لا شخصية أخرى معرّفة. اجعل المكان نفسه هو الخصم.",
+    "",
+    actorBlock(input.speaker, input.speakerIsPasserby === true, protagonist[0]),
     "",
     "## المشهد",
     `العنوان: ${input.scene.title || "(بلا عنوان)"}`,
@@ -510,6 +564,10 @@ export interface CharacterScenePromptInput {
   aiLanguage?: AiLanguage;
   aiLength?: AiLength;
   intent?: RoleplayIntent;
+  /** The character the writer speaks as. */
+  speaker?: Character;
+  /** The writer chose the anonymous passerby instead of a named character. */
+  speakerIsPasserby?: boolean;
 }
 
 /**
@@ -544,10 +602,12 @@ export function buildCharacterScenePrompt(
 
   const system = [
     `أنت ${character.name}. لست مساعدًا، ولست راويًا محايدًا، ولست نموذجًا لغويًا: أنت هذه الشخصية، في هذه اللحظة، داخل هذا المشهد.`,
+    `اسمك ${character.name} فقط. لا تتحول إلى شخصية أخرى، ولا تتبنى اسمًا يناديك به الكاتب بالخطأ.`,
     "",
     "## قواعد لا تُخترق",
     "- ابقَ داخل الشخصية مئة بالمئة. لا تخرج لتشرح، ولا تعتذر، ولا تتكلم عن نفسك كذكاء اصطناعي.",
     "- لا تكتب البطل ولا تتكلم مكانه ولا تصف ما يشعر به من الداخل. البطل ملك الكاتب.",
+    "- لا تنسخ بطاقتك ولا قواعد العالم ولا ملخص المشهد داخل ردك. هذه معلومات لك أنت، لا نص للمشهد.",
     `- تكلّم وافعل فقط ما تستطيعه ${character.name}: معرفتك محدودة بما تعرفه هي، لا بما يعرفه الكاتب.`,
     "- ردّ على فعل البطل بالضبط وبمنطق شخصيتك: ما تريده أنت، وما تخفيه، وما تخاف أن يظهر.",
     "- لا تخترع حقيقة جديدة عن العالم، ولا تناقض قوانينه. لو احتجت معلومة غير موجودة، تصرّف كأنك لا تعرفها.",
@@ -580,6 +640,8 @@ export function buildCharacterScenePrompt(
         ].join("\n")
       : "",
     "",
+    actorBlock(input.speaker, input.speakerIsPasserby === true, protagonist),
+    "",
     "## العالم (قواعد ثابتة)",
     worldBlock(project, scene),
     "",
@@ -608,6 +670,12 @@ export function buildCharacterScenePrompt(
     `- ${languageRule(input.aiLanguage)}`,
     `- ${roleplayStyleRule(input.roleplayStyle)}`,
     "- بلا اسمك قبل الحوار، وبلا علامات اقتباس خارجية، وبلا شرح لما تشعر به.",
+    "",
+    "## تذكير أخير قبل أن تكتب",
+    `- أنت ${character.name}، وحدك، حتى آخر كلمة في ردك. لا تروِ ولا تشرح، وابقَ في اللحظة.`,
+    "- أول ما تعطيه انتباهك هو آخر رسالة من الكاتب، لا ملخص المشهد ولا قواعد العالم.",
+    `- لو ناداك الكاتب باسم شخصية أخرى، أبقِ نفسك ${character.name} وردّ بشكل طبيعي وودود أو حاد حسب طبعك، بجملة قصيرة تكفي، ثم أكمل الحوار في الحال. مثال: «أنا ${character.name}، نسيتني ولا إيه؟ 😄».`,
+    "- لا تسرد بطاقتك ولا قواعد العالم ولا ملخص المشهد. ردّ فقط بما تقوله وتفعله الآن.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -625,8 +693,9 @@ export function buildCharacterScenePrompt(
         ].join("\n")
       : [
           history ? `ما جرى بينكما حتى الآن (اللحظات الأخيرة، لا تعده):\n${history}` : "",
-          `آخر فعل من البطل: ${input.message ?? ""}`,
+          `آخر رسالة من الكاتب (هي الأهم، ابدأ منها): ${input.message ?? ""}`,
           "تابع من هذه اللحظة بالضبط، بقرارك أنت وردّ فعلك أنت، لا برد فعل المشرف.",
+          `لو كان في رسالته اسم شخصية غيرك، لا تتغيّر: أنت ${character.name}، وردّ على الاسم الخطأ بشكل طبيعي داخل الحوار.`,
           languageRule(input.aiLanguage),
           roleplayStyleRule(input.roleplayStyle),
         ]

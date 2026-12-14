@@ -3,6 +3,7 @@ import {
   categoryForStatus,
   type TextRequest,
 } from "../types";
+import { ThinkingStreamFilter, stripThinking } from "../sanitize";
 
 /**
  * Groq and OpenRouter both speak the OpenAI chat-completions dialect, including
@@ -19,6 +20,12 @@ export interface OpenAiCompatOptions {
   timeoutMs?: number;
   /** Extra body fields, e.g. OpenRouter's `reasoning: { enabled: false }`. */
   extraBody?: Record<string, unknown>;
+  /**
+   * Diag only. A reasoning model that never sends `content` can still answer
+   * with its thinking tail, but only the health check may use that as text.
+   * A writer never sees reasoning, in any lane.
+   */
+  allowReasoningFallback?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 45_000;
@@ -73,8 +80,9 @@ export async function* streamOpenAiCompat(
   const decoder = new TextDecoder();
   let buffer = "";
   // Some models think first: their stream carries `reasoning_content` and only
-  // then `content`. Keep the thinking, and use its tail if no answer arrives,
-  // so a provider never looks broken with an empty answer.
+  // then `content`. The thinking is discarded, and any think tag or plain
+  // «thinking process» preamble is filtered out of `content` before it streams.
+  const filter = new ThinkingStreamFilter();
   let answered = false;
   let thinking = "";
 
@@ -110,15 +118,27 @@ export async function* streamOpenAiCompat(
 
       const delta = pickDelta(parsed);
       if (delta.content) {
-        answered = true;
-        yield delta.content;
+        const clean = filter.push(delta.content);
+        if (clean) {
+          answered = true;
+          yield clean;
+        }
       }
-      if (delta.reasoning) thinking += delta.reasoning;
+      if (options.allowReasoningFallback && delta.reasoning) thinking += delta.reasoning;
     }
   }
 
-  if (!answered) {
-    const fallback = thinking.trim();
+  const tail = filter.flush();
+  if (tail) {
+    answered = true;
+    yield tail;
+  }
+
+  // Restricted to /api/ai/diag: a health check may accept thinking as an
+  // answer, because a model that reasons past its token budget would otherwise
+  // look dead. A writer-facing lane never reaches this branch.
+  if (!answered && options.allowReasoningFallback) {
+    const fallback = stripThinking(thinking);
     if (fallback) yield fallback.slice(-2_000);
   }
 }

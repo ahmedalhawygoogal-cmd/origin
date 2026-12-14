@@ -20,6 +20,7 @@ import {
   safeRequestId,
 } from "@/lib/ai/server";
 import { classifyRoleplayIntent } from "@/lib/ai/roleplayIntent";
+import { stripThinking } from "@/lib/ai/sanitize";
 import { ProviderError } from "@/lib/ai/types";
 import type { AiLanguage, AiLength, RoleplayStyle } from "@/lib/settings";
 
@@ -55,6 +56,11 @@ interface RoleplayBody {
    * the scene open with the referee only, so no enemy is forced on the writer.
    */
   targetCharacterId?: string | null;
+  /**
+   * The character the writer speaks as. `"passerby"` is the anonymous person
+   * in the scene; missing means the protagonist.
+   */
+  speakerCharacterId?: string | null;
   /** Last turns of this character's thread, so it continues instead of restarting. */
   transcript?: { role?: string; speaker_name?: string; text?: string }[];
 }
@@ -128,6 +134,20 @@ export async function POST(request: NextRequest) {
         ) ?? null)
       : null;
 
+  // Who the writer is talking as. It never changes who answers: it only tells
+  // the character who stands in front of it, so the tone and the relationship
+  // are personal instead of generic.
+  const speakerId =
+    typeof body.speakerCharacterId === "string" ? body.speakerCharacterId : null;
+  const speakerIsPasserby = speakerId === "passerby";
+  const actor =
+    speakerId && speakerId !== "passerby"
+      ? (characters.find(
+          // A character never speaks to itself, even if a client asks.
+          (character) => character.id === speakerId && character.id !== speaker?.id,
+        ) ?? null)
+      : null;
+
   const roleplayStyle: RoleplayStyle =
     body.roleplayStyle === "descriptive" ? "descriptive" : "cinematic";
   const aiLanguage: AiLanguage =
@@ -154,6 +174,8 @@ export async function POST(request: NextRequest) {
         aiLanguage,
         aiLength,
         intent,
+        speaker: actor ?? undefined,
+        speakerIsPasserby,
       })
     : buildRoleplayPrompt({
         project,
@@ -166,6 +188,8 @@ export async function POST(request: NextRequest) {
         aiLanguage,
         aiLength,
         intent,
+        speaker: actor ?? undefined,
+        speakerIsPasserby,
       });
 
   const role: "referee" | "character" = speaker ? "character" : "referee";
@@ -228,7 +252,10 @@ export async function POST(request: NextRequest) {
       });
       guard.flush();
 
-      const text = speaker ? stripSpeakerPrefix(result.text.trim(), speaker.name) : result.text.trim();
+      // Second line of defence: no adapter may pass a thinking block through,
+      // and the final answer is checked before it becomes a turn.
+      const cleaned = stripThinking(result.text);
+      const text = speaker ? stripSpeakerPrefix(cleaned, speaker.name) : cleaned;
 
       if (!text) {
         // No canned replacement: an empty answer is a failed answer.

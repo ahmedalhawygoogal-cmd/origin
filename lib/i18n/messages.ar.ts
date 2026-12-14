@@ -284,6 +284,8 @@ export const ar = {
   // Roleplay
   "roleplay.title": "عِش المشهد",
   "roleplay.cast": "من تقابل؟",
+  "roleplay.speakAs": "تتكلم بصوت",
+  "roleplay.speakerPasserby": "شخص عابر في المشهد",
   "roleplay.narrator": "المشهد العام (الراوي)",
   "roleplay.subtitle": "المشرف يدير العالم والشخصيات — ولا يتكلم أبدًا عن بطلك.",
   "roleplay.start": "ابدأ المشهد",

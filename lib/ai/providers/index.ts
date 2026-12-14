@@ -97,8 +97,16 @@ export function buildSparkProviders(): TextProvider[] {
   return buildCreativeProviders();
 }
 
-/** One provider by lane name, for the diagnostic route and the registry. */
-export function buildTextProvider(name: string): TextProvider | null {
+/**
+ * One provider by lane name, for the diagnostic route and the registry.
+ *
+ * `reasoningFallback` is false everywhere except the diagnostic route: a
+ * writer-facing lane must never stream model thinking as its answer.
+ */
+export function buildTextProvider(
+  name: string,
+  options?: { reasoningFallback?: boolean },
+): TextProvider | null {
   switch (name) {
     case "groq": {
       const key = process.env.GROQ_API_KEY;
@@ -116,12 +124,22 @@ export function buildTextProvider(name: string): TextProvider | null {
     case "nvidia": {
       const key = process.env.NVIDIA_TEXT_API_KEY;
       if (!key) return null;
-      return createNvidiaProvider("nvidia", key, process.env.NVIDIA_TEXT_MODEL);
+      return createNvidiaProvider(
+        "nvidia",
+        key,
+        process.env.NVIDIA_TEXT_MODEL,
+        options?.reasoningFallback === true,
+      );
     }
     case "nvidia_spark": {
       const key = process.env.NVIDIA_SPARK_API_KEY;
       if (!key) return null;
-      return createNvidiaProvider("nvidia_spark", key, process.env.NVIDIA_SPARK_MODEL);
+      return createNvidiaProvider(
+        "nvidia_spark",
+        key,
+        process.env.NVIDIA_SPARK_MODEL,
+        options?.reasoningFallback === true,
+      );
     }
     case "gemini_orchestrator": {
       const key = process.env.GEMINI_ORCHESTRATOR_API_KEY;

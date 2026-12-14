@@ -183,6 +183,8 @@ export interface AiRoleplayInput {
   requestId: string;
   /** `"narrator"` or a character id from the project's Bible. */
   targetCharacterId?: string;
+  /** The character the writer speaks as; `"passerby"` is the nameless extra. */
+  speakerCharacterId?: string;
   roleplayStyle?: RoleplayStyle;
   aiLanguage?: AiLanguage;
   aiLength?: AiLength;
@@ -268,6 +270,7 @@ export async function streamAiRoleplay(
       mode: input.mode,
       requestId: input.requestId,
       targetCharacterId: input.targetCharacterId,
+      speakerCharacterId: input.speakerCharacterId,
       roleplayStyle,
       aiLanguage,
       aiLength,

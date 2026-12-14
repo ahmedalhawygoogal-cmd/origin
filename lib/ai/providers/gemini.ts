@@ -5,6 +5,7 @@ import {
   type TextRequest,
 } from "../types";
 import { isAbort } from "./openaiCompat";
+import { ThinkingStreamFilter } from "../sanitize";
 
 /**
  * Google closes older Gemini models to new keys: `gemini-2.5-flash` now answers
@@ -86,6 +87,9 @@ export function createGeminiProvider(
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      // Gemini can echo a thinking block in `parts`; strip it like every other
+      // adapter, so no lane streams model reasoning to a writer.
+      const filter = new ThinkingStreamFilter();
 
       while (true) {
         const { done, value } = await reader.read();
@@ -132,9 +136,14 @@ export function createGeminiProvider(
 
           const parts = parsed.candidates?.[0]?.content?.parts ?? [];
           const text = parts.map((part) => part.text ?? "").join("");
-          if (text) yield text;
+          if (!text) continue;
+          const clean = filter.push(text);
+          if (clean) yield clean;
         }
       }
+
+      const tail = filter.flush();
+      if (tail) yield tail;
     },
   };
 }
