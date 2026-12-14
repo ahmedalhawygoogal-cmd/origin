@@ -37,30 +37,47 @@ export interface BubbleLinesResult {
   quota?: AiQuotaNotice;
 }
 
+/** A balloon holds 2 to 6 words, never a sentence that covers the panel. */
+const MAX_BUBBLE_WORDS = 6;
+const MAX_BUBBLE_CHARS = 30;
+
+/** A short Arabic word followed by a colon: the speaker name a model adds. */
+const SPEAKER_PREFIX = /^\s*[\u0600-\u06FF]{2,20}\s*[:：]\s*/;
+
+/**
+ * Keeps a balloon line to spoken dialogue: no "أحمد:" prefix, no outer quotes,
+ * no more than six words. An empty answer means the line is not usable.
+ */
+export function cleanBubbleText(value: string, speaker = ""): string {
+  let text = value.trim();
+
+  if (speaker) {
+    const escaped = speaker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    text = text.replace(new RegExp(`^\\s*${escaped}\\s*[:：]\\s*`), "");
+  }
+  text = text.replace(SPEAKER_PREFIX, "");
+  text = text.replace(/^[«"“'‘]+/, "").replace(/[»"”'’]+$/, "");
+  text = text.split(/\s+/).filter(Boolean).slice(0, MAX_BUBBLE_WORDS).join(" ");
+  text = text.slice(0, MAX_BUBBLE_CHARS).trim();
+  return text.replace(/[،,؛;:.]+$/, "").trim();
+}
+
+/** Preview mode: the scene's own spoken lines only, never a narration box. */
 function mockLines(scene: Scene): BubbleDraft[] {
-  const dialogue = scene.blocks
+  return scene.blocks
     .filter((block) => block.type === "dialogue" && block.text.trim())
     .slice(0, 3)
-    .map((block) => ({
-      kind: "bubble" as const,
-      speaker: block.speaker_name ?? "",
-      text: block.text.trim().slice(0, 90),
-    }));
-
-  if (dialogue.length > 0) return dialogue;
-
-  const source = scene.summary || scene.beat || scene.title;
-  if (!source) return [];
-  const words = source.split(/\s+/).filter(Boolean);
-  const lines: BubbleDraft[] = [];
-  for (let index = 0; index < words.length && lines.length < 3; index += 12) {
-    lines.push({
-      kind: "caption",
-      speaker: "",
-      text: words.slice(index, index + 12).join(" ").slice(0, 90),
+    .flatMap((block) => {
+      const text = cleanBubbleText(block.text, block.speaker_name ?? "");
+      if (!text) return [];
+      return [
+        {
+          kind: "bubble" as const,
+          speaker: (block.speaker_name ?? "").trim(),
+          text,
+        },
+      ];
     });
-  }
-  return lines;
 }
 
 /** Reads the JSON block out of a model answer that may be fenced or chatty. */
@@ -79,24 +96,20 @@ export function parseBubbleLines(raw: string): BubbleDraft[] {
   const items = (parsed as { bubbles?: unknown }).bubbles;
   if (!Array.isArray(items)) return [];
 
-  return items.flatMap((item): BubbleDraft[] => {
-    if (!item || typeof item !== "object") return [];
-    const candidate = item as { kind?: unknown; speaker?: unknown; text?: unknown };
-    const text = typeof candidate.text === "string" ? candidate.text.trim() : "";
-    if (!text) return [];
-    return [
-      {
-        kind: candidate.kind === "caption" ? "caption" : "bubble",
-        speaker:
-          candidate.kind === "caption"
-            ? ""
-            : typeof candidate.speaker === "string"
-              ? candidate.speaker.trim()
-              : "",
-        text: text.slice(0, 90),
-      },
-    ];
-  });
+  return items
+    .flatMap((item): BubbleDraft[] => {
+      if (!item || typeof item !== "object") return [];
+      const candidate = item as { kind?: unknown; speaker?: unknown; text?: unknown };
+      // Narration covers the art, so a caption is never accepted.
+      if (candidate.kind === "caption") return [];
+      const speaker =
+        typeof candidate.speaker === "string" ? candidate.speaker.trim().slice(0, 80) : "";
+      const raw = typeof candidate.text === "string" ? candidate.text : "";
+      const text = cleanBubbleText(raw, speaker);
+      if (!text) return [];
+      return [{ kind: "bubble" as const, speaker, text }];
+    })
+    .slice(0, 3);
 }
 
 export async function requestBubbleLines(

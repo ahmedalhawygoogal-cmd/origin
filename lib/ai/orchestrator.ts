@@ -685,10 +685,11 @@ const IMAGE_DIRECTOR_SYSTEM = [
   "- No readable text of any language inside the picture, no empty balloons, no captions. English words only in your answer: never copy Arabic letters into visualPrompt.",
   "",
   "bubbles rules:",
-  "- 1 to 3 very short Arabic lines, taken from this scene's own dialogue. Maximum 70 characters each.",
-  "- speaker is the character name exactly as written in the scene.",
+  "- 1 to 3 spoken Arabic lines, taken from this scene's own dialogue: 2 to 6 words each, 30 characters maximum.",
+  "- speech bubbles only. Never a narration box, never a scene description, never a summary of the panel.",
+  "- speaker is the character name exactly as written in the scene, and that name never appears inside the line text.",
   "- Place them in the upper corners so faces stay uncovered: x is 24 (left) or 76 (right), y is between 12 and 24.",
-  "- If the scene has no usable line, return one caption bubble with an empty speaker.",
+  "- If the scene has no usable spoken line, return one inner thought of 2 to 4 words, or an empty bubbles array.",
 ].join("\n");
 
 /** Characters who actually appear in this scene, by id or by written name. */

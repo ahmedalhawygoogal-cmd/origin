@@ -150,20 +150,35 @@ export function useSavedBubbles(imageId: string | undefined): MangaBubble[] {
  * overlay bubbles. It is the same data the AI fill button produces, so the
  * writer never waits for a second request: the lines arrive with the image.
  */
+/**
+ * A brief line is spoken dialogue: two to six words, no speaker prefix and no
+ * outer quotes. The same guard runs here so a chatty model cannot fill the art
+ * with a paragraph.
+ */
+function briefLine(value: string, speaker: string): string {
+  let text = value.trim();
+  if (speaker && text.startsWith(`${speaker}:`)) text = text.slice(speaker.length + 1);
+  if (speaker && text.startsWith(`${speaker}：`)) text = text.slice(speaker.length + 1);
+  text = text.replace(/^[«"“'‘]+/, "").replace(/[»"”'’]+$/, "");
+  text = text.split(/\s+/).filter(Boolean).slice(0, 6).join(" ");
+  return text.slice(0, 30).trim();
+}
+
 export function bubblesFromBrief(
   items: Array<{ speaker?: string; text: string; x?: number; y?: number }>,
 ): MangaBubble[] {
   return items.slice(0, 3).map((item, index) => {
     const preset = POSITION_PRESETS[SPREAD_ORDER[index % SPREAD_ORDER.length]];
     const x = Math.max(10, Math.min(90, item.x ?? preset.x));
+    const speaker = (item.speaker ?? "").trim().slice(0, 80);
     return {
       id:
         typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
           ? crypto.randomUUID()
           : `bubble-${Date.now()}-${index}`,
       kind: "bubble" as const,
-      text: item.text.trim().slice(0, 90),
-      speaker: (item.speaker ?? "").trim().slice(0, 80),
+      text: briefLine(item.text, speaker),
+      speaker,
       // Outer corners only: keep faces and center artwork clear.
       x,
       y: Math.max(10, Math.min(34, item.y ?? preset.y)),

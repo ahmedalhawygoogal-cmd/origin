@@ -666,6 +666,11 @@ export interface BubblesPromptInput {
  * Asks for the short lines that go inside the blank balloons the image
  * model drew. The answer is strict JSON so the overlay can place each line
  * without guessing where one speaker stops and the next starts.
+ *
+ * A balloon is spoken dialogue, not narration: two to six words, lifted from
+ * the scene the writer already has. A model asked for "captions" summarizes
+ * the scene and covers the artwork, so captions are not an option here. A
+ * scene with no spoken line gets one tiny inner thought or nothing.
  */
 export function buildBubblesPrompt(input: BubblesPromptInput): {
   system: string;
@@ -696,16 +701,19 @@ export function buildBubblesPrompt(input: BubblesPromptInput): {
     .join("\n");
 
   const content = [
-    "اكتب فقاعتين أو ثلاث فقط، كل واحدة قصيرة وحادة.",
+    "اكتب كلمات الفقاعات لهذه اللوحة: حوار منطوق فقط، من نص المشهد نفسه.",
     "قواعد:",
-    "- كل نص جملة واحدة قصيرة: 70 حرفًا كحد أقصى، وسطر واحد فقط. بلا مقدمات ولا شرح.",
-    "- لا تكتب أكثر من ثلاث فقاعات مهما كان المشهد طويلًا؛ المهمة هي اللحظة، لا الحوار كله.",
-    "- الحوار بصوت الشخصية من بطاقة صوتها، وبلا اسم المتحدث داخل النص.",
-    "- الفقاعات تكمل آخر سطر في المشهد، ولا تعيده.",
-    "- لا تكتب وصف مشهد داخل فقاعة الحوار.",
+    "- كل فقاعة من كلمتين إلى ست كلمات، و30 حرفًا كحد أقصى. كلمة واحدة لا تكفي، وسبع كلمات كثيرة.",
+    "- من فقاعة واحدة إلى ثلاث فقط، مهما طال المشهد. المهمة لحظة واحدة، لا الحوار كله.",
+    "- الكلام مأخوذ من سطر موجود في المشهد أو امتداد مباشر له. لا حدث جديد ولا شخصية جديدة ولا معلومة جديدة.",
+    "- لا تضع اسم المتحدث داخل النص أبدًا: ممنوع «أحمد:» أو أي اسم قبل الكلام.",
+    "- الحوار بصوت الشخصية وبمعجم بطاقة صوتها.",
+    "- فقاعات كلام فقط. لا تعليق سردي، ولا وصف مشهد، ولا ملخص، ولا عنوان، ولا سؤال يشرح اللوحة.",
+    "- لا تكرر آخر سطر في المشهد حرفيًا، ولا تشرحه.",
+    "- لو لم يوجد في المشهد أي كلام منطوق، أعد فكرة داخلية واحدة قصيرة من كلمتين إلى أربع كلمات، أو مصفوفة فارغة.",
     languageRule(input.aiLanguage),
-    'أخرج JSON فقط بهذا الشكل: {"bubbles":[{"kind":"bubble","speaker":"اسم الشخصية","text":"النص"},{"kind":"caption","text":"نص التعليق"}]}',
-    'kind إما "bubble" (حوار) أو "caption" (تعليق سردي).',
+    'أخرج JSON فقط بهذا الشكل: {"bubbles":[{"speaker":"اسم الشخصية","text":"كلمات الفقاعة"}]}',
+    'كل عنصر فقاعة كلام. لا يوجد نوع آخر.',
   ].join("\n");
 
   return { system, messages: [{ role: "user", content }] };

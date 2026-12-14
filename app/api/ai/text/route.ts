@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
           temperature: task === "bubbles" ? 0.2 : 0.8,
           maxTokens:
             task === "bubbles"
-              ? 700
+              ? 300
               : task === "block"
                 ? aiLength === "short"
                   ? 450
