@@ -8,22 +8,33 @@ import {
 import { isAbort } from "./openaiCompat";
 
 /**
- * Hugging Face Inference Providers, running FLUX.1-schnell.
+ * Hugging Face Inference Providers, running Stable Diffusion 3 Medium.
  *
  * It sits between Cloudflare and Pollinations: Cloudflare is fastest but can
  * reject a non-square frame, and Pollinations is the keyless last resort. The
  * router falls over on any failure, so a 400 here never fails the request.
  *
+ * `black-forest-labs/FLUX.1-schnell` now answers 410 Gone on `hf-inference`:
+ * its only live providers are fal-ai and wavespeed, so it is gone from this
+ * endpoint. SD3 Medium is the only text-to-image model the live API lists as
+ * `live` on `hf-inference`. Its "gated auto" licence still needs one click of
+ * "Agree" on the model page for the account behind the token.
+ *
  * The body is the text-to-image shape (`inputs` plus `parameters`), and the
  * answer is raw image bytes. The timeout matches the other image providers.
  */
 
-export const HUGGINGFACE_IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell";
-const DEFAULT_ENDPOINT =
-  "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell";
+export const HUGGINGFACE_IMAGE_MODEL =
+  "stabilityai/stable-diffusion-3-medium-diffusers";
+const DEFAULT_ENDPOINT = `https://router.huggingface.co/hf-inference/models/${HUGGINGFACE_IMAGE_MODEL}`;
 const TIMEOUT_MS = 90_000;
 const MAX_PROMPT = 1800;
 const RETRY_DELAY_MS = 1_500;
+
+/** Schnell-style models finish in four steps; SD3 Medium needs its full pass. */
+function stepsFor(model: string): number {
+  return /schnell|turbo|lcm|lightning|flash/i.test(model) ? 4 : 28;
+}
 
 /** Waits, and wakes early if the caller or the budget aborts the request. */
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -65,7 +76,7 @@ export function createHuggingFaceProvider(apiKey: string, model?: string): Image
               ...(frame
                 ? { width: request.width, height: request.height }
                 : {}),
-              num_inference_steps: 4,
+              num_inference_steps: stepsFor(resolved),
               seed: request.seed,
             },
           }),
@@ -79,7 +90,7 @@ export function createHuggingFaceProvider(apiKey: string, model?: string): Image
         if (response.status === 400 || response.status === 422) {
           response = await call(false);
         }
-        // Cold start: FLUX.1-schnell answers 503 while it loads. One short wait,
+        // Cold start: an idle model answers 503 while it loads. One short wait,
         // then one more try with the same budget; after that the router fails
         // over to Pollinations instead of stalling the writer.
         if (response.status === 503) {

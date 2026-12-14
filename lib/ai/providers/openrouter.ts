@@ -2,13 +2,13 @@ import { streamOpenAiCompat } from "./openaiCompat";
 import type { TextProvider } from "../types";
 
 /**
- * Benchmarked on a real Arabic onboarding JSON prompt and a spark prompt
- * (Dec 2026). `google/gemma-4-31b-it:free` was rate-limited upstream in 7 of 8
- * calls, and `nvidia/nemotron-3-ultra` often passed the 45s budget, so the fast
- * reliable pick is Muse Ember: valid Arabic JSON in 21-28s and Arabic sparks in
- * 7-15s, 6 of 6 calls clean. Override with OPENROUTER_MODEL.
+ * Live probe, Dec 2026: every `:free` slug on OpenRouter now reasons before it
+ * answers, and Muse Ember refuses to turn that off ("Reasoning is mandatory for
+ * this endpoint"), so a short call returns empty content. Nemotron 3.5
+ * Lightning accepts `reasoning: { enabled: false }` and answered an Arabic line
+ * in under half a second, so it is the default. Override with OPENROUTER_MODEL.
  */
-export const DEFAULT_OPENROUTER_MODEL = "meta/muse-ember-1.1:free";
+export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-lightning:free";
 
 /**
  * OpenRouter carries onboarding and the daily spark: its free pool is generous
@@ -27,6 +27,10 @@ export function createOpenRouterProvider(apiKey: string, model?: string): TextPr
           model: resolved,
           // Free models reason before they answer, so they need more than 45s.
           timeoutMs: 60_000,
+          // Skip the thinking pass: it eats the token budget and can leave
+          // `content` empty. A model that cannot switch it off answers 400 and
+          // the router falls to the next lane.
+          extraBody: { reasoning: { enabled: false } },
           headers: {
             "HTTP-Referer": "https://origin.studio",
             "X-Title": "Origin",

@@ -96,7 +96,9 @@ async function probeText(id: string): Promise<DiagResult> {
         system: "You are a health check. Answer with one word only.",
         messages: [{ role: "user", content: "Reply with the single word: ready" }],
         temperature: 0,
-        maxTokens: 16,
+        // A reasoning model spends its first tokens on thinking, so a very
+        // small budget ends the stream with empty content.
+        maxTokens: 64,
       },
       timeout,
     )) {

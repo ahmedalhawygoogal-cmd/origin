@@ -17,6 +17,8 @@ export interface OpenAiCompatOptions {
   /** Groq ignores these; OpenRouter uses them for its free-tier ranking. */
   headers?: Record<string, string>;
   timeoutMs?: number;
+  /** Extra body fields, e.g. OpenRouter's `reasoning: { enabled: false }`. */
+  extraBody?: Record<string, unknown>;
 }
 
 const DEFAULT_TIMEOUT_MS = 45_000;
@@ -44,6 +46,7 @@ export async function* streamOpenAiCompat(
         temperature: request.temperature,
         max_tokens: request.maxTokens,
         ...(request.json ? { response_format: { type: "json_object" } } : {}),
+        ...(options.extraBody ?? {}),
         messages: [{ role: "system", content: request.system }, ...request.messages],
       }),
       signal: composed,
@@ -69,6 +72,11 @@ export async function* streamOpenAiCompat(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  // Some models think first: their stream carries `reasoning_content` and only
+  // then `content`. Keep the thinking, and use its tail if no answer arrives,
+  // so a provider never looks broken with an empty answer.
+  let answered = false;
+  let thinking = "";
 
   while (true) {
     const { done, value } = await reader.read();
@@ -101,14 +109,32 @@ export async function* streamOpenAiCompat(
       }
 
       const delta = pickDelta(parsed);
-      if (delta) yield delta;
+      if (delta.content) {
+        answered = true;
+        yield delta.content;
+      }
+      if (delta.reasoning) thinking += delta.reasoning;
     }
+  }
+
+  if (!answered) {
+    const fallback = thinking.trim();
+    if (fallback) yield fallback.slice(-2_000);
   }
 }
 
-function pickDelta(payload: unknown): string {
-  const choices = (payload as { choices?: { delta?: { content?: string } }[] }).choices;
-  return choices?.[0]?.delta?.content ?? "";
+function pickDelta(payload: unknown): { content: string; reasoning: string } {
+  const delta = (
+    payload as {
+      choices?: {
+        delta?: { content?: string | null; reasoning?: string | null; reasoning_content?: string | null };
+      }[];
+    }
+  ).choices?.[0]?.delta;
+  return {
+    content: delta?.content ?? "",
+    reasoning: delta?.reasoning ?? delta?.reasoning_content ?? "",
+  };
 }
 
 export function isAbort(error: unknown): boolean {
