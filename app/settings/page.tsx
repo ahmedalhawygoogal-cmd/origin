@@ -12,7 +12,11 @@ import {
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { t } from "@/lib/i18n";
-import { useAppSettings } from "@/lib/settings";
+import {
+  setLandscapeOrientationLock,
+  useAppSettings,
+  useNativeDeviceViewport,
+} from "@/lib/settings";
 import type { AppSettings, Theme, UiStyle } from "@/lib/settings";
 
 const THEME_OPTIONS: {
@@ -96,22 +100,31 @@ function Toggle({
   checked,
   onChange,
   label,
+  hint,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
+  hint?: string;
 }) {
   return (
     <button
       type="button"
       onClick={() => onChange(!checked)}
       aria-pressed={checked}
-      className="flex w-full items-center justify-between gap-3 rounded-xl border border-ink/10 bg-paper-2/60 px-3 py-2.5 text-[13px] font-bold"
+      className="flex w-full items-center justify-between gap-3 rounded-xl border border-ink/10 bg-paper-2/60 px-3 py-2.5 text-right text-[13px] font-bold"
     >
-      <span>{label}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block">{label}</span>
+        {hint ? (
+          <span className="mt-0.5 block text-[11px] font-normal leading-snug text-muted">
+            {hint}
+          </span>
+        ) : null}
+      </span>
       <span
         className={
-          "inline-flex h-6 w-11 items-center rounded-full border border-ink/15 p-0.5 transition-colors " +
+          "inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-ink/15 p-0.5 transition-colors " +
           (checked ? "bg-accent" : "bg-surface")
         }
       >
@@ -129,7 +142,13 @@ function Toggle({
 export default function SettingsPage() {
   const router = useRouter();
   const { settings, update, reset } = useAppSettings();
+  const nativeViewport = useNativeDeviceViewport();
   const [confirmReset, setConfirmReset] = useState(false);
+
+  const effectiveViewport =
+    settings.viewportMode === "mobile" || settings.viewportMode === "desktop"
+      ? settings.viewportMode
+      : nativeViewport;
 
   function back() {
     router.push("/");
@@ -138,7 +157,7 @@ export default function SettingsPage() {
   return (
     <div className="min-h-dvh" dir="rtl">
       <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-3 sm:px-4">
+        <div className="workspace-container mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-3 sm:px-4">
           <Link href="/" aria-label="Origin" className="shrink-0">
             <Brand withTagline={false} />
           </Link>
@@ -153,14 +172,14 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <main className="animate-fade-up mx-auto max-w-3xl space-y-4 px-3 pb-24 pt-4 sm:px-4 sm:pt-6">
+      <main className="workspace-container animate-fade-up mx-auto max-w-3xl space-y-4 px-3 pb-24 pt-4 sm:px-4 sm:pt-6">
         <h1 className="font-manga text-[26px] leading-tight">الإعدادات</h1>
 
         {/* 1. مظهر التطبيق */}
         <Card title="مظهر التطبيق">
           <div>
             <p className="mb-2 text-[11.5px] font-bold text-muted">ألوان التطبيق</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="settings-theme-grid grid grid-cols-2 gap-2 sm:grid-cols-4">
               {THEME_OPTIONS.map((item) => {
                 const active = settings.theme === item.value;
                 return (
@@ -264,7 +283,36 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        {/* 2. القراءة والمانجا */}
+        {/* 2. العرض والشاشة */}
+        <Card title="العرض والشاشة">
+          <Toggle
+            label="وضع الدوران (توسيع العرض)"
+            hint="يوسّع مساحة الكتابة والشاشة عند تدوير الهاتف بالعرض"
+            checked={settings.wideLandscape}
+            onChange={(v) => {
+              update({ wideLandscape: v });
+              setLandscapeOrientationLock(v);
+            }}
+          />
+
+          <div>
+            <p className="mb-1.5 text-[11.5px] font-bold text-muted">
+              منظور العرض
+            </p>
+            <Segmented
+              value={effectiveViewport}
+              options={[
+                { value: "mobile", label: "تليفون" },
+                { value: "desktop", label: "ديسك توب" },
+              ]}
+              onChange={(v) =>
+                update({ viewportMode: v as "mobile" | "desktop" })
+              }
+            />
+          </div>
+        </Card>
+
+        {/* 3. القراءة والمانجا */}
         <Card title="القراءة والمانجا">
           <Toggle
             label="إظهار فقاعات الكلام تلقائياً"
@@ -348,6 +396,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => {
                   reset();
+                  setLandscapeOrientationLock(false);
                   setConfirmReset(false);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-[12px] font-bold text-accent-fg"

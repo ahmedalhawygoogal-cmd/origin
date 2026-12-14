@@ -6,6 +6,7 @@ export type Theme = "gold" | "crimson" | "blue" | "dark";
 export type UiStyle = "soft" | "comic";
 export type MotionStrength = "none" | "medium" | "extra";
 export type MotionType = "slide" | "fade" | "zoom" | "spring";
+export type ViewportMode = "auto" | "mobile" | "desktop";
 export type NotebookFont = "modern" | "literary" | "ruqaa" | "manga" | "plex";
 export type NotebookFontSize = "small" | "normal" | "large";
 export type NotebookLineSpacing = "compact" | "comfortable";
@@ -19,6 +20,8 @@ export interface AppSettings {
   uiStyle: UiStyle;
   motionStrength: MotionStrength;
   motionType: MotionType;
+  wideLandscape: boolean;
+  viewportMode: ViewportMode;
   notebookFont: NotebookFont;
   notebookFontSize: NotebookFontSize;
   notebookLineSpacing: NotebookLineSpacing;
@@ -38,6 +41,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   uiStyle: "soft",
   motionStrength: "medium",
   motionType: "slide",
+  wideLandscape: false,
+  viewportMode: "auto",
   notebookFont: "modern",
   notebookFontSize: "normal",
   notebookLineSpacing: "comfortable",
@@ -108,6 +113,45 @@ export function normalizeMotionType(value: unknown): MotionType {
   return "slide";
 }
 
+export function normalizeViewportMode(value: unknown): ViewportMode {
+  if (value === "mobile" || value === "desktop" || value === "auto") {
+    return value;
+  }
+  return "auto";
+}
+
+export function detectNativeDeviceViewport(): "mobile" | "desktop" {
+  if (typeof window === "undefined") return "desktop";
+  const isNarrow = window.innerWidth < 768;
+  const isCoarse = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+  return isNarrow || isCoarse ? "mobile" : "desktop";
+}
+
+export function resolveViewportMode(mode: ViewportMode): "mobile" | "desktop" {
+  if (mode === "mobile" || mode === "desktop") return mode;
+  return detectNativeDeviceViewport();
+}
+
+export function setLandscapeOrientationLock(enable: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    const orientation = window.screen?.orientation as
+      | (ScreenOrientation & {
+          lock?: (orientation: string) => Promise<void>;
+          unlock?: () => void;
+        })
+      | undefined;
+    if (!orientation) return;
+    if (enable) {
+      orientation.lock?.("landscape")?.catch?.(() => {});
+    } else {
+      orientation.unlock?.();
+    }
+  } catch {
+    // Ignore on browsers/platforms that do not support Screen Orientation lock
+  }
+}
+
 export function normalizeMangaReaderMode(value: unknown): MangaReaderMode {
   if (value === "page" || value === "novel" || value === "vertical") return value;
   return "vertical";
@@ -153,6 +197,8 @@ export function readSettings(): AppSettings {
         partial.reduceMotion,
       ),
       motionType: normalizeMotionType(partial.motionType),
+      wideLandscape: Boolean(partial.wideLandscape),
+      viewportMode: normalizeViewportMode(partial.viewportMode),
       mangaReaderMode: normalizeMangaReaderMode(partial.mangaReaderMode),
       aiLength: normalizeAiLength(partial.aiLength),
       roleplayStyle: normalizeRoleplayStyle(partial.roleplayStyle),
@@ -185,6 +231,16 @@ export function applySettings(settings: AppSettings) {
   root.setAttribute("data-style", normalizeUiStyle(settings.uiStyle));
   root.setAttribute("data-motion", normalizeMotionStrength(settings.motionStrength));
   root.setAttribute("data-motion-type", normalizeMotionType(settings.motionType));
+  root.setAttribute("data-wide-landscape", settings.wideLandscape ? "true" : "false");
+
+  const nativeDevice = detectNativeDeviceViewport();
+  const effectiveViewport = resolveViewportMode(normalizeViewportMode(settings.viewportMode));
+  root.setAttribute("data-viewport-mode", effectiveViewport);
+  root.setAttribute(
+    "data-viewport-forced",
+    effectiveViewport !== nativeDevice ? "true" : "false",
+  );
+
   root.removeAttribute("data-reduce-motion");
   root.style.setProperty(
     "--notebook-font",
@@ -239,4 +295,22 @@ export function useAppSettings() {
   }, []);
 
   return { settings, update, reset };
+}
+
+function subscribeViewport(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("resize", onChange);
+  window.addEventListener("orientationchange", onChange);
+  return () => {
+    window.removeEventListener("resize", onChange);
+    window.removeEventListener("orientationchange", onChange);
+  };
+}
+
+export function useNativeDeviceViewport(): "mobile" | "desktop" {
+  return useSyncExternalStore(
+    subscribeViewport,
+    detectNativeDeviceViewport,
+    () => "desktop",
+  );
 }

@@ -15,11 +15,19 @@ export function SettingsApplier() {
       applySettings(next);
     };
 
+    const syncViewport = () => {
+      applySettings(readSettings());
+    };
+
     window.addEventListener("origin:app-settings-changed", sync);
     window.addEventListener("storage", sync);
+    window.addEventListener("resize", syncViewport);
+    window.addEventListener("orientationchange", syncViewport);
     return () => {
       window.removeEventListener("origin:app-settings-changed", sync);
       window.removeEventListener("storage", sync);
+      window.removeEventListener("resize", syncViewport);
+      window.removeEventListener("orientationchange", syncViewport);
     };
   }, []);
   return null;

@@ -115,6 +115,12 @@ const settingsBootScript = `(() => {
       ? s.motionType
       : "slide";
     root.setAttribute("data-motion-type", motionType);
+    root.setAttribute("data-wide-landscape", s.wideLandscape === true ? "true" : "false");
+    var isCoarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    var nativeVp = (window.innerWidth < 768 || isCoarse) ? "mobile" : "desktop";
+    var vp = (s.viewportMode === "mobile" || s.viewportMode === "desktop") ? s.viewportMode : nativeVp;
+    root.setAttribute("data-viewport-mode", vp);
+    root.setAttribute("data-viewport-forced", vp !== nativeVp ? "true" : "false");
     root.removeAttribute("data-reduce-motion");
     var fonts = {
       modern: "var(--font-cairo)",
