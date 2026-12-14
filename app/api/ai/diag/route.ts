@@ -42,7 +42,6 @@ interface DiagResult {
 const TEXT_TARGETS = [
   "groq",
   "nvidia",
-  "sambanova",
   "groq_roleplay",
   "openrouter",
   "nvidia_spark",

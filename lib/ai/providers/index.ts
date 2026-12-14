@@ -11,7 +11,6 @@ import {
 } from "./cloudflare";
 import { createPollinationsProvider } from "./pollinations";
 import { createNvidiaProvider, DEFAULT_NVIDIA_MODEL } from "./nvidia";
-import { createSambaNovaProvider, DEFAULT_SAMBANOVA_MODEL } from "./sambanova";
 import {
   createHuggingFaceProvider,
   HUGGINGFACE_IMAGE_MODEL,
@@ -30,13 +29,12 @@ import { ProviderError, type ImageProvider, type TextProvider } from "../types";
  */
 
 export const DEFAULT_TEXT_ORDER = ["groq", "nvidia", "gemini_orchestrator"];
-/* Groq's roleplay key speaks the most natural Arabic fastest; SambaNova's
-   gpt-oss-120b broke the phrasing, so it stays as the last resort. */
+/* Groq's roleplay key speaks the most natural Arabic fastest, then NVIDIA and
+   the Gemini orchestrator key take over when it is down or cooling. */
 export const DEFAULT_ROLEPLAY_ORDER = [
   "groq_roleplay",
   "nvidia",
   "gemini_orchestrator",
-  "sambanova",
 ];
 /* Speed first: Daily Spark must land in about a second. */
 export const DEFAULT_SPARK_ORDER = [
@@ -122,11 +120,6 @@ export function buildTextProvider(name: string): TextProvider | null {
       if (!key) return null;
       return createNvidiaProvider("nvidia_spark", key, process.env.NVIDIA_SPARK_MODEL);
     }
-    case "sambanova": {
-      const key = process.env.SAMBANOVA_API_KEY;
-      if (!key) return null;
-      return createSambaNovaProvider(key, process.env.SAMBANOVA_MODEL);
-    }
     case "gemini_orchestrator": {
       const key = process.env.GEMINI_ORCHESTRATOR_API_KEY;
       if (!key) return null;
@@ -197,7 +190,6 @@ export function providerModels() {
       process.env.GROQ_ROLEPLAY_MODEL || process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
     nvidia: process.env.NVIDIA_TEXT_MODEL || DEFAULT_NVIDIA_MODEL,
     nvidia_spark: process.env.NVIDIA_SPARK_MODEL || DEFAULT_NVIDIA_MODEL,
-    sambanova: process.env.SAMBANOVA_MODEL || DEFAULT_SAMBANOVA_MODEL,
     gemini: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
     gemini_orchestrator:
       process.env.GEMINI_ORCHESTRATOR_MODEL || DEFAULT_GEMINI_MODEL,
