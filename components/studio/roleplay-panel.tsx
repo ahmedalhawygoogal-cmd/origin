@@ -76,9 +76,9 @@ export function RoleplayPanel({
   useEffect(() => {
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
-      behavior: settings.reduceMotion ? "auto" : "smooth",
+      behavior: settings.motionStrength === "none" ? "auto" : "smooth",
     });
-  }, [settings.reduceMotion, thread.length, stream.text]);
+  }, [settings.motionStrength, thread.length, stream.text]);
 
   function appendLocal(target: string, turn: Omit<ThreadTurn, "id">) {
     const entry: ThreadTurn = {

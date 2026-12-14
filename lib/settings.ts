@@ -4,6 +4,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 export type Theme = "gold" | "crimson" | "blue" | "dark";
 export type UiStyle = "soft" | "comic";
+export type MotionStrength = "none" | "medium" | "extra";
 export type NotebookFont = "modern" | "literary" | "ruqaa" | "manga" | "plex";
 export type NotebookFontSize = "small" | "normal" | "large";
 export type NotebookLineSpacing = "compact" | "comfortable";
@@ -15,7 +16,7 @@ export type AiLanguage = "fusha" | "simple" | "english";
 export interface AppSettings {
   theme: Theme;
   uiStyle: UiStyle;
-  reduceMotion: boolean;
+  motionStrength: MotionStrength;
   notebookFont: NotebookFont;
   notebookFontSize: NotebookFontSize;
   notebookLineSpacing: NotebookLineSpacing;
@@ -33,7 +34,7 @@ export interface AppSettings {
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "gold",
   uiStyle: "soft",
-  reduceMotion: false,
+  motionStrength: "medium",
   notebookFont: "modern",
   notebookFontSize: "normal",
   notebookLineSpacing: "comfortable",
@@ -84,6 +85,19 @@ export function normalizeUiStyle(value: unknown): UiStyle {
   return value === "comic" ? "comic" : "soft";
 }
 
+export function normalizeMotionStrength(
+  value: unknown,
+  legacyReduceMotion?: unknown,
+): MotionStrength {
+  if (value === "none" || value === "medium" || value === "extra") {
+    return value;
+  }
+  if (legacyReduceMotion === true) {
+    return "none";
+  }
+  return "medium";
+}
+
 export function normalizeMangaReaderMode(value: unknown): MangaReaderMode {
   if (value === "page" || value === "novel" || value === "vertical") return value;
   return "vertical";
@@ -118,12 +132,16 @@ export function readSettings(): AppSettings {
       cachedSettings = DEFAULT_SETTINGS;
       return cachedSettings;
     }
-    const partial = parsed as Partial<AppSettings>;
+    const partial = parsed as Partial<AppSettings> & { reduceMotion?: unknown };
     cachedSettings = {
       ...DEFAULT_SETTINGS,
       ...partial,
       theme: normalizeTheme(partial.theme),
       uiStyle: normalizeUiStyle(partial.uiStyle),
+      motionStrength: normalizeMotionStrength(
+        partial.motionStrength,
+        partial.reduceMotion,
+      ),
       mangaReaderMode: normalizeMangaReaderMode(partial.mangaReaderMode),
       aiLength: normalizeAiLength(partial.aiLength),
       roleplayStyle: normalizeRoleplayStyle(partial.roleplayStyle),
@@ -154,11 +172,8 @@ export function applySettings(settings: AppSettings) {
   const root = document.documentElement;
   root.setAttribute("data-theme", normalizeTheme(settings.theme));
   root.setAttribute("data-style", normalizeUiStyle(settings.uiStyle));
-  if (settings.reduceMotion) {
-    root.setAttribute("data-reduce-motion", "true");
-  } else {
-    root.removeAttribute("data-reduce-motion");
-  }
+  root.setAttribute("data-motion", normalizeMotionStrength(settings.motionStrength));
+  root.removeAttribute("data-reduce-motion");
   root.style.setProperty(
     "--notebook-font",
     NOTEBOOK_FONT_FAMILY[settings.notebookFont] ?? NOTEBOOK_FONT_FAMILY.modern,

@@ -217,11 +217,22 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <Toggle
-            label="تقليل الحركة"
-            checked={settings.reduceMotion}
-            onChange={(v) => update({ reduceMotion: v })}
-          />
+          <div>
+            <p className="mb-1.5 text-[11.5px] font-bold text-muted">
+              قوة الأنيميشن
+            </p>
+            <Segmented
+              value={settings.motionStrength}
+              options={[
+                { value: "none", label: "بدون" },
+                { value: "medium", label: "متوسط" },
+                { value: "extra", label: "إكسترا" },
+              ]}
+              onChange={(v) =>
+                update({ motionStrength: v as AppSettings["motionStrength"] })
+              }
+            />
+          </div>
         </Card>
 
         {/* 2. القراءة والمانجا */}

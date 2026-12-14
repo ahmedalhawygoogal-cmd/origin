@@ -474,62 +474,64 @@ export function ImagePanel({
             </div>
             <ChevronDown
               className={cn(
-                "h-4 w-4 shrink-0 text-muted transition-transform duration-200",
+                "motion-transform h-4 w-4 shrink-0 text-muted",
                 styleOpen && "rotate-180",
               )}
             />
           </div>
         </button>
 
-        {styleOpen ? (
-          <div className="animate-fade-up space-y-3 border-t border-ink/10 px-3.5 pb-3.5 pt-3">
-            <div className="space-y-1.5">
-              <p dir="auto" className="bidi text-[12px] leading-relaxed text-muted">
-                {project.style_lock.descriptor}
-              </p>
-              <p dir="auto" className="bidi text-[11.5px] leading-relaxed text-muted/85">
-                <span className="font-bold text-ink-soft">تجنّب: </span>
-                {project.style_lock.negative}
-              </p>
-            </div>
-
-            <div className="space-y-2 border-t border-ink/10 pt-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-bold text-ink">
-                  {t("image.prompt")}
-                </span>
-                <button
-                  type="button"
-                  onClick={copyPrompt}
-                  className={cn(
-                    "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
-                    copiedPrompt
-                      ? "border-success/40 bg-surface text-success"
-                      : "border-ink/20 bg-surface text-ink hover:border-ink/40 hover:bg-paper-2",
-                  )}
-                >
-                  {copiedPrompt ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" />
-                      <span>تم النسخ</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>نسخ</span>
-                    </>
-                  )}
-                </button>
+        <div className="collapsible-grid" data-open={styleOpen ? "true" : "false"}>
+          <div className="collapsible-inner">
+            <div className="space-y-3 border-t border-ink/10 px-3.5 pb-3.5 pt-3">
+              <div className="space-y-1.5">
+                <p dir="auto" className="bidi text-[12px] leading-relaxed text-muted">
+                  {project.style_lock.descriptor}
+                </p>
+                <p dir="auto" className="bidi text-[11.5px] leading-relaxed text-muted/85">
+                  <span className="font-bold text-ink-soft">تجنّب: </span>
+                  {project.style_lock.negative}
+                </p>
               </div>
-              <pre
-                dir="auto"
-                className="bidi scroll-slim max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-ink/15 bg-paper-2 p-2.5 font-sans text-[11.5px] leading-relaxed text-muted"
-              >
-                {prompt}
-              </pre>
+
+              <div className="space-y-2 border-t border-ink/10 pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-bold text-ink">
+                    {t("image.prompt")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={copyPrompt}
+                    className={cn(
+                      "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors [html[data-style='comic']_&]:rounded-[6px]",
+                      copiedPrompt
+                        ? "border-success/40 bg-surface text-success"
+                        : "border-ink/20 bg-surface text-ink hover:border-ink/40 hover:bg-paper-2",
+                    )}
+                  >
+                    {copiedPrompt ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>تم النسخ</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>نسخ</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <pre
+                  dir="auto"
+                  className="bidi scroll-slim max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-ink/15 bg-paper-2 p-2.5 font-sans text-[11.5px] leading-relaxed text-muted"
+                >
+                  {prompt}
+                </pre>
+              </div>
             </div>
           </div>
-        ) : null}
+        </div>
       </div>
 
       {history.length > 0 ? (

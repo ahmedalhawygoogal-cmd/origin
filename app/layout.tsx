@@ -106,11 +106,11 @@ const settingsBootScript = `(() => {
     root.setAttribute("data-theme", theme);
     var style = s.uiStyle === "comic" ? "comic" : "soft";
     root.setAttribute("data-style", style);
-    if (s.reduceMotion === true) {
-      root.setAttribute("data-reduce-motion", "true");
-    } else {
-      root.removeAttribute("data-reduce-motion");
-    }
+    var motion = (s.motionStrength === "none" || s.motionStrength === "medium" || s.motionStrength === "extra")
+      ? s.motionStrength
+      : (s.reduceMotion === true ? "none" : "medium");
+    root.setAttribute("data-motion", motion);
+    root.removeAttribute("data-reduce-motion");
     var fonts = {
       modern: "var(--font-cairo)",
       literary: "var(--font-amiri)",
