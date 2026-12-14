@@ -147,11 +147,15 @@ export async function exportMangaPage(input: {
 
     for (;;) {
       ctx.font = `600 ${size}px ${plex}`;
-      padX = bubble.kind === "bubble" ? Math.round(size * 1.1) : Math.round(size * 0.8);
-      padY = bubble.kind === "bubble" ? Math.round(size * 0.85) : Math.round(size * 0.6);
+      padX = bubble.kind === "bubble" ? Math.round(size * 1.2) : Math.round(size * 0.8);
+      padY = bubble.kind === "bubble" ? Math.round(size * 1.1) : Math.round(size * 0.6);
       lines = wrapText(ctx, text, Math.max(24, boxWidth - padX * 2));
-      lineHeight = Math.round(size * 1.25);
-      boxHeight = lines.length * lineHeight + padY * 2;
+      lineHeight = Math.round(size * 1.3);
+      const naturalHeight = lines.length * lineHeight + padY * 2;
+      boxHeight =
+        bubble.kind === "bubble"
+          ? Math.max(naturalHeight, Math.round(boxWidth * 1.18))
+          : naturalHeight;
       if (boxHeight <= maxBoxHeight || size <= 10) break;
       size -= 1;
     }
@@ -180,19 +184,22 @@ export async function exportMangaPage(input: {
 
       const tailDir = bubble.tail ?? "right";
       if (tailDir !== "none") {
-        const tailBaseX =
-          tailDir === "left"
-            ? left + boxWidth * 0.28
-            : tailDir === "bottom"
-              ? left + boxWidth * 0.5
-              : left + boxWidth * 0.72;
-        const tipOffset =
-          tailDir === "left" ? -stroke * 4 : tailDir === "bottom" ? 0 : stroke * 4;
-        const tailTopY = top + boxHeight * 0.88;
         ctx.beginPath();
-        ctx.moveTo(tailBaseX - stroke * 4, tailTopY);
-        ctx.lineTo(tailBaseX + tipOffset, top + boxHeight + stroke * 10);
-        ctx.lineTo(tailBaseX + stroke * 4, tailTopY);
+        if (tailDir === "left") {
+          const baseY = top + boxHeight * 0.68;
+          ctx.moveTo(left + boxWidth * 0.14, baseY - stroke * 5);
+          ctx.lineTo(left - stroke * 12, baseY + stroke * 3);
+          ctx.lineTo(left + boxWidth * 0.14, baseY + stroke * 5);
+        } else if (tailDir === "right") {
+          const baseY = top + boxHeight * 0.68;
+          ctx.moveTo(left + boxWidth * 0.86, baseY - stroke * 5);
+          ctx.lineTo(left + boxWidth + stroke * 12, baseY + stroke * 3);
+          ctx.lineTo(left + boxWidth * 0.86, baseY + stroke * 5);
+        } else {
+          ctx.moveTo(cx - stroke * 4, top + boxHeight * 0.9);
+          ctx.lineTo(cx, top + boxHeight + stroke * 11);
+          ctx.lineTo(cx + stroke * 4, top + boxHeight * 0.9);
+        }
         ctx.closePath();
         ctx.fillStyle = PAPER;
         ctx.fill();
@@ -207,7 +214,8 @@ export async function exportMangaPage(input: {
 
     ctx.fillStyle = INK;
     ctx.font = `600 ${size}px ${plex}`;
-    const startY = top + padY + lineHeight / 2;
+    const totalTextHeight = lines.length * lineHeight;
+    const startY = top + (boxHeight - totalTextHeight) / 2 + lineHeight / 2;
     lines.forEach((line, index) => {
       ctx.fillText(line, left + boxWidth / 2, startY + index * lineHeight);
     });

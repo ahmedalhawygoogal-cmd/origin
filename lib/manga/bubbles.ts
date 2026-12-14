@@ -164,19 +164,19 @@ export function bubblesFromBrief(
       kind: "bubble" as const,
       text: item.text.trim().slice(0, 90),
       speaker: (item.speaker ?? "").trim().slice(0, 80),
-      // Upper corners only: keep faces and center artwork clear.
+      // Outer corners only: keep faces and center artwork clear.
       x,
-      y: Math.max(10, Math.min(28, item.y ?? preset.y)),
+      y: Math.max(10, Math.min(34, item.y ?? preset.y)),
       fontSize: "md",
       width: "medium",
-      tail: x >= 50 ? "right" : "left",
+      tail: x >= 50 ? "left" : "right",
     };
   });
 }
 
 export function newBubble(kind: BubbleKind, index: number): MangaBubble {
-  // Place new bubbles and captions in top-right (82, 22) or top-left (18, 22)
-  // corners first so the center subject stays unobstructed.
+  // Place new bubbles and captions in outer corners (x: 16 or 84, y: 30)
+  // with the tail pointing inward toward the speaker in the center.
   const preset = POSITION_PRESETS[SPREAD_ORDER[index % SPREAD_ORDER.length]];
   return {
     id:
@@ -190,22 +190,22 @@ export function newBubble(kind: BubbleKind, index: number): MangaBubble {
     y: preset.y,
     fontSize: "md",
     width: "medium",
-    tail: kind === "caption" ? "none" : preset.x >= 50 ? "right" : "left",
+    tail: kind === "caption" ? "none" : preset.x >= 50 ? "left" : "right",
   };
 }
 
-/** Reading order: top-right corner, top-left corner, bottom-left, bottom-right. */
-const SPREAD_ORDER = [2, 0, 6, 8];
+/** Outer-corner order: top-left, top-right, bottom-left, bottom-right. */
+const SPREAD_ORDER = [0, 2, 6, 8];
 
-/** Corner-biased presets keeping the center artwork unobstructed. */
+/** Outer-corner presets keeping center subjects unobstructed. */
 export const POSITION_PRESETS: Array<{ x: number; y: number }> = [
-  { x: 18, y: 22 },
-  { x: 50, y: 22 },
-  { x: 82, y: 22 },
-  { x: 18, y: 50 },
+  { x: 16, y: 30 },
+  { x: 50, y: 24 },
+  { x: 84, y: 30 },
+  { x: 16, y: 52 },
   { x: 50, y: 50 },
-  { x: 82, y: 50 },
-  { x: 18, y: 78 },
-  { x: 50, y: 78 },
-  { x: 82, y: 78 },
+  { x: 84, y: 52 },
+  { x: 16, y: 74 },
+  { x: 50, y: 76 },
+  { x: 84, y: 74 },
 ];

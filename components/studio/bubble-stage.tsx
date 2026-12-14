@@ -23,6 +23,7 @@ import {
   BUBBLE_RADIUS,
   BubbleTailSvg,
   CAPTION_PAPER,
+  bubbleMinHeight,
   bubblePixelWidth,
   bubbleTextClass,
 } from "@/components/studio/panel-with-bubbles";
@@ -238,14 +239,14 @@ export function BubbleStage({
         return;
       }
 
-      // Two or three short lines, in the upper corners, so faces stay clear.
+      // Two or three short lines, in the outer corners, so faces stay clear.
       const next = result.lines.slice(0, 3).map((line, index) => {
         const bubble = newBubble(line.kind, index);
         return {
           ...bubble,
           text: line.text.slice(0, 90),
           speaker: line.speaker,
-          y: 22,
+          y: 30,
         };
       });
       setBubbles(next);
@@ -326,7 +327,11 @@ export function BubbleStage({
                     left: `${bubble.x}%`,
                     top: `${bubble.y}%`,
                     width: `${bubblePixelWidth(bubble.width)}px`,
+                    minHeight: isSpeech ? `${bubbleMinHeight(bubble.width)}px` : undefined,
                     maxWidth: "45%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
                     boxSizing: "border-box",
                     whiteSpace: "normal",
                     overflowWrap: "break-word",
@@ -340,13 +345,13 @@ export function BubbleStage({
                   }}
                   className={cn(
                     "absolute shrink-0 cursor-grab touch-none text-center active:cursor-grabbing",
-                    isSpeech ? "px-2.5 py-2" : "px-2 py-1.5",
+                    isSpeech ? "px-3 py-3" : "px-2 py-1.5",
                   )}
                 >
                   <span
                     dir="auto"
                     className={cn(
-                      "bidi block break-words font-semibold leading-[1.25]",
+                      "bidi block w-full break-words font-semibold leading-[1.3]",
                       bubbleTextClass(bubble.fontSize),
                     )}
                     style={{ color: BUBBLE_INK }}
