@@ -577,26 +577,16 @@ html:not([data-motion="none"]) :is(button:not(:disabled):not(.cursor-grab), [rol
 
 /* ── Display & Viewport Modes ────────────────────────────────────────────
    Expands main workspace & writing editor in wide landscape mode, and
-   supports forcing mobile or desktop framing cleanly. */
+   supports clean viewport scaling / framing for desktop & mobile modes. */
 html[data-wide-landscape="true"] .workspace-container {
   max-width: 72rem;
   width: 100%;
 }
 
-html[data-viewport-mode="desktop"][data-viewport-forced="true"],
-html[data-viewport-mode="desktop"][data-viewport-forced="true"] body {
-  overflow-x: auto;
-}
-
-html[data-viewport-mode="desktop"][data-viewport-forced="true"] .app-shell-frame {
-  min-width: 960px;
-  width: 100%;
-  max-width: none;
-}
-
 html[data-viewport-mode="desktop"][data-viewport-forced="true"] .workspace-container {
   max-width: 64rem;
   width: 100%;
+  margin-inline: auto;
 }
 
 html[data-viewport-mode="desktop"][data-viewport-forced="true"][data-wide-landscape="true"] .workspace-container {

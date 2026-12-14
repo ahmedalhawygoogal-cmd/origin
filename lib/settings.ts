@@ -122,9 +122,7 @@ export function normalizeViewportMode(value: unknown): ViewportMode {
 
 export function detectNativeDeviceViewport(): "mobile" | "desktop" {
   if (typeof window === "undefined") return "desktop";
-  const isNarrow = window.innerWidth < 768;
-  const isCoarse = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
-  return isNarrow || isCoarse ? "mobile" : "desktop";
+  return window.screen.width < 768 ? "mobile" : "desktop";
 }
 
 export function resolveViewportMode(mode: ViewportMode): "mobile" | "desktop" {
@@ -132,8 +130,8 @@ export function resolveViewportMode(mode: ViewportMode): "mobile" | "desktop" {
   return detectNativeDeviceViewport();
 }
 
-export function setLandscapeOrientationLock(enable: boolean) {
-  if (typeof window === "undefined") return;
+export async function setLandscapeOrientationLock(enable: boolean) {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
   try {
     const orientation = window.screen?.orientation as
       | (ScreenOrientation & {
@@ -141,14 +139,36 @@ export function setLandscapeOrientationLock(enable: boolean) {
           unlock?: () => void;
         })
       | undefined;
-    if (!orientation) return;
+
     if (enable) {
-      orientation.lock?.("landscape")?.catch?.(() => {});
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen().catch(() => {});
+      }
+      await orientation?.lock?.("landscape")?.catch?.(() => {});
     } else {
-      orientation.unlock?.();
+      orientation?.unlock?.();
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen().catch(() => {});
+      }
     }
   } catch {
-    // Ignore on browsers/platforms that do not support Screen Orientation lock
+    // Ignore on browsers/platforms that do not support Fullscreen / Screen Orientation lock
+  }
+}
+
+function updateViewportMeta(effectiveViewport: "mobile" | "desktop", nativeDevice: "mobile" | "desktop") {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  let meta = document.querySelector('meta[name="viewport"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute("name", "viewport");
+    document.head.appendChild(meta);
+  }
+  if (effectiveViewport === "desktop" && nativeDevice === "mobile") {
+    const scale = Math.min(1, window.screen.width / 1024).toFixed(3);
+    meta.setAttribute("content", `width=1024, initial-scale=${scale}`);
+  } else {
+    meta.setAttribute("content", "width=device-width, initial-scale=1");
   }
 }
 
@@ -240,6 +260,7 @@ export function applySettings(settings: AppSettings) {
     "data-viewport-forced",
     effectiveViewport !== nativeDevice ? "true" : "false",
   );
+  updateViewportMeta(effectiveViewport, nativeDevice);
 
   root.removeAttribute("data-reduce-motion");
   root.style.setProperty(

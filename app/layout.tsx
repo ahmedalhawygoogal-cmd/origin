@@ -116,11 +116,19 @@ const settingsBootScript = `(() => {
       : "slide";
     root.setAttribute("data-motion-type", motionType);
     root.setAttribute("data-wide-landscape", s.wideLandscape === true ? "true" : "false");
-    var isCoarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
-    var nativeVp = (window.innerWidth < 768 || isCoarse) ? "mobile" : "desktop";
+    var nativeVp = window.screen.width < 768 ? "mobile" : "desktop";
     var vp = (s.viewportMode === "mobile" || s.viewportMode === "desktop") ? s.viewportMode : nativeVp;
     root.setAttribute("data-viewport-mode", vp);
     root.setAttribute("data-viewport-forced", vp !== nativeVp ? "true" : "false");
+    var vpMeta = document.querySelector('meta[name="viewport"]');
+    if (vpMeta) {
+      if (vp === "desktop" && nativeVp === "mobile") {
+        var scale = Math.min(1, window.screen.width / 1024).toFixed(3);
+        vpMeta.setAttribute("content", "width=1024, initial-scale=" + scale);
+      } else {
+        vpMeta.setAttribute("content", "width=device-width, initial-scale=1");
+      }
+    }
     root.removeAttribute("data-reduce-motion");
     var fonts = {
       modern: "var(--font-cairo)",

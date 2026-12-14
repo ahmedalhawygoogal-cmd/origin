@@ -289,9 +289,9 @@ export default function SettingsPage() {
             label="وضع الدوران (توسيع العرض)"
             hint="يوسّع مساحة الكتابة والشاشة عند تدوير الهاتف بالعرض"
             checked={settings.wideLandscape}
-            onChange={(v) => {
+            onChange={async (v) => {
               update({ wideLandscape: v });
-              setLandscapeOrientationLock(v);
+              await setLandscapeOrientationLock(v);
             }}
           />
 
