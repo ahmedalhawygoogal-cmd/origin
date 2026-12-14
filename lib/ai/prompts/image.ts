@@ -11,9 +11,36 @@ import type { Character, Project, Scene } from "@/lib/data/types";
  *
  * Flux rejects any field except `prompt` and stops at 2048 characters, so this
  * string is plain text and is hard-capped below that limit.
+ *
+ * Every value here is filtered to English: the scene, the cast and the style
+ * lock are Arabic in the database, and a raw Arabic line would reach the image
+ * model unchanged. Colour and pose are never hardcoded — the world's own art
+ * style and the scene beat decide them.
  */
 
 const MAX_PROMPT = 2000;
+
+const ARABIC_RANGE =
+  /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+export function hasArabic(value: string): boolean {
+  return ARABIC_RANGE.test(value);
+}
+
+/**
+ * Drops Arabic runs and keeps the English words around them. Returns "" when
+ * nothing readable would remain, so the caller can skip the line instead of
+ * sending a row of punctuation to the model.
+ */
+export function englishOnly(value: string): string {
+  if (!value) return "";
+  const kept = value
+    .replace(new RegExp(`${ARABIC_RANGE.source}+`, "g"), " ")
+    .replace(/[«»“”„]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return /[A-Za-z0-9]/.test(kept) ? kept : "";
+}
 
 /** Only the characters who actually appear in this scene, never the full cast. */
 function castBlock(scene: Scene, characters: Character[]): string {
@@ -34,8 +61,9 @@ function castBlock(scene: Scene, characters: Character[]): string {
 
   return cast
     .map((character) => {
-      const look = character.appearance_prompt.slice(0, 220);
-      return look ? `${character.name}: ${look}` : character.name;
+      const look = englishOnly(character.appearance_prompt).slice(0, 220);
+      const name = englishOnly(character.name);
+      return look ? `${name || "the lead"}: ${look}` : name;
     })
     .filter(Boolean)
     .join("\n");
@@ -45,11 +73,14 @@ function scriptBeats(scene: Scene): string {
   return scene.blocks
     .slice(0, 14)
     .map((block) => {
+      const text = englishOnly(block.text).slice(0, 160);
+      if (!text) return "";
       if (block.type === "dialogue") {
-        return `- speech from ${block.speaker_name || "a character"}: ${block.text.slice(0, 140)}`;
+        const speaker = englishOnly(block.speaker_name || "") || "a character";
+        return `- speech from ${speaker}: ${text.slice(0, 140)}`;
       }
       if (block.type === "transition") return "";
-      return `- ${block.text.slice(0, 160)}`;
+      return `- ${text}`;
     })
     .filter(Boolean)
     .join("\n");
@@ -65,12 +96,15 @@ const CLEAR_SPACE_RULE = [
 ].join(" ");
 
 const ART_DIRECTION = [
-  "MASTERPIECE manga / comic panel: crisp black ink linework, hand-drawn on paper, confident tapered strokes, dense screentone shading, sharp spot blacks, high contrast.",
-  "Dynamic camera angle and strong diagonal composition with real depth: foreground, midground, background.",
-  "Dramatic cinematic lighting: one clear key light, a rim light on hair and shoulders, deep shadows, and atmosphere (dust, rain, smoke or haze) that separates the planes.",
-  "Vivid but controlled colour, detailed expressive faces, accurate anatomy, print-ready finish.",
-  "The moment is caught mid-action, full of motion and tension, never a static pose or a posed group photo.",
+  "Comic / manga illustration drawn for a printed page: crisp ink linework, hand-drawn shapes, confident tapered strokes, high contrast, print-ready finish.",
+  "Camera and composition: a clear focal point with a readable silhouette, and real depth across foreground, midground and background.",
+  "Cinematic lighting: one clear key light, a rim light on hair and shoulders, deep shadows, and atmosphere (dust, rain, smoke or haze) that separates the planes.",
+  "Colour, lighting and pose follow the art style and the scene below: full colour for a colour style, black-and-white screentone for an ink style. Draw the pose that this beat needs, still or moving.",
+  "Detailed expressive faces and accurate anatomy.",
 ].join(" ");
+
+const NEGATIVE_RULE =
+  "no speech bubbles, no dialogue boxes, no text, no letters, no numbers, no captions, no watermark, no signature, no logo, clean borderless illustration only";
 
 export function buildMangaImagePrompt(input: {
   project: Project;
@@ -81,28 +115,27 @@ export function buildMangaImagePrompt(input: {
   const cast = castBlock(scene, characters);
   const beats = scriptBeats(scene);
 
+  const palette = englishOnly(project.style_lock.palette.join(" "));
+  const styleDescriptor = englishOnly(project.style_lock.descriptor).slice(0, 320);
+  const styleNegative = englishOnly(project.style_lock.negative).slice(0, 240);
+
   const prompt = [
     ART_DIRECTION,
     "LAYOUT: one focused dramatic panel with a clear focal point and readable silhouette.",
     CLEAR_SPACE_RULE,
-    `STORY: ${(scene.title || project.title).slice(0, 160)}`,
-    scene.summary ? `SUMMARY: ${scene.summary.slice(0, 420)}` : "",
-    scene.beat ? `BEAT: ${scene.beat.slice(0, 420)}` : "",
+    `STORY: ${englishOnly(scene.title || project.title).slice(0, 160)}`,
+    scene.summary ? `SUMMARY: ${englishOnly(scene.summary).slice(0, 420)}` : "",
+    scene.beat ? `BEAT: ${englishOnly(scene.beat).slice(0, 420)}` : "",
     beats ? `SCRIPT BEATS:\n${beats}` : "",
-    cast
-      ? `CAST (draw each one with the exact outfit, colours and hair written here):\n${cast}`
-      : "",
-    `ART STYLE: ${project.style_lock.descriptor.slice(0, 320) || "classic manga ink"}`,
-    project.style_lock.palette.length
-      ? `PALETTE: ${project.style_lock.palette.join(" ")}`
-      : "",
-    project.style_lock.negative
-      ? `AVOID: ${project.style_lock.negative.slice(0, 240)}`
-      : "",
-    "AVOID: any readable text, any Arabic letters, any Latin letters, any empty balloon, any frame around the whole page, blurry linework.",
+    cast ? `CAST (draw each one with the exact outfit, colours and hair written here):\n${cast}` : "",
+    `ART STYLE: ${styleDescriptor || "classic comic ink, mood set by the scene"}`,
+    palette ? `PALETTE: ${palette}` : "",
+    styleNegative ? `AVOID: ${styleNegative}` : "",
+    `AVOID: ${NEGATIVE_RULE}, any Arabic letters, any frame around the whole page, blurry linework.`,
   ]
     .filter(Boolean)
     .join("\n");
 
-  return prompt.length > MAX_PROMPT ? prompt.slice(0, MAX_PROMPT) : prompt;
+  const safe = hasArabic(prompt) ? englishOnly(prompt.replace(/\n/g, " . ")) : prompt;
+  return safe.length > MAX_PROMPT ? safe.slice(0, MAX_PROMPT) : safe;
 }

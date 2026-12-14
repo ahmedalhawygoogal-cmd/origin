@@ -38,6 +38,8 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// The English brief gets 12s on Gemini plus 8s on Groq before the provider call.
+export const maxDuration = 120;
 
 const BUCKET = "scene-images";
 const SIGNED_URL_TTL_SECONDS = 60 * 60;

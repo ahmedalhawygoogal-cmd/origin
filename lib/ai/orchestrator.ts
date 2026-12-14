@@ -15,6 +15,8 @@ import type {
   SceneStatus,
 } from "@/lib/data/types";
 import { streamText, type StreamTextResult } from "./router";
+import { buildTextProvider, providerModels } from "./providers";
+import { hasArabic } from "./prompts/image";
 import type {
   AiEvent,
   AiSurface,
@@ -658,7 +660,9 @@ export const NO_TEXT_CLAUSE =
  * The brief is an enhancement, not a gate: the image route always has the
  * local English prompt builder to fall back on, so this budget stays short.
  */
-const IMAGE_BRIEF_TIMEOUT_MS = 5_000;
+const IMAGE_BRIEF_TIMEOUT_MS = 12_000;
+/** Groq converts the Arabic brief to English when Gemini is slow or down. */
+const IMAGE_BRIEF_GROQ_TIMEOUT_MS = 8_000;
 const MAX_SCENE_TEXT = 4000;
 
 const IMAGE_DIRECTOR_SYSTEM = [
@@ -673,11 +677,12 @@ const IMAGE_DIRECTOR_SYSTEM = [
   "- Describe the location, time of day, weather, and one or two concrete background details that put the reader in the place.",
   "- Describe dramatic cinematic lighting: the direction and colour of the key light, a rim light, deep shadows, dust or rain in the air, and the mood it creates.",
   "- Describe each listed character with the outfit, colours and hair exactly as given, plus the pose, gesture and expression for this beat.",
-  "- Ask for crisp ink linework, bold shadows, vivid but controlled colour, detailed faces and a print-ready manga finish.",
-  "- The moment must feel in motion, caught mid-action, never a posed group photo.",
+  "- Follow the art style and palette exactly: full colour for a colour style, black-and-white screentone for an ink style. Never add colour the style does not name.",
+  "- Choose the pose and the energy the beat needs: a still, tense frame or a moving one, whichever tells this moment best.",
+  "- Ask for detailed expressive faces, clean linework in the style's own colours and a print-ready comic finish.",
   "- Keep the upper corners clear: leave headroom and sky or empty space there for speech balloons, and never cover a face.",
   `- End with exactly: ${NO_TEXT_CLAUSE}`,
-  "- No readable text of any language inside the picture, no empty balloons, no captions.",
+  "- No readable text of any language inside the picture, no empty balloons, no captions. English words only in your answer: never copy Arabic letters into visualPrompt.",
   "",
   "bubbles rules:",
   "- 1 to 3 very short Arabic lines, taken from this scene's own dialogue. Maximum 70 characters each.",
@@ -755,6 +760,46 @@ function parseSceneImageBrief(
 }
 
 /**
+ * Groq speaks the same JSON contract as the Gemini director.
+ *
+ * The brief is written in Arabic, so a provider that only sees the raw rows
+ * would copy Arabic into the prompt. Groq reads the Arabic and answers in
+ * English, which is the language the image models must receive.
+ */
+const GROQ_BRIEF_SYSTEM = [
+  "You convert an Arabic manga scene brief into one English image prompt.",
+  "The scene text, the character looks and the art style arrive in Arabic. Translate their meaning into English; never copy an Arabic letter into your answer.",
+  "Answer with JSON only, in the shape described below.",
+  "",
+  IMAGE_DIRECTOR_SYSTEM,
+].join("\n");
+
+/** One Groq pass: Arabic brief in, English prompt and Arabic balloon lines out. */
+async function groqImageBrief(
+  content: string,
+  signal: AbortSignal,
+): Promise<{ visualPrompt: string; bubbles: SceneImageBubble[] } | null> {
+  const provider = buildTextProvider("groq");
+  if (!provider) return null;
+
+  let text = "";
+  for await (const delta of provider.stream(
+    {
+      system: GROQ_BRIEF_SYSTEM,
+      messages: [{ role: "user", content }],
+      temperature: 0.3,
+      maxTokens: 900,
+      json: true,
+    },
+    signal,
+  )) {
+    text += delta;
+  }
+
+  return parseSceneImageBrief(text);
+}
+
+/**
  * The scene-focused visual director.
  *
  * The strict focus rule is the point of this function: it sends the model the
@@ -772,7 +817,6 @@ export async function buildSceneImageBrief(
   const apiKey = process.env.GEMINI_ORCHESTRATOR_API_KEY;
   const model = process.env.GEMINI_ORCHESTRATOR_MODEL || DIRECTOR_MODEL;
   const empty: SceneImageBrief = { available: false, model, visualPrompt: "", bubbles: [] };
-  if (!apiKey) return empty;
 
   let project: Project;
   let scene: Scene;
@@ -829,6 +873,29 @@ export async function buildSceneImageBrief(
     .filter(Boolean)
     .join("\n\n");
 
+  /** English brief from Groq, used when Gemini times out, fails or leaks Arabic. */
+  const groqBrief = async (): Promise<SceneImageBrief> => {
+    try {
+      const timeout = AbortSignal.timeout(IMAGE_BRIEF_GROQ_TIMEOUT_MS);
+      const composedSignal = options.signal
+        ? AbortSignal.any([options.signal, timeout])
+        : timeout;
+      const translated = await groqImageBrief(content, composedSignal);
+      if (!translated || hasArabic(translated.visualPrompt)) return empty;
+      return {
+        available: true,
+        model: `groq/${providerModels().groq}`,
+        ...translated,
+      };
+    } catch (error) {
+      console.warn(`[origin] image brief groq fallback failed: ${String(error)}`);
+      return empty;
+    }
+  };
+
+  // No Gemini key is not a dead end: Groq still writes the English prompt.
+  if (!apiKey) return await groqBrief();
+
   const timeout = AbortSignal.timeout(options.timeoutMs ?? IMAGE_BRIEF_TIMEOUT_MS);
   const composed = options.signal
     ? AbortSignal.any([options.signal, timeout])
@@ -859,23 +926,24 @@ export async function buildSceneImageBrief(
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       console.warn(`[origin] image brief ${response.status}: ${detail.slice(0, 160)}`);
-      return empty;
+      return await groqBrief();
     }
 
     const payload = (await response.json()) as GeminiGenerateReply;
-    if (payload.promptFeedback?.blockReason) return empty;
+    if (payload.promptFeedback?.blockReason) return await groqBrief();
 
     const text = (payload.candidates?.[0]?.content?.parts ?? [])
       .map((part) => part.text ?? "")
       .join("")
       .trim();
     const parsed = parseSceneImageBrief(text);
-    if (!parsed) return empty;
+    // A director that echoes the Arabic rows is not usable by an image model.
+    if (!parsed || hasArabic(parsed.visualPrompt)) return await groqBrief();
 
     return { available: true, model, ...parsed };
   } catch (error) {
-    // Never blocks the panel: the caller draws with the local prompt builder.
+    // The local prompt builder stays the last resort, after the Groq pass.
     console.warn(`[origin] image brief failed: ${String(error)}`);
-    return empty;
+    return await groqBrief();
   }
 }
