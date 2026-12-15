@@ -134,7 +134,11 @@ export async function POST(request: NextRequest) {
       log,
     });
 
-    const proposal = normalizeProposal(parseProposalJson(result.text), answers);
+    const proposal = normalizeProposal(
+      parseProposalJson(result.text),
+      answers,
+      aiLanguage,
+    );
     if (!proposal) return fallback();
 
     return Response.json({ proposal, provider: result.provider }, { headers });

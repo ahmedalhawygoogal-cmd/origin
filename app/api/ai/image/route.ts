@@ -9,6 +9,7 @@ import { buildImagePrompt } from "@/lib/ai/promptsBuild";
 import {
   buildSceneImageBrief,
   ensureVisualTags,
+  isUsableBrief,
   type SceneImageBubble,
 } from "@/lib/ai/orchestrator";
 import { resolveAspect } from "@/lib/ai/image/aspect";
@@ -171,31 +172,45 @@ export async function POST(request: NextRequest) {
       })()
     : Promise.resolve({ prompt: "", seed: null, count: 0 });
 
-  const [visualContext, brief, redrawSource] = await Promise.all([
+  // Repair stale or missing visual tags first, so the brief and the fallback
+  // prompt both see clean English looks for the full cast.
+  const [visualContext, redrawSource] = await Promise.all([
     ensureVisualTags(auth.supabase, context.project, context.scene, context.characters, {
       signal: request.signal,
     }),
-    // The director reads the active scene alone and returns the image prompt
-    // and the Arabic balloon lines. Without its key, the local prompt is used.
-    // Best-effort and time-boxed: a failure returns an empty brief.
-    buildSceneImageBrief(body.projectId, body.sceneId, sceneScript(context.scene), auth.supabase, {
-      signal: request.signal,
-      // The rows are already in memory; passing them avoids three extra reads.
-      context,
-    }),
     redrawLookup,
   ]);
+  // The director reads the active scene alone and returns the image prompt
+  // and the Arabic balloon lines. Without its key, the local prompt is used.
+  // Best-effort and time-boxed: a failure falls back to the local brief.
+  const brief = await buildSceneImageBrief(
+    body.projectId,
+    body.sceneId,
+    sceneScript(context.scene),
+    auth.supabase,
+    {
+      signal: request.signal,
+      context: {
+        project: visualContext.project,
+        scene: context.scene,
+        characters: visualContext.characters,
+      },
+    },
+  );
 
   const freshPrompt =
-    brief.available && brief.visualPrompt
+    brief.available && brief.visualPrompt && isUsableBrief(brief.visualPrompt)
       ? brief.visualPrompt
       : buildImagePrompt({
           project: visualContext.project,
           scene: context.scene,
           characters: visualContext.characters,
         });
-  const prompt = redrawSource.prompt
-    ? varyComposition(redrawSource.prompt, redrawSource.count)
+  // Discard an old stored placeholder prompt on redraw and build a real brief.
+  const redrawPrompt =
+    redrawSource.prompt && isUsableBrief(redrawSource.prompt) ? redrawSource.prompt : "";
+  const prompt = redrawPrompt
+    ? varyComposition(redrawPrompt, redrawSource.count)
     : freshPrompt;
   const seed = redrawSource.seed ?? Date.now() % 1_000_000;
 

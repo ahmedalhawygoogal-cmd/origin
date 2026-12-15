@@ -19,9 +19,11 @@ import { streamText, type StreamTextResult } from "./router";
 import { buildTextProvider, providerModels } from "./providers";
 import {
   buildMangaImagePrompt,
+  cleanVisualTag,
   englishOnly,
-  englishProse,
   hasArabic,
+  looksTruncatedVisualTag,
+  presentCharacters,
 } from "./prompts/image";
 import { extractJsonObject } from "./jsonRepair";
 import type {
@@ -900,9 +902,14 @@ const IMAGE_DIRECTOR_SYSTEM = [
   'Return JSON only: {"visualPrompt": "...", "bubbles": [{"speaker": "...", "text": "...", "x": 24, "y": 18}]}',
   "",
   "visualPrompt rules:",
-  "- Write in English only, 80 to 130 words, never copy Arabic letters.",
-  "- Draw the exact written moment: name the concrete setting, time of day, the literal props in the scene (weapon, cup, letter, device, furniture...) and what each character is doing now. Never use generic lines like 'a key dramatic moment'.",
-  "- Describe each listed character with the exact look given under CHARACTERS IN THIS SCENE, plus the pose and expression this moment needs.",
+  "- Write in English only, 90 to 150 words, never copy Arabic letters.",
+  "- Describe the exact written moment: name the concrete setting, time of day, the literal props in the scene (weapon, cup, letter, device, furniture...) and what each character is doing now.",
+  "- Use these labeled lines in this exact order, and never leave a label empty:",
+  "STORY: the concrete setting, time of day and situation of this scene.",
+  "BEAT: the single action and props happening in this exact moment.",
+  "SCRIPT BEATS: one to three short bullet lines of what the characters do or say here.",
+  "CAST: each listed character's look plus pose and expression.",
+  "- Never use generic lines like 'a key dramatic moment' or 'scene 3 of the thriller story'.",
   "- Start with the camera shot and composition, add lighting and atmosphere that match the scene, and follow the art style and palette exactly.",
   "- Keep the upper corners clear for speech balloons and never cover a face.",
   `- End with exactly: ${NO_TEXT_CLAUSE}`,
@@ -913,36 +920,6 @@ const IMAGE_DIRECTOR_SYSTEM = [
   "- Speech bubbles only, never narration or summary. Speaker is the exact name written in the scene.",
   "- Place them at x 24 (left) or 76 (right), y between 12 and 24. If no usable dialogue, return an empty array.",
 ].join("\n");
-
-/** Every character who speaks, acts or is named anywhere in this scene. */
-function presentCharacters(scene: Scene, characters: Character[]): Character[] {
-  const ids = new Set<string>();
-  const names = new Set<string>();
-  for (const block of scene.blocks) {
-    if (block.character_id) ids.add(block.character_id);
-    if (block.speaker_name) names.add(block.speaker_name.trim());
-  }
-  const haystack = [
-    scene.title,
-    scene.beat,
-    scene.summary,
-    ...scene.blocks.map((block) => block.text),
-  ].join("\n");
-
-  const present = characters.filter((character) => {
-    const name = character.name.trim();
-    return (
-      ids.has(character.id) ||
-      (name.length > 0 && names.has(name)) ||
-      (name.length >= 3 && haystack.includes(name))
-    );
-  });
-  if (present.length > 0) return present;
-
-  // A scene with no dialogue yet still needs its lead in the frame.
-  const lead = characters.find((character) => character.role === "protagonist");
-  return lead ? [lead] : [];
-}
 
 /* ------------------------------------------------------------------ */
 /* Visual tags (English, batch-generated)                              */
@@ -963,6 +940,7 @@ const VISUAL_TAG_SYSTEM = [
   'Return JSON only: {"worldStyleTag":"...","characters":[{"name":"...","visualTag":"..."}]}',
   "worldStyleTag: at most 20 English words that describe the art style, linework, colour palette and mood of the project's style lock.",
   "visualTag: at most 20 English words per character that describe visible appearance only: age range and gender, hair, face, build, clothing and colours, using what the appearance and bio rows say.",
+  "visualTag must be a complete noun phrase: never end on an article, preposition, colour, material or adjective such as 'small brass'.",
   "Never invent plot, actions, props or clothing that the rows do not mention. When a row is vague, keep the tag short and neutral.",
   "Answer for exactly the characters requested, with each name copied exactly as given.",
 ].join("\n");
@@ -979,12 +957,10 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
 function cleanEnglishTag(value: unknown): string {
   if (typeof value !== "string") return "";
   const ascii = hasArabic(value) ? englishOnly(value) : value;
-  const clean = ascii.replace(/\s+/g, " ").trim();
+  const clean = cleanVisualTag(ascii);
   if (!clean) return "";
-  const words = clean.split(" ");
-  return words.length > VISUAL_TAG_MAX_WORDS
-    ? words.slice(0, VISUAL_TAG_MAX_WORDS).join(" ").replace(/[,;:.]+$/, "")
-    : clean;
+  const capped = clean.split(" ").slice(0, VISUAL_TAG_MAX_WORDS).join(" ");
+  return cleanVisualTag(capped);
 }
 
 /** One JSON model call: Gemini orchestrator first, Groq as the English fallback. */
@@ -1074,13 +1050,17 @@ export async function ensureVisualTags(
   try {
     const present = presentCharacters(scene, characters);
     const needWorld = !project.world_style_tag?.trim();
-    const missing = present.filter((character) => !character.visual_tag?.trim());
-    if (!needWorld && missing.length === 0) return { project, characters };
+    const stale = present.filter(
+      (character) =>
+        !character.visual_tag?.trim() ||
+        looksTruncatedVisualTag(character.visual_tag || ""),
+    );
+    if (!needWorld && stale.length === 0) return { project, characters };
 
     const content = [
       `PROJECT STYLE LOCK\nDescriptor: ${project.style_lock.descriptor || "(none)"}\nPalette: ${project.style_lock.palette.join(" ") || "(none)"}\nAvoid: ${project.style_lock.negative || "(none)"}\nGenre: ${project.genre} · Tone: ${project.tone}`,
-      missing.length > 0
-        ? `CHARACTERS TO TAG\n${missing
+      stale.length > 0
+        ? `CHARACTERS TO TAG\n${stale
             .map(
               (character) =>
                 `- ${character.name} (${character.role}): appearance: ${clip(character.appearance_prompt, 400) || "(none)"} | bio: ${clip(character.bio, 240) || "(none)"}`,
@@ -1121,13 +1101,13 @@ export async function ensureVisualTags(
     }
 
     const generated = new Map<string, string>();
-    for (const character of missing) {
+    for (const character of stale) {
       const tag = byName.get(character.name.trim()) || "";
       if (tag) generated.set(character.id, tag);
     }
     // Some models answer without the name fields: fall back to list order.
-    if (generated.size === 0 && orderedTags.length === missing.length) {
-      missing.forEach((character, index) => {
+    if (generated.size === 0 && orderedTags.length === stale.length) {
+      stale.forEach((character, index) => {
         generated.set(character.id, orderedTags[index]);
       });
     }
@@ -1224,21 +1204,38 @@ function rawVisualPrompt(text: string): string {
   return stripped;
 }
 
+/** Keeps mostly-English prompts and strips a few leaked Arabic words. */
+function cleanBriefPrompt(raw: string): string {
+  const text = raw
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!text) return "";
+  if (!hasArabic(text)) return text;
+  const stripped = englishOnly(text)
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  const words = stripped.match(/[A-Za-z]{2,}/g) ?? [];
+  return words.length >= 15 ? stripped : "";
+}
+
 function parseSceneImageBrief(
   text: string,
 ): { visualPrompt: string; bubbles: SceneImageBubble[] } | null {
   const record = extractJsonObject(text) as
     | { visualPrompt?: unknown; bubbles?: unknown }
     | null;
-  let visualPrompt =
+  const visualPrompt =
     record && typeof record.visualPrompt === "string"
-      ? record.visualPrompt.trim().replace(/\s+/g, " ")
-      : rawVisualPrompt(text).replace(/\s+/g, " ");
+      ? cleanBriefPrompt(record.visualPrompt)
+      : cleanBriefPrompt(rawVisualPrompt(text));
   if (!visualPrompt) return null;
 
-  if (!/no speech bubbles/i.test(visualPrompt)) {
-    visualPrompt = `${visualPrompt.replace(/[.\s]+$/, "")}. ${NO_TEXT_CLAUSE}.`;
-  }
+  const finalPrompt = /no speech bubbles/i.test(visualPrompt)
+    ? visualPrompt
+    : `${visualPrompt.replace(/[.\s]+$/, "")}. ${NO_TEXT_CLAUSE}.`;
 
   const bubbles = Array.isArray(record?.bubbles)
     ? record.bubbles.flatMap((item): SceneImageBubble[] => {
@@ -1260,7 +1257,7 @@ function parseSceneImageBrief(
       })
     : [];
 
-  return { visualPrompt: visualPrompt.slice(0, 1600), bubbles: bubbles.slice(0, 3) };
+  return { visualPrompt: finalPrompt.slice(0, 1900), bubbles: bubbles.slice(0, 3) };
 }
 
 /**
@@ -1283,8 +1280,11 @@ const IMAGE_BRIEF_PROVIDERS = [
   "groq",
   "gemini_orchestrator",
   "nvidia",
+  "nvidia_spark",
   "openrouter",
+  "gemini",
 ] as const;
+const IMAGE_BRIEF_TOTAL_TIMEOUT_MS = 45_000;
 
 /** One provider pass: Arabic brief in, English prompt and Arabic balloons out. */
 async function providerImageBrief(
@@ -1314,20 +1314,23 @@ async function providerImageBrief(
 
 /** A prompt with an empty STORY/BEAT/SCRIPT BEATS/CAST label is not usable. */
 function hasEmptyLabel(prompt: string): boolean {
-  return /(?:STORY|BEAT|SCRIPT BEATS|CAST|SUMMARY)[^\S\n]*:[^\S\n]*(?:\n|$)/i.test(prompt);
+  return /(?:^|[\s\n])(STORY|BEAT|SCRIPT BEATS|CAST|SUMMARY)[^\S\n]*:[^\S\n]*(?=\n|$|(?:STORY|BEAT|SCRIPT BEATS|CAST|SUMMARY)[^\S\n]*:)/i.test(
+    prompt,
+  );
 }
 
-/** The old placeholder lines are never a usable scene brief. */
+/** Placeholder lines and generic filler are never a usable scene brief. */
 const GENERIC_BRIEF_RE =
-  /a key dramatic moment from the story|the characters act out the tense moment/i;
+  /a key dramatic moment from the story|the characters act out the tense moment|scene\s+\d+\s+of\s+the\b[^.\n]*\bstory/i;
 
-function isUsableBrief(prompt: string): boolean {
-  return (
-    Boolean(prompt.trim()) &&
-    !hasArabic(prompt) &&
-    !hasEmptyLabel(prompt) &&
-    !GENERIC_BRIEF_RE.test(prompt)
-  );
+export function isUsableBrief(prompt: string): boolean {
+  const text = prompt.trim();
+  if (!text) return false;
+  if (hasArabic(text)) return false;
+  if (hasEmptyLabel(text)) return false;
+  if (GENERIC_BRIEF_RE.test(text)) return false;
+  const words = text.match(/[A-Za-z]{2,}/g) ?? [];
+  return words.length >= 8;
 }
 
 /**
@@ -1394,7 +1397,11 @@ export async function buildSceneImageBrief(
       ? `CHARACTERS IN THIS SCENE (looks only)\n${cast
           .map(
             (character) =>
-              `- ${character.name}: ${clip((character.visual_tag || character.appearance_prompt || "").trim(), 260) || "no look recorded"}`,
+              `- ${character.name}: ${
+                cleanVisualTag((character.visual_tag || "").trim()) ||
+                clip(character.appearance_prompt, 220) ||
+                "no look recorded"
+              }`,
           )
           .join("\n")}`
       : "CHARACTERS IN THIS SCENE: none recorded. Draw the setting only.",
@@ -1411,8 +1418,8 @@ export async function buildSceneImageBrief(
    * English visual tags and English scene fields only.
    */
   const localFallback = (): SceneImageBrief => {
-    const saved = englishProse(scene.visual_brief || "", 3);
-    if (saved) {
+    const saved = cleanBriefPrompt(scene.visual_brief || "");
+    if (saved && isUsableBrief(saved)) {
       const prompt = /no speech bubbles/i.test(saved)
         ? saved
         : `${saved.replace(/[.\s]+$/, "")}. ${NO_TEXT_CLAUSE}.`;
@@ -1428,9 +1435,15 @@ export async function buildSceneImageBrief(
 
   // Fast reliable providers first, each with its own timeout and tolerant JSON
   // parsing. The local brief is used only after every provider lane fails.
+  const deadline = Date.now() + IMAGE_BRIEF_TOTAL_TIMEOUT_MS;
   for (const name of IMAGE_BRIEF_PROVIDERS) {
+    if (options.signal?.aborted) break;
+    const remaining = deadline - Date.now();
+    if (remaining <= 500) break;
     try {
-      const timeout = AbortSignal.timeout(options.timeoutMs ?? IMAGE_BRIEF_TIMEOUT_MS);
+      const perProvider =
+        options.timeoutMs ?? (name === "openrouter" ? 18_000 : IMAGE_BRIEF_TIMEOUT_MS);
+      const timeout = AbortSignal.timeout(Math.min(perProvider, remaining));
       const composedSignal = options.signal
         ? AbortSignal.any([options.signal, timeout])
         : timeout;
@@ -1445,6 +1458,34 @@ export async function buildSceneImageBrief(
     } catch (error) {
       console.warn(`[origin] image brief ${name} failed: ${String(error)}`);
     }
+  }
+
+  // One direct non-streaming pass can still rescue a brief when a streaming
+  // adapter failed or when only the main Gemini key is configured.
+  try {
+    const remaining = deadline - Date.now();
+    if (!options.signal?.aborted && remaining > 1_000) {
+      const budget = Math.min(10_000, remaining);
+      const timeout = AbortSignal.timeout(budget);
+      const composed = options.signal
+        ? AbortSignal.any([options.signal, timeout])
+        : timeout;
+      const raw = await callJsonModel({
+        system: GROQ_BRIEF_SYSTEM,
+        content,
+        maxTokens: 1600,
+        temperature: 0.3,
+        timeoutMs: budget,
+        signal: composed,
+      });
+      const rescued = raw ? parseSceneImageBrief(raw) : null;
+      if (rescued && isUsableBrief(rescued.visualPrompt)) {
+        saveVisualBrief(supabase, scene.id, rescued.visualPrompt);
+        return { available: true, model: "direct-fallback", ...rescued };
+      }
+    }
+  } catch (error) {
+    console.warn(`[origin] image brief direct fallback failed: ${String(error)}`);
   }
 
   return localFallback();
