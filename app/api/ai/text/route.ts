@@ -18,12 +18,12 @@ import {
 } from "@/lib/ai/promptsBuild";
 import {
   authenticate,
-  consumeQuota,
   createEventSink,
   jsonError,
   readJson,
   refundQuota,
   safeRequestId,
+  tryConsumeQuota,
 } from "@/lib/ai/server";
 import { ProviderError } from "@/lib/ai/types";
 import type { AiLanguage, AiLength } from "@/lib/settings";
@@ -115,7 +115,8 @@ export async function POST(request: NextRequest) {
   let usedAfterCharge: number | undefined;
 
   if (!freeRetry) {
-    const quota = await consumeQuota(auth.supabase, "text");
+    const quota = await tryConsumeQuota(auth.supabase, "text");
+    if (!quota) return jsonError("server", 503);
     if (!quota.allowed) {
       return jsonError("quota", 429, { used: quota.used, limit: quota.limit });
     }

@@ -344,10 +344,9 @@ export async function transcribeHandwriting(
       sceneId: input.sceneId,
       image: input.image,
     }),
-    signal: input.signal,
+    signal: requestSignal(input.signal, 60_000),
   }).catch((error: unknown) => {
-    if (isAbortError(error)) throw error;
-    throw new AiClientError("network", String(error));
+    throw requestError(error);
   });
 
   const payload = (await response.json().catch(() => null)) as
@@ -431,9 +430,9 @@ export async function requestSceneImage(input: AiImageInput): Promise<AiImageRes
       aspectRatio,
       ...(input.redraw ? { redraw: true } : {}),
     }),
-    signal: input.signal,
+    signal: requestSignal(input.signal, 135_000),
   }).catch((error: unknown) => {
-    throw new AiClientError("network", String(error));
+    throw requestError(error);
   });
 
   if (!response.ok) {
@@ -498,11 +497,10 @@ async function postNdjson(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal,
+      signal: requestSignal(signal, 90_000),
     });
   } catch (error) {
-    if (isAbortError(error)) throw error;
-    throw new AiClientError("network", String(error));
+    throw requestError(error);
   }
 
   if (!response.ok || !response.body) {
@@ -537,11 +535,32 @@ async function postNdjson(
     if (buffer.trim()) onFrame(JSON.parse(buffer.trim()) as Frame);
   } catch (error) {
     if (isAbortError(error)) throw error;
+    if (isTimeoutError(error)) throw new AiClientError("timeout", "request timed out");
     if (error instanceof AiClientError) throw error;
     throw new AiClientError("server", String(error));
   } finally {
     reader.cancel().catch(() => {});
   }
+}
+
+/** Adds a hard deadline, so a stalled request can never leave a button loading. */
+export function requestSignal(
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+/** Maps a failed fetch to a client error; a user abort stays an abort. */
+export function requestError(error: unknown): unknown {
+  if (isAbortError(error)) return error;
+  if (isTimeoutError(error)) return new AiClientError("timeout", "request timed out");
+  return new AiClientError("network", String(error));
+}
+
+function isTimeoutError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "TimeoutError";
 }
 
 function normalizeCode(value: unknown): AiErrorCode {

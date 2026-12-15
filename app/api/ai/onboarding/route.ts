@@ -10,6 +10,7 @@ import {
   readJson,
 } from "@/lib/ai/server";
 import { recordOnboardingPreferences } from "@/lib/ai/writerProfile";
+import { allowRequest } from "@/lib/ai/rateLimit";
 import {
   buildFallbackProposal,
   isFormatKey,
@@ -105,6 +106,12 @@ export async function POST(request: NextRequest) {
       },
       { headers },
     );
+
+  // Onboarding does not charge the writing quota, so it has its own per-user
+  // limit; over the limit still answers with the local fallback proposal.
+  if (!allowRequest(`onboarding:${auth.user.id}`, 10, 10 * 60_000)) {
+    return fallback();
+  }
 
   const providers = buildOnboardingProviders();
   if (providers.length === 0) return fallback();

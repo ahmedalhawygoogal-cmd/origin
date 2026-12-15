@@ -319,6 +319,8 @@ function asQuotaResult(data: unknown) {
   };
 }
 
+let writeQueue: Promise<void> = Promise.resolve();
+
 export function createSupabaseRemote(): RemoteAdapter {
   return {
     mode: "supabase",
@@ -337,9 +339,13 @@ export function createSupabaseRemote(): RemoteAdapter {
 
     apply(prev, next) {
       const supabase = getSupabaseBrowserClient();
-      void flush(supabase, prev, next).catch((error: unknown) => {
-        console.error("[origin] sync failed", error);
-      });
+      // Two rapid edits must reach Postgres in order: otherwise the older write
+      // can land last and overwrite the newer state. One queue keeps order.
+      writeQueue = writeQueue
+        .then(() => flush(supabase, prev, next))
+        .catch((error: unknown) => {
+          console.error("[origin] sync failed", error);
+        });
     },
 
     async consumeQuota(surface) {

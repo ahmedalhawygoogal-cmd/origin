@@ -105,6 +105,24 @@ export async function consumeQuota(
   };
 }
 
+/**
+ * Quota check that never throws: a database error becomes a clean 503 instead
+ * of an unhandled route error.
+ */
+export async function tryConsumeQuota(
+  supabase: SupabaseClient,
+  surface: QuotaSurface,
+): Promise<QuotaState | null> {
+  try {
+    return await consumeQuota(supabase, surface);
+  } catch (error) {
+    console.error(
+      `[origin] consume_quota failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return null;
+  }
+}
+
 export async function refundQuota(
   supabase: SupabaseClient,
   surface: QuotaSurface,

@@ -189,6 +189,7 @@ export function ImagePanel({
   }
 
   async function generate() {
+    if (busy) return;
     setNotice(null);
     if (!usesSupabase && quota.remaining <= 0) {
       setNotice(t("image.noQuota"));

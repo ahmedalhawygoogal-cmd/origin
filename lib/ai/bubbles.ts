@@ -3,8 +3,9 @@ import { readSettings } from "@/lib/settings";
 import { usesSupabase } from "@/lib/supabase/config";
 import {
   AiClientError,
-  isAbortError,
   newRequestId,
+  requestError,
+  requestSignal,
   type AiQuotaNotice,
 } from "./client";
 import type { BubbleKind } from "@/lib/manga/bubbles";
@@ -159,10 +160,9 @@ export async function requestBubbleLines(
       aiLanguage,
       requestId: input.requestId || newRequestId(),
     }),
-    signal: input.signal,
+    signal: requestSignal(input.signal, 90_000),
   }).catch((error: unknown) => {
-    if (isAbortError(error)) throw error;
-    throw new AiClientError("network", String(error));
+    throw requestError(error);
   });
 
   if (!response.ok || !response.body) {

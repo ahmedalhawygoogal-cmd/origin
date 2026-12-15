@@ -1,4 +1,5 @@
 import { cairoDayKey } from "@/lib/format";
+import { readSettings } from "@/lib/settings";
 import { usesSupabase } from "@/lib/supabase/config";
 import { fallbackSpark } from "./sparkFallback";
 import { parseSparkIdea, sparkIdeaToJson, type SparkIdea } from "./sparkIdea";
@@ -67,6 +68,7 @@ export async function requestDailySpark(input: {
     return { idea, provider: "local", cached: false };
   }
 
+  const { aiLanguage } = readSettings();
   const response = await fetch("/api/ai/spark", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -74,8 +76,12 @@ export async function requestDailySpark(input: {
       genre: input.genre,
       tone: input.tone,
       refresh,
+      aiLanguage,
       ...(storyType ? { storyType } : {}),
     }),
+    signal: AbortSignal.timeout(45_000),
+  }).catch((error: unknown) => {
+    throw new Error(`spark network: ${String(error)}`);
   });
 
   if (!response.ok) throw new Error(`spark ${response.status}`);
@@ -115,6 +121,7 @@ export async function sendSparkFeedback(feedback: "up" | "down"): Promise<boolea
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ feedback }),
+      signal: AbortSignal.timeout(10_000),
     });
     return response.ok;
   } catch {

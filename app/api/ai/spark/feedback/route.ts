@@ -26,10 +26,17 @@ export async function POST(request: NextRequest) {
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
 
-  await recordSparkFeedback(auth.supabase, auth.user.id, {
-    feedback: body.feedback,
-    note: typeof body.note === "string" ? body.note.trim().slice(0, 500) : undefined,
-  });
+  try {
+    await recordSparkFeedback(auth.supabase, auth.user.id, {
+      feedback: body.feedback,
+      note: typeof body.note === "string" ? body.note.trim().slice(0, 500) : undefined,
+    });
+  } catch (error) {
+    console.warn(
+      `[origin] spark feedback failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return jsonError("server", 503);
+  }
 
   return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

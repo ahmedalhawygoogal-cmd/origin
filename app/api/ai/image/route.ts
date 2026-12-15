@@ -15,13 +15,13 @@ import {
 import { resolveAspect } from "@/lib/ai/image/aspect";
 import {
   authenticate,
-  consumeQuota,
   createEventSink,
   jsonError,
   loadStudioContext,
   readJson,
   refundQuota,
   safeRequestId,
+  tryConsumeQuota,
 } from "@/lib/ai/server";
 
 /**
@@ -132,7 +132,8 @@ export async function POST(request: NextRequest) {
   let usedAfterCharge: number | undefined;
 
   if (!freeRetry) {
-    const quota = await consumeQuota(auth.supabase, "image");
+    const quota = await tryConsumeQuota(auth.supabase, "image");
+    if (!quota) return jsonError("server", 503);
     if (!quota.allowed) {
       return jsonError("quota", 429, { used: quota.used, limit: quota.limit });
     }
@@ -217,7 +218,8 @@ export async function POST(request: NextRequest) {
   const providers = buildImageProviders();
   const log = createEventSink(auth.supabase, auth.user.id);
 
-  const fallback = async (reason: string) => {
+  // `reason` is logged only; `publicReason` is the short safe value the client gets.
+  const fallback = async (reason: string, publicReason: string = reason) => {
     console.warn(`[origin] image fell back to the shot card: ${reason}`);
     markFailed(requestId);
     if (!freeRetry) await refundQuota(auth.supabase, "image");
@@ -225,7 +227,7 @@ export async function POST(request: NextRequest) {
       fallback: true,
       prompt,
       provider: "shot-card",
-      reason,
+      reason: publicReason,
       bubbles: brief.bubbles,
       aspectRatio: aspect.ratio,
     };
@@ -331,6 +333,6 @@ export async function POST(request: NextRequest) {
     // a shot card without ever printing a key.
     const detail = error instanceof Error ? error.message : String(error);
     console.error(`[origin] image generation failed: ${detail.slice(0, 300)}`);
-    return fallback(`provider: ${detail.slice(0, 160)}`);
+    return fallback(`provider: ${detail.slice(0, 160)}`, "provider");
   }
 }

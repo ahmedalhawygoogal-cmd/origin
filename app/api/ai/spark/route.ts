@@ -6,6 +6,7 @@ import { completeText } from "@/lib/ai/router";
 import { fallbackSpark } from "@/lib/ai/sparkFallback";
 import { parseSparkIdea, sanitizeSparkIdea, sparkIdeaToJson } from "@/lib/ai/sparkIdea";
 import { isSparkStoryType } from "@/lib/ai/sparkType";
+import { allowRequest } from "@/lib/ai/rateLimit";
 import type { AiLanguage } from "@/lib/settings";
 import {
   authenticate,
@@ -147,6 +148,15 @@ export async function POST(request: NextRequest) {
     );
 
   const fallback = () => answer(fallbackSpark(day, variant, storyType), "fallback");
+
+  // The daily card is free; a refresh or typed card calls a paid provider and
+  // is rate-limited per user instead of charging the writing quota.
+  if (
+    (refresh || storyType) &&
+    !allowRequest(`spark:${auth.user.id}`, 12, 10 * 60_000)
+  ) {
+    return jsonError("rate_limit", 429);
+  }
 
   // Speed first: Groq, then the NVIDIA Spark key, then the Gemini orchestrator,
   // then OpenRouter. Any working text key can still answer as a last resort.

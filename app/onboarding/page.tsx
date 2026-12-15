@@ -11,6 +11,7 @@ import { textareaClass, inputClass } from "@/components/ui/field";
 import { Field } from "@/components/ui/field";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
 import { t } from "@/lib/i18n";
+import { readSettings } from "@/lib/settings";
 import { useStudio } from "@/lib/data";
 import { buildFallbackProposal, type OnboardingProposal } from "@/lib/data/starter";
 import { cn } from "@/lib/utils";
@@ -65,10 +66,13 @@ function OnboardingContent() {
     if (generating) return;
     setGenerating(true);
     try {
+      const { aiLanguage } = readSettings();
       const response = await fetch("/api/ai/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(answers),
+        body: JSON.stringify({ ...answers, aiLanguage }),
+        // The route answers in at most 55s; a stalled call falls back here.
+        signal: AbortSignal.timeout(70_000),
       });
       if (!response.ok) throw new Error(`onboarding ${response.status}`);
       const payload = (await response.json()) as { proposal?: OnboardingProposal };

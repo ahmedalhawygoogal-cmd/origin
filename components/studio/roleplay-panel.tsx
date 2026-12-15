@@ -171,9 +171,13 @@ export function RoleplayPanel({
         );
       }
     } finally {
-      setBusy(false);
-      setStream({ text: "", role: "referee" });
-      abortRef.current = null;
+      // A newer request may have replaced this one (character switch): its
+      // loading state and controller must not be cleared by the old request.
+      if (abortRef.current === controller) {
+        setBusy(false);
+        setStream({ text: "", role: "referee" });
+        abortRef.current = null;
+      }
     }
   }
 

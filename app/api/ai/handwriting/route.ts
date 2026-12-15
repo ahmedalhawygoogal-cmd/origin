@@ -2,11 +2,11 @@ import { NextRequest } from "next/server";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/ai/providers/gemini";
 import {
   authenticate,
-  consumeQuota,
   jsonError,
   loadStudioContext,
   readJson,
   refundQuota,
+  tryConsumeQuota,
 } from "@/lib/ai/server";
 
 /**
@@ -69,7 +69,8 @@ export async function POST(request: NextRequest) {
   const context = await loadStudioContext(auth.supabase, body.projectId, body.sceneId);
   if (!context) return jsonError("not_found", 404);
 
-  const quota = await consumeQuota(auth.supabase, "text");
+  const quota = await tryConsumeQuota(auth.supabase, "text");
+  if (!quota) return jsonError("server", 503);
   if (!quota.allowed) {
     return jsonError("quota", 429, { used: quota.used, limit: quota.limit });
   }
