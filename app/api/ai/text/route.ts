@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildTextProviders } from "@/lib/ai/providers";
 import {
   buildUnifiedStoryContext,
@@ -54,6 +55,25 @@ interface TextBody {
   requestId?: string;
 }
 
+/** The drawn panel's stored prompt, used when the scene has no visual brief. */
+async function activeImagePrompt(
+  supabase: SupabaseClient,
+  sceneId: string,
+): Promise<string> {
+  const { data, error } = await supabase
+    .from("scene_images")
+    .select("prompt")
+    .eq("scene_id", sceneId)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (error) {
+    console.warn(`[origin] bubbles image prompt read failed: ${error.message}`);
+    return "";
+  }
+  const row = data as { prompt?: string | null } | null;
+  return typeof row?.prompt === "string" ? row.prompt.trim() : "";
+}
+
 export async function POST(request: NextRequest) {
   const body = await readJson<TextBody>(request);
   if (!body?.projectId || !body.sceneId) {
@@ -63,14 +83,20 @@ export async function POST(request: NextRequest) {
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
 
-  // One concurrent read builds the domain objects and the 3-layer packet, so
-  // the lane needs no second round of queries.
-  const context = await buildUnifiedStoryContext(body.projectId, body.sceneId, auth.supabase);
+  const task =
+    body.task === "scene" ? "scene" : body.task === "bubbles" ? "bubbles" : "block";
+
+  // One concurrent read builds the 3-layer packet; the bubble fallback panel
+  // prompt is read in the same round instead of after the context returns.
+  const [context, storedPanelPrompt] = await Promise.all([
+    buildUnifiedStoryContext(body.projectId, body.sceneId, auth.supabase),
+    task === "bubbles"
+      ? activeImagePrompt(auth.supabase, body.sceneId)
+      : Promise.resolve(""),
+  ]);
   if (!context) return jsonError("not_found", 404);
   const { project, scene, characters, packet } = context;
 
-  const task =
-    body.task === "scene" ? "scene" : body.task === "bubbles" ? "bubbles" : "block";
   const block = body.blockId
     ? scene.blocks.find((item) => item.id === body.blockId)
     : undefined;
@@ -107,23 +133,11 @@ export async function POST(request: NextRequest) {
       : "fusha";
 
   // The bubble writer must see the drawn panel: the scene's visual brief, or
-  // the active image prompt when no brief is stored yet.
-  let visualBrief = "";
-  if (task === "bubbles") {
-    visualBrief = scene.visual_brief?.trim() ?? "";
-    if (!visualBrief) {
-      const { data, error } = await auth.supabase
-        .from("scene_images")
-        .select("prompt")
-        .eq("scene_id", scene.id)
-        .eq("is_active", true)
-        .maybeSingle();
-      if (error) console.warn(`[origin] bubbles image prompt read failed: ${error.message}`);
-      const row = data as { prompt?: string | null } | null;
-      visualBrief = typeof row?.prompt === "string" ? row.prompt.trim() : "";
-    }
-    visualBrief = visualBrief.slice(0, 1800);
-  }
+  // the active image prompt (already read in parallel) when no brief exists.
+  const visualBrief =
+    task === "bubbles"
+      ? (scene.visual_brief?.trim() || storedPanelPrompt).slice(0, 1800)
+      : "";
 
   const prompt =
     task === "bubbles"

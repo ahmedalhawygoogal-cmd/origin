@@ -15,7 +15,7 @@ import {
   createHuggingFaceProvider,
   HUGGINGFACE_IMAGE_MODEL,
 } from "./huggingface";
-import { ProviderError, type ImageProvider, type TextProvider } from "../types";
+import type { ImageProvider, TextProvider } from "../types";
 
 /**
  * Provider registry, split into the lanes the orchestrator owns:
@@ -47,10 +47,6 @@ export const DEFAULT_SPARK_ORDER = [
   402 when the account is out of credit, and the router parks a provider that
   answers 402 at once, so the slow third lane never delays a panel. */
 export const DEFAULT_IMAGE_ORDER = ["cloudflare", "pollinations", "huggingface"];
-
-export function hasTextProviders(): boolean {
-  return buildTextProviders().length > 0;
-}
 
 function buildTextProvidersInOrder(order: string[]): TextProvider[] {
   const providers: TextProvider[] = [];
@@ -221,11 +217,3 @@ export function providerModels() {
   } as Record<string, string>;
 }
 
-export function noTextProviderError(): ProviderError {
-  return new ProviderError({
-    provider: "none",
-    category: "auth",
-    message:
-      "No text provider is configured for this lane. Add its key to .env.local (see .env.example).",
-  });
-}

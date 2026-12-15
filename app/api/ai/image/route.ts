@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SceneImageRow } from "@/lib/data/supabase/rows";
 import { toSceneImage } from "@/lib/data/supabase/rows";
 import type { Scene } from "@/lib/data/types";
@@ -78,19 +77,7 @@ function normalizeSeed(value: unknown): number | null {
 }
 
 /** Adds the next camera clause; the stored prompt itself is kept intact. */
-async function varyComposition(
-  supabase: SupabaseClient,
-  sceneId: string,
-  prompt: string,
-): Promise<string> {
-  let index = 0;
-  const { count, error } = await supabase
-    .from("scene_images")
-    .select("id", { count: "exact", head: true })
-    .eq("scene_id", sceneId);
-  if (error) console.warn(`[origin] redraw count failed: ${error.message}`);
-  else if (typeof count === "number") index = count;
-
+function varyComposition(prompt: string, index: number): string {
   const variation = CAMERA_VARIATIONS[index % CAMERA_VARIATIONS.length];
   const base = prompt.replace(CAMERA_CHANGE_RE, " ").replace(/\s+/g, " ").trim();
   return `${variation}\n${base}`;
@@ -155,47 +142,49 @@ export async function POST(request: NextRequest) {
   const aspect = resolveAspect(body.aspectRatio);
   const redraw = body.redraw === true;
 
-  // Fill the English visual tags once (present characters + style lock) and
-  // save them, so the Arabic appearance rows are not lost to englishOnly().
-  const visualContext = await ensureVisualTags(
-    auth.supabase,
-    context.project,
-    context.scene,
-    context.characters,
-    { signal: request.signal },
-  );
+  // Three independent jobs start together: fill English visual tags, write
+  // the focused panel brief, and (on a redraw) read the active panel's stored
+  // prompt, seed and history count. None of them waits for the others.
+  const redrawLookup: Promise<{ prompt: string; seed: number | null; count: number }> = redraw
+    ? (async () => {
+        const [activeRes, countRes] = await Promise.all([
+          auth.supabase
+            .from("scene_images")
+            .select("prompt, seed")
+            .eq("scene_id", context.scene.id)
+            .eq("is_active", true)
+            .maybeSingle(),
+          auth.supabase
+            .from("scene_images")
+            .select("id", { count: "exact", head: true })
+            .eq("scene_id", context.scene.id),
+        ]);
+        if (activeRes.error) console.warn(`[origin] redraw read failed: ${activeRes.error.message}`);
+        if (countRes.error) console.warn(`[origin] redraw count failed: ${countRes.error.message}`);
+        const row = activeRes.data as { prompt?: string | null; seed?: unknown } | null;
+        const text = typeof row?.prompt === "string" ? row.prompt.trim() : "";
+        return {
+          prompt: text,
+          seed: text ? normalizeSeed(row?.seed) : null,
+          count: typeof countRes.count === "number" ? countRes.count : 0,
+        };
+      })()
+    : Promise.resolve({ prompt: "", seed: null, count: 0 });
 
-  // A redraw starts from the active image's own prompt and seed.
-  let storedPrompt = "";
-  let storedSeed: number | null = null;
-  if (redraw) {
-    const { data, error } = await auth.supabase
-      .from("scene_images")
-      .select("prompt, seed")
-      .eq("scene_id", context.scene.id)
-      .eq("is_active", true)
-      .maybeSingle();
-    if (error) console.warn(`[origin] redraw read failed: ${error.message}`);
-    const row = data as { prompt?: string | null; seed?: unknown } | null;
-    const text = typeof row?.prompt === "string" ? row.prompt.trim() : "";
-    if (text) {
-      storedPrompt = text;
-      storedSeed = normalizeSeed(row?.seed);
-    }
-  }
-
-  // The director reads the active scene alone and returns the image prompt and
-  // the Arabic balloon lines. Without its key, the style-lock prompt is used.
-  // Best-effort and time-boxed: a Gemini failure or timeout returns an empty
-  // brief, and the panel is still drawn from the local prompt.
-  const brief = await buildSceneImageBrief(
-    body.projectId,
-    body.sceneId,
-    sceneScript(context.scene),
-    auth.supabase,
-    // The rows are already in memory; passing them avoids three extra reads.
-    { signal: request.signal, context: { ...context, ...visualContext } },
-  );
+  const [visualContext, brief, redrawSource] = await Promise.all([
+    ensureVisualTags(auth.supabase, context.project, context.scene, context.characters, {
+      signal: request.signal,
+    }),
+    // The director reads the active scene alone and returns the image prompt
+    // and the Arabic balloon lines. Without its key, the local prompt is used.
+    // Best-effort and time-boxed: a failure returns an empty brief.
+    buildSceneImageBrief(body.projectId, body.sceneId, sceneScript(context.scene), auth.supabase, {
+      signal: request.signal,
+      // The rows are already in memory; passing them avoids three extra reads.
+      context,
+    }),
+    redrawLookup,
+  ]);
 
   const freshPrompt =
     brief.available && brief.visualPrompt
@@ -205,10 +194,10 @@ export async function POST(request: NextRequest) {
           scene: context.scene,
           characters: visualContext.characters,
         });
-  const prompt = storedPrompt
-    ? await varyComposition(auth.supabase, context.scene.id, storedPrompt)
+  const prompt = redrawSource.prompt
+    ? varyComposition(redrawSource.prompt, redrawSource.count)
     : freshPrompt;
-  const seed = storedSeed ?? Date.now() % 1_000_000;
+  const seed = redrawSource.seed ?? Date.now() % 1_000_000;
 
   const providers = buildImageProviders();
   const log = createEventSink(auth.supabase, auth.user.id);

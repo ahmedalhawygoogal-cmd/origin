@@ -56,10 +56,6 @@ export function isCooling(surface: AiSurface, provider: string): boolean {
   return true;
 }
 
-/** Test/ops hook: forget every cooldown. */
-export function resetCooldowns() {
-  cooldowns.clear();
-}
 
 /** "groq, gemini" -> ["groq", "gemini"], de-duplicated and trimmed. */
 export function parseProviderList(value: string | undefined, fallback: string[]): string[] {

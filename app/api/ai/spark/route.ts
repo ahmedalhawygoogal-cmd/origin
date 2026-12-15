@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
 import { cairoDayKey } from "@/lib/format";
 import { buildSparkPrompt } from "@/lib/ai/promptsBuild";
 import { buildSparkProviders, buildTextProviders } from "@/lib/ai/providers";
@@ -182,15 +182,22 @@ export async function POST(request: NextRequest) {
       // key (it has no delete policy), so the insert is skipped rather than
       // failing in the log; the fresh idea is still returned to the writer.
       if (!cachedRow) {
-        const insert = await auth.supabase.from("daily_sparks").insert({
-          user_id: auth.user.id,
-          day,
-          text: sparkIdeaToJson(idea),
-          provider: result.provider,
+        // The card does not wait for the cache write.
+        after(async () => {
+          try {
+            const insert = await auth.supabase.from("daily_sparks").insert({
+              user_id: auth.user.id,
+              day,
+              text: sparkIdeaToJson(idea),
+              provider: result.provider,
+            });
+            if (insert.error) {
+              console.warn(`[origin] daily_sparks insert failed: ${insert.error.message}`);
+            }
+          } catch (error) {
+            console.warn(`[origin] daily_sparks insert failed: ${String(error)}`);
+          }
         });
-        if (insert.error) {
-          console.warn(`[origin] daily_sparks insert failed: ${insert.error.message}`);
-        }
       }
     }
 

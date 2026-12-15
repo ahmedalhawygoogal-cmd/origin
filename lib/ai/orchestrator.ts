@@ -144,11 +144,6 @@ function asStatus(value: string | null): SceneStatus {
   return value === "draft" || value === "script" || value === "locked" ? value : "beats";
 }
 
-type SceneSummaryRow = Pick<
-  SceneRow,
-  "id" | "order_index" | "title" | "beat" | "status" | "summary"
->;
-
 function compactScript(scene: Scene, max: number = MAX_SCRIPT_CHARS): string {
   const lines = scene.blocks
     .map((block) => {
@@ -342,63 +337,6 @@ function compactPacket(input: {
   });
 }
 
-/**
- * One concurrent read of everything a model needs about this world: the
- * project, the Bible (world rules + characters), the active scene and the
- * timeline it sits in. The caller gets both the domain objects it needs for
- * prompts and the compressed packet the lanes pass to the model, so a request
- * never pays for the same rows twice.
- */
-export async function buildCompactStoryContext(
-  projectId: string,
-  sceneId: string,
-  supabase: SupabaseClient,
-): Promise<StoryContextBundle | null> {
-  const [projectRes, sceneRes, charactersRes, scenesRes] = await Promise.all([
-    supabase.from("projects").select("*").eq("id", projectId).maybeSingle(),
-    supabase.from("scenes").select("*").eq("id", sceneId).maybeSingle(),
-    supabase
-      .from("characters")
-      .select("*")
-      .eq("project_id", projectId)
-      .order("sort_order")
-      .limit(MAX_CHARACTERS),
-    // Only the timeline columns: never the blocks of another scene.
-    supabase
-      .from("scenes")
-      .select("id, order_index, title, beat, status, summary")
-      .eq("project_id", projectId)
-      .order("order_index")
-      .limit(200),
-  ]);
-
-  if (projectRes.error || sceneRes.error || charactersRes.error || scenesRes.error) {
-    return null;
-  }
-  if (!projectRes.data || !sceneRes.data) return null;
-
-  const scene = toScene(sceneRes.data as SceneRow);
-  if (scene.project_id !== projectId) return null;
-
-  const project = toProject(projectRes.data as ProjectRow);
-  const characters = ((charactersRes.data ?? []) as CharacterRow[]).map(toCharacter);
-  const timeline = ((scenesRes.data ?? []) as SceneSummaryRow[]).map((row) => ({
-    id: row.id,
-    order: row.order_index ?? 0,
-    title: clip(row.title ?? "", 80),
-    status: asStatus(row.status),
-    beat: clip(row.beat ?? "", MAX_BEAT_CHARS),
-    summary: clip(row.summary ?? "", MAX_SUMMARY_CHARS),
-  }));
-
-  return {
-    project,
-    scene,
-    characters,
-    packet: compactPacket({ project, scene, characters, timeline }),
-  };
-}
-
 /* ------------------------------------------------------------------ */
 /* Unified 3-layer story memory                                        */
 /* ------------------------------------------------------------------ */
@@ -453,12 +391,13 @@ function timelineFingerprint(rows: TimelineRawRow[]): string {
   return `${hash.toString(16)}-${payload.length}`;
 }
 
-/** Runs the summary refresh after the response; silently skipped outside a request. */
-function scheduleRollingRefresh(task: () => Promise<void>): void {
+/** Runs a non-critical write after the response, never on the critical path. */
+function runAfterResponse(task: () => Promise<void>): void {
   try {
     after(task);
   } catch (error) {
-    console.warn(`[origin] rolling summary not scheduled: ${String(error)}`);
+    console.warn(`[origin] after() task ran inline: ${String(error)}`);
+    void task().catch(() => {});
   }
 }
 
@@ -614,11 +553,12 @@ export async function buildUnifiedStoryContext(
     typeof project.rolling_through === "number" ? project.rolling_through : null;
   const cachedFingerprint = project.rolling_fingerprint ?? null;
 
-  // Never show memory that includes the active scene or scenes after it.
-  const rollingSummary =
-    cachedSummary && (rollingThrough === null || rollingThrough < scene.order_index)
-      ? cachedSummary
-      : "";
+  // Never show memory that includes the active scene, a later scene, or stale
+  // coverage beyond the last scene that comes before the active one.
+  const coversBeforeActive =
+    lastPriorOrder !== null &&
+    (rollingThrough === null || rollingThrough <= lastPriorOrder);
+  const rollingSummary = cachedSummary && coversBeforeActive ? cachedSummary : "";
 
   if (lastPriorOrder !== null) {
     const needsRefresh =
@@ -628,7 +568,7 @@ export async function buildUnifiedStoryContext(
     if (needsRefresh) {
       const usableBase =
         rollingThrough !== null && rollingThrough <= lastPriorOrder ? cachedSummary : "";
-      scheduleRollingRefresh(() =>
+      runAfterResponse(() =>
         refreshRollingSummary({
           supabase,
           projectId: project.id,
@@ -672,7 +612,7 @@ export interface FastLaneRun {
   surface: Extract<AiSurface, "text" | "roleplay">;
   providers: TextProvider[];
   request: TextRequest;
-  /** Built once by `buildCompactStoryContext`. Sent with the single call. */
+  /** Built once by `buildUnifiedStoryContext`. Sent with the single call. */
   packet: StoryContextPacket;
   requestId: string;
   signal?: AbortSignal;
@@ -1154,13 +1094,16 @@ export async function ensureVisualTags(
       "Return one JSON object now.",
     ].join("\n\n");
 
+    // One overall 6s budget: the Gemini attempt and the Groq fallback share it.
+    const budget = AbortSignal.timeout(VISUAL_TAG_TIMEOUT_MS);
+    const composed = options.signal ? AbortSignal.any([options.signal, budget]) : budget;
     const text = await callJsonModel({
       system: VISUAL_TAG_SYSTEM,
       content,
       maxTokens: 600,
       temperature: 0.2,
       timeoutMs: VISUAL_TAG_TIMEOUT_MS,
-      signal: options.signal,
+      signal: composed,
     });
     const parsed = parseJsonObject(text);
     if (!parsed) return { project, characters };
@@ -1193,19 +1136,35 @@ export async function ensureVisualTags(
       });
     }
 
-    if (worldTag) {
-      const { error } = await supabase
-        .from("projects")
-        .update({ world_style_tag: worldTag })
-        .eq("id", project.id);
-      if (error) console.warn(`[origin] world_style_tag save failed: ${error.message}`);
-    }
-    for (const [id, tag] of generated) {
-      const { error } = await supabase
-        .from("characters")
-        .update({ visual_tag: tag })
-        .eq("id", id);
-      if (error) console.warn(`[origin] visual_tag save failed: ${error.message}`);
+    // The tags are returned in memory now; saving them is not critical to this
+    // draw, so all updates run after the response and in parallel.
+    if (worldTag || generated.size > 0) {
+      runAfterResponse(async () => {
+        const writes: Promise<void>[] = [];
+        if (worldTag) {
+          writes.push(
+            (async () => {
+              const { error } = await supabase
+                .from("projects")
+                .update({ world_style_tag: worldTag })
+                .eq("id", project.id);
+              if (error) console.warn(`[origin] world_style_tag save failed: ${error.message}`);
+            })(),
+          );
+        }
+        for (const [id, tag] of generated) {
+          writes.push(
+            (async () => {
+              const { error } = await supabase
+                .from("characters")
+                .update({ visual_tag: tag })
+                .eq("id", id);
+              if (error) console.warn(`[origin] visual_tag save failed: ${error.message}`);
+            })(),
+          );
+        }
+        await Promise.all(writes);
+      });
     }
 
     return {
@@ -1221,21 +1180,23 @@ export async function ensureVisualTags(
   }
 }
 
-/** Keeps the last good English brief on the scene for the next redraw or draw. */
-async function saveVisualBrief(
+/** Keeps the last good English brief on the scene, after the response. */
+function saveVisualBrief(
   supabase: SupabaseClient,
   sceneId: string,
   visualBrief: string,
-): Promise<void> {
-  try {
-    const { error } = await supabase
-      .from("scenes")
-      .update({ visual_brief: visualBrief })
-      .eq("id", sceneId);
-    if (error) console.warn(`[origin] visual_brief save failed: ${error.message}`);
-  } catch (error) {
-    console.warn(`[origin] visual_brief save failed: ${String(error)}`);
-  }
+): void {
+  runAfterResponse(async () => {
+    try {
+      const { error } = await supabase
+        .from("scenes")
+        .update({ visual_brief: visualBrief })
+        .eq("id", sceneId);
+      if (error) console.warn(`[origin] visual_brief save failed: ${error.message}`);
+    } catch (error) {
+      console.warn(`[origin] visual_brief save failed: ${String(error)}`);
+    }
+  });
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -1412,7 +1373,7 @@ export async function buildSceneImageBrief(
         : timeout;
       const translated = await groqImageBrief(content, composedSignal);
       if (!translated || hasArabic(translated.visualPrompt)) return empty;
-      await saveVisualBrief(supabase, scene.id, translated.visualPrompt);
+      saveVisualBrief(supabase, scene.id, translated.visualPrompt);
       return {
         available: true,
         model: `groq/${providerModels().groq}`,
@@ -1471,7 +1432,7 @@ export async function buildSceneImageBrief(
     // A director that echoes the Arabic rows is not usable by an image model.
     if (!parsed || hasArabic(parsed.visualPrompt)) return await groqBrief();
 
-    await saveVisualBrief(supabase, scene.id, parsed.visualPrompt);
+    saveVisualBrief(supabase, scene.id, parsed.visualPrompt);
     return { available: true, model, ...parsed };
   } catch (error) {
     // The local prompt builder stays the last resort, after the Groq pass.
