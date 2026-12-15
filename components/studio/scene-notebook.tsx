@@ -122,6 +122,7 @@ export function SceneNotebook({
   const [text, setText] = useState(() => serializeNotebook(scene.blocks, characters));
   const [title, setTitle] = useState(scene.title);
   const [penOn, setPenOn] = useState(false);
+  const [inkMounted, setInkMounted] = useState(false);
   const [penTool, setPenTool] = useState<InkTool>("pen");
   const [inkHasInk, setInkHasInk] = useState(false);
   const [inkBusy, setInkBusy] = useState(false);
@@ -192,6 +193,7 @@ export function SceneNotebook({
   function enterPenMode() {
     savedScrollTopRef.current = scrollContainerRef.current?.scrollTop ?? 0;
     savedWindowScrollRef.current = typeof window !== "undefined" ? window.scrollY : 0;
+    setInkMounted(true);
     setPenOn(true);
     setPenTool("pen");
     setFontOpen(false);
@@ -366,7 +368,7 @@ export function SceneNotebook({
           </div>
         ) : null}
 
-        {/* Scrollable writing surface (kept overflow-y-auto always so scrollTop never resets) */}
+        {/* Scrollable writing surface (single-finger pan-y when typing or panning) */}
         <div
           ref={scrollContainerRef}
           onClick={(event) => {
@@ -376,12 +378,28 @@ export function SceneNotebook({
               textarea.focus();
             }
           }}
+          style={{
+            touchAction:
+              penOn && !locked && (penTool === "pen" || penTool === "eraser")
+                ? "none"
+                : "pan-y",
+          }}
           className={cn(
-            "relative flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain",
+            "relative flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-x-hidden overflow-y-auto",
+            !(penOn && !locked && (penTool === "pen" || penTool === "eraser")) &&
+              "touch-pan-y",
             settings.notebookRuledLines && "notebook-page",
           )}
         >
-          <div className="relative flex min-h-full min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden">
+          <div
+            style={{
+              touchAction:
+                penOn && !locked && (penTool === "pen" || penTool === "eraser")
+                  ? "none"
+                  : "pan-y",
+            }}
+            className="relative flex min-h-full min-w-0 w-full max-w-full flex-1 flex-col"
+          >
             <AutoTextarea
               dir="auto"
               value={text}
@@ -394,20 +412,25 @@ export function SceneNotebook({
                 fontFamily: font.family,
                 fontSize: fontSizePx,
                 lineHeight: lineHeightPx,
+                touchAction:
+                  penOn && !locked && (penTool === "pen" || penTool === "eraser")
+                    ? "none"
+                    : "pan-y",
               }}
               className={cn(
-                "notebook-text bidi block min-h-[54vh] w-full resize-none bg-transparent px-3 pb-24 pt-2.5 leading-[1.75] text-neutral-900 placeholder:text-neutral-500 focus:outline-none sm:px-6 [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted",
+                "notebook-text bidi block min-h-[54vh] w-full resize-none overflow-y-hidden touch-pan-y bg-transparent px-3 pb-24 pt-2.5 leading-[1.75] text-neutral-900 placeholder:text-neutral-500 focus:outline-none sm:px-6 [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted",
                 (locked || penOn) && "opacity-95",
               )}
             />
-            {penOn && !locked ? (
+            {inkMounted && !locked ? (
               <NotebookInkBoundary>
                 <InkOverlay
-                  active
+                  active={penOn}
                   tool={penTool}
                   apiRef={inkApi}
                   scrollContainerRef={scrollContainerRef}
                   onInkChange={setInkHasInk}
+                  className={!penOn ? "opacity-0" : undefined}
                 />
               </NotebookInkBoundary>
             ) : null}

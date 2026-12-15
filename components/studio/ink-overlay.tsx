@@ -453,7 +453,7 @@ function InkCanvas({
     notifyInk();
   }
 
-  const isPan = !active || tool === "pan";
+  const isCapturingInk = active && (tool === "pen" || tool === "eraser");
 
   return (
     <canvas
@@ -465,7 +465,7 @@ function InkCanvas({
       onPointerCancel={end}
       aria-hidden
       style={
-        isPan
+        !isCapturingInk
           ? { touchAction: "pan-y", width: "100%", height: "100%", maxWidth: "100%" }
           : {
               touchAction: "none",
@@ -477,7 +477,7 @@ function InkCanvas({
       }
       className={cn(
         "absolute inset-0 block h-full w-full max-w-full",
-        isPan ? "pointer-events-none touch-pan-y" : "pointer-events-auto touch-none",
+        !isCapturingInk ? "pointer-events-none touch-pan-y" : "pointer-events-auto touch-none",
         className,
       )}
     />

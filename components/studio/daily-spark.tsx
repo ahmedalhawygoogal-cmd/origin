@@ -109,9 +109,9 @@ export function DailySpark() {
         </button>
       </div>
 
-      {/* 2. Single-row Horizontal Scrollable Story-Type Chips */}
+      {/* 2. Tidy Wrapping Story-Type Chips */}
       <div
-        className="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto pb-1"
+        className="mt-3 flex flex-wrap gap-1.5"
         role="group"
         aria-label={t("spark.typeLabel")}
       >
