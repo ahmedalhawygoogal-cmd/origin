@@ -10,6 +10,7 @@ import {
   type ProposalCharacter,
 } from "@/lib/data/starter";
 import type { BlockType, CharacterRole } from "@/lib/data/types";
+import { parseLooseJson } from "@/lib/ai/jsonRepair";
 
 /**
  * The model answers with strict JSON, but a model is never trusted with the
@@ -28,17 +29,12 @@ function asList(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-/** Tolerates a fence or a short preface before the JSON object. */
+/**
+ * Tolerates a fence, a short preface, unescaped Arabic quotes/newlines and a
+ * response that was cut off before the closing brace.
+ */
 export function parseProposalJson(raw: string): unknown {
-  const withoutFence = raw.replace(/```(?:json)?/gi, "").trim();
-  const start = withoutFence.indexOf("{");
-  const end = withoutFence.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(withoutFence.slice(start, end + 1)) as unknown;
-  } catch {
-    return null;
-  }
+  return parseLooseJson(raw);
 }
 
 function asCharacters(value: unknown): ProposalCharacter[] {

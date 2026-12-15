@@ -4,7 +4,7 @@ import { buildSparkPrompt } from "@/lib/ai/promptsBuild";
 import { buildSparkProviders, buildTextProviders } from "@/lib/ai/providers";
 import { completeText } from "@/lib/ai/router";
 import { fallbackSpark } from "@/lib/ai/sparkFallback";
-import { parseSparkIdea, sparkIdeaToJson } from "@/lib/ai/sparkIdea";
+import { parseSparkIdea, sanitizeSparkIdea, sparkIdeaToJson } from "@/lib/ai/sparkIdea";
 import { isSparkStoryType } from "@/lib/ai/sparkType";
 import type { AiLanguage } from "@/lib/settings";
 import {
@@ -112,9 +112,10 @@ export async function POST(request: NextRequest) {
   const cachedRow = cached.data as { text?: string; provider?: string } | null;
   // Only a current-shape row is served. An old truncated row is treated as
   // missing, so it never comes back as today's card.
-  const cachedIdea = cachedRow
+  const cachedParsed = cachedRow
     ? parseSparkIdea(cachedRow.text, { requireCurrent: true })
     : null;
+  const cachedIdea = cachedParsed ? sanitizeSparkIdea(cachedParsed, aiLanguage) : null;
   if (cachedIdea) {
     return Response.json(
       {
@@ -182,7 +183,8 @@ export async function POST(request: NextRequest) {
       log,
     });
 
-    const idea = parseSparkIdea(result.text);
+    const parsed = parseSparkIdea(result.text);
+    const idea = parsed ? sanitizeSparkIdea(parsed, aiLanguage) : null;
     if (!idea) return fallback();
 
     // A typed card is not the day's card, so it is never stored.

@@ -84,8 +84,23 @@ function buildCreativeProviders(): TextProvider[] {
   return buildTextProvidersInOrder([...order, ...tail]);
 }
 
+/* Onboarding writes a full Bible and opening scene, so it can also use the
+   main NVIDIA key between the Spark key and Gemini. */
+export const DEFAULT_ONBOARDING_ORDER = [
+  "groq",
+  "nvidia_spark",
+  "nvidia",
+  "gemini_orchestrator",
+  "openrouter",
+];
+
 export function buildOnboardingProviders(): TextProvider[] {
-  return buildCreativeProviders();
+  const order = parseProviderList(
+    process.env.AI_SPARK_PROVIDERS,
+    DEFAULT_ONBOARDING_ORDER,
+  );
+  const tail = DEFAULT_ONBOARDING_ORDER.filter((name) => !order.includes(name));
+  return buildTextProvidersInOrder([...order, ...tail]);
 }
 
 /** Sized for one generated spark a day; the writer's main model stays free. */

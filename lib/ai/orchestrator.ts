@@ -17,7 +17,13 @@ import type {
 } from "@/lib/data/types";
 import { streamText, type StreamTextResult } from "./router";
 import { buildTextProvider, providerModels } from "./providers";
-import { buildMangaImagePrompt, englishOnly, hasArabic } from "./prompts/image";
+import {
+  buildMangaImagePrompt,
+  englishOnly,
+  englishProse,
+  hasArabic,
+} from "./prompts/image";
+import { extractJsonObject } from "./jsonRepair";
 import type {
   AiEvent,
   AiSurface,
@@ -885,40 +891,30 @@ export const NO_TEXT_CLAUSE =
  * local English prompt builder to fall back on, so this budget stays short.
  */
 const IMAGE_BRIEF_TIMEOUT_MS = 12_000;
-/** Groq converts the Arabic brief to English when Gemini is slow or down. */
-const IMAGE_BRIEF_GROQ_TIMEOUT_MS = 8_000;
 const MAX_SCENE_TEXT = 4000;
 
 const IMAGE_DIRECTOR_SYSTEM = [
   "You are the visual director for an Arabic manga studio.",
-  "You receive ONE active scene and the looks of the characters who appear in it. Nothing else exists for you.",
-  "Never use another scene, never add a character who is not listed, and never invent plot.",
+  "You receive ONE active scene written in Arabic. Use only that scene and the characters listed in it.",
+  "Never use another scene, never add an unlisted character, and never invent plot.",
   'Return JSON only: {"visualPrompt": "...", "bubbles": [{"speaker": "...", "text": "...", "x": 24, "y": 18}]}',
   "",
   "visualPrompt rules:",
-  "- English, 100 to 160 words, one cinematic comic/manga illustration prompt that draws the EXACT scene text given.",
-  "- Read the scene text line by line first, then pick the single key visual moment that is actually written there. Draw that written moment, never a poster, a metaphor, a backstory or an event that is not in the text.",
-  "- Use only the characters listed under CHARACTERS IN THIS SCENE. Never add a person, a crowd, a creature, a vehicle or a companion that the scene text does not name.",
-  "- Include the concrete props the scene text names (weapon, door, cup, letter, device, furniture...) in the position and condition the text gives them. Never invent props that are not written.",
-  "- State the exact setting and background: the location, time of day, weather and one or two background details the text supports. If the text gives no location, keep the background minimal and neutral.",
-  "- Describe each listed character with the exact appearance, clothing, hair and colours given under CHARACTERS IN THIS SCENE, never a different outfit. Add only the pose, gesture and expression this written moment needs.",
-  "- Describe lighting that matches the written scene and time of day: the direction and colour of the key light, a rim light, deep shadows, dust, rain or haze, and the mood it creates.",
-  "- Open with the shot: name the camera angle and the composition (low-angle hero shot, over-the-shoulder, Dutch tilt, tight close-up on the eyes, wide establishing shot). Never a flat eye-level portrait.",
-  "- Follow the art style and palette exactly: full colour for a colour style, black-and-white screentone for an ink style. Never add colour the style does not name.",
-  "- Ask for detailed expressive faces, clean linework in the style's own colours and a print-ready comic finish.",
-  "- Keep the upper corners clear: leave headroom and sky or empty space there for speech balloons, and never cover a face.",
+  "- Write in English only, 80 to 130 words, never copy Arabic letters.",
+  "- Draw the exact written moment: name the concrete setting, time of day, the literal props in the scene (weapon, cup, letter, device, furniture...) and what each character is doing now. Never use generic lines like 'a key dramatic moment'.",
+  "- Describe each listed character with the exact look given under CHARACTERS IN THIS SCENE, plus the pose and expression this moment needs.",
+  "- Start with the camera shot and composition, add lighting and atmosphere that match the scene, and follow the art style and palette exactly.",
+  "- Keep the upper corners clear for speech balloons and never cover a face.",
   `- End with exactly: ${NO_TEXT_CLAUSE}`,
-  "- No readable text of any language inside the picture, no empty balloons, no captions. English words only in your answer: never copy Arabic letters into visualPrompt.",
+  "- No readable text, letters or captions inside the picture.",
   "",
   "bubbles rules:",
-  "- 1 to 3 spoken Arabic lines, taken from this scene's own dialogue: 2 to 6 words each, 30 characters maximum.",
-  "- speech bubbles only. Never a narration box, never a scene description, never a summary of the panel.",
-  "- speaker is the character name exactly as written in the scene, and that name never appears inside the line text.",
-  "- Place them in the upper corners so faces stay uncovered: x is 24 (left) or 76 (right), y is between 12 and 24.",
-  "- If the scene has no usable spoken line, return one inner thought of 2 to 4 words, or an empty bubbles array.",
+  "- 1 to 3 short spoken Arabic lines from this scene's own dialogue: 2 to 6 words each, 30 characters maximum.",
+  "- Speech bubbles only, never narration or summary. Speaker is the exact name written in the scene.",
+  "- Place them at x 24 (left) or 76 (right), y between 12 and 24. If no usable dialogue, return an empty array.",
 ].join("\n");
 
-/** Characters who actually appear in this scene, by id or by written name. */
+/** Every character who speaks, acts or is named anywhere in this scene. */
 function presentCharacters(scene: Scene, characters: Character[]): Character[] {
   const ids = new Set<string>();
   const names = new Set<string>();
@@ -926,11 +922,22 @@ function presentCharacters(scene: Scene, characters: Character[]): Character[] {
     if (block.character_id) ids.add(block.character_id);
     if (block.speaker_name) names.add(block.speaker_name.trim());
   }
+  const haystack = [
+    scene.title,
+    scene.beat,
+    scene.summary,
+    ...scene.blocks.map((block) => block.text),
+  ].join("\n");
 
-  const present = characters.filter(
-    (character) => ids.has(character.id) || names.has(character.name.trim()),
-  );
-  if (present.length > 0) return present.slice(0, 4);
+  const present = characters.filter((character) => {
+    const name = character.name.trim();
+    return (
+      ids.has(character.id) ||
+      (name.length > 0 && names.has(name)) ||
+      (name.length >= 3 && haystack.includes(name))
+    );
+  });
+  if (present.length > 0) return present;
 
   // A scene with no dialogue yet still needs its lead in the frame.
   const lead = characters.find((character) => character.role === "protagonist");
@@ -966,18 +973,7 @@ export interface VisualTagContext {
 }
 
 function parseJsonObject(text: string): Record<string, unknown> | null {
-  const cleaned = text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    const raw = JSON.parse(cleaned.slice(start, end + 1));
-    return raw && typeof raw === "object" && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
+  return extractJsonObject(text);
 }
 
 function cleanEnglishTag(value: unknown): string {
@@ -1203,29 +1199,48 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/** Tolerant raw-text rescue when the model's JSON is cut off or broken. */
+function rawVisualPrompt(text: string): string {
+  const stripped = text.replace(/```(?:json)?/gi, "").trim();
+  if (!stripped) return "";
+  if (stripped.startsWith("{") || stripped.startsWith("[")) {
+    const closed = stripped.match(/"visualPrompt"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    if (closed) {
+      try {
+        return JSON.parse(`"${closed[1]}"`) as string;
+      } catch {
+        return closed[1];
+      }
+    }
+    const open = stripped.match(/"visualPrompt"\s*:\s*"([\s\S]+)$/);
+    if (!open) return "";
+    return open[1]
+      .replace(/"\s*[},]?\s*$/, "")
+      .replace(/\\n/g, " ")
+      .replace(/\\"/g, '"')
+      .replace(/\\+/g, "")
+      .trim();
+  }
+  return stripped;
+}
+
 function parseSceneImageBrief(
   text: string,
 ): { visualPrompt: string; bubbles: SceneImageBubble[] } | null {
-  const json = text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-  let raw: unknown;
-  try {
-    raw = JSON.parse(json);
-  } catch {
-    return null;
-  }
-  if (!raw || typeof raw !== "object") return null;
+  const record = extractJsonObject(text) as
+    | { visualPrompt?: unknown; bubbles?: unknown }
+    | null;
+  let visualPrompt =
+    record && typeof record.visualPrompt === "string"
+      ? record.visualPrompt.trim().replace(/\s+/g, " ")
+      : rawVisualPrompt(text).replace(/\s+/g, " ");
+  if (!visualPrompt) return null;
 
-  const record = raw as { visualPrompt?: unknown; bubbles?: unknown };
-  if (typeof record.visualPrompt !== "string" || !record.visualPrompt.trim()) {
-    return null;
-  }
-
-  let visualPrompt = record.visualPrompt.trim().replace(/\s+/g, " ");
   if (!/no speech bubbles/i.test(visualPrompt)) {
     visualPrompt = `${visualPrompt.replace(/[.\s]+$/, "")}. ${NO_TEXT_CLAUSE}.`;
   }
 
-  const bubbles = Array.isArray(record.bubbles)
+  const bubbles = Array.isArray(record?.bubbles)
     ? record.bubbles.flatMap((item): SceneImageBubble[] => {
         if (!item || typeof item !== "object") return [];
         const candidate = item as Record<string, unknown>;
@@ -1263,8 +1278,13 @@ const GROQ_BRIEF_SYSTEM = [
   IMAGE_DIRECTOR_SYSTEM,
 ].join("\n");
 
-/** Fallback lanes when Gemini fails or returns unusable output. */
-const IMAGE_BRIEF_FALLBACK_PROVIDERS = ["groq", "nvidia", "openrouter"] as const;
+/** Speed first: Groq is fastest, then Gemini, then NVIDIA, then OpenRouter. */
+const IMAGE_BRIEF_PROVIDERS = [
+  "groq",
+  "gemini_orchestrator",
+  "nvidia",
+  "openrouter",
+] as const;
 
 /** One provider pass: Arabic brief in, English prompt and Arabic balloons out. */
 async function providerImageBrief(
@@ -1281,7 +1301,7 @@ async function providerImageBrief(
       system: GROQ_BRIEF_SYSTEM,
       messages: [{ role: "user", content }],
       temperature: 0.3,
-      maxTokens: 900,
+      maxTokens: 1600,
       json: true,
     },
     signal,
@@ -1295,6 +1315,19 @@ async function providerImageBrief(
 /** A prompt with an empty STORY/BEAT/SCRIPT BEATS/CAST label is not usable. */
 function hasEmptyLabel(prompt: string): boolean {
   return /(?:STORY|BEAT|SCRIPT BEATS|CAST|SUMMARY)[^\S\n]*:[^\S\n]*(?:\n|$)/i.test(prompt);
+}
+
+/** The old placeholder lines are never a usable scene brief. */
+const GENERIC_BRIEF_RE =
+  /a key dramatic moment from the story|the characters act out the tense moment/i;
+
+function isUsableBrief(prompt: string): boolean {
+  return (
+    Boolean(prompt.trim()) &&
+    !hasArabic(prompt) &&
+    !hasEmptyLabel(prompt) &&
+    !GENERIC_BRIEF_RE.test(prompt)
+  );
 }
 
 /**
@@ -1312,7 +1345,6 @@ export async function buildSceneImageBrief(
   supabase: SupabaseClient,
   options: SceneImageBriefOptions = {},
 ): Promise<SceneImageBrief> {
-  const apiKey = process.env.GEMINI_ORCHESTRATOR_API_KEY;
   const model = process.env.GEMINI_ORCHESTRATOR_MODEL || DIRECTOR_MODEL;
   const empty: SceneImageBrief = { available: false, model, visualPrompt: "", bubbles: [] };
 
@@ -1374,107 +1406,46 @@ export async function buildSceneImageBrief(
     .join("\n\n");
 
   /**
-   * Plain-text English fallback built from the English visual tags and style
-   * lock only. It never runs englishOnly() on Arabic scene prose, and every
-   * STORY/BEAT/SCRIPT BEATS/CAST label stays non-empty.
+   * Last-resort English brief. It prefers the saved English brief of this
+   * exact scene, then falls back to the local prompt builder, which uses the
+   * English visual tags and English scene fields only.
    */
-  const localFallback = (): SceneImageBrief => ({
-    available: true,
-    model: "local-fallback",
-    visualPrompt: buildMangaImagePrompt({ project, scene, characters }),
-    bubbles: [],
-  });
-
-  /**
-   * Fallback chain when Gemini times out, fails, or leaks Arabic/useless text:
-   * Groq, then NVIDIA, then OpenRouter, then the local plain-text brief.
-   */
-  const providerBrief = async (): Promise<SceneImageBrief> => {
-    for (const name of IMAGE_BRIEF_FALLBACK_PROVIDERS) {
-      try {
-        const timeout = AbortSignal.timeout(IMAGE_BRIEF_GROQ_TIMEOUT_MS);
-        const composedSignal = options.signal
-          ? AbortSignal.any([options.signal, timeout])
-          : timeout;
-        const translated = await providerImageBrief(name, content, composedSignal);
-        if (
-          !translated ||
-          hasArabic(translated.visualPrompt) ||
-          hasEmptyLabel(translated.visualPrompt)
-        ) {
-          continue;
-        }
-        saveVisualBrief(supabase, scene.id, translated.visualPrompt);
-        return {
-          available: true,
-          model: `${name}/${providerModels()[name] ?? "default"}`,
-          ...translated,
-        };
-      } catch (error) {
-        console.warn(`[origin] image brief ${name} fallback failed: ${String(error)}`);
-      }
+  const localFallback = (): SceneImageBrief => {
+    const saved = englishProse(scene.visual_brief || "", 3);
+    if (saved) {
+      const prompt = /no speech bubbles/i.test(saved)
+        ? saved
+        : `${saved.replace(/[.\s]+$/, "")}. ${NO_TEXT_CLAUSE}.`;
+      return { available: true, model: "stored-brief", visualPrompt: prompt, bubbles: [] };
     }
-    return localFallback();
+    return {
+      available: true,
+      model: "local-fallback",
+      visualPrompt: buildMangaImagePrompt({ project, scene, characters }),
+      bubbles: [],
+    };
   };
 
-  // No Gemini key is not a dead end: the fallback lanes still write the prompt.
-  if (!apiKey) return await providerBrief();
-
-  const timeout = AbortSignal.timeout(options.timeoutMs ?? IMAGE_BRIEF_TIMEOUT_MS);
-  const composed = options.signal
-    ? AbortSignal.any([options.signal, timeout])
-    : timeout;
-
-  try {
-    const response = await fetch(
-      `${DIRECTOR_ENDPOINT}/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: IMAGE_DIRECTOR_SYSTEM }] },
-          contents: [{ role: "user", parts: [{ text: content }] }],
-          generationConfig: {
-            temperature: 0.45,
-            maxOutputTokens: 1000,
-            responseMimeType: "application/json",
-          },
-        }),
-        signal: composed,
-      },
-    );
-
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      console.warn(`[origin] image brief ${response.status}: ${detail.slice(0, 160)}`);
-      return await providerBrief();
+  // Fast reliable providers first, each with its own timeout and tolerant JSON
+  // parsing. The local brief is used only after every provider lane fails.
+  for (const name of IMAGE_BRIEF_PROVIDERS) {
+    try {
+      const timeout = AbortSignal.timeout(options.timeoutMs ?? IMAGE_BRIEF_TIMEOUT_MS);
+      const composedSignal = options.signal
+        ? AbortSignal.any([options.signal, timeout])
+        : timeout;
+      const translated = await providerImageBrief(name, content, composedSignal);
+      if (!translated || !isUsableBrief(translated.visualPrompt)) continue;
+      saveVisualBrief(supabase, scene.id, translated.visualPrompt);
+      return {
+        available: true,
+        model: `${name}/${providerModels()[name] ?? "default"}`,
+        ...translated,
+      };
+    } catch (error) {
+      console.warn(`[origin] image brief ${name} failed: ${String(error)}`);
     }
-
-    const payload = (await response.json()) as GeminiGenerateReply;
-    if (payload.promptFeedback?.blockReason) return await providerBrief();
-
-    const text = (payload.candidates?.[0]?.content?.parts ?? [])
-      .map((part) => part.text ?? "")
-      .join("")
-      .trim();
-    const parsed = parseSceneImageBrief(text);
-    // A director that echoes the Arabic rows or leaves a label empty is not usable.
-    if (
-      !parsed ||
-      hasArabic(parsed.visualPrompt) ||
-      hasEmptyLabel(parsed.visualPrompt)
-    ) {
-      return await providerBrief();
-    }
-
-    saveVisualBrief(supabase, scene.id, parsed.visualPrompt);
-    return { available: true, model, ...parsed };
-  } catch (error) {
-    // The local prompt builder stays the last resort, after the provider lanes.
-    console.warn(`[origin] image brief failed: ${String(error)}`);
-    return await providerBrief();
   }
+
+  return localFallback();
 }

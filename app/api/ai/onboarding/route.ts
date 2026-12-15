@@ -19,6 +19,7 @@ import {
   type OnboardingAnswers,
 } from "@/lib/data/starter";
 import type { AiLanguage } from "@/lib/settings";
+import type { TextProvider } from "@/lib/ai/types";
 
 /**
  * POST /api/ai/onboarding — turns the six answers into one proposal.
@@ -31,6 +32,23 @@ import type { AiLanguage } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+/** Per-provider budget: long Arabic ideas need time to finish the full JSON. */
+const PROVIDER_TIMEOUT_MS = 22_000;
+/** Overall budget inside maxDuration, so a fallback still has time to answer. */
+const TOTAL_TIMEOUT_MS = 55_000;
+
+function withTimeout(provider: TextProvider, timeoutMs: number): TextProvider {
+  return {
+    name: provider.name,
+    async *stream(request, signal) {
+      const timeout = AbortSignal.timeout(timeoutMs);
+      const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      yield* provider.stream(request, composed);
+    },
+  };
+}
 
 interface OnboardingBody {
   genre?: string;
@@ -93,11 +111,16 @@ export async function POST(request: NextRequest) {
 
   const prompt = buildOnboardingPrompt({ ...answers, aiLanguage });
   const log = createEventSink(auth.supabase, auth.user.id);
+  const total = AbortSignal.timeout(TOTAL_TIMEOUT_MS);
+  const signal = request.signal ? AbortSignal.any([request.signal, total]) : total;
+  const timedProviders = providers.map((provider) =>
+    withTimeout(provider, PROVIDER_TIMEOUT_MS),
+  );
 
   try {
     const result = await completeText({
       surface: "text",
-      providers,
+      providers: timedProviders,
       request: {
         system: prompt.system,
         messages: prompt.messages,
@@ -107,7 +130,7 @@ export async function POST(request: NextRequest) {
         json: true,
       },
       requestId: crypto.randomUUID(),
-      signal: request.signal,
+      signal,
       log,
     });
 

@@ -21,7 +21,7 @@ export interface SparkIdea {
 }
 
 /** Bump when the stored shape or trimming changes, so old rows are replaced. */
-const SPARK_VERSION = 3;
+const SPARK_VERSION = 4;
 
 const SENTENCE_END = /[.!?؟…۔]/;
 
@@ -114,4 +114,39 @@ export function parseSparkIdea(
 
 export function sparkIdeaToJson(idea: SparkIdea): string {
   return JSON.stringify({ v: SPARK_VERSION, ...idea });
+}
+
+const LATIN_WORD = /[A-Za-z][A-Za-z0-9'’-]*/g;
+
+/** True when text still holds any Latin/English letters. */
+export function hasLatinText(value: string): boolean {
+  return /[A-Za-z]/.test(value);
+}
+
+/** Removes stray English/Latin words and repairs the spacing around them. */
+export function stripLatinWords(value: string): string {
+  return value
+    .replace(LATIN_WORD, " ")
+    .replace(/\s+([،,.!?؛:؟…])/g, "$1")
+    .replace(/([،,.!?؛:؟…])(?:\s*\1)+/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/**
+ * In Arabic modes, removes any stray ASCII/English word (like `imminent`)
+ * from a generated or cached spark. Returns null when a required field would
+ * become empty, so the route rejects the idea and regenerates it.
+ */
+export function sanitizeSparkIdea(
+  idea: SparkIdea,
+  aiLanguage: "fusha" | "simple" | "english",
+): SparkIdea | null {
+  if (aiLanguage === "english") return idea;
+  const worldName = clean(stripLatinWords(idea.worldName), 60);
+  const heroName = clean(stripLatinWords(idea.heroName), 60);
+  const hook = trimHook(stripLatinWords(idea.hook));
+  if (!worldName || !heroName || !hook) return null;
+  if (hasLatinText(worldName) || hasLatinText(heroName) || hasLatinText(hook)) return null;
+  return { worldName, heroName, hook };
 }

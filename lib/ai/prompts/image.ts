@@ -47,7 +47,7 @@ export function englishOnly(value: string): string {
  * Arabic is stripped. Returns "" for Arabic prose, or for a lone stray Latin
  * word (a name, a watermark, a leftover prop) with no readable phrase.
  */
-function englishProse(value: string, minWords = 2): string {
+export function englishProse(value: string, minWords = 2): string {
   if (!value) return "";
   const text = value.trim();
   // Mixed or Arabic text is skipped whole: stripping it produces fragments.
@@ -59,29 +59,53 @@ function englishProse(value: string, minWords = 2): string {
 }
 
 /** Only the characters who actually appear in this scene, never the full cast. */
-function castBlock(scene: Scene, characters: Character[]): string {
-  const speakers = new Set<string>();
+/** Cuts at a word boundary, never in the middle of a word. */
+function clipWords(value: string, max: number): string {
+  const text = value.trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return (space > 0 ? cut.slice(0, space) : cut).replace(/[,;:.\-]+$/, "").trim();
+}
+
+/** Every character who speaks, acts or is named in this scene. */
+function presentCharacters(scene: Scene, characters: Character[]): Character[] {
+  const ids = new Set<string>();
   const names = new Set<string>();
   for (const block of scene.blocks) {
-    if (block.character_id) speakers.add(block.character_id);
+    if (block.character_id) ids.add(block.character_id);
     if (block.speaker_name) names.add(block.speaker_name.trim());
   }
+  const haystack = [
+    scene.title,
+    scene.beat,
+    scene.summary,
+    ...scene.blocks.map((block) => block.text),
+  ].join("\n");
 
-  const present = characters.filter(
-    (character) => speakers.has(character.id) || names.has(character.name.trim()),
-  );
-  const cast =
-    present.length > 0
-      ? present.slice(0, 4)
-      : characters.filter((character) => character.role === "protagonist").slice(0, 1);
+  const present = characters.filter((character) => {
+    const name = character.name.trim();
+    return (
+      ids.has(character.id) ||
+      (name.length > 0 && names.has(name)) ||
+      (name.length >= 3 && haystack.includes(name))
+    );
+  });
+  if (present.length > 0) return present;
 
-  return cast
+  // A scene with no dialogue yet still needs its lead in the frame.
+  const lead = characters.find((character) => character.role === "protagonist");
+  return lead ? [lead] : [];
+}
+
+function castBlock(scene: Scene, characters: Character[]): string {
+  return presentCharacters(scene, characters)
     .map((character) => {
       // visual_tag is the batch-generated English look; appearance_prompt may
       // be Arabic and survives only when it already holds an English look.
       const look =
-        englishOnly(character.visual_tag || "").slice(0, 220) ||
-        englishProse(character.appearance_prompt, 2).slice(0, 220);
+        clipWords(englishOnly(character.visual_tag || ""), 260) ||
+        clipWords(englishProse(character.appearance_prompt, 2), 260);
       const name = englishOnly(character.name);
       if (!look && !name) return "";
       return look ? `${name || "the lead"}: ${look}` : name;
@@ -94,7 +118,7 @@ function scriptBeats(scene: Scene): string {
   return scene.blocks
     .slice(0, 14)
     .map((block) => {
-      const text = englishProse(block.text, 2).slice(0, 160);
+      const text = clipWords(englishProse(block.text, 2), 160);
       if (!text) return "";
       if (block.type === "dialogue") {
         const speaker = englishOnly(block.speaker_name || "") || "a character";
@@ -127,10 +151,6 @@ const ART_DIRECTION = [
 const NEGATIVE_RULE =
   "no speech bubbles, no dialogue boxes, no text, no letters, no numbers, no captions, no watermark, no signature, no logo, clean borderless illustration only";
 
-const DEFAULT_STORY_LINE = "a key dramatic moment from the story";
-const DEFAULT_BEAT_LINE =
-  "the characters act out the tense moment of the current scene";
-
 export function buildMangaImagePrompt(input: {
   project: Project;
   scene: Scene;
@@ -143,18 +163,38 @@ export function buildMangaImagePrompt(input: {
   const palette = englishOnly(project.style_lock.palette.join(" "));
   // Prefer the generated English style tag; the Arabic descriptor is stripped.
   const styleDescriptor =
-    englishOnly(project.world_style_tag || "").slice(0, 320) ||
-    englishProse(project.style_lock.descriptor, 2).slice(0, 320);
-  const styleNegative = englishProse(project.style_lock.negative, 2).slice(0, 240);
+    clipWords(englishOnly(project.world_style_tag || ""), 320) ||
+    clipWords(englishProse(project.style_lock.descriptor, 2), 320);
+  const styleNegative = clipWords(englishProse(project.style_lock.negative, 2), 240);
+
+  // A saved English visual brief describes this exact scene (setting, props,
+  // action), so it is the best source for STORY/BEAT on a fallback draw.
+  const brief = englishProse(scene.visual_brief || "", 3);
+  const briefSentences = brief
+    ? brief
+        .split(/[.!?]+\s+/)
+        .map((sentence) => sentence.trim())
+        .filter(Boolean)
+    : [];
+  const storyFromBrief = briefSentences[0] ? clipWords(briefSentences[0], 220) : "";
+  const beatFromBrief =
+    briefSentences.length > 1
+      ? clipWords(briefSentences.slice(1).join(". "), 420)
+      : "";
 
   // Scene prose is used only when it is written in English. Arabic prose is not
   // stripped to fragments; the English cast looks and style carry the panel.
   const storyLine =
-    englishProse(scene.title, 1).slice(0, 160) ||
-    englishProse(project.title, 1).slice(0, 160) ||
-    DEFAULT_STORY_LINE;
-  const summaryLine = englishProse(scene.summary, 2).slice(0, 420);
-  const beatLine = englishProse(scene.beat, 2).slice(0, 420) || DEFAULT_BEAT_LINE;
+    storyFromBrief ||
+    clipWords(englishProse(scene.title, 1), 160) ||
+    clipWords(englishProse(project.title, 1), 160) ||
+    `scene ${scene.order_index + 1} of the ${project.genre} ${project.tone} story`;
+  const summaryLine = clipWords(englishProse(scene.summary, 2), 420);
+  const beatLine =
+    beatFromBrief ||
+    clipWords(englishProse(scene.beat, 2), 420) ||
+    summaryLine ||
+    storyLine;
 
   const prompt = [
     ART_DIRECTION,
@@ -163,7 +203,7 @@ export function buildMangaImagePrompt(input: {
     `STORY: ${storyLine}`,
     summaryLine ? `SUMMARY: ${summaryLine}` : "",
     `BEAT: ${beatLine}`,
-    `SCRIPT BEATS:\n${beats || "- one clear visual beat: the characters in the pose and action of this moment"}`,
+    `SCRIPT BEATS:\n${beats || `- ${beatLine}`}`,
     `CAST (draw each one with the exact outfit, colours and hair written here):\n${
       cast || "no named character; draw the setting and the mood only"
     }`,
