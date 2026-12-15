@@ -253,13 +253,14 @@ export function presentCharacters(scene: Scene, characters: Character[]): Charac
     if (block.character_id) ids.add(block.character_id);
     if (block.speaker_name) names.add(normalizeArabic(block.speaker_name));
   }
+  // Only the visual beat and action lines count: a character who is only
+  // named inside dialogue or mentioned off-screen must not be drawn.
+  const visualText = scene.blocks
+    .filter((block) => block.type !== "dialogue")
+    .map((block) => block.text)
+    .join("\n");
   const haystack = normalizeArabic(
-    [
-      scene.title,
-      scene.beat,
-      scene.summary,
-      ...scene.blocks.map((block) => block.text),
-    ].join("\n"),
+    [scene.title, scene.beat, scene.summary, visualText].join("\n"),
   );
 
   const present = characters.filter((character) => {
@@ -333,15 +334,11 @@ function scriptBeats(scene: Scene, maxChars: number): string {
   return lines.join("\n");
 }
 
-const ART_DIRECTION = [
-  "Manga/comic print illustration: crisp ink linework, hand-drawn shapes, high contrast, one key light, rim light, deep shadows, clear focal point, readable silhouette, foreground-to-background depth.",
-  "Match the art style below; detailed expressive faces, accurate anatomy, pose fit for this beat.",
-].join(" ");
+const ART_DIRECTION =
+  "Manga/comic print illustration: crisp ink linework, accurate anatomy, natural facing directions, expressive faces, one key light, readable silhouette, props placed exactly as written.";
 
-const CLEAR_SPACE_RULE = [
-  "FRAME: leave empty background space in the upper-left and upper-right corners for speech balloons; keep faces out of both corners.",
-  "Draw NO speech bubbles, dialogue boxes, captions, letters, numbers, text, watermark, signature or logo. Borderless illustration only.",
-].join(" ");
+const CLEAR_SPACE_RULE =
+  "Leave empty space in the upper-left and upper-right corners for speech balloons; keep faces out of both corners. Draw no bubbles, boxes, letters, numbers, text, watermark, signature or logo.";
 
 const NEGATIVE_RULE =
   "no speech bubbles, no dialogue boxes, no text, no letters, no numbers, no captions, no watermark, no signature, no logo, clean borderless illustration only";
@@ -412,7 +409,9 @@ export function buildMangaImagePrompt(input: {
     .filter(Boolean)
     .slice(0, 2)
     .join(" and ");
-  const sceneFallback = `A ${project.tone} ${project.genre} scene${castHint ? ` with ${castHint}` : ""}`;
+  const sceneFallback = castHint
+    ? `The written scene moment with ${castHint}: camera on the action, natural facing directions, props in hand, setting around them.`
+    : "The written scene moment: camera on the action, natural facing directions, props in hand, setting around them.";
 
   const storyLine = clipWords(
     storyFromBrief || beatEn || summaryEn || firstBlockEn || titleEn || projectTitleEn || sceneFallback,
@@ -428,7 +427,7 @@ export function buildMangaImagePrompt(input: {
   const sections: { text: string; trimRank: number }[] = [
     { text: ART_DIRECTION, trimRank: 0 },
     {
-      text: "LAYOUT: one focused dramatic panel with a clear focal point and readable silhouette.",
+      text: "LAYOUT: one focused panel, clear focal point, readable silhouette.",
       trimRank: 0,
     },
     { text: CLEAR_SPACE_RULE, trimRank: 0 },

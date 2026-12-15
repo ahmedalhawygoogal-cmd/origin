@@ -904,6 +904,7 @@ const IMAGE_DIRECTOR_SYSTEM = [
   "visualPrompt rules:",
   "- Write in English only, 90 to 150 words, never copy Arabic letters.",
   "- Describe the exact written moment: name the concrete setting, time of day, the literal props in the scene (weapon, cup, letter, device, furniture...) and what each character is doing now.",
+  "- Start with the camera framing (shot size and angle), then each visible character's pose and facing direction, then prop placement, then the background setting, all taken directly from the scene text.",
   "- Use these labeled lines in this exact order, and never leave a label empty:",
   "STORY: the concrete setting, time of day and situation of this scene.",
   "BEAT: the single action and props happening in this exact moment.",
@@ -918,7 +919,7 @@ const IMAGE_DIRECTOR_SYSTEM = [
   "bubbles rules:",
   "- 1 to 3 short spoken Arabic lines from this scene's own dialogue: 2 to 6 words each, 30 characters maximum.",
   "- Speech bubbles only, never narration or summary. Speaker is the exact name written in the scene.",
-  "- Place them at x 24 (left) or 76 (right), y between 12 and 24. If no usable dialogue, return an empty array.",
+  "- Place them at x 24 (left) or 76 (right), y between 8 and 15. If no usable dialogue, return an empty array.",
 ].join("\n");
 
 /* ------------------------------------------------------------------ */
@@ -1251,7 +1252,7 @@ function parseSceneImageBrief(
                 : "",
             text: line.slice(0, 90),
             x: clamp(typeof candidate.x === "number" ? candidate.x : 24, 16, 84),
-            y: clamp(typeof candidate.y === "number" ? candidate.y : 18, 10, 30),
+            y: clamp(typeof candidate.y === "number" ? candidate.y : 12, 8, 15),
           },
         ];
       })

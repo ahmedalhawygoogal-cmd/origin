@@ -245,7 +245,10 @@ export function BubbleStage({
       const next = result.lines.slice(0, 3).map((line, index) => {
         const bubble = newBubble(line.kind, index);
         const x = line.x !== undefined ? clampPercent(line.x) : bubble.x;
-        const y = line.y !== undefined ? clampPercent(line.y) : bubble.y;
+        const y =
+          line.y !== undefined
+            ? Math.max(8, Math.min(15, line.y))
+            : Math.min(15, Math.max(8, bubble.y));
         return {
           ...bubble,
           text: line.text.slice(0, 90),

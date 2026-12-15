@@ -181,7 +181,7 @@ export function bubblesFromBrief(
       speaker,
       // Outer corners only: keep faces and center artwork clear.
       x,
-      y: Math.max(10, Math.min(34, item.y ?? preset.y)),
+      y: Math.max(8, Math.min(15, item.y ?? 12)),
       fontSize: "md",
       width: "medium",
       tail: x >= 50 ? "left" : "right",

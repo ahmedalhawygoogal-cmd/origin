@@ -123,7 +123,7 @@ export function parseBubbleLines(raw: string): BubbleDraft[] {
           : undefined;
       const y =
         typeof candidate.y === "number" && Number.isFinite(candidate.y)
-          ? Math.max(10, Math.min(40, candidate.y))
+          ? Math.max(8, Math.min(15, candidate.y))
           : undefined;
       return [
         {
