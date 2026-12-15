@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { buildRoleplayProviders } from "@/lib/ai/providers";
 import {
-  buildCompactStoryContext,
+  buildUnifiedStoryContext,
   runFastOrchestratedLane,
 } from "@/lib/ai/orchestrator";
 import { isFreeRetry, markDone, markFailed, markRunning } from "@/lib/ai/retries";
@@ -41,6 +41,7 @@ import type { AiLanguage, AiLength, RoleplayStyle } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 interface RoleplayBody {
   projectId?: string;
@@ -96,7 +97,7 @@ export async function POST(request: NextRequest) {
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
 
-  const context = await buildCompactStoryContext(body.projectId, body.sceneId, auth.supabase);
+  const context = await buildUnifiedStoryContext(body.projectId, body.sceneId, auth.supabase);
   if (!context) return jsonError("not_found", 404);
   const { project, scene, characters, packet } = context;
 

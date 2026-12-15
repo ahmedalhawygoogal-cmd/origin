@@ -21,6 +21,9 @@ export interface BubbleDraft {
   kind: BubbleKind;
   speaker: string;
   text: string;
+  /** Center of the balloon, in percent of the frame, when the model gave one. */
+  x?: number;
+  y?: number;
 }
 
 export interface BubbleLinesInput {
@@ -99,7 +102,13 @@ export function parseBubbleLines(raw: string): BubbleDraft[] {
   return items
     .flatMap((item): BubbleDraft[] => {
       if (!item || typeof item !== "object") return [];
-      const candidate = item as { kind?: unknown; speaker?: unknown; text?: unknown };
+      const candidate = item as {
+        kind?: unknown;
+        speaker?: unknown;
+        text?: unknown;
+        x?: unknown;
+        y?: unknown;
+      };
       // Narration covers the art, so a caption is never accepted.
       if (candidate.kind === "caption") return [];
       const speaker =
@@ -107,7 +116,23 @@ export function parseBubbleLines(raw: string): BubbleDraft[] {
       const raw = typeof candidate.text === "string" ? candidate.text : "";
       const text = cleanBubbleText(raw, speaker);
       if (!text) return [];
-      return [{ kind: "bubble" as const, speaker, text }];
+      const x =
+        typeof candidate.x === "number" && Number.isFinite(candidate.x)
+          ? Math.max(10, Math.min(90, candidate.x))
+          : undefined;
+      const y =
+        typeof candidate.y === "number" && Number.isFinite(candidate.y)
+          ? Math.max(10, Math.min(40, candidate.y))
+          : undefined;
+      return [
+        {
+          kind: "bubble" as const,
+          speaker,
+          text,
+          ...(x !== undefined ? { x } : {}),
+          ...(y !== undefined ? { y } : {}),
+        },
+      ];
     })
     .slice(0, 3);
 }

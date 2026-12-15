@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import {
   toCharacter,
   toProject,
@@ -96,6 +97,10 @@ export interface StoryContextPacket {
   activeScene: StoryContextScene | null;
   /** The nearest scenes around the active one, for continuity only. */
   recentScenes: StoryContextScene[];
+  /** Layer 2: cached rolling summary of earlier scenes. */
+  rollingSummary?: string;
+  /** Layer 3: the last two scenes before the active one, full text capped. */
+  fullScenes?: StoryContextScene[];
   /** Prompt-ready Arabic block. Tight on purpose: one line per fact. */
   text: string;
   /** Rough size, for the ai_events meta only. Never a billing figure. */
@@ -144,7 +149,7 @@ type SceneSummaryRow = Pick<
   "id" | "order_index" | "title" | "beat" | "status" | "summary"
 >;
 
-function compactScript(scene: Scene): string {
+function compactScript(scene: Scene, max: number = MAX_SCRIPT_CHARS): string {
   const lines = scene.blocks
     .map((block) => {
       if (block.type === "dialogue") {
@@ -157,7 +162,7 @@ function compactScript(scene: Scene): string {
     .map((line) => line.trim())
     .filter(Boolean);
 
-  return clipTail(lines.join("\n"), MAX_SCRIPT_CHARS);
+  return clipTail(lines.join("\n"), max);
 }
 
 function toContextScene(scene: Scene): StoryContextScene {
@@ -234,6 +239,21 @@ function renderPacket(body: PacketBody): string {
     .join(" · ");
   if (style) parts.push(`الستايل البصري: ${style}`);
 
+  if (body.rollingSummary) {
+    parts.push(`الذاكرة الجارية (ملخص ما جرى قبل المشهد الحالي):\n${body.rollingSummary}`);
+  }
+
+  if (body.fullScenes && body.fullScenes.length > 0) {
+    parts.push(
+      `آخر ${body.fullScenes.length} مشهد كامل قبل المشهد الحالي:\n${body.fullScenes
+        .map(
+          (scene) =>
+            `### المشهد ${scene.order + 1}: ${scene.title} (${scene.status})\n${scene.lines ?? ""}`,
+        )
+        .join("\n\n")}`,
+    );
+  }
+
   if (activeScene) {
     parts.push(
       [
@@ -271,6 +291,8 @@ function compactPacket(input: {
   scene: Scene;
   characters: Character[];
   timeline: StoryContextScene[];
+  rollingSummary?: string;
+  fullScenes?: StoryContextScene[];
 }): StoryContextPacket {
   const rules = input.project.canon
     .slice(0, MAX_RULES)
@@ -313,6 +335,10 @@ function compactPacket(input: {
     },
     activeScene: { ...toContextScene(input.scene), lines: compactScript(input.scene) },
     recentScenes: pickNeighbours(input.scene, input.timeline),
+    ...(input.rollingSummary ? { rollingSummary: input.rollingSummary } : {}),
+    ...(input.fullScenes && input.fullScenes.length > 0
+      ? { fullScenes: input.fullScenes }
+      : {}),
   });
 }
 
@@ -370,6 +396,264 @@ export async function buildCompactStoryContext(
     scene,
     characters,
     packet: compactPacket({ project, scene, characters, timeline }),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Unified 3-layer story memory                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Layer 1: project constants (world, rules, cast, style).
+ * Layer 2: cached rolling summary of earlier scenes, refreshed after the
+ *          response by a bounded 6s `after()` call with optimistic locking.
+ * Layer 3: the last two scenes before the active one, full text capped at
+ *          ~1500 characters each.
+ */
+const ROLLING_TIMEOUT_MS = 6_000;
+const ROLLING_SUMMARY_MAX_CHARS = 4000;
+const FULL_SCENE_MAX_CHARS = 1500;
+
+const ROLLING_SYSTEM = [
+  "You keep the rolling story memory of an Arabic manga studio.",
+  "You receive the previous rolling summary and the ordered abstract of every scene before the active scene.",
+  "Write one updated Arabic summary of everything that happened up to the last scene given.",
+  "Rules:",
+  "- Cover only events, decisions, reveals and facts that actually appear in the given scenes or the previous summary. Never invent anything.",
+  "- Keep names, places, objects and world rules exactly as written.",
+  "- Preserve unresolved threads, promises and open questions. Drop repeated filler and adjectives.",
+  "- Use clear modern Arabic, 120 to 250 words, in one or two short paragraphs.",
+  "- Never address the writer, never give advice, and never mention that this is a summary.",
+  'Return JSON only: {"rollingSummary":"..."}',
+].join("\n");
+
+interface TimelineRawRow {
+  id: string;
+  order_index: number | null;
+  title: string | null;
+  beat: string | null;
+  status: string | null;
+  summary: string | null;
+  updated_at?: string | null;
+}
+
+/** Stable content token for the scenes covered by the rolling summary. */
+function timelineFingerprint(rows: TimelineRawRow[]): string {
+  const payload = rows
+    .map(
+      (row) =>
+        `${row.id}|${row.order_index ?? 0}|${row.updated_at ?? ""}|${row.title ?? ""}|${row.beat ?? ""}|${row.summary ?? ""}`,
+    )
+    .join("\n");
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < payload.length; index += 1) {
+    hash ^= payload.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${hash.toString(16)}-${payload.length}`;
+}
+
+/** Runs the summary refresh after the response; silently skipped outside a request. */
+function scheduleRollingRefresh(task: () => Promise<void>): void {
+  try {
+    after(task);
+  } catch (error) {
+    console.warn(`[origin] rolling summary not scheduled: ${String(error)}`);
+  }
+}
+
+async function refreshRollingSummary(input: {
+  supabase: SupabaseClient;
+  projectId: string;
+  priorRows: TimelineRawRow[];
+  targetThrough: number;
+  targetFingerprint: string;
+  previousFingerprint: string | null;
+  previousSummary: string;
+}): Promise<void> {
+  try {
+    const scenesText = input.priorRows
+      .slice(-40)
+      .map((row) => {
+        const order = (row.order_index ?? 0) + 1;
+        const beat = clip(row.beat ?? "", 180);
+        const summary = clip(row.summary ?? "", 300);
+        return `- المشهد ${order}: ${row.title || "(بلا عنوان)"} [${row.status ?? "beats"}]${beat ? ` — الفكرة: ${beat}` : ""}${summary ? ` — الملخص: ${summary}` : ""}`;
+      })
+      .join("\n");
+
+    const content = [
+      input.previousSummary
+        ? `PREVIOUS ROLLING SUMMARY:\n${clip(input.previousSummary, 2400)}`
+        : "PREVIOUS ROLLING SUMMARY: (none yet)",
+      `SCENES BEFORE THE ACTIVE SCENE (in order, up to scene ${input.targetThrough + 1}):\n${clip(scenesText, 6000)}`,
+      'Return one JSON object {"rollingSummary":"..."} now.',
+    ].join("\n\n");
+
+    const budget = AbortSignal.timeout(ROLLING_TIMEOUT_MS);
+    const text = await callJsonModel({
+      system: ROLLING_SYSTEM,
+      content,
+      maxTokens: 900,
+      temperature: 0.2,
+      timeoutMs: ROLLING_TIMEOUT_MS,
+      signal: budget,
+    });
+    const parsed = parseJsonObject(text);
+    const summary =
+      typeof parsed?.rollingSummary === "string"
+        ? parsed.rollingSummary.replace(/\s+/g, " ").trim().slice(0, ROLLING_SUMMARY_MAX_CHARS)
+        : "";
+    if (!summary) return;
+
+    let query = input.supabase
+      .from("projects")
+      .update({
+        rolling_summary: summary,
+        rolling_through: input.targetThrough,
+        rolling_fingerprint: input.targetFingerprint,
+      })
+      .eq("id", input.projectId);
+    // Optimistic lock: only the writer that saw the old fingerprint updates.
+    query =
+      input.previousFingerprint === null
+        ? query.is("rolling_fingerprint", null)
+        : query.eq("rolling_fingerprint", input.previousFingerprint);
+    const { error } = await query;
+    if (error) console.warn(`[origin] rolling summary save failed: ${error.message}`);
+  } catch (error) {
+    console.warn(`[origin] rolling summary refresh failed: ${String(error)}`);
+  }
+}
+
+/**
+ * Builds the 3-layer story context and returns the same bundle shape as the
+ * compact builder, so the fast lane and the director read one packet.
+ */
+export async function buildUnifiedStoryContext(
+  projectId: string,
+  sceneId: string,
+  supabase: SupabaseClient,
+): Promise<StoryContextBundle | null> {
+  const [projectRes, sceneRes, charactersRes, scenesRes] = await Promise.all([
+    supabase.from("projects").select("*").eq("id", projectId).maybeSingle(),
+    supabase.from("scenes").select("*").eq("id", sceneId).maybeSingle(),
+    supabase
+      .from("characters")
+      .select("*")
+      .eq("project_id", projectId)
+      .order("sort_order")
+      .limit(MAX_CHARACTERS),
+    supabase
+      .from("scenes")
+      .select("id, order_index, title, beat, status, summary, updated_at")
+      .eq("project_id", projectId)
+      .order("order_index")
+      .limit(200),
+  ]);
+
+  if (projectRes.error || sceneRes.error || charactersRes.error || scenesRes.error) {
+    return null;
+  }
+  if (!projectRes.data || !sceneRes.data) return null;
+
+  const scene = toScene(sceneRes.data as SceneRow);
+  if (scene.project_id !== projectId) return null;
+
+  const project = toProject(projectRes.data as ProjectRow);
+  const characters = ((charactersRes.data ?? []) as CharacterRow[]).map(toCharacter);
+  const rawTimeline = (scenesRes.data ?? []) as TimelineRawRow[];
+
+  const timeline: StoryContextScene[] = rawTimeline.map((row) => ({
+    id: row.id,
+    order: row.order_index ?? 0,
+    title: clip(row.title ?? "", 80),
+    status: asStatus(row.status),
+    beat: clip(row.beat ?? "", MAX_BEAT_CHARS),
+    summary: clip(row.summary ?? "", MAX_SUMMARY_CHARS),
+  }));
+
+  const priorRows = rawTimeline
+    .filter((row) => (row.order_index ?? 0) < scene.order_index)
+    .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
+
+  // Layer 3: the last two full scenes before the active one.
+  const lastTwo = priorRows.slice(-2);
+  let fullScenes: StoryContextScene[] = [];
+  if (lastTwo.length > 0) {
+    const fullRes = await supabase
+      .from("scenes")
+      .select("*")
+      .in(
+        "id",
+        lastTwo.map((row) => row.id),
+      );
+    if (!fullRes.error && fullRes.data) {
+      const byId = new Map(
+        (fullRes.data as SceneRow[]).map((row) => [row.id, toScene(row)]),
+      );
+      fullScenes = lastTwo.flatMap((row) => {
+        const full = byId.get(row.id);
+        if (!full) return [];
+        return [
+          {
+            ...toContextScene(full),
+            lines: compactScript(full, FULL_SCENE_MAX_CHARS),
+          },
+        ];
+      });
+    }
+  }
+
+  // Layer 2: the cached rolling summary, plus an after() refresh when stale.
+  const lastPriorOrder =
+    priorRows.length > 0 ? (priorRows[priorRows.length - 1].order_index ?? 0) : null;
+  const priorFingerprint = timelineFingerprint(priorRows);
+  const cachedSummary = project.rolling_summary?.trim() ?? "";
+  const rollingThrough =
+    typeof project.rolling_through === "number" ? project.rolling_through : null;
+  const cachedFingerprint = project.rolling_fingerprint ?? null;
+
+  // Never show memory that includes the active scene or scenes after it.
+  const rollingSummary =
+    cachedSummary && (rollingThrough === null || rollingThrough < scene.order_index)
+      ? cachedSummary
+      : "";
+
+  if (lastPriorOrder !== null) {
+    const needsRefresh =
+      cachedFingerprint !== priorFingerprint ||
+      rollingThrough !== lastPriorOrder ||
+      !cachedSummary;
+    if (needsRefresh) {
+      const usableBase =
+        rollingThrough !== null && rollingThrough <= lastPriorOrder ? cachedSummary : "";
+      scheduleRollingRefresh(() =>
+        refreshRollingSummary({
+          supabase,
+          projectId: project.id,
+          priorRows,
+          targetThrough: lastPriorOrder,
+          targetFingerprint: priorFingerprint,
+          previousFingerprint: cachedFingerprint,
+          previousSummary: usableBase,
+        }),
+      );
+    }
+  }
+
+  return {
+    project,
+    scene,
+    characters,
+    packet: compactPacket({
+      project,
+      scene,
+      characters,
+      timeline,
+      rollingSummary: rollingSummary || undefined,
+      fullScenes,
+    }),
   };
 }
 

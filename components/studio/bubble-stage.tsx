@@ -30,6 +30,7 @@ import {
 import { requestBubbleLines } from "@/lib/ai/bubbles";
 import { newRequestId } from "@/lib/ai/client";
 import {
+  clampPercent,
   loadBubbles,
   newBubble,
   saveBubbles,
@@ -239,14 +240,24 @@ export function BubbleStage({
         return;
       }
 
-      // Two or three short lines, in the outer corners, so faces stay clear.
+      // Two or three short lines. Keep the coordinates the AI returned for the
+      // drawn panel; fall back to the preset corner only when none came back.
       const next = result.lines.slice(0, 3).map((line, index) => {
         const bubble = newBubble(line.kind, index);
+        const x = line.x !== undefined ? clampPercent(line.x) : bubble.x;
+        const y = line.y !== undefined ? clampPercent(line.y) : bubble.y;
         return {
           ...bubble,
           text: line.text.slice(0, 90),
           speaker: line.speaker,
-          y: 30,
+          x,
+          y,
+          tail:
+            line.kind === "caption"
+              ? ("none" as const)
+              : x >= 50
+                ? ("left" as const)
+                : ("right" as const),
         };
       });
       setBubbles(next);

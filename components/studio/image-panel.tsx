@@ -213,6 +213,8 @@ export function ImagePanel({
         sceneId: scene.id,
         requestId: newRequestId(),
         aspectRatio,
+        // An existing panel is redrawn: reuse its prompt and seed, vary camera.
+        redraw: Boolean(active),
         mock: { project, scene, characters },
       });
 
@@ -230,11 +232,14 @@ export function ImagePanel({
       } else if (result.image) {
         // The director sent the scene's lines with the panel. Hold the panel in
         // pending preview until the writer chooses "حفظ في المشهد" or "تجاهل".
-        if (settings.mangaAutoBubbles && result.bubbles.length > 0) {
+        const briefFilled = settings.mangaAutoBubbles && result.bubbles.length > 0;
+        if (briefFilled) {
           saveBubbles(result.image.id, bubblesFromBrief(result.bubbles));
         }
         setPending({ kind: "server", image: result.image });
-        if (autoFillBubbles) {
+        // One auto-fill only: when the brief already filled the bubbles, do not
+        // also let BubbleStage call /api/ai/text for the same panel.
+        if (autoFillBubbles && !briefFilled) {
           setAutoFillImageId(result.image.id);
         }
       } else {

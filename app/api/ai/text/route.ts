@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { buildTextProviders } from "@/lib/ai/providers";
 import {
-  buildCompactStoryContext,
+  buildUnifiedStoryContext,
   isDirectorEnabled,
   runDirectorWithGemini,
   runFastOrchestratedLane,
@@ -40,6 +40,7 @@ import type { AiLanguage, AiLength } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 interface TextBody {
   projectId?: string;
@@ -62,9 +63,9 @@ export async function POST(request: NextRequest) {
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
 
-  // One concurrent read builds the domain objects and the compact packet, so
+  // One concurrent read builds the domain objects and the 3-layer packet, so
   // the lane needs no second round of queries.
-  const context = await buildCompactStoryContext(body.projectId, body.sceneId, auth.supabase);
+  const context = await buildUnifiedStoryContext(body.projectId, body.sceneId, auth.supabase);
   if (!context) return jsonError("not_found", 404);
   const { project, scene, characters, packet } = context;
 
@@ -105,9 +106,28 @@ export async function POST(request: NextRequest) {
       ? body.aiLanguage
       : "fusha";
 
+  // The bubble writer must see the drawn panel: the scene's visual brief, or
+  // the active image prompt when no brief is stored yet.
+  let visualBrief = "";
+  if (task === "bubbles") {
+    visualBrief = scene.visual_brief?.trim() ?? "";
+    if (!visualBrief) {
+      const { data, error } = await auth.supabase
+        .from("scene_images")
+        .select("prompt")
+        .eq("scene_id", scene.id)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (error) console.warn(`[origin] bubbles image prompt read failed: ${error.message}`);
+      const row = data as { prompt?: string | null } | null;
+      visualBrief = typeof row?.prompt === "string" ? row.prompt.trim() : "";
+    }
+    visualBrief = visualBrief.slice(0, 1800);
+  }
+
   const prompt =
     task === "bubbles"
-      ? buildBubblesPrompt({ project, characters, scene, aiLanguage })
+      ? buildBubblesPrompt({ project, characters, scene, aiLanguage, visualBrief })
       : buildTextPrompt({
           task,
           project,
