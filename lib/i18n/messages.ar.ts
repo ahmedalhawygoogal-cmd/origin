@@ -196,6 +196,7 @@ export const ar = {
   "bible.factValue": "التفصيل",
   "bible.saveFact": "احفظ",
   "bible.emptyCanon": "لا توجد حقائق بعد. ابدأ بقانون واحد يحكم عالمك.",
+  "bible.emptyCharacters": "لا توجد شخصيات بعد. أضف أول شخصية لعالمك.",
   "bible.characters": "الشخصيات",
   "bible.addCharacter": "شخصية جديدة",
   "bible.characterName": "الاسم",

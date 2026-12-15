@@ -28,6 +28,16 @@ export function ShareSceneDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const [copied, setCopied] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -44,7 +54,13 @@ export function ShareSceneDialog({
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/share/${token}`);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 1800);
     } catch {
       // Clipboard access can be blocked; the field is selectable as a fallback.
     }

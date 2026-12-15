@@ -85,6 +85,13 @@ export function RoleplayPanel({
   const thread = threads[targetId] ?? EMPTY_THREAD;
 
   useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
       behavior: settings.motionStrength === "none" ? "auto" : "smooth",

@@ -35,7 +35,18 @@ export function loadDatabase(): MockDatabase {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return seedDatabase();
     const parsed = JSON.parse(raw) as MockDatabase;
-    if (!parsed || parsed.version !== 1) return seedDatabase();
+    if (
+      !parsed ||
+      parsed.version !== 1 ||
+      !parsed.profile ||
+      typeof parsed.profile !== "object" ||
+      !Array.isArray(parsed.projects) ||
+      !Array.isArray(parsed.characters) ||
+      !Array.isArray(parsed.scenes) ||
+      !Array.isArray(parsed.images)
+    ) {
+      return seedDatabase();
+    }
     return parsed;
   } catch {
     return seedDatabase();

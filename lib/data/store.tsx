@@ -923,7 +923,11 @@ const actions: StudioActions = {
 
   signOut: async () => {
     if (!remote) return;
-    await remote.signOut();
+    try {
+      await remote.signOut();
+    } catch (error) {
+      console.error("[origin] sign out failed", error);
+    }
     remoteSignedIn = false;
     remoteError = null;
     state = emptyDatabase();
@@ -934,7 +938,11 @@ const actions: StudioActions = {
     commit(() => {
       if (remote) return getSnapshot();
       if (typeof window !== "undefined") {
-        window.localStorage.removeItem(STORAGE_KEY);
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          // A blocked or full storage must not break the reset.
+        }
       }
       return loadDatabase();
     }),

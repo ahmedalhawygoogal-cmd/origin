@@ -25,7 +25,8 @@ export function ScenePoster({
   className?: string;
 }) {
   const [a, b, c] = image.style_lock_snapshot.palette;
-  const [broken, setBroken] = useState(false);
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const broken = brokenUrl === image.url;
   const showImage = Boolean(image.url) && !image.is_fallback && !broken;
 
   if (showImage) {
@@ -44,7 +45,7 @@ export function ScenePoster({
           alt={t("image.alt", { title: scene.title })}
           loading="lazy"
           decoding="async"
-          onError={() => setBroken(true)}
+          onError={() => setBrokenUrl(image.url)}
           className="h-full w-full object-cover"
         />
       </div>

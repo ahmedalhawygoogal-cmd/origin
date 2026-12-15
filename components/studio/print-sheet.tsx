@@ -24,17 +24,21 @@ export function PrintSheet({
 }) {
   useEffect(() => {
     let printed = false;
+    let timer = 0;
     const run = () => {
       if (printed) return;
       printed = true;
       window.print();
     };
     // One frame, so the sheet has its fonts and layout before the dialog opens.
-    const frame = window.requestAnimationFrame(() => window.setTimeout(run, 120));
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(run, 120);
+    });
     const done = () => onDone();
     window.addEventListener("afterprint", done);
     return () => {
       window.cancelAnimationFrame(frame);
+      if (timer) window.clearTimeout(timer);
       window.removeEventListener("afterprint", done);
     };
   }, [onDone]);

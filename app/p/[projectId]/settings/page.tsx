@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { use, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -88,7 +89,16 @@ export default function SettingsPage({
   }
 
   const project = getProject(db, projectId);
-  if (!project) return null;
+  if (!project) {
+    return (
+      <p className="py-20 text-center text-sm text-muted">
+        {t("script.untitled")} —{" "}
+        <Link href="/dashboard" className="text-gold">
+          {t("nav.backToDashboard")}
+        </Link>
+      </p>
+    );
+  }
 
   const flashSaved = () => {
     setSaved(true);

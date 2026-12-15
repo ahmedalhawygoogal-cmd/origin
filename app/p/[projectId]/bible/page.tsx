@@ -318,7 +318,7 @@ export default function BiblePage({
         {characters.length === 0 ? (
           <EmptyState
             title={t("bible.characters")}
-            body={t("bible.emptyCanon")}
+            body={t("bible.emptyCharacters")}
             action={
               <Button
                 variant="secondary"

@@ -168,6 +168,13 @@ export function SceneNotebook({
   }, [fontOpen]);
 
   useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!settings.notebookAutosave) return;
     if (locked || text === savedText.current) return;
     setSaveState("saving");
@@ -258,8 +265,10 @@ export function SceneNotebook({
         );
       }
     } finally {
-      setContinueBusy(false);
-      abortRef.current = null;
+      if (abortRef.current === controller) {
+        setContinueBusy(false);
+        abortRef.current = null;
+      }
     }
   }
 

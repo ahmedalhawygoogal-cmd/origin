@@ -60,7 +60,16 @@ export default function ScriptPage({
   }
 
   const project = getProject(db, projectId);
-  if (!project) return null;
+  if (!project) {
+    return (
+      <p className="py-20 text-center text-sm text-muted">
+        {t("script.untitled")} —{" "}
+        <Link href="/dashboard" className="text-gold">
+          {t("nav.backToDashboard")}
+        </Link>
+      </p>
+    );
+  }
 
   const scenes = projectScenes(db, projectId);
 
