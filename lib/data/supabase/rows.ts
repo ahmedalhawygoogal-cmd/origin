@@ -43,6 +43,10 @@ export interface ProjectRow {
   canon: unknown;
   summary: string | null;
   style_lock: unknown;
+  world_style_tag?: string | null;
+  rolling_summary?: string | null;
+  rolling_through?: number | null;
+  rolling_fingerprint?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -55,6 +59,7 @@ export interface CharacterRow {
   bio: string | null;
   voice_card: unknown;
   appearance_prompt: string | null;
+  visual_tag?: string | null;
   sort_order: number | null;
 }
 
@@ -69,6 +74,7 @@ export interface SceneRow {
   summary: string | null;
   language_hint: string | null;
   share_token?: string | null;
+  visual_brief?: string | null;
   updated_at: string;
 }
 
@@ -109,6 +115,7 @@ export interface SceneImageRow {
   style_lock_snapshot: unknown;
   is_active: boolean | null;
   is_fallback: boolean | null;
+  seed?: number | string | null;
   created_at: string;
 }
 
@@ -233,6 +240,13 @@ export function toProject(row: ProjectRow): Project {
     canon: toCanon(row.canon),
     summary: asString(row.summary),
     style_lock: asStyleLock(row.style_lock),
+    // Omitted while the column is missing, so an un-migrated database still loads.
+    ...(row.world_style_tag !== undefined ? { world_style_tag: row.world_style_tag } : {}),
+    ...(row.rolling_summary !== undefined ? { rolling_summary: row.rolling_summary } : {}),
+    ...(row.rolling_through !== undefined ? { rolling_through: row.rolling_through } : {}),
+    ...(row.rolling_fingerprint !== undefined
+      ? { rolling_fingerprint: row.rolling_fingerprint }
+      : {}),
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -259,6 +273,7 @@ export function toCharacter(row: CharacterRow): Character {
       tics: asString(voice.tics),
     },
     appearance_prompt: asString(row.appearance_prompt),
+    ...(row.visual_tag !== undefined ? { visual_tag: row.visual_tag } : {}),
     sort_order: row.sort_order ?? 0,
   };
 }
@@ -287,6 +302,7 @@ export function toScene(row: SceneRow): Scene {
     // Omitted while the column is missing, so an un-migrated database can still
     // save scenes; a revoke writes an explicit null.
     ...(row.share_token !== undefined ? { share_token: row.share_token } : {}),
+    ...(row.visual_brief !== undefined ? { visual_brief: row.visual_brief } : {}),
     updated_at: row.updated_at,
   };
 }
@@ -343,6 +359,9 @@ export function toSceneImage(
     style_lock_snapshot: asStyleLock(row.style_lock_snapshot),
     is_active: Boolean(row.is_active),
     is_fallback: Boolean(row.is_fallback),
+    ...(row.seed !== undefined
+      ? { seed: row.seed === null ? null : Number(row.seed) }
+      : {}),
     created_at: row.created_at,
   };
 }
@@ -377,6 +396,18 @@ export function projectToRow(project: Project) {
     canon: project.canon,
     summary: project.summary,
     style_lock: project.style_lock,
+    ...(project.world_style_tag !== undefined
+      ? { world_style_tag: project.world_style_tag }
+      : {}),
+    ...(project.rolling_summary !== undefined
+      ? { rolling_summary: project.rolling_summary }
+      : {}),
+    ...(project.rolling_through !== undefined
+      ? { rolling_through: project.rolling_through }
+      : {}),
+    ...(project.rolling_fingerprint !== undefined
+      ? { rolling_fingerprint: project.rolling_fingerprint }
+      : {}),
     created_at: project.created_at,
     updated_at: project.updated_at,
   };
@@ -391,6 +422,7 @@ export function characterToRow(character: Character) {
     bio: character.bio,
     voice_card: character.voice_card,
     appearance_prompt: character.appearance_prompt,
+    ...(character.visual_tag !== undefined ? { visual_tag: character.visual_tag } : {}),
     sort_order: character.sort_order,
   };
 }
@@ -407,6 +439,7 @@ export function sceneToRow(scene: Scene) {
     summary: scene.summary,
     language_hint: scene.language_hint ?? null,
     ...(scene.share_token !== undefined ? { share_token: scene.share_token } : {}),
+    ...(scene.visual_brief !== undefined ? { visual_brief: scene.visual_brief } : {}),
     updated_at: scene.updated_at,
   };
 }
@@ -455,6 +488,7 @@ export function sceneImageToRow(image: SceneImage) {
     style_lock_snapshot: image.style_lock_snapshot,
     is_active: image.is_active,
     is_fallback: image.is_fallback,
+    ...(image.seed !== undefined ? { seed: image.seed } : {}),
     created_at: image.created_at,
   };
 }

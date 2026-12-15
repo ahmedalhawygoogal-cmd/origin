@@ -61,7 +61,11 @@ function castBlock(scene: Scene, characters: Character[]): string {
 
   return cast
     .map((character) => {
-      const look = englishOnly(character.appearance_prompt).slice(0, 220);
+      // visual_tag is the batch-generated English look; appearance_prompt is
+      // Arabic and survives only when it already holds English words.
+      const look =
+        englishOnly(character.visual_tag || "").slice(0, 220) ||
+        englishOnly(character.appearance_prompt).slice(0, 220);
       const name = englishOnly(character.name);
       return look ? `${name || "the lead"}: ${look}` : name;
     })
@@ -116,7 +120,10 @@ export function buildMangaImagePrompt(input: {
   const beats = scriptBeats(scene);
 
   const palette = englishOnly(project.style_lock.palette.join(" "));
-  const styleDescriptor = englishOnly(project.style_lock.descriptor).slice(0, 320);
+  // Prefer the generated English style tag; the Arabic descriptor is stripped.
+  const styleDescriptor =
+    englishOnly(project.world_style_tag || "").slice(0, 320) ||
+    englishOnly(project.style_lock.descriptor).slice(0, 320);
   const styleNegative = englishOnly(project.style_lock.negative).slice(0, 240);
 
   const prompt = [

@@ -58,7 +58,7 @@ export async function requestDailySpark(input: {
 
   if (!usesSupabase) {
     const key = `${STORAGE_PREFIX}local:${day}${storyType ? `:${storyType}` : ""}`;
-    const stored = parseSparkIdea(readLocal(key));
+    const stored = parseSparkIdea(readLocal(key), { requireCurrent: true });
     if (stored && !refresh) return { idea: stored, provider: "local", cached: true };
     // The offline card rotates too, so "another one" is never the same idea.
     const variant = refresh ? Math.floor(Date.now() / 1000) % 97 : 0;

@@ -393,6 +393,8 @@ export interface AiImageInput {
   sceneId: string;
   requestId: string;
   aspectRatio?: ImageAspectRatio;
+  /** Reuse the stored prompt and seed; only the camera composition changes. */
+  redraw?: boolean;
   signal?: AbortSignal;
   mock: {
     project: Project;
@@ -427,6 +429,7 @@ export async function requestSceneImage(input: AiImageInput): Promise<AiImageRes
       sceneId: input.sceneId,
       requestId: input.requestId,
       aspectRatio,
+      ...(input.redraw ? { redraw: true } : {}),
     }),
     signal: input.signal,
   }).catch((error: unknown) => {

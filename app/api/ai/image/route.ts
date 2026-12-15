@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SceneImageRow } from "@/lib/data/supabase/rows";
 import { toSceneImage } from "@/lib/data/supabase/rows";
 import type { Scene } from "@/lib/data/types";
@@ -8,6 +9,7 @@ import { isFreeRetry, markDone, markFailed, markRunning } from "@/lib/ai/retries
 import { buildImagePrompt } from "@/lib/ai/promptsBuild";
 import {
   buildSceneImageBrief,
+  ensureVisualTags,
   type SceneImageBubble,
 } from "@/lib/ai/orchestrator";
 import { resolveAspect } from "@/lib/ai/image/aspect";
@@ -49,6 +51,49 @@ interface ImageBody {
   sceneId?: string;
   requestId?: string;
   aspectRatio?: string;
+  /** Reuse the stored prompt and seed; only the camera composition changes. */
+  redraw?: boolean;
+}
+
+/**
+ * A redraw keeps the same stored prompt and seed, so the scene, the props and
+ * the characters stay the same. Only this camera clause is replaced.
+ */
+const CAMERA_CHANGE_RE = /\s*CAMERA CHANGE \(redraw\):[^\n]*/gi;
+const CAMERA_VARIATIONS = [
+  "CAMERA CHANGE (redraw): same written moment and same scene; now a low-angle shot looking up at the subject, subject off-centre with more open space around them.",
+  "CAMERA CHANGE (redraw): same written moment and same scene; now an over-the-shoulder shot from behind the nearest character, with the other character in the midground.",
+  "CAMERA CHANGE (redraw): same written moment and same scene; now a slightly tilted Dutch-angle medium shot with a strong diagonal composition.",
+  "CAMERA CHANGE (redraw): same written moment and same scene; now a wider side composition showing the full setting around the characters.",
+  "CAMERA CHANGE (redraw): same written moment and same scene; now a tighter close framing on the main character's face and upper body, background softly behind them.",
+  "CAMERA CHANGE (redraw): same written moment and same scene; now a three-quarter side view with the characters on the left and right thirds of the frame.",
+];
+
+function normalizeSeed(value: unknown): number | null {
+  const number =
+    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(number) && number >= 0
+    ? Math.trunc(number) % 2_147_483_647
+    : null;
+}
+
+/** Adds the next camera clause; the stored prompt itself is kept intact. */
+async function varyComposition(
+  supabase: SupabaseClient,
+  sceneId: string,
+  prompt: string,
+): Promise<string> {
+  let index = 0;
+  const { count, error } = await supabase
+    .from("scene_images")
+    .select("id", { count: "exact", head: true })
+    .eq("scene_id", sceneId);
+  if (error) console.warn(`[origin] redraw count failed: ${error.message}`);
+  else if (typeof count === "number") index = count;
+
+  const variation = CAMERA_VARIATIONS[index % CAMERA_VARIATIONS.length];
+  const base = prompt.replace(CAMERA_CHANGE_RE, " ").replace(/\s+/g, " ").trim();
+  return `${variation}\n${base}`;
 }
 
 interface FallbackPayload {
@@ -108,6 +153,36 @@ export async function POST(request: NextRequest) {
   markRunning(requestId);
 
   const aspect = resolveAspect(body.aspectRatio);
+  const redraw = body.redraw === true;
+
+  // Fill the English visual tags once (present characters + style lock) and
+  // save them, so the Arabic appearance rows are not lost to englishOnly().
+  const visualContext = await ensureVisualTags(
+    auth.supabase,
+    context.project,
+    context.scene,
+    context.characters,
+    { signal: request.signal },
+  );
+
+  // A redraw starts from the active image's own prompt and seed.
+  let storedPrompt = "";
+  let storedSeed: number | null = null;
+  if (redraw) {
+    const { data, error } = await auth.supabase
+      .from("scene_images")
+      .select("prompt, seed")
+      .eq("scene_id", context.scene.id)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (error) console.warn(`[origin] redraw read failed: ${error.message}`);
+    const row = data as { prompt?: string | null; seed?: unknown } | null;
+    const text = typeof row?.prompt === "string" ? row.prompt.trim() : "";
+    if (text) {
+      storedPrompt = text;
+      storedSeed = normalizeSeed(row?.seed);
+    }
+  }
 
   // The director reads the active scene alone and returns the image prompt and
   // the Arabic balloon lines. Without its key, the style-lock prompt is used.
@@ -119,17 +194,21 @@ export async function POST(request: NextRequest) {
     sceneScript(context.scene),
     auth.supabase,
     // The rows are already in memory; passing them avoids three extra reads.
-    { signal: request.signal, context },
+    { signal: request.signal, context: { ...context, ...visualContext } },
   );
 
-  const prompt =
+  const freshPrompt =
     brief.available && brief.visualPrompt
       ? brief.visualPrompt
       : buildImagePrompt({
-          project: context.project,
+          project: visualContext.project,
           scene: context.scene,
-          characters: context.characters,
+          characters: visualContext.characters,
         });
+  const prompt = storedPrompt
+    ? await varyComposition(auth.supabase, context.scene.id, storedPrompt)
+    : freshPrompt;
+  const seed = storedSeed ?? Date.now() % 1_000_000;
 
   const providers = buildImageProviders();
   const log = createEventSink(auth.supabase, auth.user.id);
@@ -159,7 +238,7 @@ export async function POST(request: NextRequest) {
         prompt,
         width: aspect.width,
         height: aspect.height,
-        seed: Date.now() % 1_000_000,
+        seed,
       },
       requestId,
       signal: request.signal,
@@ -201,6 +280,7 @@ export async function POST(request: NextRequest) {
         style_lock_snapshot: context.project.style_lock,
         is_active: true,
         is_fallback: false,
+        seed,
       })
       .select("*")
       .maybeSingle();

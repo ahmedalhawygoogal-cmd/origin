@@ -43,6 +43,12 @@ export interface Project {
   canon: CanonFact[];
   summary: string;
   style_lock: StyleLock;
+  /** Concise English visual tag for image prompts, derived from style_lock. */
+  world_style_tag?: string | null;
+  /** Rolling story memory, filled by later pipeline phases. */
+  rolling_summary?: string | null;
+  rolling_through?: number | null;
+  rolling_fingerprint?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -61,6 +67,8 @@ export interface Character {
   bio: string;
   voice_card: VoiceCard;
   appearance_prompt: string;
+  /** Concise English appearance tag (<= 20 words) for image prompts. */
+  visual_tag?: string | null;
   sort_order: number;
 }
 
@@ -84,6 +92,8 @@ export interface Scene {
   language_hint?: LanguageMode;
   /** Set only while the writer shares this scene for read-only reading. */
   share_token?: string | null;
+  /** Last focused English visual brief written by the image director. */
+  visual_brief?: string | null;
   updated_at: string;
 }
 
@@ -143,6 +153,8 @@ export interface SceneImage {
   style_lock_snapshot: StyleLock;
   is_active: boolean;
   is_fallback: boolean;
+  /** Seed used for this render, reused by a redraw. */
+  seed?: number | null;
   created_at: string;
 }
 

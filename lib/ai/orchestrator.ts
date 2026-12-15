@@ -16,7 +16,7 @@ import type {
 } from "@/lib/data/types";
 import { streamText, type StreamTextResult } from "./router";
 import { buildTextProvider, providerModels } from "./providers";
-import { hasArabic } from "./prompts/image";
+import { englishOnly, hasArabic } from "./prompts/image";
 import type {
   AiEvent,
   AiSurface,
@@ -672,13 +672,15 @@ const IMAGE_DIRECTOR_SYSTEM = [
   'Return JSON only: {"visualPrompt": "...", "bubbles": [{"speaker": "...", "text": "...", "x": 24, "y": 18}]}',
   "",
   "visualPrompt rules:",
-  "- English, 90 to 140 words, one cinematic comic/manga illustration prompt for this scene only.",
+  "- English, 100 to 160 words, one cinematic comic/manga illustration prompt that draws the EXACT scene text given.",
+  "- Read the scene text line by line first, then pick the single key visual moment that is actually written there. Draw that written moment, never a poster, a metaphor, a backstory or an event that is not in the text.",
+  "- Use only the characters listed under CHARACTERS IN THIS SCENE. Never add a person, a crowd, a creature, a vehicle or a companion that the scene text does not name.",
+  "- Include the concrete props the scene text names (weapon, door, cup, letter, device, furniture...) in the position and condition the text gives them. Never invent props that are not written.",
+  "- State the exact setting and background: the location, time of day, weather and one or two background details the text supports. If the text gives no location, keep the background minimal and neutral.",
+  "- Describe each listed character with the exact appearance, clothing, hair and colours given under CHARACTERS IN THIS SCENE, never a different outfit. Add only the pose, gesture and expression this written moment needs.",
+  "- Describe lighting that matches the written scene and time of day: the direction and colour of the key light, a rim light, deep shadows, dust, rain or haze, and the mood it creates.",
   "- Open with the shot: name the camera angle and the composition (low-angle hero shot, over-the-shoulder, Dutch tilt, tight close-up on the eyes, wide establishing shot). Never a flat eye-level portrait.",
-  "- Describe the location, time of day, weather, and one or two concrete background details that put the reader in the place.",
-  "- Describe dramatic cinematic lighting: the direction and colour of the key light, a rim light, deep shadows, dust or rain in the air, and the mood it creates.",
-  "- Describe each listed character with the outfit, colours and hair exactly as given, plus the pose, gesture and expression for this beat.",
   "- Follow the art style and palette exactly: full colour for a colour style, black-and-white screentone for an ink style. Never add colour the style does not name.",
-  "- Choose the pose and the energy the beat needs: a still, tense frame or a moving one, whichever tells this moment best.",
   "- Ask for detailed expressive faces, clean linework in the style's own colours and a print-ready comic finish.",
   "- Keep the upper corners clear: leave headroom and sky or empty space there for speech balloons, and never cover a face.",
   `- End with exactly: ${NO_TEXT_CLAUSE}`,
@@ -709,6 +711,247 @@ function presentCharacters(scene: Scene, characters: Character[]): Character[] {
   // A scene with no dialogue yet still needs its lead in the frame.
   const lead = characters.find((character) => character.role === "protagonist");
   return lead ? [lead] : [];
+}
+
+/* ------------------------------------------------------------------ */
+/* Visual tags (English, batch-generated)                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The image prompt builder filters Arabic out, so an Arabic appearance_prompt
+ * used to reach the image model as an empty line. These tags are the short
+ * English bridge: one tag per present character (<= 20 words) and one world
+ * style tag per project, generated in one call and saved for every later draw.
+ */
+const VISUAL_TAG_MAX_WORDS = 20;
+const VISUAL_TAG_TIMEOUT_MS = 6_000;
+
+const VISUAL_TAG_SYSTEM = [
+  "You write short English visual tags for an Arabic manga studio image model.",
+  "The rows arrive in Arabic. Translate their meaning into concise English; never copy an Arabic letter into your answer.",
+  'Return JSON only: {"worldStyleTag":"...","characters":[{"name":"...","visualTag":"..."}]}',
+  "worldStyleTag: at most 20 English words that describe the art style, linework, colour palette and mood of the project's style lock.",
+  "visualTag: at most 20 English words per character that describe visible appearance only: age range and gender, hair, face, build, clothing and colours, using what the appearance and bio rows say.",
+  "Never invent plot, actions, props or clothing that the rows do not mention. When a row is vague, keep the tag short and neutral.",
+  "Answer for exactly the characters requested, with each name copied exactly as given.",
+].join("\n");
+
+export interface VisualTagContext {
+  project: Project;
+  characters: Character[];
+}
+
+function parseJsonObject(text: string): Record<string, unknown> | null {
+  const cleaned = text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const raw = JSON.parse(cleaned.slice(start, end + 1));
+    return raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function cleanEnglishTag(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const ascii = hasArabic(value) ? englishOnly(value) : value;
+  const clean = ascii.replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  const words = clean.split(" ");
+  return words.length > VISUAL_TAG_MAX_WORDS
+    ? words.slice(0, VISUAL_TAG_MAX_WORDS).join(" ").replace(/[,;:.]+$/, "")
+    : clean;
+}
+
+/** One JSON model call: Gemini orchestrator first, Groq as the English fallback. */
+async function callJsonModel(input: {
+  system: string;
+  content: string;
+  maxTokens: number;
+  temperature: number;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}): Promise<string> {
+  const apiKey = process.env.GEMINI_ORCHESTRATOR_API_KEY;
+  if (apiKey) {
+    const timeout = AbortSignal.timeout(input.timeoutMs);
+    const composed = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+    try {
+      const model = process.env.GEMINI_ORCHESTRATOR_MODEL || DIRECTOR_MODEL;
+      const response = await fetch(
+        `${DIRECTOR_ENDPOINT}/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: input.system }] },
+            contents: [{ role: "user", parts: [{ text: input.content }] }],
+            generationConfig: {
+              temperature: input.temperature,
+              maxOutputTokens: input.maxTokens,
+              responseMimeType: "application/json",
+            },
+          }),
+          signal: composed,
+        },
+      );
+      if (response.ok) {
+        const payload = (await response.json()) as GeminiGenerateReply;
+        if (!payload.promptFeedback?.blockReason) {
+          const text = (payload.candidates?.[0]?.content?.parts ?? [])
+            .map((part) => part.text ?? "")
+            .join("")
+            .trim();
+          if (text) return text;
+        }
+      }
+    } catch (error) {
+      console.warn(`[origin] orchestrator json call failed: ${String(error)}`);
+    }
+  }
+
+  const provider = buildTextProvider("groq");
+  if (!provider) return "";
+  const timeout = AbortSignal.timeout(input.timeoutMs);
+  const composed = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+  let text = "";
+  try {
+    for await (const delta of provider.stream(
+      {
+        system: input.system,
+        messages: [{ role: "user", content: input.content }],
+        temperature: input.temperature,
+        maxTokens: input.maxTokens,
+        json: true,
+      },
+      composed,
+    )) {
+      text += delta;
+    }
+  } catch (error) {
+    console.warn(`[origin] orchestrator json fallback failed: ${String(error)}`);
+  }
+  return text.trim();
+}
+
+/**
+ * Fills the missing English visual tags for the present characters and the
+ * project style lock, then saves them. Best-effort: a missing key, a bad
+ * answer or an un-migrated column still returns usable in-memory tags when the
+ * model answered, and returns the input untouched when it did not.
+ */
+export async function ensureVisualTags(
+  supabase: SupabaseClient,
+  project: Project,
+  scene: Scene,
+  characters: Character[],
+  options: { signal?: AbortSignal } = {},
+): Promise<VisualTagContext> {
+  try {
+    const present = presentCharacters(scene, characters);
+    const needWorld = !project.world_style_tag?.trim();
+    const missing = present.filter((character) => !character.visual_tag?.trim());
+    if (!needWorld && missing.length === 0) return { project, characters };
+
+    const content = [
+      `PROJECT STYLE LOCK\nDescriptor: ${project.style_lock.descriptor || "(none)"}\nPalette: ${project.style_lock.palette.join(" ") || "(none)"}\nAvoid: ${project.style_lock.negative || "(none)"}\nGenre: ${project.genre} · Tone: ${project.tone}`,
+      missing.length > 0
+        ? `CHARACTERS TO TAG\n${missing
+            .map(
+              (character) =>
+                `- ${character.name} (${character.role}): appearance: ${clip(character.appearance_prompt, 400) || "(none)"} | bio: ${clip(character.bio, 240) || "(none)"}`,
+            )
+            .join("\n")}`
+        : "CHARACTERS TO TAG: none",
+      "Return one JSON object now.",
+    ].join("\n\n");
+
+    const text = await callJsonModel({
+      system: VISUAL_TAG_SYSTEM,
+      content,
+      maxTokens: 600,
+      temperature: 0.2,
+      timeoutMs: VISUAL_TAG_TIMEOUT_MS,
+      signal: options.signal,
+    });
+    const parsed = parseJsonObject(text);
+    if (!parsed) return { project, characters };
+
+    const worldTag = needWorld ? cleanEnglishTag(parsed.worldStyleTag) : "";
+
+    const entries = Array.isArray(parsed.characters) ? parsed.characters : [];
+    const byName = new Map<string, string>();
+    const orderedTags: string[] = [];
+    for (const item of entries) {
+      if (!item || typeof item !== "object") continue;
+      const row = item as Record<string, unknown>;
+      const tag = cleanEnglishTag(row.visualTag);
+      if (!tag) continue;
+      orderedTags.push(tag);
+      if (typeof row.name === "string" && row.name.trim()) {
+        byName.set(row.name.trim(), tag);
+      }
+    }
+
+    const generated = new Map<string, string>();
+    for (const character of missing) {
+      const tag = byName.get(character.name.trim()) || "";
+      if (tag) generated.set(character.id, tag);
+    }
+    // Some models answer without the name fields: fall back to list order.
+    if (generated.size === 0 && orderedTags.length === missing.length) {
+      missing.forEach((character, index) => {
+        generated.set(character.id, orderedTags[index]);
+      });
+    }
+
+    if (worldTag) {
+      const { error } = await supabase
+        .from("projects")
+        .update({ world_style_tag: worldTag })
+        .eq("id", project.id);
+      if (error) console.warn(`[origin] world_style_tag save failed: ${error.message}`);
+    }
+    for (const [id, tag] of generated) {
+      const { error } = await supabase
+        .from("characters")
+        .update({ visual_tag: tag })
+        .eq("id", id);
+      if (error) console.warn(`[origin] visual_tag save failed: ${error.message}`);
+    }
+
+    return {
+      project: worldTag ? { ...project, world_style_tag: worldTag } : project,
+      characters: characters.map((character) => {
+        const tag = generated.get(character.id);
+        return tag ? { ...character, visual_tag: tag } : character;
+      }),
+    };
+  } catch (error) {
+    console.warn(`[origin] visual tag generation failed: ${String(error)}`);
+    return { project, characters };
+  }
+}
+
+/** Keeps the last good English brief on the scene for the next redraw or draw. */
+async function saveVisualBrief(
+  supabase: SupabaseClient,
+  sceneId: string,
+  visualBrief: string,
+): Promise<void> {
+  try {
+    const { error } = await supabase
+      .from("scenes")
+      .update({ visual_brief: visualBrief })
+      .eq("id", sceneId);
+    if (error) console.warn(`[origin] visual_brief save failed: ${error.message}`);
+  } catch (error) {
+    console.warn(`[origin] visual_brief save failed: ${String(error)}`);
+  }
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -850,9 +1093,11 @@ export async function buildSceneImageBrief(
   const cast = presentCharacters(scene, characters);
 
   const style = project.style_lock;
+  const styleText = project.world_style_tag?.trim() || clip(style.descriptor, 220);
   const styleLine = [
-    style.descriptor ? `Art style: ${style.descriptor.slice(0, 220)}` : "",
+    styleText ? `Art style: ${styleText}` : "",
     style.palette.length ? `Palette: ${style.palette.slice(0, 6).join(" ")}` : "",
+    style.negative ? `Avoid: ${clip(style.negative, 160)}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -863,12 +1108,12 @@ export async function buildSceneImageBrief(
       ? `CHARACTERS IN THIS SCENE (looks only)\n${cast
           .map(
             (character) =>
-              `- ${character.name}: ${clip(character.appearance_prompt, 260) || "no look recorded"}`,
+              `- ${character.name}: ${clip((character.visual_tag || character.appearance_prompt || "").trim(), 260) || "no look recorded"}`,
           )
           .join("\n")}`
       : "CHARACTERS IN THIS SCENE: none recorded. Draw the setting only.",
     styleLine,
-    "SHOT DIRECTION: pick the single strongest camera angle for this beat, place the characters inside it, and light it like a film frame. Draw the beat that is happening now, not a poster.",
+    "SHOT DIRECTION: choose the single key visual moment that is actually written in the scene text above, place only the listed characters in it, and light it like a film frame. Do not invent events, characters or props that are not written.",
     `Return one JSON object now. The visualPrompt must end with: ${NO_TEXT_CLAUSE}`,
   ]
     .filter(Boolean)
@@ -883,6 +1128,7 @@ export async function buildSceneImageBrief(
         : timeout;
       const translated = await groqImageBrief(content, composedSignal);
       if (!translated || hasArabic(translated.visualPrompt)) return empty;
+      await saveVisualBrief(supabase, scene.id, translated.visualPrompt);
       return {
         available: true,
         model: `groq/${providerModels().groq}`,
@@ -941,6 +1187,7 @@ export async function buildSceneImageBrief(
     // A director that echoes the Arabic rows is not usable by an image model.
     if (!parsed || hasArabic(parsed.visualPrompt)) return await groqBrief();
 
+    await saveVisualBrief(supabase, scene.id, parsed.visualPrompt);
     return { available: true, model, ...parsed };
   } catch (error) {
     // The local prompt builder stays the last resort, after the Groq pass.

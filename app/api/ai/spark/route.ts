@@ -103,7 +103,11 @@ export async function POST(request: NextRequest) {
   }
 
   const cachedRow = cached.data as { text?: string; provider?: string } | null;
-  const cachedIdea = cachedRow ? parseSparkIdea(cachedRow.text) : null;
+  // Only a current-shape row is served. An old truncated row is treated as
+  // missing, so it never comes back as today's card.
+  const cachedIdea = cachedRow
+    ? parseSparkIdea(cachedRow.text, { requireCurrent: true })
+    : null;
   if (cachedIdea) {
     return Response.json(
       {
@@ -174,8 +178,9 @@ export async function POST(request: NextRequest) {
 
     // A typed card is not the day's card, so it is never stored.
     if (!refresh && !storyType) {
-      // The day's row is written once. A stale old-format row already holds the
-      // key, so the insert is skipped rather than failing in the log.
+      // The day's row is written once. A stale old-format row still holds the
+      // key (it has no delete policy), so the insert is skipped rather than
+      // failing in the log; the fresh idea is still returned to the writer.
       if (!cachedRow) {
         const insert = await auth.supabase.from("daily_sparks").insert({
           user_id: auth.user.id,
