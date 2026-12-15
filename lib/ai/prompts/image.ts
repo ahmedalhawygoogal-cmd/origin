@@ -479,6 +479,13 @@ export function buildMangaImagePrompt(input: {
     prompt = sections.map((section) => section.text).join("\n");
   }
 
-  const safe = hasArabic(prompt) ? englishOnly(prompt.replace(/\n/g, " . ")) : prompt;
+  // Safety net: strip Arabic line by line so labels and line breaks survive.
+  const safe = hasArabic(prompt)
+    ? prompt
+        .split("\n")
+        .map((line) => englishOnly(line))
+        .filter(Boolean)
+        .join("\n")
+    : prompt;
   return safe.length > MAX_PROMPT ? safe.slice(0, MAX_PROMPT) : safe;
 }

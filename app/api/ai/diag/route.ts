@@ -55,7 +55,10 @@ const TEXT_TIMEOUT_MS = 25_000;
 const IMAGE_TIMEOUT_MS = 60_000;
 const CACHE_MS = 15_000;
 
+type DiagScope = "all" | "text" | "image";
+
 let cachedAt = 0;
+let cachedScope: DiagScope = "all";
 let cachedBody: { results: DiagResult[] } | null = null;
 
 /** Removes every secret-looking env value from a provider message. */
@@ -194,8 +197,12 @@ export async function GET(request: NextRequest) {
   const lane = request.nextUrl.searchParams.get("lane");
   const wantText = lane !== "image";
   const wantImage = lane !== "text";
+  const scope: DiagScope = wantText && wantImage ? "all" : wantText ? "text" : "image";
 
-  if (Date.now() - cachedAt < CACHE_MS && cachedBody) {
+  // A cached single-lane result never answers a request that also needs the
+  // other lane, so one lane's probe cannot hide the other lane for 15 seconds.
+  const cacheCovers = cachedScope === "all" || cachedScope === scope;
+  if (Date.now() - cachedAt < CACHE_MS && cachedBody && cacheCovers) {
     const results = cachedBody.results.filter(
       (result) => (result.lane === "text" && wantText) || (result.lane === "image" && wantImage),
     );
@@ -212,6 +219,7 @@ export async function GET(request: NextRequest) {
 
   const results = [...text, ...image];
   cachedAt = Date.now();
+  cachedScope = scope;
   cachedBody = { results };
 
   return Response.json(
