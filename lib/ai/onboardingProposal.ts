@@ -120,9 +120,10 @@ export function normalizeProposal(
       const rule = asText(raw.value, 500);
       return key && rule ? [{ key, value: rule }] : [];
     })
-    .slice(0, 6);
+    .slice(0, 8);
 
-  const characters = asCharacters(value.characters).slice(0, 4);
+  // Keep every named character the writer gave: room for 6, not 4.
+  const characters = asCharacters(value.characters).slice(0, 6);
   if (characters.length < 2) return { ...base, style_lock, source: "ai" };
 
   const rawScene = (value.scene ?? {}) as Record<string, unknown>;

@@ -18,6 +18,7 @@ import {
   isVisualKey,
   type OnboardingAnswers,
 } from "@/lib/data/starter";
+import type { AiLanguage } from "@/lib/settings";
 
 /**
  * POST /api/ai/onboarding — turns the six answers into one proposal.
@@ -39,6 +40,8 @@ interface OnboardingBody {
   title?: string;
   hero?: string;
   idea?: string;
+  /** Output language from the writer's settings; Arabic when omitted. */
+  aiLanguage?: string;
 }
 
 const headers = { "Cache-Control": "no-store" };
@@ -65,6 +68,11 @@ export async function POST(request: NextRequest) {
     idea: text(body.idea, 4000),
   };
 
+  const aiLanguage: AiLanguage =
+    body.aiLanguage === "simple" || body.aiLanguage === "english"
+      ? body.aiLanguage
+      : "fusha";
+
   // Best-effort memory: it never blocks the proposal.
   void recordOnboardingPreferences(auth.supabase, auth.user.id, {
     genre: answers.genre,
@@ -83,7 +91,7 @@ export async function POST(request: NextRequest) {
   const providers = buildOnboardingProviders();
   if (providers.length === 0) return fallback();
 
-  const prompt = buildOnboardingPrompt(answers);
+  const prompt = buildOnboardingPrompt({ ...answers, aiLanguage });
   const log = createEventSink(auth.supabase, auth.user.id);
 
   try {

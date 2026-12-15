@@ -14,8 +14,8 @@ import type { Character, Project, Scene } from "@/lib/data/types";
  *
  * Every value here is filtered to English: the scene, the cast and the style
  * lock are Arabic in the database, and a raw Arabic line would reach the image
- * model unchanged. Colour and pose are never hardcoded — the world's own art
- * style and the scene beat decide them.
+ * model unchanged. A field that is Arabic is left out whole instead of being
+ * stripped into a stray English word, and no label is ever emitted empty.
  */
 
 const MAX_PROMPT = 2000;
@@ -42,6 +42,22 @@ export function englishOnly(value: string): string {
   return /[A-Za-z0-9]/.test(kept) ? kept : "";
 }
 
+/**
+ * English text that was written in English, never a fragment left over after
+ * Arabic is stripped. Returns "" for Arabic prose, or for a lone stray Latin
+ * word (a name, a watermark, a leftover prop) with no readable phrase.
+ */
+function englishProse(value: string, minWords = 2): string {
+  if (!value) return "";
+  const text = value.trim();
+  // Mixed or Arabic text is skipped whole: stripping it produces fragments.
+  if (hasArabic(text)) return "";
+  const kept = englishOnly(text);
+  if (!kept) return "";
+  const words = kept.split(" ").filter((word) => /[A-Za-z]/.test(word));
+  return words.length >= minWords ? kept : "";
+}
+
 /** Only the characters who actually appear in this scene, never the full cast. */
 function castBlock(scene: Scene, characters: Character[]): string {
   const speakers = new Set<string>();
@@ -61,12 +77,13 @@ function castBlock(scene: Scene, characters: Character[]): string {
 
   return cast
     .map((character) => {
-      // visual_tag is the batch-generated English look; appearance_prompt is
-      // Arabic and survives only when it already holds English words.
+      // visual_tag is the batch-generated English look; appearance_prompt may
+      // be Arabic and survives only when it already holds an English look.
       const look =
         englishOnly(character.visual_tag || "").slice(0, 220) ||
-        englishOnly(character.appearance_prompt).slice(0, 220);
+        englishProse(character.appearance_prompt, 2).slice(0, 220);
       const name = englishOnly(character.name);
+      if (!look && !name) return "";
       return look ? `${name || "the lead"}: ${look}` : name;
     })
     .filter(Boolean)
@@ -77,7 +94,7 @@ function scriptBeats(scene: Scene): string {
   return scene.blocks
     .slice(0, 14)
     .map((block) => {
-      const text = englishOnly(block.text).slice(0, 160);
+      const text = englishProse(block.text, 2).slice(0, 160);
       if (!text) return "";
       if (block.type === "dialogue") {
         const speaker = englishOnly(block.speaker_name || "") || "a character";
@@ -110,6 +127,10 @@ const ART_DIRECTION = [
 const NEGATIVE_RULE =
   "no speech bubbles, no dialogue boxes, no text, no letters, no numbers, no captions, no watermark, no signature, no logo, clean borderless illustration only";
 
+const DEFAULT_STORY_LINE = "a key dramatic moment from the story";
+const DEFAULT_BEAT_LINE =
+  "the characters act out the tense moment of the current scene";
+
 export function buildMangaImagePrompt(input: {
   project: Project;
   scene: Scene;
@@ -123,18 +144,29 @@ export function buildMangaImagePrompt(input: {
   // Prefer the generated English style tag; the Arabic descriptor is stripped.
   const styleDescriptor =
     englishOnly(project.world_style_tag || "").slice(0, 320) ||
-    englishOnly(project.style_lock.descriptor).slice(0, 320);
-  const styleNegative = englishOnly(project.style_lock.negative).slice(0, 240);
+    englishProse(project.style_lock.descriptor, 2).slice(0, 320);
+  const styleNegative = englishProse(project.style_lock.negative, 2).slice(0, 240);
+
+  // Scene prose is used only when it is written in English. Arabic prose is not
+  // stripped to fragments; the English cast looks and style carry the panel.
+  const storyLine =
+    englishProse(scene.title, 1).slice(0, 160) ||
+    englishProse(project.title, 1).slice(0, 160) ||
+    DEFAULT_STORY_LINE;
+  const summaryLine = englishProse(scene.summary, 2).slice(0, 420);
+  const beatLine = englishProse(scene.beat, 2).slice(0, 420) || DEFAULT_BEAT_LINE;
 
   const prompt = [
     ART_DIRECTION,
     "LAYOUT: one focused dramatic panel with a clear focal point and readable silhouette.",
     CLEAR_SPACE_RULE,
-    `STORY: ${englishOnly(scene.title || project.title).slice(0, 160)}`,
-    scene.summary ? `SUMMARY: ${englishOnly(scene.summary).slice(0, 420)}` : "",
-    scene.beat ? `BEAT: ${englishOnly(scene.beat).slice(0, 420)}` : "",
-    beats ? `SCRIPT BEATS:\n${beats}` : "",
-    cast ? `CAST (draw each one with the exact outfit, colours and hair written here):\n${cast}` : "",
+    `STORY: ${storyLine}`,
+    summaryLine ? `SUMMARY: ${summaryLine}` : "",
+    `BEAT: ${beatLine}`,
+    `SCRIPT BEATS:\n${beats || "- one clear visual beat: the characters in the pose and action of this moment"}`,
+    `CAST (draw each one with the exact outfit, colours and hair written here):\n${
+      cast || "no named character; draw the setting and the mood only"
+    }`,
     `ART STYLE: ${styleDescriptor || "classic comic ink, mood set by the scene"}`,
     palette ? `PALETTE: ${palette}` : "",
     styleNegative ? `AVOID: ${styleNegative}` : "",

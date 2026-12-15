@@ -6,6 +6,7 @@ import { completeText } from "@/lib/ai/router";
 import { fallbackSpark } from "@/lib/ai/sparkFallback";
 import { parseSparkIdea, sparkIdeaToJson } from "@/lib/ai/sparkIdea";
 import { isSparkStoryType } from "@/lib/ai/sparkType";
+import type { AiLanguage } from "@/lib/settings";
 import {
   authenticate,
   createEventSink,
@@ -43,6 +44,8 @@ interface SparkBody {
   refresh?: boolean;
   /** The card's chip. `random` (or nothing) keeps the daily stored card. */
   storyType?: string;
+  /** Output language from the writer's settings; Arabic when omitted. */
+  aiLanguage?: string;
 }
 
 const headers = { "Cache-Control": "no-store" };
@@ -86,6 +89,10 @@ export async function POST(request: NextRequest) {
   const tone = body?.tone && TONES.has(body.tone) ? body.tone : "dark";
   // A chosen type is a new idea, not today's stored idea.
   const storyType = isSparkStoryType(body?.storyType) ? body.storyType : null;
+  const aiLanguage: AiLanguage =
+    body?.aiLanguage === "simple" || body?.aiLanguage === "english"
+      ? body.aiLanguage
+      : "fusha";
 
   // Today's stored card is read first: it is the whole point of the daily row.
   // A typed request skips it, because the stored card has no type of its own.
@@ -151,6 +158,7 @@ export async function POST(request: NextRequest) {
     tone,
     angle: pickAngle(day, refresh, variant),
     storyType,
+    aiLanguage,
   });
   const log = createEventSink(auth.supabase, auth.user.id);
 
@@ -165,8 +173,9 @@ export async function POST(request: NextRequest) {
         // hotter temperature is what produced the vague, self-contradicting
         // hooks the prompt now forbids.
         temperature: 0.9,
-        // Two fields and two short lines; room for a model that reasons first.
-        maxTokens: 1200,
+        // Two labels and one full premise paragraph; room for a model that
+        // reasons first without cutting the paragraph.
+        maxTokens: 1600,
       },
       requestId: crypto.randomUUID(),
       signal: request.signal,

@@ -17,7 +17,7 @@ import type {
 } from "@/lib/data/types";
 import { streamText, type StreamTextResult } from "./router";
 import { buildTextProvider, providerModels } from "./providers";
-import { englishOnly, hasArabic } from "./prompts/image";
+import { buildMangaImagePrompt, englishOnly, hasArabic } from "./prompts/image";
 import type {
   AiEvent,
   AiSurface,
@@ -1263,12 +1263,16 @@ const GROQ_BRIEF_SYSTEM = [
   IMAGE_DIRECTOR_SYSTEM,
 ].join("\n");
 
-/** One Groq pass: Arabic brief in, English prompt and Arabic balloon lines out. */
-async function groqImageBrief(
+/** Fallback lanes when Gemini fails or returns unusable output. */
+const IMAGE_BRIEF_FALLBACK_PROVIDERS = ["groq", "nvidia", "openrouter"] as const;
+
+/** One provider pass: Arabic brief in, English prompt and Arabic balloons out. */
+async function providerImageBrief(
+  providerName: string,
   content: string,
   signal: AbortSignal,
 ): Promise<{ visualPrompt: string; bubbles: SceneImageBubble[] } | null> {
-  const provider = buildTextProvider("groq");
+  const provider = buildTextProvider(providerName);
   if (!provider) return null;
 
   let text = "";
@@ -1286,6 +1290,11 @@ async function groqImageBrief(
   }
 
   return parseSceneImageBrief(text);
+}
+
+/** A prompt with an empty STORY/BEAT/SCRIPT BEATS/CAST label is not usable. */
+function hasEmptyLabel(prompt: string): boolean {
+  return /(?:STORY|BEAT|SCRIPT BEATS|CAST|SUMMARY)[^\S\n]*:[^\S\n]*(?:\n|$)/i.test(prompt);
 }
 
 /**
@@ -1364,29 +1373,52 @@ export async function buildSceneImageBrief(
     .filter(Boolean)
     .join("\n\n");
 
-  /** English brief from Groq, used when Gemini times out, fails or leaks Arabic. */
-  const groqBrief = async (): Promise<SceneImageBrief> => {
-    try {
-      const timeout = AbortSignal.timeout(IMAGE_BRIEF_GROQ_TIMEOUT_MS);
-      const composedSignal = options.signal
-        ? AbortSignal.any([options.signal, timeout])
-        : timeout;
-      const translated = await groqImageBrief(content, composedSignal);
-      if (!translated || hasArabic(translated.visualPrompt)) return empty;
-      saveVisualBrief(supabase, scene.id, translated.visualPrompt);
-      return {
-        available: true,
-        model: `groq/${providerModels().groq}`,
-        ...translated,
-      };
-    } catch (error) {
-      console.warn(`[origin] image brief groq fallback failed: ${String(error)}`);
-      return empty;
+  /**
+   * Plain-text English fallback built from the English visual tags and style
+   * lock only. It never runs englishOnly() on Arabic scene prose, and every
+   * STORY/BEAT/SCRIPT BEATS/CAST label stays non-empty.
+   */
+  const localFallback = (): SceneImageBrief => ({
+    available: true,
+    model: "local-fallback",
+    visualPrompt: buildMangaImagePrompt({ project, scene, characters }),
+    bubbles: [],
+  });
+
+  /**
+   * Fallback chain when Gemini times out, fails, or leaks Arabic/useless text:
+   * Groq, then NVIDIA, then OpenRouter, then the local plain-text brief.
+   */
+  const providerBrief = async (): Promise<SceneImageBrief> => {
+    for (const name of IMAGE_BRIEF_FALLBACK_PROVIDERS) {
+      try {
+        const timeout = AbortSignal.timeout(IMAGE_BRIEF_GROQ_TIMEOUT_MS);
+        const composedSignal = options.signal
+          ? AbortSignal.any([options.signal, timeout])
+          : timeout;
+        const translated = await providerImageBrief(name, content, composedSignal);
+        if (
+          !translated ||
+          hasArabic(translated.visualPrompt) ||
+          hasEmptyLabel(translated.visualPrompt)
+        ) {
+          continue;
+        }
+        saveVisualBrief(supabase, scene.id, translated.visualPrompt);
+        return {
+          available: true,
+          model: `${name}/${providerModels()[name] ?? "default"}`,
+          ...translated,
+        };
+      } catch (error) {
+        console.warn(`[origin] image brief ${name} fallback failed: ${String(error)}`);
+      }
     }
+    return localFallback();
   };
 
-  // No Gemini key is not a dead end: Groq still writes the English prompt.
-  if (!apiKey) return await groqBrief();
+  // No Gemini key is not a dead end: the fallback lanes still write the prompt.
+  if (!apiKey) return await providerBrief();
 
   const timeout = AbortSignal.timeout(options.timeoutMs ?? IMAGE_BRIEF_TIMEOUT_MS);
   const composed = options.signal
@@ -1418,25 +1450,31 @@ export async function buildSceneImageBrief(
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       console.warn(`[origin] image brief ${response.status}: ${detail.slice(0, 160)}`);
-      return await groqBrief();
+      return await providerBrief();
     }
 
     const payload = (await response.json()) as GeminiGenerateReply;
-    if (payload.promptFeedback?.blockReason) return await groqBrief();
+    if (payload.promptFeedback?.blockReason) return await providerBrief();
 
     const text = (payload.candidates?.[0]?.content?.parts ?? [])
       .map((part) => part.text ?? "")
       .join("")
       .trim();
     const parsed = parseSceneImageBrief(text);
-    // A director that echoes the Arabic rows is not usable by an image model.
-    if (!parsed || hasArabic(parsed.visualPrompt)) return await groqBrief();
+    // A director that echoes the Arabic rows or leaves a label empty is not usable.
+    if (
+      !parsed ||
+      hasArabic(parsed.visualPrompt) ||
+      hasEmptyLabel(parsed.visualPrompt)
+    ) {
+      return await providerBrief();
+    }
 
     saveVisualBrief(supabase, scene.id, parsed.visualPrompt);
     return { available: true, model, ...parsed };
   } catch (error) {
-    // The local prompt builder stays the last resort, after the Groq pass.
+    // The local prompt builder stays the last resort, after the provider lanes.
     console.warn(`[origin] image brief failed: ${String(error)}`);
-    return await groqBrief();
+    return await providerBrief();
   }
 }
