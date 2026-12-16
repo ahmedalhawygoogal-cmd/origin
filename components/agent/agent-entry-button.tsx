@@ -31,14 +31,13 @@ export function AgentEntryButton({ className }: { className?: string }) {
       aria-label="الوكيل الإبداعي"
       title="الوكيل الإبداعي"
       className={cn(
-        "inline-flex h-7 sm:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#1C1B18] bg-[#FAF6EE] px-2 sm:px-2.5 text-[11px] sm:text-[11.5px] font-bold text-[#1C1B18] shadow-[1px_1px_0_#1C1B18] sm:shadow-[1.5px_1.5px_0_#1C1B18] transition-all hover:bg-[#C58B2A]/18 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:shadow-none",
+        "grid h-8 w-8 sm:h-9 sm:w-9 shrink-0 place-items-center rounded-xl border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] transition-transform hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
         className,
       )}
     >
-      <span aria-hidden="true" className="text-[12px] leading-none text-[#C58B2A]">
-        ✨
+      <span className="brand-latin text-[12.5px] font-black tracking-tighter text-[#C58B2A]">
+        AI
       </span>
-      <span>الوكيل</span>
     </Link>
   );
 }
