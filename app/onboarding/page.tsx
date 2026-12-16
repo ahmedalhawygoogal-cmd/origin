@@ -113,6 +113,10 @@ function OnboardingContent() {
   }
 
   function createManually() {
+    abortRef.current?.abort();
+    ++requestSeq.current;
+    setGenerating(false);
+    setError(null);
     const id = actions.createManualProject(answers);
     setManual(true);
     setCreatedId(id);
@@ -164,13 +168,24 @@ function OnboardingContent() {
           </Link>
           <AgentEntryButton />
         </div>
-        <Link
-          href="/dashboard"
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 bg-surface px-3.5 text-[12px] font-bold leading-none text-ink hover:border-ink/35"
-        >
-          <span>{t("common.back")}</span>
-          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-        </Link>
+        {step === total - 1 ? (
+          <button
+            type="button"
+            onClick={createManually}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 bg-surface px-3.5 text-[12px] font-bold leading-none text-ink transition-colors hover:border-ink/35"
+          >
+            <span>تخطي</span>
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+          </button>
+        ) : (
+          <Link
+            href="/dashboard"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 bg-surface px-3.5 text-[12px] font-bold leading-none text-ink hover:border-ink/35"
+          >
+            <span>{t("common.back")}</span>
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+          </Link>
+        )}
       </header>
 
       <div className="mt-5">
