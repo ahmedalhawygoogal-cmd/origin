@@ -16,15 +16,16 @@ import { buildAgentProviders, runAgentStream } from "@/lib/ai/agent/router";
 import { executeAgentReadTool } from "@/lib/ai/agent/readTools";
 import { executeAgentWriteProposal } from "@/lib/ai/agent/writeTools";
 import {
-  AGENT_MODE_HINTS,
+  AGENT_MODE_DIRECTIVES,
   AGENT_TOOLS,
-  isAgentMode,
   isAgentReadTool,
   isAgentWriteTool,
+  normalizeAgentMode,
   type AgentCard,
   type AgentChatMessage,
   type AgentErrorCode,
   type AgentMessageRole,
+  type AgentMode,
   type AgentStep,
   type AgentStepKind,
   type AgentStepStatus,
@@ -64,6 +65,15 @@ const MAX_HISTORY_MESSAGE_CHARS = 8_000;
 const MAX_PENDING_CARDS_PER_TURN = 4;
 
 const AGENT_TOOL_DEFINITIONS = AGENT_TOOLS;
+
+const MODE_TEMPERATURE: Record<AgentMode, number> = {
+  free: 0.7,
+  gap_detector: 0.2,
+  opponent_move: 0.75,
+  what_if: 0.85,
+  reader_lens: 0.35,
+  manga_director: 0.55,
+};
 
 const SYSTEM_PROMPT = [
   "You are the Origin Creative Story Agent for an Arabic manga and story studio.",
@@ -257,10 +267,14 @@ export async function POST(request: NextRequest) {
   if (modeInput !== undefined && typeof modeInput !== "string") {
     return jsonError("bad_request", 400, { message: "mode must be a string." });
   }
-  if (modeInput !== undefined && modeInput !== "" && !isAgentMode(modeInput)) {
-    return jsonError("bad_request", 400, { message: "unknown mode." });
+  let mode: AgentMode = "free";
+  if (modeInput !== undefined && modeInput !== "") {
+    const normalizedMode = normalizeAgentMode(modeInput);
+    if (!normalizedMode) {
+      return jsonError("bad_request", 400, { message: "unknown mode." });
+    }
+    mode = normalizedMode;
   }
-  const mode = isAgentMode(modeInput) ? modeInput : null;
 
   const conversationIdInput =
     typeof body?.conversationId === "string" ? body.conversationId.trim() : "";
@@ -405,12 +419,20 @@ export async function POST(request: NextRequest) {
       : null;
   };
 
+  const modeDirective = [
+    "==================== ACTIVE MODE DIRECTIVE (MANDATORY) ====================",
+    `Active mode: ${mode}`,
+    "This directive is mandatory. It overrides every generic chat habit. Follow its role, prohibitions and exact output structure on every reply.",
+    AGENT_MODE_DIRECTIVES[mode],
+    "==================== END ACTIVE MODE DIRECTIVE ====================",
+  ].join("\n");
+
   const systemPrompt = [
     SYSTEM_PROMPT,
     agentConversation.project_id
       ? ""
       : "This conversation has no active project (global brainstorm). Read tools have no project; use create_world when the writer wants to create a new universe.",
-    mode ? `Active quick mode: ${mode}\n${AGENT_MODE_HINTS[mode]}` : "",
+    modeDirective,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -450,7 +472,7 @@ export async function POST(request: NextRequest) {
             system: systemPrompt,
             messages,
             tools: AGENT_TOOL_DEFINITIONS,
-            temperature: 0.4,
+            temperature: MODE_TEMPERATURE[mode],
             maxTokens: 1800,
           },
           requestId,

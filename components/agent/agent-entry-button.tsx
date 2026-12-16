@@ -8,7 +8,13 @@ export function AgentEntryButton({ className }: { className?: string }) {
   const pathname = usePathname();
   const params = useParams<{ projectId?: string; sceneId?: string }>();
 
-  if (pathname === "/agent") return null;
+  if (
+    pathname === "/agent" ||
+    pathname === "/settings" ||
+    pathname === "/onboarding"
+  ) {
+    return null;
+  }
 
   const query = new URLSearchParams();
   if (typeof params?.projectId === "string" && params.projectId) {

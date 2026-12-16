@@ -16,16 +16,19 @@ import {
   Check,
   ChevronDown,
   ChevronLeft,
+  GitBranch,
   Globe2,
   History,
   Loader2,
   Plus,
+  ScanSearch,
   Send,
-  Sparkles,
   Square,
   Swords,
   UserRound,
   X,
+  Zap,
+  type LucideIcon,
 } from "lucide-react";
 import {
   AgentClientError,
@@ -51,42 +54,47 @@ import {
   QUICK_MODE_OPTIONS,
   formatAgentError,
   formatStepLabel,
+  getAgentModeOption,
 } from "@/components/agent/agent-labels";
 import { cn } from "@/lib/utils";
 
 type TimelineEntry =
   | { id: string; kind: "user"; content: string; mode: AgentMode | null }
   | { id: string; kind: "steps"; steps: AgentStep[] }
-  | { id: string; kind: "assistant"; content: string; streaming?: boolean }
+  | {
+      id: string;
+      kind: "assistant";
+      content: string;
+      mode: AgentMode | null;
+      streaming?: boolean;
+    }
   | { id: string; kind: "card"; card: AgentCard };
-
-type StarterIconKind = "book" | "swords" | "character";
 
 type StarterItem = {
   label: string;
   prompt: string;
-  mode: AgentMode | null;
-  icon: StarterIconKind;
+  mode: AgentMode;
+  icon: LucideIcon;
 };
 
 const PROJECT_STARTERS: StarterItem[] = [
   {
     label: "فحص الثغرات والتسلسل الزمني",
     prompt: "افحص الكتاب المقدس والأسرار والمشاهد للبحث عن أي ثغرات أو تناقضات زمنية.",
-    mode: "plot_audit",
-    icon: "book",
+    mode: "gap_detector",
+    icon: ScanSearch,
   },
   {
     label: "حركة الخصم القادمة",
     prompt: "بصفتك الخصم الرئيسي، ما الخطوة الذكية التالية بناءً على حقائق العالم الحالية؟",
-    mode: "antagonist_move",
-    icon: "swords",
+    mode: "opponent_move",
+    icon: Swords,
   },
   {
     label: "صمّم شخصية جديدة للعالم",
     prompt: "اقترح شخصية جديدة تنسجم مع نبرة القصة وقوانين العالم، وجهّز بطاقة إضافتها.",
-    mode: null,
-    icon: "character",
+    mode: "free",
+    icon: UserRound,
   },
 ];
 
@@ -94,28 +102,22 @@ const GLOBAL_STARTERS: StarterItem[] = [
   {
     label: "ابتكار عالم مانجا متكامل",
     prompt: "ساعدني في بناء عالم مانجا جديد مع القوانين الأساسية والشخصيات والمشهد الافتتاحي.",
-    mode: null,
-    icon: "book",
+    mode: "free",
+    icon: BookOpen,
   },
   {
     label: "عصف ذهني لصراع مركزي",
     prompt: "اقترح 3 أفكار صراع رئيسي تصلح لمانجا غموض وإثارة مع سر كبير ينكشف تدريجياً.",
     mode: "what_if",
-    icon: "swords",
+    icon: GitBranch,
   },
   {
     label: "تطوير بطل بعيوب درامية",
     prompt: "صمّم بطلاً ذا دافع متناقض ونقطة ضعف حقيقية تقود تطور القصة.",
-    mode: null,
-    icon: "character",
+    mode: "free",
+    icon: UserRound,
   },
 ];
-
-function StarterIcon({ kind }: { kind: StarterIconKind }) {
-  if (kind === "swords") return <Swords className="h-5 w-5" />;
-  if (kind === "character") return <UserRound className="h-5 w-5" />;
-  return <BookOpen className="h-5 w-5" />;
-}
 
 function safeInternalPath(raw: string | null): string | null {
   if (!raw) return null;
@@ -177,6 +179,7 @@ function buildTimelineFromHistory(
             id: `msg-${msg.id}`,
             kind: "assistant",
             content: msg.content,
+            mode: null,
           },
         });
       }
@@ -214,7 +217,7 @@ export function AgentWorkspace() {
 
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
-  const [quickMode, setQuickMode] = useState<AgentMode | null>(null);
+  const [quickMode, setQuickMode] = useState<AgentMode>("free");
   const [draft, setDraft] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [loadingConversation, setLoadingConversation] = useState(false);
@@ -244,6 +247,11 @@ export function AgentWorkspace() {
         ? db.projects.find((p) => p.id === selectedProjectId) ?? null
         : null,
     [db.projects, selectedProjectId],
+  );
+
+  const activeModeOption = useMemo(
+    () => getAgentModeOption(quickMode),
+    [quickMode],
   );
 
   const activeSceneInfo = useMemo(() => {
@@ -358,11 +366,11 @@ export function AgentWorkspace() {
     }
   }
 
-  async function sendMessage(rawText: string, overrideMode?: AgentMode | null) {
+  async function sendMessage(rawText: string, overrideMode?: AgentMode) {
     const trimmed = rawText.trim();
     if (!trimmed || streaming) return;
 
-    const effectiveMode = overrideMode !== undefined ? overrideMode : quickMode;
+    const effectiveMode = overrideMode ?? quickMode;
     if (overrideMode !== undefined) {
       setQuickMode(overrideMode);
     }
@@ -397,7 +405,7 @@ export function AgentWorkspace() {
           message: outgoingMessage,
           conversationId: conversationId ?? undefined,
           projectId: selectedProjectId,
-          mode: effectiveMode ?? undefined,
+          mode: effectiveMode,
         },
         {
           signal: controller.signal,
@@ -428,6 +436,7 @@ export function AgentWorkspace() {
                     id: assistantEntryId,
                     kind: "assistant",
                     content: text,
+                    mode: effectiveMode,
                     streaming: true,
                   },
                 ];
@@ -538,6 +547,12 @@ export function AgentWorkspace() {
     }
   }
 
+  function handleQuickLaunch() {
+    if (streaming) return;
+    const seed = draft.trim() || activeModeOption.quickActionPrompt;
+    void sendMessage(seed, quickMode);
+  }
+
   async function handleCardDecision(cardId: string, action: AgentCardAction) {
     if (cardBusy[cardId]) return;
     setCardBusy((prev) => ({ ...prev, [cardId]: action }));
@@ -569,7 +584,16 @@ export function AgentWorkspace() {
     }
   }
 
-  const starters = activeProject ? PROJECT_STARTERS : GLOBAL_STARTERS;
+  const starters: StarterItem[] =
+    quickMode === "free"
+      ? activeProject
+        ? PROJECT_STARTERS
+        : GLOBAL_STARTERS
+      : activeModeOption.starters.map((item) => ({
+          ...item,
+          mode: quickMode,
+        }));
+  const ActiveModeIcon = activeModeOption.icon;
 
   return (
     <div
@@ -723,17 +747,42 @@ export function AgentWorkspace() {
               <span>جارٍ استعادة المحادثة…</span>
             </div>
           ) : timeline.length === 0 ? (
-            <section className="animate-fade-up mx-auto mt-2 w-full max-w-xl sm:mt-4">
-              {/* Centered Badge & Subtitle */}
+            <section
+              className={cn(
+                "animate-fade-up mx-auto mt-2 w-full max-w-xl rounded-3xl border-2 p-4 shadow-[0_8px_28px_rgba(28,27,24,0.06)] sm:mt-4 sm:p-5",
+                activeModeOption.accentBorder,
+                activeModeOption.accentSoft,
+              )}
+            >
+              {/* Mode Workstation Badge & Subtitle */}
               <div className="flex flex-col items-center text-center">
-                <span className="grid h-14 w-14 place-items-center rounded-2xl border border-[#C58B2A]/35 bg-gradient-to-b from-[#F4DC9A] to-[#DFB253] text-[#1C1B18] shadow-[0_6px_18px_rgba(197,139,42,0.22)]">
-                  <Sparkles className="h-6 w-6" />
+                <span
+                  className={cn(
+                    "grid h-14 w-14 place-items-center rounded-2xl border border-white/30 bg-gradient-to-b shadow-[0_6px_18px_rgba(28,27,24,0.16)]",
+                    activeModeOption.accentGradient,
+                    activeModeOption.iconText,
+                  )}
+                >
+                  <ActiveModeIcon className="h-6 w-6" />
                 </span>
 
-                <h2 className="mt-4 font-manga text-[22px] font-bold leading-tight text-[#1C1B18] sm:text-[24px] [html[data-theme='dark']_&]:text-ink">
-                  مرحباً بك في الوكيل الإبداعي
+                <span
+                  className={cn(
+                    "mt-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold",
+                    activeModeOption.badge,
+                  )}
+                >
+                  <ActiveModeIcon className="h-3 w-3 shrink-0" />
+                  {activeModeOption.label}
+                </span>
+
+                <h2 className="mt-2 font-manga text-[22px] font-bold leading-tight text-[#1C1B18] sm:text-[24px] [html[data-theme='dark']_&]:text-ink">
+                  {activeModeOption.welcomeTitle}
                 </h2>
-                <p className="mt-1 text-[13px] font-medium text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
+                <p className="mt-1 text-[13px] font-medium leading-relaxed text-[#5B554A] [html[data-theme='dark']_&]:text-muted">
+                  {activeModeOption.roleSummary}
+                </p>
+                <p className="mt-1 text-[11.5px] font-semibold text-[#7A6B54] [html[data-theme='dark']_&]:text-muted">
                   {activeProject
                     ? `متصل الآن بعالم «${activeProject.title}»`
                     : "وضع العصف الذهني العام — لبناء أفكار وعوالم جديدة"}
@@ -746,46 +795,70 @@ export function AgentWorkspace() {
                   جرّب البداية بأحد هذه المقترحات:
                 </p>
                 <div className="flex flex-col gap-2.5">
-                  {starters.map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={() => void sendMessage(item.prompt, item.mode)}
-                      className="group flex w-full items-center gap-3 rounded-2xl border border-[#1C1B18]/8 bg-white/95 px-3.5 py-3.5 text-right shadow-[0_2px_10px_rgba(28,27,24,0.05)] transition-all hover:border-[#C58B2A]/45 hover:shadow-[0_4px_14px_rgba(197,139,42,0.12)] active:scale-[0.99] [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-surface"
-                    >
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#F5E6C4] text-[#B57F24] transition-colors group-hover:bg-[#EFE0B8] [html[data-theme='dark']_&]:bg-[#C58B2A]/20 [html[data-theme='dark']_&]:text-[#F2C374]">
-                        <StarterIcon kind={item.icon} />
-                      </span>
-
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[14.5px] font-bold text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
-                          {item.label}
+                  {starters.map((item) => {
+                    const StarterIcon = item.icon;
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() => void sendMessage(item.prompt, item.mode)}
+                        className={cn(
+                          "group flex w-full items-center gap-3 rounded-2xl border bg-white/95 px-3.5 py-3.5 text-right shadow-[0_2px_10px_rgba(28,27,24,0.05)] transition-all hover:shadow-[0_4px_14px_rgba(28,27,24,0.12)] active:scale-[0.99] [html[data-theme='dark']_&]:bg-surface",
+                          activeModeOption.accentBorder,
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "grid h-11 w-11 shrink-0 place-items-center rounded-xl",
+                            activeModeOption.iconTile,
+                          )}
+                        >
+                          <StarterIcon className="h-5 w-5" />
                         </span>
-                        <span className="mt-0.5 block text-[12px] leading-relaxed text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
-                          {item.prompt}
-                        </span>
-                      </span>
 
-                      <ChevronLeft className="h-4 w-4 shrink-0 text-[#9B9386] transition-transform group-hover:-translate-x-0.5 group-hover:text-[#B57F24]" />
-                    </button>
-                  ))}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14.5px] font-bold text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
+                            {item.label}
+                          </span>
+                          <span className="mt-0.5 block text-[12px] leading-relaxed text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
+                            {item.prompt}
+                          </span>
+                        </span>
+
+                        <ChevronLeft
+                          className={cn(
+                            "h-4 w-4 shrink-0 transition-transform group-hover:-translate-x-0.5",
+                            activeModeOption.accentText,
+                          )}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </section>
           ) : (
             timeline.map((entry) => {
               if (entry.kind === "user") {
-                const modeLabel = entry.mode
-                  ? QUICK_MODE_OPTIONS.find((m) => m.value === entry.mode)?.label
-                  : null;
+                const modeOption =
+                  entry.mode && entry.mode !== "free"
+                    ? getAgentModeOption(entry.mode)
+                    : null;
+                const ModeIcon = modeOption?.icon;
                 return (
                   <div
                     key={entry.id}
                     className="animate-fade-up max-w-[88%] self-start rounded-2xl rounded-ss-sm border border-[#C58B2A]/30 bg-[#F3E5C8] px-4 py-3 text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.05)] sm:max-w-[78%] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-accent/20 [html[data-theme='dark']_&]:text-ink"
                   >
-                    {modeLabel ? (
-                      <span className="mb-1 inline-block rounded-full border border-[#C58B2A]/30 bg-[#FAF6EE] px-2 py-0.5 text-[10px] font-bold text-[#7A510D]">
-                        {modeLabel}
+                    {modeOption && ModeIcon ? (
+                      <span
+                        className={cn(
+                          "mb-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                          modeOption.badge,
+                        )}
+                      >
+                        <ModeIcon className="h-3 w-3 shrink-0" />
+                        {modeOption.label}
                       </span>
                     ) : null}
                     <p
@@ -831,11 +904,27 @@ export function AgentWorkspace() {
               }
 
               if (entry.kind === "assistant") {
+                const modeOption =
+                  entry.mode && entry.mode !== "free"
+                    ? getAgentModeOption(entry.mode)
+                    : null;
+                const ModeIcon = modeOption?.icon;
                 return (
                   <div
                     key={entry.id}
                     className="animate-fade-up max-w-[92%] self-end rounded-2xl rounded-se-sm border border-[#1C1B18]/10 bg-white px-4 py-3 text-[#1C1B18] shadow-[0_2px_10px_rgba(28,27,24,0.05)] sm:max-w-[82%] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
                   >
+                    {modeOption && ModeIcon ? (
+                      <span
+                        className={cn(
+                          "mb-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                          modeOption.badge,
+                        )}
+                      >
+                        <ModeIcon className="h-3 w-3 shrink-0" />
+                        {modeOption.label}
+                      </span>
+                    ) : null}
                     <div
                       dir="auto"
                       className="bidi break-words text-[13.5px] leading-[1.8]"
@@ -910,29 +999,75 @@ export function AgentWorkspace() {
             </div>
           ) : null}
 
-          {/* Quick Mode Chips — wrapped cleanly so no chip clips on narrow screens */}
+          {/* Active mode bar above the composer */}
           <div
-            className="flex flex-wrap items-center gap-1.5"
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2",
+              activeModeOption.accentBorder,
+              activeModeOption.accentSoft,
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className={cn(
+                  "grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-b",
+                  activeModeOption.accentGradient,
+                  activeModeOption.iconText,
+                )}
+              >
+                <ActiveModeIcon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className={cn("text-[12px] font-bold", activeModeOption.accentText)}>
+                  {activeModeOption.label}
+                </p>
+                <p className="text-[11px] font-medium leading-snug text-[#5B554A] [html[data-theme='dark']_&]:text-muted">
+                  {activeModeOption.roleSummary}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleQuickLaunch}
+              disabled={streaming}
+              className={cn(
+                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-all active:scale-[0.98] disabled:opacity-50",
+                activeModeOption.chipActive,
+              )}
+            >
+              <Zap className="h-3.5 w-3.5 shrink-0" />
+              <span>{activeModeOption.quickActionLabel}</span>
+            </button>
+          </div>
+
+          {/* Mode selector: single horizontal scrollable row */}
+          <div
+            className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             role="group"
             aria-label="أوضاع الوكيل السريعة"
           >
             {QUICK_MODE_OPTIONS.map((opt) => {
               const active = quickMode === opt.value;
+              const ModeIcon = opt.icon;
               return (
                 <button
-                  key={opt.label}
+                  key={opt.value}
                   type="button"
                   title={opt.hint}
                   aria-pressed={active}
                   onClick={() => setQuickMode(opt.value)}
                   className={cn(
-                    "inline-flex h-7 items-center whitespace-nowrap rounded-full border px-3 text-[11.5px] font-bold transition-all",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11.5px] font-bold transition-all",
                     active
-                      ? "border-[#C58B2A]/50 bg-gradient-to-b from-[#F1D58B] to-[#DFB659] text-[#1C1B18] shadow-[0_1px_4px_rgba(197,139,42,0.22)]"
-                      : "border-[#1C1B18]/12 bg-white/95 text-[#3A3730] shadow-[0_1px_3px_rgba(28,27,24,0.04)] hover:border-[#C58B2A]/45 hover:text-[#1C1B18] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink-soft",
+                      ? opt.chipActive
+                      : cn(
+                          "border-[#1C1B18]/12 bg-white/95 shadow-[0_1px_3px_rgba(28,27,24,0.04)] hover:border-[#1C1B18]/30 [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface",
+                          opt.accentText,
+                        ),
                   )}
                 >
-                  {opt.label}
+                  <ModeIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{opt.label}</span>
                 </button>
               );
             })}
@@ -959,12 +1094,12 @@ export function AgentWorkspace() {
                 }
               }}
               placeholder={
-                activeProject
+                quickMode === "free" && activeProject
                   ? `اسأل الوكيل عن «${activeProject.title}» أو اطلب تعديلاً…`
-                  : "تحدث مع الوكيل لبناء عالم أو تطوير فكرة قصة…"
+                  : activeModeOption.placeholder
               }
               aria-label="رسالتك للوكيل الإبداعي"
-              className="bidi max-h-36 min-h-[42px] flex-1 resize-none rounded-[24px] border border-[#1C1B18]/12 bg-white px-4 py-2.5 text-[13.5px] leading-relaxed text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.04)] placeholder:text-[#8A8378] focus:border-[#C58B2A]/60 focus:outline-none [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
+              className="bidi max-h-36 min-h-[42px] flex-1 resize-none overflow-hidden rounded-[24px] border border-[#1C1B18]/12 bg-white px-4 py-2.5 text-[13.5px] leading-relaxed text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.04)] [scrollbar-width:none] placeholder:text-[#8A8378] focus:border-[#C58B2A]/60 focus:outline-none [&::-webkit-scrollbar]:hidden [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
             />
 
             {streaming ? (
