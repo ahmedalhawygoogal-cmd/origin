@@ -122,6 +122,14 @@ function OnboardingContent() {
     setCreatedId(id);
   }
 
+  function exitOnboarding() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/dashboard");
+    }
+  }
+
   if (createdId) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-4 py-14 sm:px-5">
@@ -168,10 +176,16 @@ function OnboardingContent() {
           </Link>
           <AgentEntryButton />
         </div>
-        {step === total - 1 ? (
+        {!previewing ? (
           <button
             type="button"
-            onClick={createManually}
+            onClick={() => {
+              if (step < total - 1) {
+                setStep(step + 1);
+              } else {
+                createManually();
+              }
+            }}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 bg-surface px-3.5 text-[12px] font-bold leading-none text-ink transition-colors hover:border-ink/35"
           >
             <span>تخطي</span>
@@ -456,17 +470,19 @@ function OnboardingContent() {
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3">
-            {step > 0 ? (
-              <Button
-                variant="outline"
-                onClick={() => setStep(step - 1)}
-                disabled={generating}
-              >
-                {t("common.back")}
-              </Button>
-            ) : (
-              <span />
-            )}
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (step > 0) {
+                  setStep(step - 1);
+                } else {
+                  exitOnboarding();
+                }
+              }}
+              disabled={generating}
+            >
+              {t("common.back")}
+            </Button>
 
             {step < total - 1 ? (
               <Button variant="primary" size="lg" onClick={() => setStep(step + 1)}>
