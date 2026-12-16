@@ -15,6 +15,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  ChevronLeft,
   Globe2,
   History,
   Loader2,
@@ -22,6 +23,8 @@ import {
   Send,
   Sparkles,
   Square,
+  Swords,
+  UserRound,
   X,
 } from "lucide-react";
 import {
@@ -41,7 +44,6 @@ import type {
   AgentStoredMessage,
 } from "@/lib/ai/agent/types";
 import { projectScenes, useStudio } from "@/lib/data";
-import { BrandMark } from "@/components/brand";
 import { AgentCardView } from "@/components/agent/agent-card-view";
 import { AgentHistoryDrawer } from "@/components/agent/agent-history-drawer";
 import { MarkdownRenderer } from "@/components/agent/markdown-renderer";
@@ -58,46 +60,62 @@ type TimelineEntry =
   | { id: string; kind: "assistant"; content: string; streaming?: boolean }
   | { id: string; kind: "card"; card: AgentCard };
 
-const PROJECT_STARTERS: { label: string; prompt: string; mode: AgentMode | null }[] = [
+type StarterIconKind = "book" | "swords" | "character";
+
+type StarterItem = {
+  label: string;
+  prompt: string;
+  mode: AgentMode | null;
+  icon: StarterIconKind;
+};
+
+const PROJECT_STARTERS: StarterItem[] = [
   {
     label: "فحص الثغرات والتسلسل الزمني",
     prompt: "افحص الكتاب المقدس والأسرار والمشاهد للبحث عن أي ثغرات أو تناقضات زمنية.",
     mode: "plot_audit",
+    icon: "book",
   },
   {
     label: "حركة الخصم القادمة",
     prompt: "بصفتك الخصم الرئيسي، ما الخطوة الذكية التالية بناءً على حقائق العالم الحالية؟",
     mode: "antagonist_move",
+    icon: "swords",
   },
   {
     label: "صمّم شخصية جديدة للعالم",
     prompt: "اقترح شخصية جديدة تنسجم مع نبرة القصة وقوانين العالم، وجهّز بطاقة إضافتها.",
     mode: null,
-  },
-  {
-    label: "تحسين الإخراج البصري للمانجا",
-    prompt: "اقترح تحسينات بصرية للبانلات وزوايا الكاميرا لأقوى مشهد درامي في القصة.",
-    mode: "manga_director",
+    icon: "character",
   },
 ];
 
-const GLOBAL_STARTERS: { label: string; prompt: string; mode: AgentMode | null }[] = [
+const GLOBAL_STARTERS: StarterItem[] = [
   {
     label: "ابتكار عالم مانجا متكامل",
     prompt: "ساعدني في بناء عالم مانجا جديد مع القوانين الأساسية والشخصيات والمشهد الافتتاحي.",
     mode: null,
+    icon: "book",
   },
   {
     label: "عصف ذهني لصراع مركزي",
     prompt: "اقترح 3 أفكار صراع رئيسي تصلح لمانجا غموض وإثارة مع سر كبير ينكشف تدريجياً.",
     mode: "what_if",
+    icon: "swords",
   },
   {
     label: "تطوير بطل بعيوب درامية",
     prompt: "صمّم بطلاً ذا دافع متناقض ونقطة ضعف حقيقية تقود تطور القصة.",
     mode: null,
+    icon: "character",
   },
 ];
+
+function StarterIcon({ kind }: { kind: StarterIconKind }) {
+  if (kind === "swords") return <Swords className="h-5 w-5" />;
+  if (kind === "character") return <UserRound className="h-5 w-5" />;
+  return <BookOpen className="h-5 w-5" />;
+}
 
 function safeInternalPath(raw: string | null): string | null {
   if (!raw) return null;
@@ -556,36 +574,33 @@ export function AgentWorkspace() {
   return (
     <div
       dir="rtl"
-      className="flex h-dvh flex-col overflow-hidden bg-[#FAF6EE] text-[#1C1B18] [html[data-theme='dark']_&]:bg-paper [html[data-theme='dark']_&]:text-ink"
+      className="flex h-dvh flex-col overflow-hidden bg-gradient-to-b from-[#FAF6EE] via-[#FBF7EF] to-[#F5EFE2] text-[#1C1B18] [html[data-theme='dark']_&]:bg-paper [html[data-theme='dark']_&]:bg-none [html[data-theme='dark']_&]:text-ink"
     >
       {/* Top Bar */}
-      <header className="relative z-30 shrink-0 border-b-2 border-[#1C1B18] bg-[#FAF6EE]/95 backdrop-blur-sm [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-paper/95">
-        <div className="workspace-container mx-auto max-w-4xl px-3 py-2.5 sm:px-4">
+      <header className="relative z-30 shrink-0 border-b border-[#1C1B18]/8 bg-[#FAF6EE]/90 backdrop-blur-md [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-paper/95">
+        <div className="workspace-container mx-auto max-w-4xl px-3.5 py-2.5 sm:px-5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Link
                 href={backHref}
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#1C1B18] bg-white px-2.5 text-[11.5px] font-bold text-[#1C1B18] transition-colors hover:bg-[#EFE7D6] [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[13px] font-bold text-[#3A3730] transition-colors hover:bg-[#1C1B18]/5 [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-white/5"
               >
                 <span>رجوع</span>
-                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                <ArrowLeft className="h-4 w-4 shrink-0" />
               </Link>
 
-              <div className="flex min-w-0 items-center gap-2">
-                <BrandMark className="hidden h-7 w-7 sm:flex" />
-                <h1 className="truncate font-manga text-[18px] leading-tight sm:text-[20px]">
-                  الوكيل الإبداعي
-                </h1>
-              </div>
+              <h1 className="truncate font-manga text-[18px] font-bold leading-tight text-[#1C1B18] sm:text-[20px] [html[data-theme='dark']_&]:text-ink">
+                الوكيل الإبداعي
+              </h1>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => startNewConversation()}
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#1C1B18] bg-white px-2.5 text-[11.5px] font-bold text-[#1C1B18] transition-colors hover:bg-[#EFE7D6] [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#C58B2A]/40 bg-gradient-to-b from-[#F1D58B] to-[#DFB659] px-3 text-[12px] font-bold text-[#1C1B18] shadow-[0_1px_4px_rgba(197,139,42,0.2)] transition-all hover:brightness-95 active:scale-[0.98]"
               >
-                <Plus className="h-3.5 w-3.5 shrink-0 text-[#C58B2A]" />
+                <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden sm:inline">محادثة جديدة</span>
                 <span className="sm:hidden">جديدة</span>
               </button>
@@ -593,35 +608,37 @@ export function AgentWorkspace() {
               <button
                 type="button"
                 onClick={openHistory}
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#1C1B18] bg-[#C58B2A]/20 px-2.5 text-[11.5px] font-bold text-[#1C1B18] transition-colors hover:bg-[#C58B2A]/35 [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:text-ink"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[12.5px] font-bold text-[#4A463E] transition-colors hover:bg-[#1C1B18]/5 [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-white/5"
               >
-                <History className="h-3.5 w-3.5 shrink-0 text-[#8C5B12] [html[data-theme='dark']_&]:text-[#F2C374]" />
                 <span>السجل</span>
+                <History className="h-4 w-4 shrink-0 text-[#7A6B54] [html[data-theme='dark']_&]:text-[#F2C374]" />
               </button>
             </div>
           </div>
 
           {/* Scope Bar */}
-          <div className="relative mt-2 flex flex-wrap items-center gap-1.5">
+          <div className="relative mt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setScopeOpen((open) => !open)}
               aria-expanded={scopeOpen}
-              className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-[#1C1B18]/30 bg-white px-2.5 text-[11.5px] font-bold text-[#1C1B18] transition-colors hover:border-[#1C1B18] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
+              className="inline-flex h-8 max-w-full items-center gap-2 rounded-full border border-[#1C1B18]/10 bg-white/85 px-2.5 text-[12px] font-bold text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.05)] transition-colors hover:border-[#C58B2A]/45 [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
             >
-              {activeProject ? (
-                <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#C58B2A]" />
-              ) : (
-                <Globe2 className="h-3.5 w-3.5 shrink-0 text-[#C58B2A]" />
-              )}
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#F5E6C4] text-[#B57F24] [html[data-theme='dark']_&]:bg-[#C58B2A]/25 [html[data-theme='dark']_&]:text-[#F2C374]">
+                {activeProject ? (
+                  <BookOpen className="h-3 w-3" />
+                ) : (
+                  <Globe2 className="h-3 w-3" />
+                )}
+              </span>
               <span className="truncate">
                 {activeProject ? activeProject.title : "عصف ذهني عام"}
               </span>
-              <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#78716C]" />
             </button>
 
             {activeSceneInfo ? (
-              <span className="inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-[#C58B2A]/50 bg-[#C58B2A]/12 px-2.5 text-[11px] font-bold text-[#7A510D] [html[data-theme='dark']_&]:text-[#F2C374]">
+              <span className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-[#C58B2A]/30 bg-[#C58B2A]/12 px-2.5 text-[11px] font-bold text-[#7A510D] [html[data-theme='dark']_&]:text-[#F2C374]">
                 <span className="truncate">
                   المشهد {activeSceneInfo.number}:{" "}
                   {activeSceneInfo.scene.title || "بدون عنوان"}
@@ -638,7 +655,7 @@ export function AgentWorkspace() {
             ) : null}
 
             {scopeOpen ? (
-              <div className="animate-fade-in absolute start-0 top-9 z-40 w-[min(300px,88vw)] rounded-2xl border-2 border-[#1C1B18] bg-[#FAF6EE] p-2 shadow-[4px_4px_0_#1C1B18] [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface">
+              <div className="animate-fade-in absolute start-0 top-9 z-40 w-[min(300px,88vw)] rounded-2xl border border-[#1C1B18]/15 bg-[#FAF6EE] p-2 shadow-[0_12px_28px_rgba(28,27,24,0.14)] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface">
                 <p className="px-2 py-1 text-[11px] font-bold text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
                   اختر نطاق عمل الوكيل (يبدأ محادثة جديدة)
                 </p>
@@ -694,59 +711,62 @@ export function AgentWorkspace() {
 
       {/* Stream & Timeline Area */}
       <main
-        className="flex-1 overflow-y-auto px-3 py-4 sm:px-4"
+        className="flex-1 overflow-y-auto px-3.5 py-5 sm:px-5"
         onClick={() => {
           if (scopeOpen) setScopeOpen(false);
         }}
       >
-        <div className="workspace-container mx-auto flex max-w-4xl flex-col gap-3 pb-4">
+        <div className="workspace-container mx-auto flex max-w-3xl flex-col gap-3 pb-4">
           {loadingConversation ? (
             <div className="flex items-center justify-center gap-2 py-16 text-[13px] font-bold text-[#6B6458]">
               <Loader2 className="h-4 w-4 animate-spin text-[#C58B2A]" />
               <span>جارٍ استعادة المحادثة…</span>
             </div>
           ) : timeline.length === 0 ? (
-            <section className="animate-fade-up mx-auto mt-2 w-full max-w-2xl rounded-2xl border-2 border-[#1C1B18] bg-white/90 p-5 shadow-[4px_4px_0_#1C1B18] sm:p-6 [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:shadow-[4px_4px_0_var(--ink)]">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border-2 border-[#1C1B18] bg-[#C58B2A] text-[#1C1B18]">
-                  <Sparkles className="h-4 w-4" />
+            <section className="animate-fade-up mx-auto mt-2 w-full max-w-xl sm:mt-4">
+              {/* Centered Badge & Subtitle */}
+              <div className="flex flex-col items-center text-center">
+                <span className="grid h-14 w-14 place-items-center rounded-2xl border border-[#C58B2A]/35 bg-gradient-to-b from-[#F4DC9A] to-[#DFB253] text-[#1C1B18] shadow-[0_6px_18px_rgba(197,139,42,0.22)]">
+                  <Sparkles className="h-6 w-6" />
                 </span>
-                <div>
-                  <h2 className="font-manga text-[20px] leading-tight">
-                    مرحباً بك في الوكيل الإبداعي
-                  </h2>
-                  <p className="text-[12px] font-medium text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
-                    {activeProject
-                      ? `متصل الآن بعالم «${activeProject.title}»`
-                      : "وضع العصف الذهني العام — لبناء أفكار وعوالم جديدة"}
-                  </p>
-                </div>
+
+                <h2 className="mt-4 font-manga text-[22px] font-bold leading-tight text-[#1C1B18] sm:text-[24px] [html[data-theme='dark']_&]:text-ink">
+                  مرحباً بك في الوكيل الإبداعي
+                </h2>
+                <p className="mt-1 text-[13px] font-medium text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
+                  {activeProject
+                    ? `متصل الآن بعالم «${activeProject.title}»`
+                    : "وضع العصف الذهني العام — لبناء أفكار وعوالم جديدة"}
+                </p>
               </div>
 
-              <p className="mt-3 text-[13.5px] leading-[1.75] text-[#3A3730] [html[data-theme='dark']_&]:text-ink-soft">
-                يستطيع الوكيل قراءة الكتاب المقدس والشخصيات والمشاهد والأسرار، وكشف
-                الثغرات الزمنية، واقتراح تعديلات أو مشاهد وشخصيات جديدة عبر بطاقات
-                موافقة آمنة لا تعدّل قصتك إلا بعد اعتمادك.
-              </p>
-
-              <div className="mt-4 space-y-2">
-                <p className="text-[11.5px] font-bold text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
+              {/* Starter Prompt Cards */}
+              <div className="mt-6 space-y-2.5">
+                <p className="px-0.5 text-[12px] font-semibold text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
                   جرّب البداية بأحد هذه المقترحات:
                 </p>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="flex flex-col gap-2.5">
                   {starters.map((item) => (
                     <button
                       key={item.label}
                       type="button"
                       onClick={() => void sendMessage(item.prompt, item.mode)}
-                      className="rounded-xl border-2 border-[#1C1B18]/20 bg-[#FAF6EE] p-3 text-right transition-all hover:border-[#1C1B18] hover:bg-[#C58B2A]/12 [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-paper-2"
+                      className="group flex w-full items-center gap-3 rounded-2xl border border-[#1C1B18]/8 bg-white/95 px-3.5 py-3.5 text-right shadow-[0_2px_10px_rgba(28,27,24,0.05)] transition-all hover:border-[#C58B2A]/45 hover:shadow-[0_4px_14px_rgba(197,139,42,0.12)] active:scale-[0.99] [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-surface"
                     >
-                      <span className="block text-[12.5px] font-bold text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
-                        {item.label}
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#F5E6C4] text-[#B57F24] transition-colors group-hover:bg-[#EFE0B8] [html[data-theme='dark']_&]:bg-[#C58B2A]/20 [html[data-theme='dark']_&]:text-[#F2C374]">
+                        <StarterIcon kind={item.icon} />
                       </span>
-                      <span className="mt-0.5 block line-clamp-2 text-[11.5px] leading-snug text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
-                        {item.prompt}
+
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14.5px] font-bold text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
+                          {item.label}
+                        </span>
+                        <span className="mt-0.5 block text-[12px] leading-relaxed text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
+                          {item.prompt}
+                        </span>
                       </span>
+
+                      <ChevronLeft className="h-4 w-4 shrink-0 text-[#9B9386] transition-transform group-hover:-translate-x-0.5 group-hover:text-[#B57F24]" />
                     </button>
                   ))}
                 </div>
@@ -761,10 +781,10 @@ export function AgentWorkspace() {
                 return (
                   <div
                     key={entry.id}
-                    className="animate-fade-up max-w-[88%] self-start rounded-2xl rounded-ss-sm border-2 border-[#1C1B18] bg-[#F3E5C8] px-4 py-3 text-[#1C1B18] shadow-[2px_2px_0_#1C1B18] sm:max-w-[78%] [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-accent/20 [html[data-theme='dark']_&]:text-ink"
+                    className="animate-fade-up max-w-[88%] self-start rounded-2xl rounded-ss-sm border border-[#C58B2A]/30 bg-[#F3E5C8] px-4 py-3 text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.05)] sm:max-w-[78%] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-accent/20 [html[data-theme='dark']_&]:text-ink"
                   >
                     {modeLabel ? (
-                      <span className="mb-1 inline-block rounded-full border border-[#1C1B18]/25 bg-[#FAF6EE] px-2 py-0.5 text-[10px] font-bold text-[#7A510D]">
+                      <span className="mb-1 inline-block rounded-full border border-[#C58B2A]/30 bg-[#FAF6EE] px-2 py-0.5 text-[10px] font-bold text-[#7A510D]">
                         {modeLabel}
                       </span>
                     ) : null}
@@ -790,10 +810,10 @@ export function AgentWorkspace() {
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold",
                           step.status === "error"
-                            ? "border-[#B91C1C]/40 bg-[#FEE2E2] text-[#991B1B]"
+                            ? "border-[#B91C1C]/35 bg-[#FEE2E2] text-[#991B1B]"
                             : step.status === "active"
-                              ? "border-[#C58B2A] bg-[#C58B2A]/15 text-[#7A510D] [html[data-theme='dark']_&]:text-[#F2C374]"
-                              : "border-[#1C1B18]/20 bg-white text-[#4A463E] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink-soft",
+                              ? "border-[#C58B2A]/50 bg-[#C58B2A]/15 text-[#7A510D] [html[data-theme='dark']_&]:text-[#F2C374]"
+                              : "border-[#1C1B18]/12 bg-white text-[#4A463E] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink-soft",
                         )}
                       >
                         {step.status === "active" ? (
@@ -814,7 +834,7 @@ export function AgentWorkspace() {
                 return (
                   <div
                     key={entry.id}
-                    className="animate-fade-up max-w-[92%] self-end rounded-2xl rounded-se-sm border-2 border-[#1C1B18] bg-white px-4 py-3 text-[#1C1B18] shadow-[2px_2px_0_#1C1B18] sm:max-w-[82%] [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:shadow-[2px_2px_0_var(--ink)]"
+                    className="animate-fade-up max-w-[92%] self-end rounded-2xl rounded-se-sm border border-[#1C1B18]/10 bg-white px-4 py-3 text-[#1C1B18] shadow-[0_2px_10px_rgba(28,27,24,0.05)] sm:max-w-[82%] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
                   >
                     <div
                       dir="auto"
@@ -847,7 +867,7 @@ export function AgentWorkspace() {
 
           {streaming &&
           timeline[timeline.length - 1]?.kind === "user" ? (
-            <div className="inline-flex items-center gap-2 self-end rounded-2xl border-2 border-[#1C1B18]/20 bg-white px-3.5 py-2 text-[12px] font-bold text-[#6B6458] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-muted">
+            <div className="inline-flex items-center gap-2 self-end rounded-2xl border border-[#1C1B18]/12 bg-white px-3.5 py-2 text-[12px] font-bold text-[#6B6458] shadow-xs [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-muted">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C58B2A]" />
               <span>يتصل الوكيل بعالمك…</span>
             </div>
@@ -858,12 +878,12 @@ export function AgentWorkspace() {
       </main>
 
       {/* Bottom Composer Area */}
-      <footer className="shrink-0 border-t-2 border-[#1C1B18] bg-[#FAF6EE] px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:px-4 [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-paper">
-        <div className="workspace-container mx-auto max-w-4xl space-y-2">
+      <footer className="shrink-0 border-t border-[#1C1B18]/8 bg-[#FAF6EE]/95 px-3.5 pt-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-5 [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-paper">
+        <div className="workspace-container mx-auto max-w-3xl space-y-2.5">
           {errorBanner ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#B91C1C] bg-[#FEE2E2] px-3 py-2 text-[12px] font-bold text-[#991B1B]"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#B91C1C]/35 bg-[#FEE2E2] px-3 py-2 text-[12px] font-bold text-[#991B1B]"
             >
               <div className="flex min-w-0 items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" />
@@ -890,9 +910,9 @@ export function AgentWorkspace() {
             </div>
           ) : null}
 
-          {/* Quick Mode Chips */}
+          {/* Quick Mode Chips — wrapped cleanly so no chip clips on narrow screens */}
           <div
-            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
+            className="flex flex-wrap items-center gap-1.5"
             role="group"
             aria-label="أوضاع الوكيل السريعة"
           >
@@ -906,10 +926,10 @@ export function AgentWorkspace() {
                   aria-pressed={active}
                   onClick={() => setQuickMode(opt.value)}
                   className={cn(
-                    "inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-full border-2 px-3 text-[11.5px] font-bold transition-colors",
+                    "inline-flex h-7 items-center whitespace-nowrap rounded-full border px-3 text-[11.5px] font-bold transition-all",
                     active
-                      ? "border-[#1C1B18] bg-[#C58B2A] text-[#1C1B18]"
-                      : "border-[#1C1B18]/20 bg-white text-[#4A463E] hover:border-[#1C1B18] hover:text-[#1C1B18] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink-soft",
+                      ? "border-[#C58B2A]/50 bg-gradient-to-b from-[#F1D58B] to-[#DFB659] text-[#1C1B18] shadow-[0_1px_4px_rgba(197,139,42,0.22)]"
+                      : "border-[#1C1B18]/12 bg-white/95 text-[#3A3730] shadow-[0_1px_3px_rgba(28,27,24,0.04)] hover:border-[#C58B2A]/45 hover:text-[#1C1B18] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink-soft",
                   )}
                 >
                   {opt.label}
@@ -944,7 +964,7 @@ export function AgentWorkspace() {
                   : "تحدث مع الوكيل لبناء عالم أو تطوير فكرة قصة…"
               }
               aria-label="رسالتك للوكيل الإبداعي"
-              className="bidi max-h-36 min-h-[42px] flex-1 resize-none rounded-2xl border-2 border-[#1C1B18] bg-white px-3.5 py-2.5 text-[13.5px] leading-relaxed text-[#1C1B18] placeholder:text-[#78716C] focus:outline-none [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
+              className="bidi max-h-36 min-h-[42px] flex-1 resize-none rounded-[24px] border border-[#1C1B18]/12 bg-white px-4 py-2.5 text-[13.5px] leading-relaxed text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.04)] placeholder:text-[#8A8378] focus:border-[#C58B2A]/60 focus:outline-none [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
             />
 
             {streaming ? (
@@ -953,20 +973,20 @@ export function AgentWorkspace() {
                 onClick={() => abortRef.current?.abort()}
                 aria-label="إيقاف التوليد"
                 title="إيقاف التوليد"
-                className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-2xl border-2 border-[#1C1B18] bg-[#FEE2E2] px-3.5 text-[12.5px] font-bold text-[#991B1B] shadow-[2px_2px_0_#1C1B18]"
+                className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-[#B91C1C]/25 bg-[#FEE2E2] text-[#991B1B] shadow-xs transition-all hover:bg-[#FECACA] sm:w-auto sm:gap-1.5 sm:px-3.5"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
-                <span className="hidden sm:inline">إيقاف</span>
+                <span className="hidden text-[12.5px] font-bold sm:inline">إيقاف</span>
               </button>
             ) : (
               <button
                 type="submit"
                 disabled={!draft.trim()}
                 aria-label="إرسال"
-                className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-2xl border-2 border-[#1C1B18] bg-[#C58B2A] px-4 text-[12.5px] font-bold text-[#1C1B18] shadow-[2px_2px_0_#1C1B18] transition-all hover:bg-[#D59834] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-45 disabled:shadow-none"
+                className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#C58B2A] text-white shadow-[0_3px_10px_rgba(197,139,42,0.3)] transition-all hover:bg-[#B87E22] active:scale-95 disabled:opacity-45 disabled:shadow-none sm:w-auto sm:gap-1.5 sm:px-4"
               >
                 <Send className="h-4 w-4 shrink-0" />
-                <span className="hidden sm:inline">إرسال</span>
+                <span className="hidden text-[12.5px] font-bold sm:inline">إرسال</span>
               </button>
             )}
           </form>
