@@ -91,6 +91,7 @@ export const DEFAULT_ONBOARDING_ORDER = [
   "nvidia_spark",
   "nvidia",
   "gemini_orchestrator",
+  "gemini",
   "openrouter",
 ];
 

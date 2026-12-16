@@ -80,11 +80,19 @@ async function readBible(
     return { ok: false, error: "scene_number must be a positive integer." };
   }
 
-  const [projectRes, sceneResult] = await Promise.all([
+  const [projectRes, sceneResult, charactersRes, scenesRes] = await Promise.all([
     ctx.supabase.from("projects").select("*").eq("id", projectId).maybeSingle(),
     sceneNumber !== undefined
       ? readScene(ctx, projectId, sceneNumber)
       : Promise.resolve(null),
+    ctx.supabase
+      .from("characters")
+      .select("id", { count: "exact", head: true })
+      .eq("project_id", projectId),
+    ctx.supabase
+      .from("scenes")
+      .select("id", { count: "exact", head: true })
+      .eq("project_id", projectId),
   ]);
   if (projectRes.error) {
     console.warn(`[origin] agent read_bible project read failed: ${projectRes.error.message}`);
@@ -115,15 +123,56 @@ async function readBible(
       : null,
   };
 
-  if (sceneResult) {
-    if (!sceneResult.ok) return sceneResult;
-    return {
-      ok: true,
-      data: { project: projectData, scene: sceneResult.data ?? null },
-    };
+  // Empty linked worlds are valid: 0 characters, 0 rules and 0 scenes return
+  // cleanly so the agent can seed them instead of failing or creating a
+  // duplicate world.
+  const counts = {
+    characters: typeof charactersRes.count === "number" ? charactersRes.count : 0,
+    rules: project.canon.length,
+    scenes: typeof scenesRes.count === "number" ? scenesRes.count : 0,
+  };
+  const empty =
+    counts.characters === 0 && counts.rules === 0 && counts.scenes === 0;
+
+  const base: Record<string, JsonValue> = {
+    project: projectData as unknown as JsonValue,
+    counts,
+    empty,
+    ...(empty
+      ? {
+          note: "The linked world exists but is empty (0 characters, 0 rules, 0 scenes). Do not call create_world. Populate this world with upsert_character, upsert_world_rule, create_scene and upsert_secret.",
+        }
+      : {}),
+  };
+
+  if (sceneNumber !== undefined) {
+    if (sceneResult && sceneResult.ok) {
+      return {
+        ok: true,
+        data: { ...base, scene: sceneResult.data ?? null },
+      };
+    }
+    // A requested scene that does not exist yet is not an error: the world may
+    // be empty or shorter than the model assumed.
+    const missing =
+      !sceneResult ||
+      (typeof sceneResult.error === "string" &&
+        sceneResult.error.toLowerCase().includes("was not found"));
+    if (missing) {
+      return {
+        ok: true,
+        data: {
+          ...base,
+          scene: null,
+          scene_missing: sceneNumber,
+          scene_note: `Scene ${sceneNumber} does not exist yet.`,
+        },
+      };
+    }
+    return sceneResult;
   }
 
-  return { ok: true, data: { project: projectData } };
+  return { ok: true, data: base };
 }
 
 async function listCharacters(

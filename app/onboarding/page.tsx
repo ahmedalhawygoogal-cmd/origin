@@ -1,10 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { AutoTextarea } from "@/components/ui/auto-textarea";
 import { t } from "@/lib/i18n";
 import { readSettings } from "@/lib/settings";
 import { useStudio } from "@/lib/data";
-import { buildFallbackProposal, type OnboardingProposal } from "@/lib/data/starter";
+import type { OnboardingProposal } from "@/lib/data/starter";
 import { cn } from "@/lib/utils";
 
 const genres = ["scifi", "superhero", "fantasy", "thriller"] as const;
@@ -55,37 +55,53 @@ function OnboardingContent() {
   const [hero, setHero] = useState(searchParams.get("hero") ?? "");
   const [idea, setIdea] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [proposal, setProposal] = useState<OnboardingProposal | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [manual, setManual] = useState(false);
+  // Every click owns its request; an older response never overwrites a newer one.
+  const requestSeq = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const total = 6;
   const answers = { genre, tone, format, visualStyle, title, hero, idea };
   const previewing = proposal !== null && step === total;
 
   async function generate() {
-    if (generating) return;
+    const seq = ++requestSeq.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setGenerating(true);
+    setError(null);
     try {
       const { aiLanguage } = readSettings();
+      const timeout = AbortSignal.timeout(95_000);
       const response = await fetch("/api/ai/onboarding", {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...answers, aiLanguage }),
-        // The route answers in at most 55s; a stalled call falls back here.
-        signal: AbortSignal.timeout(70_000),
+        signal: AbortSignal.any([controller.signal, timeout]),
       });
-      if (!response.ok) throw new Error(`onboarding ${response.status}`);
-      const payload = (await response.json()) as { proposal?: OnboardingProposal };
-      if (!payload.proposal) throw new Error("onboarding: empty proposal");
+      const payload = (await response.json().catch(() => null)) as {
+        proposal?: OnboardingProposal;
+        message?: string;
+      } | null;
+      if (seq !== requestSeq.current) return;
+      if (!response.ok || !payload?.proposal) {
+        setError(payload?.message || t("onboarding.error"));
+        return;
+      }
       setProposal(payload.proposal);
       setStep(total);
-    } catch {
-      // No route (mock mode) or no network: never dead-end the writer.
-      setProposal(buildFallbackProposal(answers));
-      setStep(total);
+    } catch (cause) {
+      if (seq !== requestSeq.current) return;
+      const aborted = cause instanceof DOMException && cause.name === "AbortError";
+      if (aborted && controller.signal.aborted) return;
+      setError(t("onboarding.error"));
     } finally {
-      setGenerating(false);
+      if (seq === requestSeq.current) setGenerating(false);
     }
   }
 
@@ -341,6 +357,14 @@ function OnboardingContent() {
                 )}
               />
               <p className="mt-2 text-[11px] text-muted">{t("common.optional")}</p>
+              {error ? (
+                <p
+                  role="alert"
+                  className="mt-3 border-2 border-danger/40 bg-surface px-3 py-2 text-[12px] font-bold leading-relaxed text-danger"
+                >
+                  {error}
+                </p>
+              ) : null}
             </div>
           </section>
         ) : null}
@@ -356,9 +380,19 @@ function OnboardingContent() {
               </p>
             </div>
 
-            {proposal.source === "fallback" ? (
-              <p className="border border-ink/40 bg-paper-2 px-2.5 py-2 text-[11px] leading-relaxed text-ink-soft">
-                {t("onboarding.preview.fallback")}
+            {error ? (
+              <p
+                role="alert"
+                className="border-2 border-danger/40 bg-surface px-3 py-2 text-[12px] font-bold leading-relaxed text-danger"
+              >
+                {error}
+              </p>
+            ) : null}
+
+            {generating ? (
+              <p className="flex items-center justify-center gap-2 border border-ink/30 bg-paper-2 px-3 py-2 text-[12px] font-bold text-muted">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {t("onboarding.generating")}
               </p>
             ) : null}
 
@@ -367,7 +401,7 @@ function OnboardingContent() {
         ) : null}
       </main>
 
-      <footer className="border-t-2 border-ink pt-4">
+      <footer className="sticky bottom-0 -mx-4 mt-4 border-t-2 border-ink bg-paper px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] sm:-mx-5 sm:px-5">
         {previewing && proposal ? (
           <div className="space-y-2.5">
             <Button variant="primary" size="lg" className="w-full" onClick={approve}>
@@ -381,24 +415,35 @@ function OnboardingContent() {
               {t("onboarding.manualNote")}
             </p>
             <div className="flex items-center justify-between gap-2">
-              <Button variant="ghost" onClick={() => setStep(total - 1)}>
+              <Button
+                variant="outline"
+                onClick={() => setStep(total - 1)}
+                disabled={generating}
+                className="min-w-0 flex-1"
+              >
                 {t("common.back")}
               </Button>
-              <button
-                type="button"
+              <Button
+                variant="outline"
                 onClick={generate}
-                disabled={generating}
-                className="text-[11.5px] font-bold text-muted hover:text-ink disabled:opacity-60"
+                className="min-w-0 flex-1"
               >
-                {t("onboarding.retry")}
-              </button>
+                {generating ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span className="truncate">
+                  {generating ? t("onboarding.generating") : t("onboarding.retry")}
+                </span>
+              </Button>
             </div>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3">
             {step > 0 ? (
               <Button
-                variant="ghost"
+                variant="outline"
                 onClick={() => setStep(step - 1)}
                 disabled={generating}
               >

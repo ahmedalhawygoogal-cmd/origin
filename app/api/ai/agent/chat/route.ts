@@ -86,6 +86,9 @@ const SYSTEM_PROMPT = [
   "A write tool only proposes a change. Never say a change is done; say it is waiting for approval on the card. The writer must approve before the story changes.",
   "Use write tools when the writer asks for a concrete story change. After a card is created, briefly explain what it proposes and wait for the decision.",
   "Never invent a story fact that a read tool can verify. If a tool returns no project, say this is a general brainstorm and use create_world only when the writer wants a new universe.",
+  "ACTIVE WORLD RULE: When this conversation already has a linked projectId, NEVER call create_world unless the writer explicitly asks to create a separate second world (then pass force_new_world=true). A linked world that is empty (0 characters, 0 rules, 0 scenes) is ready to be filled: populate it with upsert_character, upsert_world_rule, create_scene and upsert_secret. If read_bible returns empty=true, treat that as the active world and fill it instead of creating a new world.",
+  "A missing scene in read_bible or read_scene is not an error when the world is empty; do not retry it, just create scenes with create_scene.",
+  "STRICT ARABIC OUTPUT LANGUAGE: When the writer writes in Arabic or their language setting is Arabic, ALL user-facing text MUST be written in Arabic: answer text, approval card titles, card summaries, character names (keep writer-given names), character bios, voice cards, world rules, scene titles, scene beats, scene blocks, secrets, canon and loglines. Never switch to English because a world title, a character name, a place or a quoted term contains English or Latin letters. Keep that proper name as written, and write every surrounding word in Arabic. The same Arabic rule applies to the reason field on every card.",
   "Answer in the language of the writer's last message. Be clear, specific and concise.",
   "Never reveal internal tool JSON or hidden reasoning.",
 ].join("\n");
@@ -96,6 +99,8 @@ interface AgentChatBody {
   projectId?: string | null;
   mode?: string;
   requestId?: string;
+  /** Writer's language setting; Arabic (fusha/simple) locks every card to Arabic. */
+  aiLanguage?: string;
 }
 
 interface ConversationRow {
@@ -454,11 +459,20 @@ export async function POST(request: NextRequest) {
     "==================== END ACTIVE MODE DIRECTIVE ====================",
   ].join("\n");
 
+  const arabicLock =
+    /[\u0600-\u06FF]/.test(message) ||
+    body?.aiLanguage === "fusha" ||
+    body?.aiLanguage === "simple" ||
+    body?.aiLanguage === "ar";
+  const languageDirective = arabicLock
+    ? "MANDATORY LANGUAGE LOCK (ARABIC): The writer is writing in Arabic. Your entire answer and EVERY field you pass to a write tool, including approval card titles and summaries, character bios, world rules, scene titles, scene beats, scene blocks, secrets, canon and loglines, MUST be 100% Arabic. Do not write English sentences or English card labels. Latin letters are allowed only inside a proper name the writer supplied, and even then the text around it stays Arabic."
+    : "Answer in the language of the writer's last message. If that language is Arabic, every approval card title, summary, character bio, world rule, scene title/beat/block and secret MUST also be written in Arabic, even when a name or world title contains English.";
   const systemPrompt = [
     SYSTEM_PROMPT,
     agentConversation.project_id
-      ? ""
+      ? "This conversation already has a linked projectId. Do not call create_world unless the writer explicitly asks for a separate second world; populate the linked world with upsert_character, upsert_world_rule, create_scene and upsert_secret."
       : "This conversation has no active project (global brainstorm). Read tools have no project; use create_world when the writer wants to create a new universe.",
+    languageDirective,
     modeDirective,
   ]
     .filter(Boolean)

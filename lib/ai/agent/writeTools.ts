@@ -60,6 +60,17 @@ const UUID_RE =
 const ROLES = new Set(["protagonist", "antagonist", "ally", "mentor", "other"]);
 const BLOCK_TYPES = new Set(["action", "dialogue", "parenthetical", "transition"]);
 const SCENE_STATUSES = new Set(["beats", "draft", "script", "locked"]);
+const ROLE_LABELS: Record<string, string> = {
+  protagonist: "البطل",
+  antagonist: "الخصم",
+  ally: "حليف",
+  mentor: "مرشد",
+  other: "أخرى",
+};
+
+function roleLabel(role: string): string {
+  return ROLE_LABELS[role] ?? role;
+}
 
 function asObject(value: unknown): JsonObject {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -271,10 +282,10 @@ function renderScene(input: {
   blocks: RenderableBlock[];
 }): string {
   return [
-    `Title: ${input.title}`,
-    `Beat: ${input.beat}`,
-    `Summary: ${input.summary}`,
-    `Status: ${input.status}`,
+    `العنوان: ${input.title}`,
+    `الفكرة: ${input.beat}`,
+    `الملخص: ${input.summary}`,
+    `الحالة: ${input.status}`,
     "",
     renderBlocks(input.blocks),
   ]
@@ -290,11 +301,11 @@ function renderCharacter(input: {
   voice_card: { style: string; vocabulary: string; tics: string };
 }): string {
   return [
-    `Name: ${input.name}`,
-    `Role: ${input.role}`,
-    `Bio: ${input.bio}`,
-    `Appearance: ${input.appearance_prompt}`,
-    `Voice: ${[input.voice_card.style, input.voice_card.vocabulary, input.voice_card.tics]
+    `الاسم: ${input.name}`,
+    `الدور: ${roleLabel(input.role)}`,
+    `النبذة: ${input.bio}`,
+    `الوصف البصري: ${input.appearance_prompt}`,
+    `بطاقة الصوت: ${[input.voice_card.style, input.voice_card.vocabulary, input.voice_card.tics]
       .filter(Boolean)
       .join(" · ")}`,
   ].join("\n");
@@ -307,10 +318,10 @@ function renderSecret(input: {
   reveal_scene_id: string | null;
 }): string {
   return [
-    `Title: ${input.title}`,
-    `Status: ${input.status}`,
-    `Reveal scene id: ${input.reveal_scene_id ?? "(none)"}`,
-    `Content: ${input.content}`,
+    `العنوان: ${input.title}`,
+    `الحالة: ${input.status}`,
+    `معرّف مشهد الكشف: ${input.reveal_scene_id ?? "(لا يوجد)"}`,
+    `المحتوى: ${input.content}`,
   ].join("\n");
 }
 
@@ -385,8 +396,8 @@ async function proposeCreateScene(
   };
   return createPendingCard(ctx, {
     tool: "create_scene",
-    title: `Create scene: ${title}`,
-    summary: `New scene ${sceneNumber ? `#${sceneNumber}` : "at the end"}: ${clip(beat, 180)}`,
+    title: `إنشاء مشهد: ${title}`,
+    summary: `مشهد جديد ${sceneNumber ? `#${sceneNumber}` : "في النهاية"}: ${clip(beat, 180)}`,
     payload,
     diff: null,
   });
@@ -458,7 +469,7 @@ async function proposeUpdateScene(
   };
 
   const diff: AgentCardDiff = {
-    label: `Scene ${sceneNumber}`,
+    label: `المشهد ${sceneNumber}`,
     before: clip(
       renderScene({
         title: scene.title,
@@ -484,8 +495,8 @@ async function proposeUpdateScene(
   const reason = text(args.reason, 400);
   return createPendingCard(ctx, {
     tool: "update_scene",
-    title: `Update scene #${sceneNumber}: ${merged.title || "(untitled)"}`,
-    summary: reason || `Propose changes to scene #${sceneNumber}.`,
+    title: `تحديث المشهد #${sceneNumber}: ${merged.title || "(بدون عنوان)"}`,
+    summary: reason || `اقتراح تعديلات على المشهد #${sceneNumber}.`,
     payload: {
       scene_id: scene.id,
       scene_number: sceneNumber,
@@ -604,8 +615,8 @@ async function proposeUpsertCharacter(
 
   return createPendingCard(ctx, {
     tool: "upsert_character",
-    title: `${existing ? "Update" : "Create"} character: ${name}`,
-    summary: reason || `${existing ? "Update" : "Add"} character ${name} in the story bible.`,
+    title: `${existing ? "تحديث" : "إنشاء"} شخصية: ${name}`,
+    summary: reason || `${existing ? "تحديث" : "إضافة"} الشخصية ${name} في الكتاب المقدس.`,
     payload: {
       character_id: existing?.id ?? null,
       values,
@@ -652,8 +663,8 @@ async function proposeUpsertWorldRule(
 
   return createPendingCard(ctx, {
     tool: "upsert_world_rule",
-    title: `${existing ? "Update" : "Add"} world rule: ${ruleKey}`,
-    summary: reason || `${existing ? "Change" : "Add"} story-bible rule "${ruleKey}".`,
+    title: `${existing ? "تحديث" : "إضافة"} قانون عالم: ${ruleKey}`,
+    summary: reason || `${existing ? "تعديل" : "إضافة"} قانون العالم "${ruleKey}".`,
     payload: {
       rule_id: existing?.id ?? null,
       key: ruleKey,
@@ -667,6 +678,13 @@ async function proposeCreateWorld(
   ctx: WriteToolContext,
   args: JsonObject,
 ): Promise<WriteToolOutcome> {
+  // A conversation with a linked world must fill that world, not replace it.
+  // Only an explicit request for a separate second world may bypass this.
+  if (ctx.projectId && args.force_new_world !== true) {
+    return fail(
+      "This conversation already has a linked world. Do not call create_world. Populate the linked world with upsert_character, upsert_world_rule, create_scene and upsert_secret instead. Only set force_new_world=true when the writer explicitly asks for a separate second world.",
+    );
+  }
   const title = text(args.title, 160);
   const logline = text(args.logline, 500);
   if (!title || !logline) return fail("title and logline are required.");
@@ -759,8 +777,8 @@ async function proposeCreateWorld(
   return createPendingCard(ctx, {
     tool: "create_world",
     projectId: null,
-    title: `Create world: ${title}`,
-    summary: `New project proposal: ${clip(logline, 240)}`,
+    title: `إنشاء عالم جديد: ${title}`,
+    summary: `اقتراح مشروع جديد: ${clip(logline, 240)}`,
     payload,
     diff: null,
   });
@@ -858,7 +876,7 @@ async function proposeUpsertSecret(
 
   return createPendingCard(ctx, {
     tool: "upsert_secret",
-    title: `${existing ? "Update" : "Add"} secret: ${title}`,
+    title: `${existing ? "تحديث" : "إضافة"} سر: ${title}`,
     summary: reason || clip(content, 200),
     payload: {
       secret_id: existing?.id ?? null,

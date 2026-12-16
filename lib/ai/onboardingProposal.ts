@@ -1,5 +1,4 @@
 import {
-  buildFallbackProposal,
   isFormatKey,
   isGenreKey,
   isToneKey,
@@ -15,8 +14,9 @@ import { parseLooseJson } from "@/lib/ai/jsonRepair";
 
 /**
  * The model answers with strict JSON, but a model is never trusted with the
- * shape. Everything is rebuilt field by field here; a missing or wrong field
- * falls back to the writer's own answers instead of reaching the database.
+ * shape. Everything is rebuilt field by field here. A response that is missing
+ * the core fields is rejected (null) so the route can return a clear error,
+ * never a fake template world.
  */
 
 const BLOCK_TYPES: BlockType[] = ["action", "dialogue", "parenthetical", "transition"];
@@ -24,6 +24,34 @@ const ROLES: CharacterRole[] = ["protagonist", "antagonist", "ally", "mentor", "
 const HEX = /^#[0-9a-f]{3,8}$/i;
 const LATIN_RUN =
   /[A-Za-z][A-Za-z0-9'’\-]*(?:[ \t,;:/\\-]+[A-Za-z][A-Za-z0-9'’\-]*)*/g;
+
+const DEFAULT_PALETTE = ["#0b1220", "#e9b45e", "#f4f5f9", "#232333"];
+
+const VISUAL_DEFAULTS: Record<
+  string,
+  { palette: string[]; descriptor: string; negative: string }
+> = {
+  manga_bw: {
+    palette: ["#0a0a0a", "#f5f5f5", "#9a9a9a", "#2a2a2a"],
+    descriptor: "مانجا حبر أبيض وأسود، خطوط حادة، تباين عالٍ، بدون ألوان",
+    negative: "ألوان، تدرجات، نصوص على الصورة",
+  },
+  anime_cinematic: {
+    palette: DEFAULT_PALETTE,
+    descriptor: "أنمي سينمائي ملون، إضاءة سينمائية، عمق ميداني ضحل، بدون نصوص",
+    negative: "ألوان كرتونية، شعارات، نصوص على الصورة",
+  },
+  comic_bold: {
+    palette: ["#120b1c", "#e2574c", "#f0c27b", "#2a1b3d"],
+    descriptor: "كوميك أمريكي جريء، ألوان مشبعة، خطوط سميكة، بدون نصوص",
+    negative: "واقعية مفرطة، ألوان باهتة، نصوص على الصورة",
+  },
+  cyberpunk_neon: {
+    palette: ["#0a0a0c", "#ff2d95", "#00f0ff", "#1a1a2e"],
+    descriptor: "سايبر بانك نيون، أضواء نيون، مطر، تباين عالٍ، بدون نصوص",
+    negative: "ضوء نهار، ألوان طبيعية، نصوص على الصورة",
+  },
+};
 
 const asText = (value: unknown, max: number): string =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -108,74 +136,87 @@ export function normalizeProposal(
 ): OnboardingProposal | null {
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Record<string, unknown>;
-  const base = buildFallbackProposal(answers);
   const arabicOnly = aiLanguage !== "english";
+
+  const logline = localizedText(value.logline, 260, arabicOnly);
+  const summary = localizedText(value.summary, 1400, arabicOnly);
+  if (!logline && !summary) return null;
 
   const title =
     localizedText(value.title, 120, arabicOnly) ||
-    localizedText(base.title, 120, arabicOnly) ||
-    base.title;
-  const logline =
-    localizedText(value.logline, 260, arabicOnly) ||
-    localizedText(base.logline, 260, arabicOnly) ||
-    base.logline;
-  const summary =
-    localizedText(value.summary, 1400, arabicOnly) ||
-    localizedText(base.summary, 1400, arabicOnly) ||
-    base.summary;
-  if (!logline && !summary) return null;
+    localizedText(answers.title, 120, arabicOnly) ||
+    (arabicOnly ? "عالم جديد" : "New World");
 
-  const genre = isGenreKey(String(value.genre)) ? String(value.genre) : base.genre;
-  const tone = isToneKey(String(value.tone)) ? String(value.tone) : base.tone;
-  const format = isFormatKey(String(value.format)) ? String(value.format) : base.format;
+  const genre = isGenreKey(String(value.genre))
+    ? String(value.genre)
+    : isGenreKey(answers.genre)
+      ? answers.genre
+      : "scifi";
+  const tone = isToneKey(String(value.tone))
+    ? String(value.tone)
+    : isToneKey(answers.tone)
+      ? answers.tone
+      : "dark";
+  const format = isFormatKey(String(value.format))
+    ? String(value.format)
+    : isFormatKey(answers.format)
+      ? answers.format
+      : "script";
   const visualStyle = isVisualKey(String(value.visualStyle))
     ? String(value.visualStyle)
-    : base.visualStyle;
+    : isVisualKey(answers.visualStyle)
+      ? answers.visualStyle
+      : "anime_cinematic";
 
+  const visual = VISUAL_DEFAULTS[visualStyle] ?? VISUAL_DEFAULTS.anime_cinematic;
   const rawStyle = (value.style_lock ?? {}) as Record<string, unknown>;
   const palette = asList(rawStyle.palette)
     .filter((color): color is string => typeof color === "string" && HEX.test(color.trim()))
     .map((color) => color.trim())
     .slice(0, 5);
   const style_lock = {
-    palette: palette.length >= 2 ? palette : base.style_lock.palette,
+    palette: palette.length >= 2 ? palette : visual.palette,
     descriptor:
-      localizedText(rawStyle.descriptor, 400, arabicOnly) || base.style_lock.descriptor,
-    negative: localizedText(rawStyle.negative, 400, arabicOnly) || base.style_lock.negative,
+      localizedText(rawStyle.descriptor, 400, arabicOnly) || visual.descriptor,
+    negative: localizedText(rawStyle.negative, 400, arabicOnly) || visual.negative,
   };
 
   const rules = asList(value.rules)
     .flatMap((item) => {
       if (!item || typeof item !== "object") return [];
-      const raw = item as Record<string, unknown>;
-      const key = localizedText(raw.key, 80, arabicOnly);
-      const rule = localizedText(raw.value, 500, arabicOnly);
+      const rawRule = item as Record<string, unknown>;
+      const key = localizedText(rawRule.key, 80, arabicOnly);
+      const rule = localizedText(rawRule.value, 500, arabicOnly);
       return key && rule ? [{ key, value: rule }] : [];
     })
     .slice(0, 8);
+  if (rules.length === 0) return null;
 
-  // Keep every named character the writer gave: room for 6, not 4.
   const characters = asCharacters(value.characters, arabicOnly).slice(0, 6);
-  if (characters.length < 2) return { ...base, style_lock, source: "ai" };
+  if (characters.length === 0) return null;
 
   const rawScene = (value.scene ?? {}) as Record<string, unknown>;
+  const beat = localizedText(rawScene.beat, 400, arabicOnly);
   const blocks = asBlocks(rawScene.blocks, arabicOnly).slice(0, 14);
+  if (!beat || blocks.length === 0) return null;
 
   return {
     title,
-    logline,
-    summary,
+    logline: logline || summary.slice(0, 260),
+    summary: summary || logline,
     genre,
     tone,
     format,
     visualStyle,
     style_lock,
-    rules: rules.length >= 2 ? rules : base.rules,
+    rules,
     characters,
     scene: {
-      title: localizedText(rawScene.title, 120, arabicOnly) || "المشهد الأول",
-      beat: localizedText(rawScene.beat, 400, arabicOnly) || base.scene.beat,
-      blocks: blocks.length > 0 ? blocks : base.scene.blocks,
+      title:
+        localizedText(rawScene.title, 120, arabicOnly) ||
+        (arabicOnly ? "المشهد الأول" : "Scene One"),
+      beat,
+      blocks,
     },
     source: "ai",
   };

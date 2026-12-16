@@ -202,7 +202,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: "create_scene",
     kind: "write",
     description:
-      "Propose a new scene. The user must approve the card before the scene is written.",
+      "Propose a new scene. The user must approve the card before the scene is written. Write title, beat, summary and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -219,7 +219,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: "update_scene",
     kind: "write",
     description:
-      "Propose changes to one scene by its 1-based number. The approval card shows a server-computed before/after diff. The user must approve before the scene changes.",
+      "Propose changes to one scene by its 1-based number. The approval card shows a server-computed before/after diff. The user must approve before the scene changes. Write title, beat, summary, blocks, reason and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -240,7 +240,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: "upsert_character",
     kind: "write",
     description:
-      "Propose creating or updating a character (update when character_id is given or the name matches an existing character). The user must approve the card before the cast changes.",
+      "Propose creating or updating a character (update when character_id is given or the name matches an existing character). The user must approve the card before the cast changes. Write bio, role description, voice card, appearance prompt, reason and all user-facing card text in Arabic when the writer writes in Arabic, even if the character name contains English.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -267,7 +267,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: "upsert_world_rule",
     kind: "write",
     description:
-      "Propose adding a new story-bible rule or updating the rule with the same key. The user must approve the card before the rule changes.",
+      "Propose adding a new story-bible rule or updating the rule with the same key. The user must approve the card before the rule changes. Write key, value, reason and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -283,7 +283,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: "upsert_secret",
     kind: "write",
     description:
-      "Propose adding or updating a hidden/revealed story secret, optionally tied to a reveal scene number. The user must approve the card before the secret changes.",
+      "Propose adding or updating a hidden/revealed story secret, optionally tied to a reveal scene number. The user must approve the card before the secret changes. Write title, content, reason and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -302,7 +302,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: "create_world",
     kind: "write",
     description:
-      "Propose a whole new world (project) with bible, cast and opening scene. The user must approve the card before the project is created.",
+      "Propose a whole new world (project) with bible, cast and opening scene. Only for a global brainstorm with no active project. When a project is already linked to this conversation, NEVER call create_world unless the writer explicitly asks for a separate second world, and then pass force_new_world=true. To fill a linked (even empty) world, use upsert_character, upsert_world_rule, create_scene and upsert_secret instead. Write every user-facing field in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -316,6 +316,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         characters: { type: ARRAY_SCHEMA, items: { type: OBJECT_SCHEMA } },
         opening_scene: { type: OBJECT_SCHEMA },
         style_lock: { type: OBJECT_SCHEMA },
+        force_new_world: { type: BOOLEAN_SCHEMA },
       },
       required: ["title", "logline"],
       additionalProperties: false,
@@ -562,7 +563,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
   ].join("\n"),
   gap_detector: [
     "MODE: gap_detector (كاشف الثغرات) — Ruthless continuity auditor.",
-    "MANDATORY FIRST ACTION: If an active world/project exists, call read_bible, list_characters, read_scene (for relevant scenes) and timeline_secrets BEFORE writing any answer. Base every finding on tool results and cite scene numbers, rules, character knowledge and secret reveal points.",
+    "MANDATORY FIRST ACTION: If an active world/project exists, call read_bible, list_characters and timeline_secrets BEFORE writing any answer; call read_scene only when the world has scenes. Base every finding on tool results and cite scene numbers, rules, character knowledge and secret reveal points. If the linked world is empty, do not call create_world: propose cards to populate it with upsert_character, upsert_world_rule, create_scene and upsert_secret.",
     "ROLE: Find plot holes, contradictions, missing setup and unjustified events. Be precise and evidence-based.",
     "YOU MUST NOT: Give generic praise, open brainstorming, vague writing advice, or a normal chat answer. Do not skip the required headings.",
     "MANDATORY OUTPUT SCHEMA (use these exact headings, in this exact order):",

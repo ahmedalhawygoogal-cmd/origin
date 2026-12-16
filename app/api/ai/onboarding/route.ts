@@ -13,7 +13,6 @@ import {
 import { recordOnboardingPreferences } from "@/lib/ai/writerProfile";
 import { allowRequest } from "@/lib/ai/rateLimit";
 import {
-  buildFallbackProposal,
   isFormatKey,
   isGenreKey,
   isToneKey,
@@ -28,18 +27,31 @@ import type { TextProvider } from "@/lib/ai/types";
  *
  * The route only reads and generates: the project is written by the client
  * through the normal store, so RLS and the existing sync path stay in charge.
- * A missing provider or bad JSON returns the answer-built proposal instead of
- * an error, so onboarding never dead-ends.
+ * There is no template fallback: if every configured provider fails, the route
+ * returns a clear Arabic error so the writer can retry with their own idea.
  */
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 90;
 
 /** Per-provider budget: long Arabic ideas need time to finish the full JSON. */
-const PROVIDER_TIMEOUT_MS = 22_000;
-/** Overall budget inside maxDuration, so a fallback still has time to answer. */
-const TOTAL_TIMEOUT_MS = 55_000;
+const PROVIDER_TIMEOUT_MS = 35_000;
+/** Overall budget inside maxDuration, so every configured provider gets a turn. */
+const TOTAL_TIMEOUT_MS = 85_000;
+/** Full bible + cast + scene JSON needs a generous output budget. */
+const MAX_TOKENS = 16_000;
+
+const headers = { "Cache-Control": "no-store" };
+
+const ERRORS = {
+  rate_limit:
+    "طلبات كثيرة في وقت قصير. انتظر قليلًا ثم أعد توليد الاقتراح.",
+  no_provider:
+    "خدمة الذكاء الاصطناعي غير مهيأة الآن. أعد المحاولة بعد قليل.",
+  failed:
+    "تعذّر توليد الاقتراح من مزود الذكاء الاصطناعي الآن، ولم نستخدم أي قالب جاهز. أعد المحاولة بعد لحظة.",
+} as const;
 
 function withTimeout(provider: TextProvider, timeoutMs: number): TextProvider {
   return {
@@ -63,8 +75,6 @@ interface OnboardingBody {
   /** Output language from the writer's settings; Arabic when omitted. */
   aiLanguage?: string;
 }
-
-const headers = { "Cache-Control": "no-store" };
 
 const text = (value: unknown, max: number): string =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -105,23 +115,16 @@ export async function POST(request: NextRequest) {
     }
   });
 
-  const fallback = () =>
-    Response.json(
-      {
-        proposal: buildFallbackProposal(answers),
-        provider: "fallback",
-      },
-      { headers },
-    );
-
   // Onboarding does not charge the writing quota, so it has its own per-user
-  // limit; over the limit still answers with the local fallback proposal.
+  // limit; over the limit returns a clear Arabic error instead of a template.
   if (!allowRequest(`onboarding:${auth.user.id}`, 10, 10 * 60_000)) {
-    return fallback();
+    return jsonError("rate_limit", 429, { message: ERRORS.rate_limit });
   }
 
   const providers = buildOnboardingProviders();
-  if (providers.length === 0) return fallback();
+  if (providers.length === 0) {
+    return jsonError("no_provider", 503, { message: ERRORS.no_provider });
+  }
 
   const prompt = buildOnboardingPrompt({ ...answers, aiLanguage });
   const log = createEventSink(auth.supabase, auth.user.id);
@@ -139,8 +142,7 @@ export async function POST(request: NextRequest) {
         system: prompt.system,
         messages: prompt.messages,
         temperature: 0.85,
-        // The free OpenRouter model thinks before it writes: 2.6k cut the JSON.
-        maxTokens: 12000,
+        maxTokens: MAX_TOKENS,
         json: true,
       },
       requestId: crypto.randomUUID(),
@@ -148,16 +150,23 @@ export async function POST(request: NextRequest) {
       log,
     });
 
+    // parseProposalJson repairs fences, unescaped Arabic quotes/newlines and a
+    // response that was cut off before the closing brace.
     const proposal = normalizeProposal(
       parseProposalJson(result.text),
       answers,
       aiLanguage,
     );
-    if (!proposal) return fallback();
+    if (!proposal) {
+      console.warn(
+        `[origin] onboarding proposal invalid after JSON repair (provider=${result.provider}, chars=${result.text.length})`,
+      );
+      return jsonError("bad_output", 502, { message: ERRORS.failed });
+    }
 
     return Response.json({ proposal, provider: result.provider }, { headers });
   } catch (error) {
     console.warn("[origin] onboarding proposal failed", error);
-    return fallback();
+    return jsonError("provider_failed", 502, { message: ERRORS.failed });
   }
 }
