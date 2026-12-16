@@ -4,6 +4,7 @@ import type {
   AgentCardDecisionResponse,
   AgentConversation,
   AgentMode,
+  AgentStep,
   AgentStoredMessage,
   AgentStreamFrame,
 } from "./types";
@@ -59,6 +60,11 @@ export class AgentClientError extends Error {
 }
 
 const noStore = { cache: "no-store" as const };
+const AGENT_STREAM_IDLE_TIMEOUT_MS = 30_000;
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
 
 function newRequestId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -114,28 +120,72 @@ function parseFrame(line: string): AgentStreamFrame | null {
  * Stream one user turn from `POST /api/ai/agent/chat`.
  * Frames arrive in order: `step`, `delta`, `card`, `done`, `error`.
  * An `error` frame is delivered to `handlers.onError`; network and HTTP
- * failures throw `AgentClientError`.
+ * failures throw `AgentClientError`. A stream that sends no chunk for 30 s is
+ * cancelled. Active step pills are closed on error or abort so none stay
+ * spinning.
  */
 export async function streamAgentChat(
   request: AgentChatRequest,
   handlers: AgentChatHandlers = {},
 ): Promise<void> {
-  const response = await fetch("/api/ai/agent/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ...request,
-      requestId: request.requestId ?? newRequestId(),
-    }),
-    cache: "no-store",
-    signal: handlers.signal,
-  });
+  const activeSteps = new Map<string, AgentStep>();
+  let terminal = false;
+
+  const settleActiveSteps = (status: "done" | "error"): void => {
+    if (activeSteps.size === 0) return;
+    const steps = [...activeSteps.values()];
+    activeSteps.clear();
+    for (const step of steps) {
+      dispatchFrame({ type: "step", step: { ...step, status } }, handlers);
+    }
+  };
+
+  const emitFrame = (frame: AgentStreamFrame): void => {
+    if (frame.type === "step") {
+      if (frame.step.status === "active") activeSteps.set(frame.step.id, frame.step);
+      else activeSteps.delete(frame.step.id);
+    } else if (frame.type === "error") {
+      settleActiveSteps("error");
+      terminal = true;
+    } else if (frame.type === "done") {
+      settleActiveSteps("done");
+      terminal = true;
+    }
+    dispatchFrame(frame, handlers);
+  };
+
+  const controller = new AbortController();
+  const external = handlers.signal;
+  const onExternalAbort = () => controller.abort(external?.reason);
+  if (external) {
+    if (external.aborted) controller.abort(external.reason);
+    else external.addEventListener("abort", onExternalAbort, { once: true });
+  }
+
+  let response: Response;
+  try {
+    response = await fetch("/api/ai/agent/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...request,
+        requestId: request.requestId ?? newRequestId(),
+      }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    external?.removeEventListener("abort", onExternalAbort);
+    throw error;
+  }
 
   if (!response.ok) {
+    external?.removeEventListener("abort", onExternalAbort);
     const failure = await readError(response);
     throw new AgentClientError(failure.code, response.status, failure.message, failure.details);
   }
   if (!response.body) {
+    external?.removeEventListener("abort", onExternalAbort);
     throw new AgentClientError("empty_stream", response.status, "Agent stream had no body.");
   }
 
@@ -143,24 +193,53 @@ export async function streamAgentChat(
   const decoder = new TextDecoder();
   let buffer = "";
 
+  const readChunk = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        reader.read(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new AgentClientError("timeout", 408, "Agent stream stalled."));
+          }, AGENT_STREAM_IDLE_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await readChunk();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";
       for (const line of lines) {
         const frame = parseFrame(line);
-        if (frame) dispatchFrame(frame, handlers);
+        if (frame) emitFrame(frame);
       }
     }
     buffer += decoder.decode();
     if (buffer.trim()) {
       const frame = parseFrame(buffer);
-      if (frame) dispatchFrame(frame, handlers);
+      if (frame) emitFrame(frame);
     }
+    if (!terminal) settleActiveSteps("error");
+  } catch (error) {
+    controller.abort();
+    reader.cancel().catch(() => {});
+    settleActiveSteps("error");
+    if (error instanceof AgentClientError) throw error;
+    if (isAbortError(error) || external?.aborted) throw error;
+    throw new AgentClientError(
+      "network",
+      0,
+      error instanceof Error ? error.message : "Agent stream failed.",
+    );
   } finally {
+    external?.removeEventListener("abort", onExternalAbort);
     try {
       reader.releaseLock();
     } catch {

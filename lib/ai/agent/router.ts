@@ -13,6 +13,8 @@ import {
   createJarvisProvider,
   DEFAULT_JARVIS_BASE_URL,
   DEFAULT_JARVIS_MODEL,
+  JARVIS_FIRST_TOKEN_TIMEOUT_MS,
+  JARVIS_IDLE_TIMEOUT_MS,
 } from "../providers/jarvis";
 import {
   AGENT_READ_TOOLS,
@@ -73,6 +75,8 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         name: "jarvis",
         baseUrl: process.env.JARVIS_BASE_URL || DEFAULT_JARVIS_BASE_URL,
         model: process.env.JARVIS_MODEL || DEFAULT_JARVIS_MODEL,
+        firstTokenTimeoutMs: JARVIS_FIRST_TOKEN_TIMEOUT_MS,
+        idleTimeoutMs: JARVIS_IDLE_TIMEOUT_MS,
       });
     }
     case "nvidia_chat_1": {
@@ -179,11 +183,32 @@ export interface AgentStreamRun {
   timeoutMs?: number;
 }
 
+/** Mid-stream timeout fallback: continue from the partial text already sent. */
+function withAgentContinuation(
+  request: AgentProviderRequest,
+  partial: string,
+): AgentProviderRequest {
+  const tail = partial.slice(-1200);
+  return {
+    ...request,
+    messages: [
+      ...request.messages,
+      { role: "assistant", content: tail },
+      {
+        role: "user",
+        content:
+          "Continue the answer from the exact point where it stopped. Return only the continuation: do not repeat or summarise what is already written.",
+      },
+    ],
+  };
+}
+
 /**
  * Streams the first healthy agent provider. A failure before any event is a
- * clean switch to the next provider. A failure after text or a tool call has
- * already streamed is thrown, so the caller keeps the partial answer and does
- * not mix two models in one tool loop.
+ * clean switch to the next provider. A timeout after partial output (Jarvis
+ * stalled mid-answer) also falls back to the next provider and asks it to
+ * continue from the partial text. Other failures after output has streamed are
+ * thrown, so the caller keeps the partial answer and does not mix two models.
  */
 export async function runAgentStream(
   run: AgentStreamRun,
@@ -202,8 +227,10 @@ export async function runAgentStream(
   let attempts = 0;
   let switched = false;
   let lastError: ProviderError | null = null;
+  let accumulatedText = "";
 
-  for (const provider of ordered) {
+  for (let index = 0; index < ordered.length; index += 1) {
+    const provider = ordered[index];
     if (run.signal?.aborted) break;
     attempts += 1;
     const startedAt = Date.now();
@@ -218,12 +245,19 @@ export async function runAgentStream(
     } = {};
 
     try {
-      const timeout = AbortSignal.timeout(timeoutMs);
-      const composed = run.signal
-        ? AbortSignal.any([run.signal, timeout])
-        : timeout;
+      const request = accumulatedText
+        ? withAgentContinuation(run.request, accumulatedText)
+        : run.request;
+      // Jarvis owns its own first-token and idle-chunk timeouts; a fixed whole
+      // stream deadline would cut long answers off mid-sentence.
+      const timeoutSignal =
+        provider.name === "jarvis" ? null : AbortSignal.timeout(timeoutMs);
+      const composed =
+        run.signal && timeoutSignal
+          ? AbortSignal.any([run.signal, timeoutSignal])
+          : (run.signal ?? timeoutSignal ?? undefined);
 
-      for await (const event of provider.stream(run.request, composed)) {
+      for await (const event of provider.stream(request, composed)) {
         if (event.type === "text_delta") {
           // Strictly text only: the reasoning filter never sees tool JSON.
           const clean = filter.push(event.text);
@@ -268,6 +302,7 @@ export async function runAgentStream(
         toolCalls.length,
       );
       const model = providerFinish.model ?? provider.model;
+      const fullText = accumulatedText + text;
       const finishEvent: AgentProviderEvent = {
         type: "finish",
         reason: finishReason,
@@ -286,7 +321,7 @@ export async function runAgentStream(
         attempt: attempts,
         meta: {
           model,
-          chars: text.length,
+          chars: fullText.length,
           tool_calls: toolCalls.length,
           finish: finishReason,
         },
@@ -295,7 +330,7 @@ export async function runAgentStream(
       return {
         provider: provider.name,
         model,
-        text,
+        text: fullText,
         toolCalls,
         finishReason,
         ...(providerFinish.usage ? { usage: providerFinish.usage } : {}),
@@ -334,8 +369,14 @@ export async function runAgentStream(
       });
 
       if (received > 0) {
-        // Partial output already reached the caller: do not mix providers.
-        throw providerError;
+        const canContinueAfterStall =
+          providerError.category === "timeout" && index < ordered.length - 1;
+        if (!canContinueAfterStall) {
+          // Partial output already reached the caller: do not mix providers.
+          throw providerError;
+        }
+        // Keep the partial text and let the next provider continue it.
+        if (text) accumulatedText += text;
       }
       switched = true;
     }

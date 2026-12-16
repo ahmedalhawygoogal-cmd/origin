@@ -29,7 +29,10 @@ import { isAbort } from "./openaiCompat";
 export const DEFAULT_JARVIS_BASE_URL = "https://jarvisai.to/v1";
 export const DEFAULT_JARVIS_MODEL = "gpt-6.3-astra";
 
-const DEFAULT_TIMEOUT_MS = 45_000;
+/** Abort when Jarvis does not start answering within this window. */
+export const JARVIS_FIRST_TOKEN_TIMEOUT_MS = 10_000;
+/** Abort a stream that goes silent between SSE chunks for this long. */
+export const JARVIS_IDLE_TIMEOUT_MS = 15_000;
 
 interface PendingCall {
   itemId: string;
@@ -152,12 +155,16 @@ export function createJarvisProvider(
     baseUrl?: string;
     model?: string;
     timeoutMs?: number;
+    firstTokenTimeoutMs?: number;
+    idleTimeoutMs?: number;
   } = {},
 ): AgentProvider {
   const name = options.name ?? "jarvis";
   const model = options.model || DEFAULT_JARVIS_MODEL;
   const endpoint = responsesEndpoint(options.baseUrl);
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const firstTokenTimeoutMs =
+    options.firstTokenTimeoutMs ?? JARVIS_FIRST_TOKEN_TIMEOUT_MS;
+  const idleTimeoutMs = options.idleTimeoutMs ?? JARVIS_IDLE_TIMEOUT_MS;
 
   return {
     name,
@@ -187,30 +194,56 @@ export function createJarvisProvider(
           : {}),
       };
 
-      const timeout = AbortSignal.timeout(timeoutMs);
-      const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      const firstTokenDeadline = Date.now() + firstTokenTimeoutMs;
+      const controller = new AbortController();
+      const onExternalAbort = () => controller.abort();
+      if (signal) {
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener("abort", onExternalAbort, { once: true });
+      }
 
       let response: Response;
+      let connectTimer: ReturnType<typeof setTimeout> | undefined;
       try {
-        response = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-          },
-          body: JSON.stringify(body),
-          signal: composed,
+        const connectDeadline = new Promise<never>((_, reject) => {
+          connectTimer = setTimeout(() => {
+            controller.abort();
+            reject(
+              new ProviderError({
+                provider: name,
+                category: "timeout",
+                message: `${name}: no response within ${firstTokenTimeoutMs}ms.`,
+              }),
+            );
+          }, firstTokenTimeoutMs);
         });
+        response = await Promise.race([
+          fetch(endpoint, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+              Accept: "text/event-stream",
+            },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+          }),
+          connectDeadline,
+        ]);
       } catch (error) {
+        signal?.removeEventListener("abort", onExternalAbort);
+        if (error instanceof ProviderError) throw error;
         throw new ProviderError({
           provider: name,
-          category: isAbort(error) ? "timeout" : "server",
+          category: isAbort(error) || controller.signal.aborted ? "timeout" : "server",
           message: error instanceof Error ? error.message : String(error),
         });
+      } finally {
+        if (connectTimer) clearTimeout(connectTimer);
       }
 
       if (!response.ok || !response.body) {
+        signal?.removeEventListener("abort", onExternalAbort);
         const text = await response.text().catch(() => "");
         throw new ProviderError({
           provider: name,
@@ -234,6 +267,7 @@ export function createJarvisProvider(
       };
 
       let buffer = "";
+      let firstTokenSeen = false;
       let anyTextDelta = false;
       let finishReason: AgentFinishReason | null = null;
       let usage: AgentUsage | undefined;
@@ -245,6 +279,7 @@ export function createJarvisProvider(
         if (type === "response.output_text.delta") {
           const delta = typeof event.delta === "string" ? event.delta : "";
           if (delta) {
+            firstTokenSeen = true;
             anyTextDelta = true;
             completedText = "";
             // Emit immediately through a small side channel below.
@@ -256,6 +291,7 @@ export function createJarvisProvider(
         if (type === "response.output_item.added") {
           const item = asJsonObject(event.item as JsonValue);
           if (item.type === "function_call") {
+            firstTokenSeen = true;
             const itemId =
               typeof item.id === "string"
                 ? item.id
@@ -282,6 +318,7 @@ export function createJarvisProvider(
           const itemId = typeof event.item_id === "string" ? event.item_id : "";
           const delta = typeof event.delta === "string" ? event.delta : "";
           if (!itemId) return;
+          if (delta) firstTokenSeen = true;
           let entry = pending.get(itemId);
           if (!entry) {
             entry = {
@@ -301,6 +338,7 @@ export function createJarvisProvider(
           const itemId = typeof event.item_id === "string" ? event.item_id : "";
           const args = typeof event.arguments === "string" ? event.arguments : "";
           if (!itemId) return;
+          if (args) firstTokenSeen = true;
           let entry = pending.get(itemId);
           if (!entry) {
             entry = {
@@ -318,6 +356,9 @@ export function createJarvisProvider(
 
         if (type === "response.output_item.done") {
           const item = asJsonObject(event.item as JsonValue);
+          if (item.type === "function_call" || item.type === "message") {
+            firstTokenSeen = true;
+          }
           if (item.type === "function_call") {
             const itemId =
               typeof item.id === "string" ? item.id : "";
@@ -357,6 +398,7 @@ export function createJarvisProvider(
         }
 
         if (type === "response.completed" || type === "response.incomplete") {
+          firstTokenSeen = true;
           const responseValue = asJsonObject(event.response as JsonValue);
           usage = parseUsage(responseValue.usage) ?? usage;
           const reason = toFinishReason(
@@ -448,9 +490,47 @@ export function createJarvisProvider(
         return events;
       };
 
+      const readChunk = async () => {
+        if (!firstTokenSeen && Date.now() >= firstTokenDeadline) {
+          controller.abort();
+          reader.cancel().catch(() => {});
+          throw new ProviderError({
+            provider: name,
+            category: "timeout",
+            message: `${name}: no token within ${firstTokenTimeoutMs}ms.`,
+          });
+        }
+        const budgetMs = firstTokenSeen
+          ? idleTimeoutMs
+          : Math.max(0, firstTokenDeadline - Date.now());
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            reader.read(),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(() => {
+                controller.abort();
+                reader.cancel().catch(() => {});
+                reject(
+                  new ProviderError({
+                    provider: name,
+                    category: "timeout",
+                    message: firstTokenSeen
+                      ? `${name}: stream stalled for ${idleTimeoutMs}ms.`
+                      : `${name}: no token within ${firstTokenTimeoutMs}ms.`,
+                  }),
+                );
+              }, budgetMs);
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      };
+
       try {
         while (true) {
-          const { done, value } = await reader.read();
+          const { done, value } = await readChunk();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
@@ -519,6 +599,7 @@ export function createJarvisProvider(
           message: error instanceof Error ? error.message : String(error),
         });
       } finally {
+        signal?.removeEventListener("abort", onExternalAbort);
         try {
           reader.releaseLock();
         } catch {
