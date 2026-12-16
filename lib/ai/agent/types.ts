@@ -16,9 +16,8 @@ export type JsonObject = { [key: string]: JsonValue };
 /* ------------------------------------------------------------------ */
 
 export type AgentReadToolName =
-  | "get_story_bible"
+  | "read_bible"
   | "list_characters"
-  | "read_character"
   | "read_scene"
   | "timeline_secrets";
 
@@ -34,9 +33,8 @@ export type AgentWriteToolName =
 export type AgentToolName = AgentReadToolName | AgentWriteToolName;
 
 export const AGENT_READ_TOOLS: readonly AgentReadToolName[] = [
-  "get_story_bible",
+  "read_bible",
   "list_characters",
-  "read_character",
   "read_scene",
   "timeline_secrets",
 ];
@@ -51,18 +49,13 @@ export const AGENT_WRITE_TOOLS: readonly AgentWriteToolName[] = [
   "create_world",
 ];
 
-export interface GetStoryBibleArgs {
+export interface ReadBibleArgs {
   scene_number?: number;
 }
 
 export interface ListCharactersArgs {
   /** Reserved for future filters; the tool lists the whole cast today. */
   role?: string;
-}
-
-export interface ReadCharacterArgs {
-  character_id?: string;
-  name?: string;
 }
 
 export interface ReadSceneArgs {
@@ -159,7 +152,7 @@ const BOOLEAN_SCHEMA = "boolean" as const;
 
 export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
   {
-    name: "get_story_bible",
+    name: "read_bible",
     kind: "read",
     description:
       "Read the story bible for the active project: title, logline, summary, canon world rules, rolling summary and style lock. Optionally include one scene by its 1-based number.",
@@ -176,19 +169,6 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     parameters: {
       type: OBJECT_SCHEMA,
       properties: { role: { type: STRING_SCHEMA } },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "read_character",
-    kind: "read",
-    description: "Read one character in full: bio, voice card and appearance prompt.",
-    parameters: {
-      type: OBJECT_SCHEMA,
-      properties: {
-        character_id: { type: STRING_SCHEMA },
-        name: { type: STRING_SCHEMA },
-      },
       additionalProperties: false,
     },
   },
@@ -413,6 +393,36 @@ export interface AgentToolResult {
   ok: boolean;
   data?: JsonValue;
   error?: string;
+}
+
+export interface AgentProviderRequest {
+  system: string;
+  messages: AgentChatMessage[];
+  tools: readonly AgentToolDefinition[];
+  /** Required output cap; a small value keeps each tool-loop turn bounded. */
+  maxTokens?: number;
+  temperature?: number;
+}
+
+export interface AgentProvider {
+  readonly name: string;
+  readonly model: string;
+  /** Yields normalized events. Must throw `ProviderError` on any failure. */
+  stream(
+    request: AgentProviderRequest,
+    signal?: AbortSignal,
+  ): AsyncGenerator<AgentProviderEvent>;
+}
+
+export interface AgentStreamResult {
+  provider: string;
+  model?: string;
+  text: string;
+  toolCalls: AgentToolCall[];
+  finishReason: AgentFinishReason;
+  usage?: AgentUsage;
+  switched: boolean;
+  attempts: number;
 }
 
 /* ------------------------------------------------------------------ */

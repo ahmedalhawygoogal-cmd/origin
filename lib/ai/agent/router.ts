@@ -1,0 +1,352 @@
+import {
+  ProviderError,
+  type AiEvent,
+  type AiSurface,
+} from "../types";
+import { coolDown, orderForAttempt } from "../router";
+import { ThinkingStreamFilter } from "../sanitize";
+import { DEFAULT_GROQ_MODEL } from "../providers/groq";
+import { DEFAULT_OPENROUTER_MODEL } from "../providers/openrouter";
+import { DEFAULT_NVIDIA_MODEL } from "../providers/nvidia";
+import { createChatToolsProvider } from "../providers/chatTools";
+import {
+  createJarvisProvider,
+  DEFAULT_JARVIS_BASE_URL,
+  DEFAULT_JARVIS_MODEL,
+} from "../providers/jarvis";
+import {
+  AGENT_READ_TOOLS,
+  AGENT_WRITE_TOOLS,
+  type AgentFinishReason,
+  type AgentProvider,
+  type AgentProviderEvent,
+  type AgentProviderRequest,
+  type AgentStreamResult,
+  type AgentToolCall,
+  type AgentToolName,
+  type AgentUsage,
+  type JsonObject,
+} from "./types";
+
+/**
+ * Dedicated agent router.
+ *
+ * The agent lane never borrows the text provider order: it has its own names
+ * (`jarvis`, `nvidia_chat_1`, `nvidia_chat_2`, `groq`, `openrouter`) so
+ * cooldowns stay independent from the writing, roleplay and spark lanes.
+ *
+ * `ThinkingStreamFilter` runs on `text_delta` only. Tool-call arguments are
+ * passed through verbatim so valid JSON is never altered.
+ */
+
+export const DEFAULT_AGENT_ORDER = [
+  "jarvis",
+  "nvidia_chat_1",
+  "nvidia_chat_2",
+  "groq",
+  "openrouter",
+] as const;
+
+export const AGENT_PROVIDER_TIMEOUT_MS = 45_000;
+
+const NVIDIA_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
+const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+
+export function agentProviderModels(): Record<string, string> {
+  return {
+    jarvis: process.env.JARVIS_MODEL || DEFAULT_JARVIS_MODEL,
+    nvidia_chat_1: DEFAULT_NVIDIA_MODEL,
+    nvidia_chat_2: DEFAULT_NVIDIA_MODEL,
+    groq: process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
+    openrouter: process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
+  };
+}
+
+/** One agent provider by name, for the diagnostic route and the registry. */
+export function buildAgentProvider(name: string): AgentProvider | null {
+  switch (name) {
+    case "jarvis": {
+      const key = process.env.JARVIS_API_KEY;
+      if (!key) return null;
+      return createJarvisProvider(key, {
+        name: "jarvis",
+        baseUrl: process.env.JARVIS_BASE_URL || DEFAULT_JARVIS_BASE_URL,
+        model: process.env.JARVIS_MODEL || DEFAULT_JARVIS_MODEL,
+      });
+    }
+    case "nvidia_chat_1": {
+      const key = process.env.NVIDIA_CHAT_API_KEY;
+      if (!key) return null;
+      return createChatToolsProvider({
+        name: "nvidia_chat_1",
+        endpoint: NVIDIA_ENDPOINT,
+        apiKey: key,
+        model: DEFAULT_NVIDIA_MODEL,
+      });
+    }
+    case "nvidia_chat_2": {
+      const key = process.env.NVIDIA_CHAT_API_KEY_2;
+      if (!key) return null;
+      return createChatToolsProvider({
+        name: "nvidia_chat_2",
+        endpoint: NVIDIA_ENDPOINT,
+        apiKey: key,
+        model: DEFAULT_NVIDIA_MODEL,
+      });
+    }
+    case "groq": {
+      const key = process.env.GROQ_API_KEY;
+      if (!key) return null;
+      return createChatToolsProvider({
+        name: "groq",
+        endpoint: GROQ_ENDPOINT,
+        apiKey: key,
+        model: process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
+      });
+    }
+    case "openrouter": {
+      const key = process.env.OPENROUTER_API_KEY;
+      if (!key) return null;
+      return createChatToolsProvider({
+        name: "openrouter",
+        endpoint: OPENROUTER_ENDPOINT,
+        apiKey: key,
+        model: process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
+        timeoutMs: 60_000,
+        extraBody: { reasoning: { enabled: false } },
+        headers: {
+          "HTTP-Referer": "https://origin.studio",
+          "X-Title": "Origin",
+        },
+      });
+    }
+    default:
+      console.warn(`[origin] unknown agent provider: ${name}`);
+      return null;
+  }
+}
+
+/** Agent lane in fixed order: Jarvis first, then the independent fallbacks. */
+export function buildAgentProviders(): AgentProvider[] {
+  const providers: AgentProvider[] = [];
+  for (const name of DEFAULT_AGENT_ORDER) {
+    const provider = buildAgentProvider(name);
+    if (provider) providers.push(provider);
+  }
+  return providers;
+}
+
+const KNOWN_TOOLS = new Set<string>([...AGENT_READ_TOOLS, ...AGENT_WRITE_TOOLS]);
+
+function normalizeToolCall(call: AgentToolCall): AgentToolCall | null {
+  if (!call || typeof call !== "object") return null;
+  const name = typeof call.name === "string" ? call.name.trim() : "";
+  if (!name || !KNOWN_TOOLS.has(name)) return null;
+  const id =
+    typeof call.id === "string" && call.id.trim()
+      ? call.id.trim().slice(0, 120)
+      : crypto.randomUUID();
+  const args: JsonObject =
+    call.arguments &&
+    typeof call.arguments === "object" &&
+    !Array.isArray(call.arguments)
+      ? call.arguments
+      : {};
+  return { id, name: name as AgentToolName, arguments: args };
+}
+
+function resolveFinishReason(
+  providerReason: AgentFinishReason | undefined,
+  toolCalls: number,
+): AgentFinishReason {
+  if (providerReason === "length" || providerReason === "content_filter") {
+    return providerReason;
+  }
+  if (toolCalls > 0) return "tool_calls";
+  if (providerReason === "tool_calls") return "stop";
+  return providerReason ?? "stop";
+}
+
+export interface AgentStreamRun {
+  providers: AgentProvider[];
+  request: AgentProviderRequest;
+  requestId: string;
+  signal?: AbortSignal;
+  /** Receives already-filtered text deltas and untouched tool calls. */
+  onEvent: (event: AgentProviderEvent) => void;
+  log: (event: AiEvent) => void;
+  timeoutMs?: number;
+}
+
+/**
+ * Streams the first healthy agent provider. A failure before any event is a
+ * clean switch to the next provider. A failure after text or a tool call has
+ * already streamed is thrown, so the caller keeps the partial answer and does
+ * not mix two models in one tool loop.
+ */
+export async function runAgentStream(
+  run: AgentStreamRun,
+): Promise<AgentStreamResult> {
+  const surface: AiSurface = "agent";
+  const ordered = orderForAttempt(surface, run.providers);
+  if (ordered.length === 0) {
+    throw new ProviderError({
+      provider: "none",
+      category: "auth",
+      message: "No agent provider is configured.",
+    });
+  }
+
+  const timeoutMs = run.timeoutMs ?? AGENT_PROVIDER_TIMEOUT_MS;
+  let attempts = 0;
+  let switched = false;
+  let lastError: ProviderError | null = null;
+
+  for (const provider of ordered) {
+    if (run.signal?.aborted) break;
+    attempts += 1;
+    const startedAt = Date.now();
+    const filter = new ThinkingStreamFilter();
+    let text = "";
+    const toolCalls: AgentToolCall[] = [];
+    let received = 0;
+    let providerFinish: {
+      reason?: AgentFinishReason;
+      model?: string;
+      usage?: AgentUsage;
+    } = {};
+
+    try {
+      const timeout = AbortSignal.timeout(timeoutMs);
+      const composed = run.signal
+        ? AbortSignal.any([run.signal, timeout])
+        : timeout;
+
+      for await (const event of provider.stream(run.request, composed)) {
+        if (event.type === "text_delta") {
+          // Strictly text only: the reasoning filter never sees tool JSON.
+          const clean = filter.push(event.text);
+          if (!clean) continue;
+          text += clean;
+          received += 1;
+          run.onEvent({ type: "text_delta", text: clean });
+          continue;
+        }
+        if (event.type === "tool_call") {
+          const call = normalizeToolCall(event.call);
+          if (!call) continue;
+          toolCalls.push(call);
+          received += 1;
+          run.onEvent({ type: "tool_call", call });
+          continue;
+        }
+        providerFinish = {
+          reason: event.reason,
+          model: event.model,
+          usage: event.usage,
+        };
+      }
+
+      const tail = filter.flush();
+      if (tail) {
+        text += tail;
+        received += 1;
+        run.onEvent({ type: "text_delta", text: tail });
+      }
+
+      if (received === 0) {
+        throw new ProviderError({
+          provider: provider.name,
+          category: "bad_output",
+          message: "Agent provider returned an empty response.",
+        });
+      }
+
+      const finishReason = resolveFinishReason(
+        providerFinish.reason,
+        toolCalls.length,
+      );
+      const model = providerFinish.model ?? provider.model;
+      const finishEvent: AgentProviderEvent = {
+        type: "finish",
+        reason: finishReason,
+        provider: provider.name,
+        model,
+        ...(providerFinish.usage ? { usage: providerFinish.usage } : {}),
+      };
+      run.onEvent(finishEvent);
+
+      run.log({
+        requestId: run.requestId,
+        surface,
+        provider: provider.name,
+        outcome: "ok",
+        latencyMs: Date.now() - startedAt,
+        attempt: attempts,
+        meta: {
+          model,
+          chars: text.length,
+          tool_calls: toolCalls.length,
+          finish: finishReason,
+        },
+      });
+
+      return {
+        provider: provider.name,
+        model,
+        text,
+        toolCalls,
+        finishReason,
+        ...(providerFinish.usage ? { usage: providerFinish.usage } : {}),
+        switched,
+        attempts,
+      };
+    } catch (error) {
+      const providerError =
+        error instanceof ProviderError
+          ? error
+          : new ProviderError({
+              provider: provider.name,
+              category: "server",
+              message: error instanceof Error ? error.message : String(error),
+            });
+
+      // An abort is the caller's choice, not a provider failure: no cooldown.
+      if (run.signal?.aborted) throw providerError;
+
+      lastError = providerError;
+      coolDown(surface, provider.name, providerError.category);
+      run.log({
+        requestId: run.requestId,
+        surface,
+        provider: provider.name,
+        outcome: received === 0 ? "fallback" : "retry",
+        category: providerError.category,
+        latencyMs: Date.now() - startedAt,
+        attempt: attempts,
+        meta: {
+          model: provider.model,
+          status: providerError.status,
+          partial_chars: text.length,
+          tool_calls: toolCalls.length,
+        },
+      });
+
+      if (received > 0) {
+        // Partial output already reached the caller: do not mix providers.
+        throw providerError;
+      }
+      switched = true;
+    }
+  }
+
+  throw (
+    lastError ??
+    new ProviderError({
+      provider: "none",
+      category: "server",
+      message: "All agent providers failed.",
+    })
+  );
+}
