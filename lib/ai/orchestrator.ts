@@ -19,10 +19,13 @@ import { streamText, type StreamTextResult } from "./router";
 import { buildTextProvider, providerModels } from "./providers";
 import {
   buildMangaImagePrompt,
+  castLabel,
   cleanVisualTag,
   englishOnly,
+  fitPromptToLimit,
   hasArabic,
   looksTruncatedVisualTag,
+  MAX_IMAGE_PROMPT,
   presentCharacters,
 } from "./prompts/image";
 import { extractJsonObject } from "./jsonRepair";
@@ -897,22 +900,21 @@ const MAX_SCENE_TEXT = 4000;
 
 const IMAGE_DIRECTOR_SYSTEM = [
   "You are the visual director for an Arabic manga studio.",
-  "You receive ONE active scene written in Arabic. Use only that scene and the characters listed in it.",
+  "You receive ONE active scene written in Arabic. Use only that scene and the visible characters listed in it.",
   "Never use another scene, never add an unlisted character, and never invent plot.",
   'Return JSON only: {"visualPrompt": "...", "bubbles": [{"speaker": "...", "text": "...", "x": 24, "y": 18}]}',
   "",
   "visualPrompt rules:",
-  "- Write in English only, 90 to 150 words, never copy Arabic letters.",
-  "- Describe the exact written moment: name the concrete setting, time of day, the literal props in the scene (weapon, cup, letter, device, furniture...) and what each character is doing now.",
-  "- Start with the camera framing (shot size and angle), then each visible character's pose and facing direction, then prop placement, then the background setting, all taken directly from the scene text.",
-  "- Use these labeled lines in this exact order, and never leave a label empty:",
-  "STORY: the concrete setting, time of day and situation of this scene.",
-  "BEAT: the single action and props happening in this exact moment.",
-  "SCRIPT BEATS: one to three short bullet lines of what the characters do or say here.",
-  "CAST: each listed character's look plus pose and expression.",
+  "- Write in English only, 90 to 160 words, never copy Arabic letters.",
+  "- Use complete sentences only. Never stop mid-sentence or end STORY or BEAT on a word like 'with', 'through', 'of' or 'and'.",
+  "- Put STORY, BEAT and CAST first, in this exact order. Never leave a label empty.",
+  "STORY: one or two complete sentences (25 to 40 words): the concrete setting, time of day and situation.",
+  "BEAT: one or two complete sentences (25 to 45 words): the single action, poses, facing directions and literal props in this exact moment.",
+  "CAST: one line for each character in VISIBLE CAST only. Start every line with the exact English label given, then that character's look, pose, facing direction and expression. Draw at most 3 characters. Never include a character who is only named or speaks from off-screen.",
+  "CAMERA: one short complete sentence on shot size and angle after CAST.",
+  "- Put every prop in a named hand or on a named surface, and keep each character's outfit, hair and beard separate.",
   "- Never use generic lines like 'a key dramatic moment' or 'scene 3 of the thriller story'.",
-  "- Start with the camera shot and composition, add lighting and atmosphere that match the scene, and follow the art style and palette exactly.",
-  "- Keep the upper corners clear for speech balloons and never cover a face.",
+  "- Follow the art style and palette exactly. Keep the upper corners clear for speech balloons and never cover a face.",
   `- End with exactly: ${NO_TEXT_CLAUSE}`,
   "- No readable text, letters or captions inside the picture.",
   "",
@@ -1222,6 +1224,62 @@ function cleanBriefPrompt(raw: string): string {
   return words.length >= 15 ? stripped : "";
 }
 
+/** Keeps STORY, BEAT and CAST at the top even if a model orders them differently. */
+function orderBriefSections(prompt: string): string {
+  const labelRe =
+    /^(STORY|BEAT|CAST|SCRIPT BEATS|CAMERA|SHOT|ART STYLE|STYLE|PALETTE|AVOID|NEGATIVE|COMPOSITION|LIGHTING)\s*:/i;
+  const lines = prompt.split("\n");
+  const blocks: { label: string; lines: string[]; order: number }[] = [];
+  const preamble: string[] = [];
+  for (const line of lines) {
+    const match = line.match(labelRe);
+    if (match) {
+      blocks.push({ label: match[1].toUpperCase(), lines: [line], order: blocks.length });
+    } else if (blocks.length > 0) {
+      blocks[blocks.length - 1].lines.push(line);
+    } else if (line.trim()) {
+      preamble.push(line);
+    }
+  }
+  if (blocks.length === 0) return prompt;
+  const priority = (label: string) => {
+    if (label === "STORY") return 0;
+    if (label === "BEAT") return 1;
+    if (label === "CAST") return 2;
+    return 10;
+  };
+  const ordered = [...blocks].sort(
+    (a, b) => priority(a.label) - priority(b.label) || a.order - b.order,
+  );
+  return [...ordered.flatMap((block) => block.lines), ...preamble]
+    .join("\n")
+    .trim();
+}
+
+/** Keeps the negative clause and never cuts the prompt mid-sentence. */
+function completeBriefPrompt(prompt: string): string {
+  const clean = orderBriefSections(
+    prompt
+      .replace(/\r\n?/g, "\n")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+  );
+  if (!clean) return "";
+  const withClause = /no speech bubbles/i.test(clean)
+    ? clean
+    : `${clean.replace(/[.\s]+$/, "")}. ${NO_TEXT_CLAUSE}.`;
+  if (withClause.length <= MAX_IMAGE_PROMPT) return withClause;
+  const trimmed = fitPromptToLimit(
+    withClause,
+    Math.max(200, MAX_IMAGE_PROMPT - NO_TEXT_CLAUSE.length - 2),
+  );
+  if (/no speech bubbles/i.test(trimmed)) {
+    return fitPromptToLimit(trimmed, MAX_IMAGE_PROMPT);
+  }
+  return `${trimmed.replace(/[.\s]+$/, "")}. ${NO_TEXT_CLAUSE}.`;
+}
+
 function parseSceneImageBrief(
   text: string,
 ): { visualPrompt: string; bubbles: SceneImageBubble[] } | null {
@@ -1234,9 +1292,7 @@ function parseSceneImageBrief(
       : cleanBriefPrompt(rawVisualPrompt(text));
   if (!visualPrompt) return null;
 
-  const finalPrompt = /no speech bubbles/i.test(visualPrompt)
-    ? visualPrompt
-    : `${visualPrompt.replace(/[.\s]+$/, "")}. ${NO_TEXT_CLAUSE}.`;
+  const finalPrompt = completeBriefPrompt(visualPrompt);
 
   const bubbles = Array.isArray(record?.bubbles)
     ? record.bubbles.flatMap((item): SceneImageBubble[] => {
@@ -1258,7 +1314,7 @@ function parseSceneImageBrief(
       })
     : [];
 
-  return { visualPrompt: finalPrompt.slice(0, 1900), bubbles: bubbles.slice(0, 3) };
+  return { visualPrompt: finalPrompt, bubbles: bubbles.slice(0, 3) };
 }
 
 /**
@@ -1392,23 +1448,25 @@ export async function buildSceneImageBrief(
     .filter(Boolean)
     .join("\n");
 
+  const castContent =
+    cast.length > 0
+      ? `VISIBLE CAST (draw only these characters; use each exact English label in CAST)\n${cast
+          .map((character) => {
+            const look =
+              cleanVisualTag((character.visual_tag || "").trim()) ||
+              clip(character.appearance_prompt, 220) ||
+              "no look recorded";
+            return `- ${castLabel(character, cast)} (written in the scene as ${character.name}): ${look}`;
+          })
+          .join("\n")}\nIgnore any other character who is only named or speaks in dialogue.`
+      : "VISIBLE CAST: none recorded. Draw the setting only.";
+
   const content = [
     `ACTIVE SCENE (the only scene you may use)\nTitle: ${scene.title || "(untitled)"}\nStatus: ${scene.status}\nBeat: ${clip(scene.beat, 300)}\nText:\n${sceneText.slice(0, MAX_SCENE_TEXT)}`,
-    cast.length > 0
-      ? `CHARACTERS IN THIS SCENE (looks only)\n${cast
-          .map(
-            (character) =>
-              `- ${character.name}: ${
-                cleanVisualTag((character.visual_tag || "").trim()) ||
-                clip(character.appearance_prompt, 220) ||
-                "no look recorded"
-              }`,
-          )
-          .join("\n")}`
-      : "CHARACTERS IN THIS SCENE: none recorded. Draw the setting only.",
+    castContent,
     styleLine,
-    "SHOT DIRECTION: choose the single key visual moment that is actually written in the scene text above, place only the listed characters in it, and light it like a film frame. Do not invent events, characters or props that are not written.",
-    `Return one JSON object now. The visualPrompt must end with: ${NO_TEXT_CLAUSE}`,
+    "SHOT DIRECTION: choose the single key visual moment that is actually written in the scene text above, place only the characters in VISIBLE CAST in it, and light it like a film frame. Do not invent events, characters or props that are not written.",
+    `Return one JSON object now. The visualPrompt must start with STORY, then BEAT, then CAST, and must end with: ${NO_TEXT_CLAUSE}`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -1421,10 +1479,12 @@ export async function buildSceneImageBrief(
   const localFallback = (): SceneImageBrief => {
     const saved = cleanBriefPrompt(scene.visual_brief || "");
     if (saved && isUsableBrief(saved)) {
-      const prompt = /no speech bubbles/i.test(saved)
-        ? saved
-        : `${saved.replace(/[.\s]+$/, "")}. ${NO_TEXT_CLAUSE}.`;
-      return { available: true, model: "stored-brief", visualPrompt: prompt, bubbles: [] };
+      return {
+        available: true,
+        model: "stored-brief",
+        visualPrompt: completeBriefPrompt(saved),
+        bubbles: [],
+      };
     }
     return {
       available: true,

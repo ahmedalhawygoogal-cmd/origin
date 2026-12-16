@@ -43,9 +43,9 @@ export const DEFAULT_SPARK_ORDER = [
   "gemini_orchestrator",
   "openrouter",
 ];
-/* Cloudflare first, then the keyless Pollinations, then Hugging Face. HF answers
-  402 when the account is out of credit, and the router parks a provider that
-  answers 402 at once, so the slow third lane never delays a panel. */
+/* Cloudflare FLUX.2 klein first for better prompt following and multi-character
+   anatomy, then the keyless Pollinations FLUX, then Hugging Face. A 402 or rate
+   limit parks the provider, so the next lane answers at once. */
 export const DEFAULT_IMAGE_ORDER = ["cloudflare", "pollinations", "huggingface"];
 
 function buildTextProvidersInOrder(order: string[]): TextProvider[] {

@@ -18,7 +18,8 @@ import type { Character, CharacterRole, Project, Scene } from "@/lib/data/types"
  * stripped into a stray English word, and no label is ever emitted empty.
  */
 
-const MAX_PROMPT = 2000;
+export const MAX_IMAGE_PROMPT = 1800;
+const MAX_PROMPT = MAX_IMAGE_PROMPT;
 
 const ARABIC_RANGE =
   /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
@@ -67,6 +68,147 @@ function clipWords(value: string, max: number): string {
   const cut = text.slice(0, max);
   const space = cut.lastIndexOf(" ");
   return (space > 0 ? cut.slice(0, space) : cut).replace(/[,;:.\-]+$/, "").trim();
+}
+
+/** Words that cannot end a complete visual sentence. */
+const DANGLING_SENTENCE_WORDS = new Set([
+  "a",
+  "an",
+  "the",
+  "of",
+  "to",
+  "in",
+  "on",
+  "at",
+  "for",
+  "from",
+  "by",
+  "with",
+  "through",
+  "into",
+  "onto",
+  "over",
+  "under",
+  "near",
+  "beside",
+  "behind",
+  "around",
+  "across",
+  "against",
+  "between",
+  "among",
+  "and",
+  "or",
+  "but",
+  "as",
+  "while",
+  "when",
+  "that",
+  "which",
+  "who",
+  "whose",
+  "is",
+  "are",
+  "was",
+  "were",
+]);
+
+function stripDanglingWords(value: string): string {
+  const words = value.trim().split(/\s+/).filter(Boolean);
+  while (words.length > 1) {
+    const last = words[words.length - 1].toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, "");
+    if (!DANGLING_SENTENCE_WORDS.has(last)) break;
+    words.pop();
+  }
+  return words.join(" ").replace(/[,;:\-–—]+$/g, "").trim();
+}
+
+function endSentence(value: string): string {
+  const clean = stripDanglingWords(value);
+  if (!clean) return "";
+  return /[.!?]["')\]]?$/.test(clean) ? clean : `${clean}.`;
+}
+
+/** Best complete cut when one sentence is longer than the whole budget. */
+function clipLongSentence(value: string, max: number): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  if (text.length <= max) return text;
+  const head = text.slice(0, max + 1);
+
+  const sentenceRe = /[.!?]["')\]]?(?=\s|$)/g;
+  let lastSentenceEnd = -1;
+  let match: RegExpExecArray | null;
+  while ((match = sentenceRe.exec(head)) !== null) {
+    lastSentenceEnd = match.index + match[0].length;
+  }
+  if (lastSentenceEnd >= Math.floor(max * 0.35)) {
+    return head.slice(0, lastSentenceEnd).trim();
+  }
+
+  const clauseRe = /[;:,](?=\s)/g;
+  let lastClauseEnd = -1;
+  while ((match = clauseRe.exec(head)) !== null) {
+    lastClauseEnd = match.index;
+  }
+  if (lastClauseEnd >= Math.floor(max * 0.45)) {
+    return endSentence(head.slice(0, lastClauseEnd));
+  }
+
+  return endSentence(clipWords(text, max));
+}
+
+/**
+ * Keeps whole sentences only. It never stops after a preposition or in the
+ * middle of a sentence, so STORY and BEAT always describe a complete moment.
+ */
+export function clipCompleteSentences(value: string, max: number): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  if (text.length <= max) return text;
+
+  const sentences =
+    text
+      .match(/[^.!?]+[.!?]+["')\]]*(?=\s|$)|[^.!?]+$/g)
+      ?.map((sentence) => sentence.trim())
+      .filter(Boolean) ?? [text];
+
+  let out = "";
+  for (const sentence of sentences) {
+    const next = out ? `${out} ${sentence}` : sentence;
+    if (next.length <= max) {
+      out = next;
+      continue;
+    }
+    if (!out) return clipLongSentence(sentence, max);
+    break;
+  }
+  return out || clipLongSentence(text, max);
+}
+
+/**
+ * Caps a full prompt at a complete sentence or line boundary. The image models
+ * have hard prompt limits; slicing the tail blindly used to cut CAST or BEAT.
+ */
+export function fitPromptToLimit(text: string, max: number = MAX_IMAGE_PROMPT): string {
+  const clean = text.trim();
+  if (clean.length <= max) return clean;
+  const head = clean.slice(0, max + 1);
+
+  const sentenceRe = /[.!?]["')\]]?(?=\s|$)/g;
+  let lastSentenceEnd = -1;
+  let match: RegExpExecArray | null;
+  while ((match = sentenceRe.exec(head)) !== null) {
+    lastSentenceEnd = match.index + match[0].length;
+  }
+  if (lastSentenceEnd >= Math.floor(max * 0.45)) {
+    return head.slice(0, lastSentenceEnd).trim();
+  }
+
+  const newline = clean.lastIndexOf("\n", max);
+  if (newline >= Math.floor(max * 0.45)) return clean.slice(0, newline).trim();
+
+  return endSentence(clipWords(clean, max));
 }
 
 /**
@@ -245,52 +387,94 @@ function normalizeArabic(value: string): string {
     .trim();
 }
 
-/** Every character who speaks, acts or is named in this scene. */
-export function presentCharacters(scene: Scene, characters: Character[]): Character[] {
-  const ids = new Set<string>();
-  const names = new Set<string>();
-  for (const block of scene.blocks) {
-    if (block.character_id) ids.add(block.character_id);
-    if (block.speaker_name) names.add(normalizeArabic(block.speaker_name));
+/** Fast image models merge looks when more than this many people are drawn. */
+export const MAX_VISIBLE_CAST = 3;
+
+function nameTokens(value: string): string[] {
+  return normalizeArabic(value)
+    .split(/[^a-zA-Z0-9\u0600-\u06FF]+/)
+    .filter((token) => token.length >= 3);
+}
+
+function nameScore(haystack: string, tokens: Set<string>, name: string): number {
+  if (!name) return 0;
+  let score = haystack.includes(name) ? 2 : 0;
+  for (const token of nameTokens(name)) {
+    if (tokens.has(token)) score += 1;
   }
-  // Only the visual beat and action lines count: a character who is only
-  // named inside dialogue or mentioned off-screen must not be drawn.
-  const visualText = scene.blocks
-    .filter((block) => block.type !== "dialogue")
-    .map((block) => block.text)
-    .join("\n");
-  const haystack = normalizeArabic(
-    [scene.title, scene.beat, scene.summary, visualText].join("\n"),
+  return score;
+}
+
+/**
+ * Characters physically visible in the drawn moment.
+ *
+ * Only non-dialogue action, the beat, the title and the summary are read.
+ * A character who only has dialogue blocks (an off-screen voice, a caller, a
+ * voice on the radio) is not drawn. A supporting character who acts in the
+ * beat or an action line is matched by name and ranked ahead of a passing
+ * mention. The result is capped so outfits, hair and beards stay separate.
+ */
+export function presentCharacters(scene: Scene, characters: Character[]): Character[] {
+  const actionText = normalizeArabic(
+    [
+      scene.beat,
+      ...scene.blocks
+        .filter((block) => block.type === "action")
+        .map((block) => block.text),
+    ].join("\n"),
   );
+  const contextText = normalizeArabic([scene.title, scene.summary].join("\n"));
+  const actionTokens = new Set(nameTokens(actionText));
+  const contextTokens = new Set(nameTokens(contextText));
 
-  const present = characters.filter((character) => {
-    const name = normalizeArabic(character.name);
-    if (!name) return false;
-    if (ids.has(character.id) || names.has(name)) return true;
-    if (haystack.includes(name)) return true;
-    // A two-part name can appear by one part in the scene text.
-    return name
-      .split(" ")
-      .filter((part) => part.length >= 3)
-      .some((part) => haystack.includes(part));
-  });
-  if (present.length > 0) return present;
+  const ranked = characters
+    .map((character, order) => {
+      const name = normalizeArabic(character.name);
+      const action = nameScore(actionText, actionTokens, name);
+      const context = nameScore(contextText, contextTokens, name);
+      return { character, order, score: action * 3 + context };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, MAX_VISIBLE_CAST)
+    .sort((a, b) => a.order - b.order)
+    .map((entry) => entry.character);
 
-  // A scene with no dialogue yet still needs its lead in the frame.
+  if (ranked.length > 0) return ranked;
+
+  // A scene with no action text yet still needs its lead in the frame.
   const lead = characters.find((character) => character.role === "protagonist");
   return lead ? [lead] : [];
 }
 
 const CAST_ROLE_LABEL: Record<CharacterRole, string> = {
-  protagonist: "the protagonist",
-  antagonist: "the antagonist",
-  ally: "an ally",
-  mentor: "the mentor",
-  other: "a supporting character",
+  protagonist: "LEAD CHARACTER",
+  antagonist: "ANTAGONIST",
+  ally: "ALLY",
+  mentor: "MENTOR",
+  other: "SUPPORTING CHARACTER",
 };
 
-function castBlock(scene: Scene, characters: Character[], maxLook: number): string {
-  return presentCharacters(scene, characters)
+function isLatinName(name: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9' .-]{1,40}$/.test(name.trim());
+}
+
+/**
+ * Stable English label for one visible character. A Latin name is kept with
+ * its role; an Arabic name gets a clear role label with an ordinal when two
+ * characters share a role, so CAST never falls back to "an ally".
+ */
+export function castLabel(character: Character, cast: Character[]): string {
+  const peers = cast.filter((item) => item.role === character.role);
+  const index = peers.findIndex((item) => item.id === character.id);
+  const ordinal = peers.length > 1 && index >= 0 ? ` ${index + 1}` : "";
+  const role = `${CAST_ROLE_LABEL[character.role] ?? "CHARACTER"}${ordinal}`;
+  const latin = isLatinName(character.name) ? character.name.trim() : "";
+  return latin ? `${latin.toUpperCase()} (${role})` : role;
+}
+
+function castBlock(castList: Character[], maxLook: number): string {
+  return castList
     .map((character) => {
       // visual_tag is the batch-generated English look; appearance_prompt may
       // be Arabic and survives only when it already holds an English look.
@@ -298,10 +482,8 @@ function castBlock(scene: Scene, characters: Character[], maxLook: number): stri
       const look =
         cleanVisualTag(clipWords(tag, maxLook)) ||
         cleanVisualTag(clipWords(englishProse(character.appearance_prompt, 2), maxLook));
-      const name =
-        englishOnly(character.name) || CAST_ROLE_LABEL[character.role] || "a character";
-      if (!look && !name) return "";
-      return look ? `${name}: ${look}` : name;
+      const label = castLabel(character, castList);
+      return look ? `${label}: ${look}` : label;
     })
     .filter(Boolean)
     .join("\n");
@@ -335,13 +517,52 @@ function scriptBeats(scene: Scene, maxChars: number): string {
 }
 
 const ART_DIRECTION =
-  "Manga/comic print illustration: crisp ink linework, accurate anatomy, natural facing directions, expressive faces, one key light, readable silhouette, props placed exactly as written.";
-
-const CLEAR_SPACE_RULE =
-  "Leave empty space in the upper-left and upper-right corners for speech balloons; keep faces out of both corners. Draw no bubbles, boxes, letters, numbers, text, watermark, signature or logo.";
+  "Manga print illustration: crisp ink, accurate anatomy, natural facing directions, clear prop placement, one key light, readable silhouette.";
 
 const NEGATIVE_RULE =
-  "no speech bubbles, no dialogue boxes, no text, no letters, no numbers, no captions, no watermark, no signature, no logo, clean borderless illustration only";
+  "Keep upper-left and upper-right corners empty for balloons; no speech bubbles, no text, no captions, no letters, no watermark, no logo, no border.";
+
+type PromptSection = {
+  key: string;
+  label?: string;
+  body: string;
+  /** Lower numbers are shortened first; STORY/BEAT/CAST are last. */
+  trimRank: number;
+};
+
+function sectionText(section: PromptSection): string {
+  if (!section.label) return section.body;
+  if (section.key === "cast") return `${section.label}:\n${section.body}`;
+  return `${section.label}: ${section.body}`;
+}
+
+function joinSections(sections: PromptSection[]): string {
+  return sections.map(sectionText).filter(Boolean).join("\n");
+}
+
+/** Shortens one non-scene section without touching STORY, BEAT or CAST. */
+function trimOptionalSection(section: PromptSection, promptLength: number): boolean {
+  const overflow = promptLength - MAX_PROMPT;
+  if (overflow <= 0) return false;
+
+  if (section.key === "script") {
+    const lines = section.body.split("\n").filter(Boolean);
+    if (lines.length > 1) {
+      section.body = lines.slice(0, -1).join("\n");
+      return true;
+    }
+    section.body = "";
+    return true;
+  }
+
+  const nextBody = clipCompleteSentences(
+    section.body,
+    Math.max(24, section.body.length - overflow - 4),
+  );
+  if (!nextBody || nextBody === section.body) return false;
+  section.body = nextBody;
+  return true;
+}
 
 export function buildMangaImagePrompt(input: {
   project: Project;
@@ -350,12 +571,12 @@ export function buildMangaImagePrompt(input: {
 }): string {
   const { project, scene, characters } = input;
   const castList = presentCharacters(scene, characters);
-  // Share the cast budget fairly so every character stays in the prompt.
+  // Share the cast budget fairly so every visible character stays in the prompt.
   const perLook =
     castList.length > 0
-      ? Math.max(55, Math.min(180, Math.floor(360 / castList.length)))
+      ? Math.max(70, Math.min(180, Math.floor(380 / castList.length)))
       : 180;
-  const cast = castBlock(scene, characters, perLook);
+  const cast = castBlock(castList, perLook);
   const beats = scriptBeats(scene, 180);
 
   const palette = clipWords(englishOnly(project.style_lock.palette.join(" ")), 55);
@@ -372,7 +593,7 @@ export function buildMangaImagePrompt(input: {
     if (!brief) return "";
     const match = brief.match(
       new RegExp(
-        `${label}\\s*:\\s*([\\s\\S]*?)(?=\\s+(?:STORY|BEAT|SCRIPT BEATS|CAST|ART STYLE|PALETTE|AVOID)\\s*:|$)`,
+        `${label}\\s*:\\s*([\\s\\S]*?)(?=\\s+(?:STORY|BEAT|SCRIPT BEATS|CAST|CAMERA|SHOT|ART STYLE|STYLE|PALETTE|AVOID|NEGATIVE)\\s*:|$)`,
         "i",
       ),
     );
@@ -384,28 +605,28 @@ export function buildMangaImagePrompt(input: {
         .map((sentence) => sentence.trim())
         .filter(Boolean)
     : [];
-  const storyFromBrief = clipWords(
+  const storyFromBrief = clipCompleteSentences(
     briefLabel("STORY") || briefSentences[0] || "",
-    110,
+    260,
   );
-  const beatFromBrief = clipWords(
+  const beatFromBrief = clipCompleteSentences(
     briefLabel("BEAT") ||
       (briefSentences.length > 1 ? briefSentences.slice(1).join(". ") : ""),
-    170,
+    340,
   );
 
   // Scene prose is used when it is written in English. Arabic prose is not
   // stripped to fragments; the English cast looks and style carry the panel.
-  const beatEn = clipWords(englishProse(scene.beat, 1), 170);
-  const summaryEn = clipWords(englishProse(scene.summary, 2), 170);
-  const firstBlockEn = clipWords(
+  const beatEn = clipCompleteSentences(englishProse(scene.beat, 1), 300);
+  const summaryEn = clipCompleteSentences(englishProse(scene.summary, 2), 300);
+  const firstBlockEn = clipCompleteSentences(
     scene.blocks.map((block) => englishProse(block.text, 2)).find(Boolean) || "",
-    130,
+    260,
   );
-  const titleEn = clipWords(englishProse(scene.title, 1), 110);
-  const projectTitleEn = clipWords(englishProse(project.title, 1), 110);
+  const titleEn = clipCompleteSentences(englishProse(scene.title, 1), 180);
+  const projectTitleEn = clipCompleteSentences(englishProse(project.title, 1), 180);
   const castHint = castList
-    .map((character) => englishOnly(character.name))
+    .map((character) => castLabel(character, castList))
     .filter(Boolean)
     .slice(0, 2)
     .join(" and ");
@@ -413,69 +634,95 @@ export function buildMangaImagePrompt(input: {
     ? `The written scene moment with ${castHint}: camera on the action, natural facing directions, props in hand, setting around them.`
     : "The written scene moment: camera on the action, natural facing directions, props in hand, setting around them.";
 
-  const storyLine = clipWords(
+  const storyLine = clipCompleteSentences(
     storyFromBrief || beatEn || summaryEn || firstBlockEn || titleEn || projectTitleEn || sceneFallback,
-    110,
+    260,
   );
-  const beatLine = clipWords(
+  const beatLine = clipCompleteSentences(
     beatFromBrief || beatEn || summaryEn || firstBlockEn || storyLine,
-    170,
+    340,
   );
 
-  // Trim the least important sections first; STORY, BEAT, SCRIPT BEATS and
-  // CAST stay intact for as long as the prompt budget allows.
-  const sections: { text: string; trimRank: number }[] = [
-    { text: ART_DIRECTION, trimRank: 0 },
+  // STORY, BEAT and CAST come first: diffusion models give the opening lines
+  // the most attention. Layout and negative boilerplate is kept short at the end.
+  const sections: PromptSection[] = [
+    { key: "story", label: "STORY", body: storyLine, trimRank: 9 },
+    { key: "beat", label: "BEAT", body: beatLine, trimRank: 8 },
     {
-      text: "LAYOUT: one focused panel, clear focal point, readable silhouette.",
-      trimRank: 0,
+      key: "cast",
+      label: "CAST (only these visible characters; keep each look separate)",
+      body: cast || "no named character; draw the setting and the mood only",
+      trimRank: 7,
     },
-    { text: CLEAR_SPACE_RULE, trimRank: 0 },
-    { text: `STORY: ${storyLine}`, trimRank: 7 },
-    { text: `BEAT: ${beatLine}`, trimRank: 6 },
-    { text: `SCRIPT BEATS:\n${beats || `- ${beatLine}`}`, trimRank: 5 },
+    ...(beats && beats !== `- ${beatLine}`
+      ? [{ key: "script", label: "SCRIPT BEATS", body: beats, trimRank: 5 }]
+      : []),
     {
-      text: `CAST (draw each one with the exact outfit, colours and hair written here):\n${
-        cast || "no named character; draw the setting and the mood only"
-      }`,
-      trimRank: 0,
-    },
-    {
-      text: `ART STYLE: ${styleDescriptor || "classic comic ink, mood set by the scene"}`,
+      key: "art",
+      label: "ART STYLE",
+      body: `${styleDescriptor || "classic manga ink, mood set by the scene"}. ${ART_DIRECTION}`,
       trimRank: 4,
     },
-    ...(palette ? [{ text: `PALETTE: ${palette}`, trimRank: 3 }] : []),
-    ...(styleNegative ? [{ text: `AVOID: ${styleNegative}`, trimRank: 2 }] : []),
-    {
-      text: `AVOID: ${NEGATIVE_RULE}, any Arabic letters, any frame around the whole page, blurry linework.`,
-      trimRank: 1,
-    },
+    ...(palette ? [{ key: "palette", label: "PALETTE", body: palette, trimRank: 3 }] : []),
+    ...(styleNegative
+      ? [{ key: "styleAvoid", label: "STYLE AVOID", body: styleNegative, trimRank: 2 }]
+      : []),
+    { key: "avoid", body: `AVOID: ${NEGATIVE_RULE}`, trimRank: 1 },
   ];
 
-  // Never slice the joined prompt blindly: that used to cut CAST mid-character.
-  let prompt = sections.map((section) => section.text).join("\n");
-  while (prompt.length > MAX_PROMPT) {
+  const isProtected = (section: PromptSection) =>
+    section.key === "story" || section.key === "beat" || section.key === "cast";
+
+  // Trim optional sections first. STORY and BEAT only lose a whole final
+  // sentence when there is no other room; they are never cut mid-sentence.
+  let prompt = joinSections(sections);
+  let guard = 0;
+  while (prompt.length > MAX_PROMPT && guard < 30) {
+    guard += 1;
     const candidates = sections
-      .map((section, index) => ({ index, section }))
-      .filter(
-        ({ section }) =>
-          section.trimRank > 0 &&
-          section.text.length > 32 &&
-          !section.text.startsWith("CAST"),
-      )
-      .sort(
-        (a, b) =>
-          a.section.trimRank - b.section.trimRank ||
-          b.section.text.length - a.section.text.length,
-      );
-    const target = candidates[0];
-    if (!target) break;
-    const overflow = prompt.length - MAX_PROMPT;
-    const nextLength = Math.max(32, target.section.text.length - overflow - 4);
-    const trimmed = clipWords(target.section.text, nextLength);
-    if (!trimmed || trimmed === target.section.text) break;
-    target.section.text = trimmed;
-    prompt = sections.map((section) => section.text).join("\n");
+      .filter((section) => section.body && section.trimRank > 0)
+      .sort((a, b) => a.trimRank - b.trimRank || b.body.length - a.body.length);
+    if (candidates.length === 0) break;
+
+    let changed = false;
+    for (const section of candidates) {
+      if (section.key === "cast" && !changed) continue;
+      if (trimOptionalSection(section, prompt.length)) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) {
+      const shrinkable = sections
+        .filter((section) => isProtected(section) && section.key !== "cast")
+        .sort((a, b) => a.trimRank - b.trimRank);
+      for (const section of shrinkable) {
+        const overflow = prompt.length - MAX_PROMPT;
+        const nextBody = clipCompleteSentences(
+          section.body,
+          Math.max(40, section.body.length - overflow - 4),
+        );
+        if (nextBody && nextBody !== section.body) {
+          section.body = nextBody;
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) {
+      const castSection = sections.find((section) => section.key === "cast");
+      if (castSection) {
+        const lines = castSection.body.split("\n").filter(Boolean);
+        const trimmedLines = lines.map((line) => clipWords(line, Math.max(48, line.length - 12)));
+        const nextBody = trimmedLines.join("\n");
+        if (nextBody && nextBody !== castSection.body) {
+          castSection.body = nextBody;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+    prompt = joinSections(sections);
   }
 
   // Safety net: strip Arabic line by line so labels and line breaks survive.
@@ -486,5 +733,5 @@ export function buildMangaImagePrompt(input: {
         .filter(Boolean)
         .join("\n")
     : prompt;
-  return safe.length > MAX_PROMPT ? safe.slice(0, MAX_PROMPT) : safe;
+  return safe.length > MAX_PROMPT ? fitPromptToLimit(safe, MAX_PROMPT) : safe;
 }
