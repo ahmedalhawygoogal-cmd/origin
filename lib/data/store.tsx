@@ -280,6 +280,7 @@ export interface StudioActions {
     items: CanonProposalItem[];
   }) => void;
   setSimulateFailure: (value: boolean) => void;
+  refreshRemote: () => Promise<void>;
   signOut: () => Promise<void>;
   resetAll: () => void;
 }
@@ -920,6 +921,13 @@ const actions: StudioActions = {
 
   setSimulateFailure: (value) =>
     commit((db) => ({ ...db, simulateFailure: value })),
+
+  refreshRemote: async () => {
+    if (!remote) return;
+    remoteSignedIn = false;
+    requestRemoteLoad();
+    if (remoteLoading) await remoteLoading;
+  },
 
   signOut: async () => {
     if (!remote) return;

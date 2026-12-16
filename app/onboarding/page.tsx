@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { Button } from "@/components/ui/button";
 import { textareaClass, inputClass } from "@/components/ui/field";
 import { Field } from "@/components/ui/field";
@@ -137,13 +138,16 @@ function OnboardingContent() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-6 sm:px-5 sm:py-8">
       <header className="flex items-center justify-between gap-2 border-b border-ink/10 py-3">
-        <Link
-          href="/"
-          aria-label="Origin"
-          className="inline-flex min-w-0 shrink-0 items-center"
-        >
-          <Brand withTagline={false} />
-        </Link>
+        <div className="flex min-w-0 items-center gap-2">
+          <Link
+            href="/"
+            aria-label="Origin"
+            className="inline-flex min-w-0 shrink-0 items-center"
+          >
+            <Brand withTagline={false} />
+          </Link>
+          <AgentEntryButton />
+        </div>
         <Link
           href="/dashboard"
           className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 bg-surface px-3.5 text-[12px] font-bold leading-none text-ink hover:border-ink/35"

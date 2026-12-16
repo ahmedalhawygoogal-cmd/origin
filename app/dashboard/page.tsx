@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Plus, Trash2 } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DailySpark } from "@/components/studio/daily-spark";
 import { useAppSettings } from "@/lib/settings";
@@ -30,15 +31,18 @@ export default function DashboardPage() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
-        <div className="workspace-container mx-auto flex h-16 max-w-3xl items-center justify-between gap-2 px-3 sm:px-5">
-          <span className="min-w-0 shrink-0" aria-label="Origin">
-            <Brand withTagline={false} />
-          </span>
+        <div className="workspace-container mx-auto flex h-16 max-w-3xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <span className="min-w-0 shrink-0" aria-label="Origin">
+              <Brand withTagline={false} />
+            </span>
+            <AgentEntryButton />
+          </div>
 
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
             <Link
               href="/"
-              className="inline-flex h-9 shrink-0 items-center rounded-full border border-ink/15 px-3 text-[12.5px] font-bold transition-colors hover:border-ink/40"
+              className="inline-flex h-8 shrink-0 items-center rounded-full border border-ink/15 px-2.5 text-[11.5px] font-bold transition-colors hover:border-ink/40 sm:h-9 sm:px-3 sm:text-[12.5px]"
             >
               {t("dashboard.home")}
             </Link>
@@ -55,16 +59,16 @@ export default function DashboardPage() {
                   router.push("/auth");
                   router.refresh();
                 }}
-                className="grid h-9 w-9 place-items-center rounded-full border border-ink/15 text-ink transition-colors hover:border-ink/40"
+                className="grid h-8 w-8 place-items-center rounded-full border border-ink/15 text-ink transition-colors hover:border-ink/40 sm:h-9 sm:w-9"
               >
                 <LogOut className="h-4 w-4" />
               </button>
             ) : null}
             <Link
               href="/onboarding"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-accent-fg transition-opacity hover:opacity-90"
+              className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-accent px-2.5 text-[11.5px] font-bold text-accent-fg transition-opacity hover:opacity-90 sm:h-9 sm:gap-1.5 sm:px-3.5 sm:text-[12.5px]"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span>{t("dashboard.new")}</span>
             </Link>
           </div>

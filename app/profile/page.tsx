@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ImageIcon, PenLine, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass, textareaClass } from "@/components/ui/field";
 import { formatNumber } from "@/lib/format";
@@ -85,9 +86,12 @@ export default function ProfilePage() {
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
         <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-2 px-3 sm:px-5">
-          <Link href="/dashboard" className="min-w-0 shrink-0" aria-label="Origin">
-            <Brand withTagline={false} />
-          </Link>
+          <div className="flex min-w-0 items-center gap-2">
+            <Link href="/dashboard" className="min-w-0 shrink-0" aria-label="Origin">
+              <Brand withTagline={false} />
+            </Link>
+            <AgentEntryButton />
+          </div>
           <button
             type="button"
             onClick={() => {

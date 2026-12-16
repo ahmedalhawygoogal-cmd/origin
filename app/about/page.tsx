@@ -16,6 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 
 const CORE_TOOLS = [
   {
@@ -60,9 +61,12 @@ export default function AboutPage() {
     <div className="min-h-dvh bg-paper text-ink" dir="rtl">
       <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-3 sm:px-4">
-          <Link href="/" aria-label="Origin" className="shrink-0">
-            <Brand withTagline={false} />
-          </Link>
+          <div className="flex min-w-0 items-center gap-2">
+            <Link href="/" aria-label="Origin" className="shrink-0">
+              <Brand withTagline={false} />
+            </Link>
+            <AgentEntryButton />
+          </div>
           <button
             type="button"
             onClick={back}

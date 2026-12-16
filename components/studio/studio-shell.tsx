@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, BookOpen, PenLine, Settings } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { QuotaBadge } from "@/components/quota-badge";
 import { useAppSettings } from "@/lib/settings";
 import { MockPanel } from "@/components/studio/mock-panel";
@@ -77,21 +78,22 @@ export function StudioShell({
         <header className="no-print sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
           <div className="workspace-container mx-auto max-w-3xl px-3 sm:px-4">
             {/* Brand line: wordmark right, tools left. */}
-            <div className="flex h-14 items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-14 items-center justify-between gap-1.5 sm:gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
                 <Link href="/dashboard" className="shrink-0" aria-label="Origin">
                   <Brand withTagline={false} />
                 </Link>
+                <AgentEntryButton />
                 <Link
                   href={`/p/${projectId}`}
                   dir="auto"
-                  className="bidi min-w-0 max-w-[46vw] truncate text-[12.5px] font-medium text-ink sm:max-w-[220px]"
+                  className="bidi min-w-0 max-w-[24vw] truncate text-[12px] font-medium text-ink sm:max-w-[200px] sm:text-[12.5px]"
                   title={project.title}
                 >
                   {project.title}
                 </Link>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 <QuotaBadge className="hidden shrink-0 lg:flex" />
                 <MockPanel />
                 <Link
