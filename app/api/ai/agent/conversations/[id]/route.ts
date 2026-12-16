@@ -105,7 +105,7 @@ export async function GET(
 ) {
   const { id } = await params;
   if (!id || !UUID_RE.test(id)) {
-    return jsonError("not_found", 404, { message: "Conversation not found." });
+    return jsonError("not_found", 404, { message: "المحادثة غير موجودة." });
   }
 
   const auth = await authenticate();
@@ -117,6 +117,7 @@ export async function GET(
       .from("agent_conversations")
       .select("id, project_id, title, created_at, updated_at")
       .eq("id", id)
+      .eq("user_id", auth.user.id)
       .maybeSingle(),
     supabase
       .from("agent_messages")
@@ -137,7 +138,7 @@ export async function GET(
     return jsonError("server", 503);
   }
   if (!conversationRes.data) {
-    return jsonError("not_found", 404, { message: "Conversation not found." });
+    return jsonError("not_found", 404, { message: "المحادثة غير موجودة." });
   }
 
   if (messagesRes.error || cardsRes.error) {

@@ -6,6 +6,7 @@ import {
   type CharacterRow,
   type SceneRow,
 } from "@/lib/data/supabase/rows";
+import { AGENT_CARD_APPLY_ERROR_MESSAGE } from "./messages";
 import {
   isAgentWriteTool,
   type AgentCard,
@@ -54,6 +55,8 @@ export interface AgentCardRow {
   decided_at: string | null;
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROLES = new Set(["protagonist", "antagonist", "ally", "mentor", "other"]);
 const BLOCK_TYPES = new Set(["action", "dialogue", "parenthetical", "transition"]);
 const SCENE_STATUSES = new Set(["beats", "draft", "script", "locked"]);
@@ -152,7 +155,7 @@ export function mapAgentCardRow(row: AgentCardRow): AgentCard | null {
         ...base,
         status: "failed",
         result: null,
-        error: row.error ?? "Apply failed.",
+        error: AGENT_CARD_APPLY_ERROR_MESSAGE,
         decidedAt: row.decided_at ?? null,
       };
     default:
@@ -190,7 +193,8 @@ async function createPendingCard(
     .maybeSingle();
 
   if (error || !data) {
-    return fail(`Could not create approval card: ${error?.message ?? "no row returned"}`);
+    if (error) console.warn(`[origin] agent card insert failed: ${error.message}`);
+    return fail("Could not create the approval card.");
   }
   const card = mapAgentCardRow(data as AgentCardRow);
   if (!card) return fail("Could not read the created approval card.");
@@ -223,7 +227,10 @@ async function loadSceneByNumber(
     .order("order_index", { ascending: true })
     .order("created_at", { ascending: true })
     .range(sceneNumber - 1, sceneNumber - 1);
-  if (error) return { ok: false, error: `Could not read scene ${sceneNumber}: ${error.message}` };
+  if (error) {
+    console.warn(`[origin] agent write-tool scene read failed: ${error.message}`);
+    return { ok: false, error: `Could not read scene ${sceneNumber}.` };
+  }
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) return { ok: false, error: `Scene ${sceneNumber} was not found.` };
   return { ok: true, scene: toScene(row as SceneRow) };
@@ -497,6 +504,9 @@ async function proposeUpsertCharacter(
   const characterId = rawText(args.character_id, 120).trim();
   const nameArg = text(args.name, 120);
 
+  if (characterId && !UUID_RE.test(characterId)) {
+    return fail("character_id must be a valid id.");
+  }
   let existingRow: CharacterRow | null = null;
   if (characterId) {
     const { data, error } = await ctx.supabase
@@ -505,7 +515,10 @@ async function proposeUpsertCharacter(
       .eq("id", characterId)
       .eq("project_id", ctx.projectId)
       .maybeSingle();
-    if (error) return fail(`Could not read character: ${error.message}`);
+    if (error) {
+      console.warn(`[origin] agent character read failed: ${error.message}`);
+      return fail("Could not read the character.");
+    }
     if (!data) return fail("Character not found.");
     existingRow = data as CharacterRow;
   } else if (nameArg) {
@@ -515,7 +528,10 @@ async function proposeUpsertCharacter(
       .eq("project_id", ctx.projectId)
       .eq("name", nameArg)
       .limit(1);
-    if (error) return fail(`Could not read character: ${error.message}`);
+    if (error) {
+      console.warn(`[origin] agent character lookup failed: ${error.message}`);
+      return fail("Could not read the character.");
+    }
     existingRow = (data?.[0] as CharacterRow | undefined) ?? null;
   }
 
@@ -616,7 +632,10 @@ async function proposeUpsertWorldRule(
     .select("canon")
     .eq("id", ctx.projectId)
     .maybeSingle();
-  if (error) return fail(`Could not read the story bible: ${error.message}`);
+  if (error) {
+    console.warn(`[origin] agent world-rule bible read failed: ${error.message}`);
+    return fail("Could not read the story bible.");
+  }
   if (!data) return fail("Project not found.");
 
   const canon = toCanon((data as { canon: unknown }).canon);
@@ -757,6 +776,9 @@ async function proposeUpsertSecret(
   const content = text(args.content, 4000);
   if (!content) return fail("content is required.");
 
+  if (secretId && !UUID_RE.test(secretId)) {
+    return fail("secret_id must be a valid id.");
+  }
   let existing: SecretRow | null = null;
 
   if (secretId) {
@@ -766,7 +788,10 @@ async function proposeUpsertSecret(
       .eq("id", secretId)
       .eq("project_id", ctx.projectId)
       .maybeSingle();
-    if (error) return fail(`Could not read story secret: ${error.message}`);
+    if (error) {
+      console.warn(`[origin] agent secret read failed: ${error.message}`);
+      return fail("Could not read the story secret.");
+    }
     if (!data) return fail("Story secret not found.");
     existing = data as SecretRow;
   } else if (titleArg) {
@@ -776,7 +801,10 @@ async function proposeUpsertSecret(
       .eq("project_id", ctx.projectId)
       .eq("title", titleArg)
       .limit(1);
-    if (error) return fail(`Could not read story secret: ${error.message}`);
+    if (error) {
+      console.warn(`[origin] agent secret lookup failed: ${error.message}`);
+      return fail("Could not read the story secret.");
+    }
     existing = (data?.[0] as SecretRow | undefined) ?? null;
   }
 
@@ -874,10 +902,11 @@ export async function executeAgentWriteProposal(
         return await proposeUpsertSecret(ctx, args);
     }
   } catch (error) {
-    return fail(
-      `Write tool ${call.name} failed: ${
-        error instanceof Error ? error.message.slice(0, 240) : "unknown error"
+    console.warn(
+      `[origin] agent write tool ${call.name} failed: ${
+        error instanceof Error ? error.message : String(error)
       }`,
     );
+    return fail(`Write tool ${call.name} failed.`);
   }
 }

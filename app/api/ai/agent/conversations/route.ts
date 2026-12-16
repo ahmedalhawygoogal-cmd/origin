@@ -62,23 +62,24 @@ export async function DELETE(request: NextRequest) {
   const url = request.nextUrl;
   const id = (url.searchParams.get("id") ?? url.searchParams.get("conversationId") ?? "").trim();
   if (!id) {
-    return jsonError("bad_request", 400, { message: "id query parameter is required." });
+    return jsonError("bad_request", 400, { message: "معرّف المحادثة مطلوب." });
   }
   if (!UUID_RE.test(id)) {
-    return jsonError("not_found", 404, { message: "Conversation not found." });
+    return jsonError("not_found", 404, { message: "المحادثة غير موجودة." });
   }
 
   const { data, error } = await auth.supabase
     .from("agent_conversations")
     .delete()
     .eq("id", id)
+    .eq("user_id", auth.user.id)
     .select("id")
     .maybeSingle();
   if (error) {
     console.error(`[origin] agent conversation delete failed: ${error.message}`);
     return jsonError("server", 503);
   }
-  if (!data) return jsonError("not_found", 404, { message: "Conversation not found." });
+  if (!data) return jsonError("not_found", 404, { message: "المحادثة غير موجودة." });
 
   return Response.json({ ok: true, id }, { headers });
 }

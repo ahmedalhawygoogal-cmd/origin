@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AgentCardStatus, AgentMode, AgentToolName } from "@/lib/ai/agent/types";
+import { agentErrorMessage } from "@/lib/ai/agent/messages";
 
 export interface AgentModeStarter {
   label: string;
@@ -332,25 +333,8 @@ export const CARD_STATUS_META: Record<
   },
 };
 
-export function formatAgentError(code: string, fallback?: string): string {
-  switch (code) {
-    case "unauthenticated":
-      return "يجب تسجيل الدخول أولاً لاستخدام الوكيل الإبداعي.";
-    case "quota":
-      return "وصلت للحد اليومي لرسائل الذكاء الاصطناعي.";
-    case "rate_limit":
-      return "الطلبات سريعة جداً الآن، انتظر لحظة ثم أعد المحاولة.";
-    case "no_provider":
-      return "لا يوجد مزوّد ذكاء اصطناعي مُفعّل حالياً على الخادم.";
-    case "timeout":
-      return "استغرق الوكيل وقتاً أطول من المعتاد، حاول مرة أخرى.";
-    case "not_found":
-      return "تعذّر العثور على المحادثة أو العالم المطلوب.";
-    case "bad_request":
-      return fallback || "تعذّر قبول الطلب، تأكد من صحة الرسالة.";
-    default:
-      return fallback || "حدث خطأ أثناء الاتصال بالوكيل، حاول مرة أخرى.";
-  }
+export function formatAgentError(code: string): string {
+  return agentErrorMessage(code);
 }
 
 export function formatStepLabel(

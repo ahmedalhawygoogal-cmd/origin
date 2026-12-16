@@ -8,6 +8,7 @@ import type {
   AgentCardDecisionRequest,
   AgentCardDecisionResponse,
 } from "@/lib/ai/agent/types";
+import { AGENT_CARD_APPLY_ERROR_MESSAGE } from "@/lib/ai/agent/messages";
 
 /**
  * POST /api/ai/agent/cards/[id]/decision — approve or reject one pending card.
@@ -41,7 +42,7 @@ export async function POST(
   const action = body?.action;
   if (action !== "approve" && action !== "reject") {
     return jsonError("bad_request", 400, {
-      message: 'action must be "approve" or "reject".',
+      message: "القرار يجب أن يكون موافقة أو رفضاً.",
     });
   }
 
@@ -49,7 +50,7 @@ export async function POST(
   if (!auth) return jsonError("unauthenticated", 401);
 
   if (!id || !UUID_RE.test(id)) {
-    return jsonError("not_found", 404, { message: "Card not found." });
+    return jsonError("not_found", 404, { message: "البطاقة غير موجودة." });
   }
 
   const { data, error } = await auth.supabase.rpc("apply_agent_card", {
@@ -58,16 +59,22 @@ export async function POST(
   });
   if (error) {
     console.error(`[origin] apply_agent_card failed: ${error.message}`);
-    return jsonError("server", 503, { message: "Could not apply the card decision." });
+    return jsonError("server", 503, {
+      message: "تعذّر تنفيذ قرار البطاقة. حاول مرة أخرى.",
+    });
   }
 
   const raw = Array.isArray(data) ? data[0] : data;
   const payload = asRecord(raw);
-  if (!payload) return jsonError("server", 503, { message: "Empty RPC response." });
+  if (!payload) {
+    return jsonError("server", 503, {
+      message: "تعذّر قراءة نتيجة القرار. حاول مرة أخرى.",
+    });
+  }
 
   if (payload.ok === false) {
     if (payload.code === "not_found") {
-      return jsonError("not_found", 404, { message: "Card not found." });
+      return jsonError("not_found", 404, { message: "البطاقة غير موجودة." });
     }
     if (payload.code === "unauthenticated") return jsonError("unauthenticated", 401);
     if (payload.code === "bad_request") return jsonError("bad_request", 400);
@@ -76,16 +83,16 @@ export async function POST(
   const rawCard = asRecord(payload.card);
   const card = rawCard ? mapAgentCardRow(rawCard as unknown as AgentCardRow) : null;
   if (!card) {
-    return jsonError("server", 503, { message: "Could not read the updated card." });
+    return jsonError("server", 503, {
+      message: "تعذّر قراءة البطاقة المحدّثة. حاول مرة أخرى.",
+    });
   }
 
   const response: AgentCardDecisionResponse = {
     ok: payload.ok !== false,
     ...(payload.unchanged === true ? { unchanged: true } : {}),
     card,
-    ...(typeof payload.error === "string" && payload.error
-      ? { error: payload.error }
-      : {}),
+    ...(payload.ok === false ? { error: AGENT_CARD_APPLY_ERROR_MESSAGE } : {}),
   };
   return Response.json(response, { headers });
 }

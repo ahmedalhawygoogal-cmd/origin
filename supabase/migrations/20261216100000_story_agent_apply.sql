@@ -406,13 +406,15 @@ begin
   exception
     when others then
       update public.agent_cards
-      set status = 'failed', result = null, error = left(SQLERRM, 500), decided_at = now()
+      set status = 'failed', result = null,
+          error = 'تعذّر تنفيذ هذه البطاقة. حاول مرة أخرى.',
+          decided_at = now()
       where id = p_card_id
       returning * into v_card;
       return jsonb_build_object(
         'ok', false,
         'code', 'failed',
-        'error', SQLERRM,
+        'error', 'تعذّر تنفيذ هذه البطاقة. حاول مرة أخرى.',
         'card', to_jsonb(v_card)
       );
   end;

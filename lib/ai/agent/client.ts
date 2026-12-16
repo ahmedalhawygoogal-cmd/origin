@@ -8,6 +8,7 @@ import type {
   AgentStoredMessage,
   AgentStreamFrame,
 } from "./types";
+import { agentErrorMessage } from "./messages";
 
 /**
  * Typed browser helpers for the Origin Creative Story Agent API.
@@ -87,11 +88,7 @@ async function readError(
       ? (payload as Record<string, unknown>)
       : {};
   const code = typeof record.error === "string" ? record.error : "http_error";
-  const message =
-    typeof record.message === "string" && record.message
-      ? record.message
-      : `Agent request failed with HTTP ${response.status}.`;
-  return { code, message, details: payload ?? undefined };
+  return { code, message: agentErrorMessage(code), details: payload ?? undefined };
 }
 
 function dispatchFrame(frame: AgentStreamFrame, handlers: AgentChatHandlers): void {
@@ -186,7 +183,11 @@ export async function streamAgentChat(
   }
   if (!response.body) {
     external?.removeEventListener("abort", onExternalAbort);
-    throw new AgentClientError("empty_stream", response.status, "Agent stream had no body.");
+    throw new AgentClientError(
+      "empty_stream",
+      response.status,
+      agentErrorMessage("empty_stream"),
+    );
   }
 
   const reader = response.body.getReader();
@@ -200,7 +201,7 @@ export async function streamAgentChat(
         reader.read(),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => {
-            reject(new AgentClientError("timeout", 408, "Agent stream stalled."));
+            reject(new AgentClientError("timeout", 408, agentErrorMessage("timeout")));
           }, AGENT_STREAM_IDLE_TIMEOUT_MS);
         }),
       ]);
@@ -233,11 +234,7 @@ export async function streamAgentChat(
     settleActiveSteps("error");
     if (error instanceof AgentClientError) throw error;
     if (isAbortError(error) || external?.aborted) throw error;
-    throw new AgentClientError(
-      "network",
-      0,
-      error instanceof Error ? error.message : "Agent stream failed.",
-    );
+    throw new AgentClientError("network", 0, agentErrorMessage("network"));
   } finally {
     external?.removeEventListener("abort", onExternalAbort);
     try {
@@ -270,7 +267,11 @@ export async function decideAgentCard(
   }
   const payload = (await response.json()) as AgentCardDecisionResponse;
   if (!payload || !payload.card) {
-    throw new AgentClientError("bad_response", response.status, "Decision response had no card.");
+    throw new AgentClientError(
+      "bad_response",
+      response.status,
+      agentErrorMessage("bad_response"),
+    );
   }
   return payload;
 }

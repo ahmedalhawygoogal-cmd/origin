@@ -13,6 +13,8 @@ import {
   tryConsumeQuota,
 } from "@/lib/ai/server";
 import { ProviderError } from "@/lib/ai/types";
+import { allowRequest } from "@/lib/ai/rateLimit";
+import { agentErrorMessage } from "@/lib/ai/agent/messages";
 import { buildAgentProviders, runAgentStream } from "@/lib/ai/agent/router";
 import { executeAgentReadTool } from "@/lib/ai/agent/readTools";
 import { executeAgentWriteProposal } from "@/lib/ai/agent/writeTools";
@@ -64,6 +66,8 @@ const MAX_MESSAGE_CHARS = 4_000;
 const MAX_HISTORY_MESSAGES = 30;
 const MAX_HISTORY_MESSAGE_CHARS = 8_000;
 const MAX_PENDING_CARDS_PER_TURN = 4;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MODE_TEMPERATURE: Record<AgentMode, number> = {
   free: 0.7,
@@ -260,41 +264,52 @@ export async function POST(request: NextRequest) {
   const body = await readJson<AgentChatBody>(request);
   const message =
     typeof body?.message === "string" ? body.message.trim().slice(0, MAX_MESSAGE_CHARS) : "";
-  if (!message) return jsonError("bad_request", 400, { message: "message is required." });
+  if (!message) return jsonError("bad_request", 400, { message: "الرسالة مطلوبة." });
 
   const modeInput = body?.mode;
   if (modeInput !== undefined && typeof modeInput !== "string") {
-    return jsonError("bad_request", 400, { message: "mode must be a string." });
+    return jsonError("bad_request", 400, { message: "حقل الوضع يجب أن يكون نصاً." });
   }
   let mode: AgentMode = "free";
   if (modeInput !== undefined && modeInput !== "") {
     const normalizedMode = normalizeAgentMode(modeInput);
     if (!normalizedMode) {
-      return jsonError("bad_request", 400, { message: "unknown mode." });
+      return jsonError("bad_request", 400, { message: "الوضع المطلوب غير معروف." });
     }
     mode = normalizedMode;
   }
 
+  if (body?.conversationId !== undefined && typeof body.conversationId !== "string") {
+    return jsonError("bad_request", 400, { message: "معرّف المحادثة يجب أن يكون نصاً." });
+  }
   const conversationIdInput =
     typeof body?.conversationId === "string" ? body.conversationId.trim() : "";
-  if (body?.conversationId !== undefined && typeof body.conversationId !== "string") {
-    return jsonError("bad_request", 400, { message: "conversationId must be a string." });
+  if (conversationIdInput && !UUID_RE.test(conversationIdInput)) {
+    return jsonError("bad_request", 400, { message: "معرّف المحادثة غير صالح." });
   }
-  const projectIdInput =
-    typeof body?.projectId === "string" && body.projectId.trim()
-      ? body.projectId.trim()
-      : null;
   if (
     body?.projectId !== undefined &&
     body.projectId !== null &&
     typeof body.projectId !== "string"
   ) {
-    return jsonError("bad_request", 400, { message: "projectId must be a string." });
+    return jsonError("bad_request", 400, { message: "معرّف العالم يجب أن يكون نصاً." });
+  }
+  const projectIdInput =
+    typeof body?.projectId === "string" && body.projectId.trim()
+      ? body.projectId.trim()
+      : null;
+  if (projectIdInput && !UUID_RE.test(projectIdInput)) {
+    return jsonError("bad_request", 400, { message: "معرّف العالم غير صالح." });
   }
 
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
   const { supabase, user } = auth;
+
+  // Short-window guard against bursts; the daily quota still applies below.
+  if (!allowRequest(`agent:${user.id}`, 20, 60_000)) {
+    return jsonError("rate_limit", 429, { message: agentErrorMessage("rate_limit") });
+  }
 
   // Resolve or validate the conversation before charging anything.
   let conversation: ConversationRow | null = null;
@@ -303,24 +318,31 @@ export async function POST(request: NextRequest) {
       .from("agent_conversations")
       .select("id, project_id, title")
       .eq("id", conversationIdInput)
+      .eq("user_id", user.id)
       .maybeSingle();
-    if (error || !data) return jsonError("not_found", 404);
+    if (error) {
+      console.error(`[origin] agent conversation lookup failed: ${error.message}`);
+      return jsonError("server", 503);
+    }
+    if (!data) return jsonError("not_found", 404);
     conversation = data as ConversationRow;
   } else if (projectIdInput) {
     const { data, error } = await supabase
       .from("projects")
       .select("id")
       .eq("id", projectIdInput)
+      .eq("owner_id", user.id)
       .maybeSingle();
-    if (error || !data) return jsonError("not_found", 404);
+    if (error) {
+      console.error(`[origin] agent project lookup failed: ${error.message}`);
+      return jsonError("server", 503);
+    }
+    if (!data) return jsonError("not_found", 404);
   }
 
   const providers = buildAgentProviders();
   if (providers.length === 0) {
-    return jsonError("no_provider", 503, {
-      message:
-        "No agent provider configured. Add JARVIS_API_KEY or a fallback key such as NVIDIA_CHAT_API_KEY, GROQ_API_KEY or OPENROUTER_API_KEY.",
-    });
+    return jsonError("no_provider", 503, { message: agentErrorMessage("no_provider") });
   }
 
   const requestId = safeRequestId(body?.requestId);
@@ -385,7 +407,8 @@ export async function POST(request: NextRequest) {
           updated_at: new Date().toISOString(),
           ...(agentConversation.title ? {} : { title }),
         })
-        .eq("id", agentConversation.id);
+        .eq("id", agentConversation.id)
+        .eq("user_id", user.id);
       if (error) console.warn(`[origin] agent conversation touch failed: ${error.message}`);
     } catch (error) {
       console.warn(`[origin] agent conversation touch failed: ${String(error)}`);
@@ -591,11 +614,14 @@ export async function POST(request: NextRequest) {
                 if (createdCard) pendingCards += 1;
               }
             } catch (error) {
+              console.warn(
+                `[origin] agent tool ${call.name} failed: ${
+                  error instanceof Error ? error.message : String(error)
+                }`,
+              );
               toolResult = {
                 ok: false,
-                error: `Tool ${call.name} failed: ${
-                  error instanceof Error ? error.message.slice(0, 200) : "unknown error"
-                }`,
+                error: `Tool ${call.name} failed.`,
               };
             }
           }
@@ -675,12 +701,11 @@ export async function POST(request: NextRequest) {
         markDone(requestId);
       }
 
+      const code = agentErrorCode(providerError);
       const errorFrame: AgentStreamFrame = {
         type: "error",
-        code: agentErrorCode(providerError),
-        message:
-          providerError?.message?.slice(0, 300) ??
-          (error instanceof Error ? error.message.slice(0, 300) : "Agent request failed."),
+        code,
+        message: agentErrorMessage(code),
         conversationId: agentConversation.id,
       };
       send(errorFrame as unknown as Record<string, unknown>);

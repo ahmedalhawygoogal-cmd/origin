@@ -239,6 +239,13 @@ export function AgentWorkspace() {
   const [deletingConvId, setDeletingConvId] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const streamingRef = useRef(false);
+  const activeTurnRef = useRef<string | null>(null);
+  const loadAbortRef = useRef<AbortController | null>(null);
+  const loadSeqRef = useRef(0);
+  const conversationIdRef = useRef<string | null>(null);
+  const cardBusyRef = useRef<Set<string>>(new Set());
+  const deletingConvIdRef = useRef<string | null>(null);
   const turnSeqRef = useRef(0);
   const sentSceneContextRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -283,8 +290,16 @@ export function AgentWorkspace() {
   }, [draft]);
 
   useEffect(() => {
+    conversationIdRef.current = conversationId;
+  }, [conversationId]);
+
+  useEffect(() => {
     return () => {
+      activeTurnRef.current = null;
+      streamingRef.current = false;
+      loadSeqRef.current += 1;
       abortRef.current?.abort();
+      loadAbortRef.current?.abort();
     };
   }, []);
 
@@ -296,7 +311,7 @@ export function AgentWorkspace() {
       setConversations(list);
     } catch (error) {
       if (error instanceof AgentClientError) {
-        setHistoryError(formatAgentError(error.code, error.message));
+        setHistoryError(formatAgentError(error.code));
       } else {
         setHistoryError("تعذّر تحميل سجل المحادثات.");
       }
@@ -310,10 +325,21 @@ export function AgentWorkspace() {
     void loadHistory();
   }
 
-  function startNewConversation(nextProjectId?: string | null) {
-    abortRef.current?.abort();
+  function cancelActiveTurn() {
+    activeTurnRef.current = null;
+    streamingRef.current = false;
+    const controller = abortRef.current;
     abortRef.current = null;
+    if (controller) controller.abort();
     setStreaming(false);
+  }
+
+  function startNewConversation(nextProjectId?: string | null) {
+    loadSeqRef.current += 1;
+    loadAbortRef.current?.abort();
+    loadAbortRef.current = null;
+    setLoadingConversation(false);
+    cancelActiveTurn();
     setConversationId(null);
     setTimeline([]);
     setErrorBanner(null);
@@ -326,12 +352,16 @@ export function AgentWorkspace() {
   }
 
   async function selectConversation(id: string) {
-    abortRef.current?.abort();
-    setStreaming(false);
+    cancelActiveTurn();
+    loadAbortRef.current?.abort();
+    const loadController = new AbortController();
+    loadAbortRef.current = loadController;
+    const loadSeq = ++loadSeqRef.current;
     setLoadingConversation(true);
     setErrorBanner(null);
     try {
-      const detail = await getAgentConversation(id);
+      const detail = await getAgentConversation(id, { signal: loadController.signal });
+      if (loadSeqRef.current !== loadSeq) return;
       setConversationId(detail.conversation.id);
       setSelectedProjectId(detail.conversation.projectId);
       setSceneContextActive(false);
@@ -339,39 +369,44 @@ export function AgentWorkspace() {
       setTimeline(buildTimelineFromHistory(detail.messages, detail.cards));
       setHistoryOpen(false);
     } catch (error) {
+      if (loadSeqRef.current !== loadSeq) return;
+      if (error instanceof Error && error.name === "AbortError") return;
       const msg =
         error instanceof AgentClientError
-          ? formatAgentError(error.code, error.message)
+          ? formatAgentError(error.code)
           : "تعذّر فتح المحادثة.";
       setErrorBanner({ code: "history", message: msg });
     } finally {
-      setLoadingConversation(false);
+      if (loadAbortRef.current === loadController) loadAbortRef.current = null;
+      if (loadSeqRef.current === loadSeq) setLoadingConversation(false);
     }
   }
 
   async function handleDeleteConversation(id: string) {
-    if (deletingConvId) return;
+    if (deletingConvIdRef.current) return;
+    deletingConvIdRef.current = id;
     setDeletingConvId(id);
     try {
       await deleteAgentConversation(id);
       setConversations((prev) => prev.filter((item) => item.id !== id));
-      if (conversationId === id) {
+      if (conversationIdRef.current === id) {
         startNewConversation();
       }
     } catch (error) {
       setHistoryError(
         error instanceof AgentClientError
-          ? formatAgentError(error.code, error.message)
+          ? formatAgentError(error.code)
           : "تعذّر حذف المحادثة.",
       );
     } finally {
+      deletingConvIdRef.current = null;
       setDeletingConvId(null);
     }
   }
 
   async function sendMessage(rawText: string, overrideMode?: AgentMode) {
     const trimmed = rawText.trim();
-    if (!trimmed || streaming) return;
+    if (!trimmed || streamingRef.current || loadAbortRef.current) return;
 
     const effectiveMode = overrideMode ?? quickMode;
     if (overrideMode !== undefined) {
@@ -399,8 +434,12 @@ export function AgentWorkspace() {
     ]);
 
     const controller = new AbortController();
+    streamingRef.current = true;
+    activeTurnRef.current = turnId;
     abortRef.current = controller;
     setStreaming(true);
+    const isActiveTurn = () =>
+      activeTurnRef.current === turnId && abortRef.current === controller;
 
     try {
       await streamAgentChat(
@@ -413,6 +452,7 @@ export function AgentWorkspace() {
         {
           signal: controller.signal,
           onStep: (step) => {
+            if (!isActiveTurn()) return;
             setTimeline((prev) => {
               const existingIdx = prev.findIndex((item) => item.id === stepsEntryId);
               if (existingIdx === -1) {
@@ -429,7 +469,7 @@ export function AgentWorkspace() {
             });
           },
           onDelta: (text) => {
-            if (!text) return;
+            if (!isActiveTurn() || !text) return;
             setTimeline((prev) => {
               const existingIdx = prev.findIndex((item) => item.id === assistantEntryId);
               if (existingIdx === -1) {
@@ -451,6 +491,7 @@ export function AgentWorkspace() {
             });
           },
           onCard: (card) => {
+            if (!isActiveTurn()) return;
             setTimeline((prev) => {
               const cardEntryId = `card-${card.id}`;
               const idx = prev.findIndex((item) => item.id === cardEntryId);
@@ -463,6 +504,7 @@ export function AgentWorkspace() {
             });
           },
           onDone: (frame) => {
+            if (!isActiveTurn()) return;
             setConversationId(frame.conversationId);
             setTimeline((prev) =>
               prev.map((item) => {
@@ -482,12 +524,13 @@ export function AgentWorkspace() {
             );
           },
           onError: (frame) => {
+            if (!isActiveTurn()) return;
             if (frame.conversationId) {
               setConversationId(frame.conversationId);
             }
             setErrorBanner({
               code: frame.code,
-              message: formatAgentError(frame.code, frame.message),
+              message: formatAgentError(frame.code),
             });
             setTimeline((prev) =>
               prev.map((item) => {
@@ -509,6 +552,7 @@ export function AgentWorkspace() {
         },
       );
     } catch (error) {
+      if (!isActiveTurn()) return;
       if (error instanceof Error && error.name === "AbortError") {
         setTimeline((prev) =>
           prev.map((item) =>
@@ -520,44 +564,49 @@ export function AgentWorkspace() {
       } else if (error instanceof AgentClientError) {
         setErrorBanner({
           code: error.code,
-          message: formatAgentError(error.code, error.message),
+          message: formatAgentError(error.code),
         });
       } else {
         setErrorBanner({
           code: "network",
-          message: "تعذّر الاتصال بالوكيل، تحقق من الشبكة ثم حاول مجدداً.",
+          message: formatAgentError("network"),
         });
       }
     } finally {
-      setStreaming(false);
-      abortRef.current = null;
-      setTimeline((prev) =>
-        prev.map((item) => {
-          if (item.id === assistantEntryId && item.kind === "assistant" && item.streaming) {
-            return { ...item, streaming: false };
-          }
-          if (item.id === stepsEntryId && item.kind === "steps") {
-            return {
-              ...item,
-              steps: item.steps.map((s) =>
-                s.status === "active" ? { ...s, status: "done" } : s,
-              ),
-            };
-          }
-          return item;
-        }),
-      );
+      if (activeTurnRef.current === turnId) {
+        activeTurnRef.current = null;
+        streamingRef.current = false;
+        if (abortRef.current === controller) abortRef.current = null;
+        setStreaming(false);
+        setTimeline((prev) =>
+          prev.map((item) => {
+            if (item.id === assistantEntryId && item.kind === "assistant" && item.streaming) {
+              return { ...item, streaming: false };
+            }
+            if (item.id === stepsEntryId && item.kind === "steps") {
+              return {
+                ...item,
+                steps: item.steps.map((s) =>
+                  s.status === "active" ? { ...s, status: "done" } : s,
+                ),
+              };
+            }
+            return item;
+          }),
+        );
+      }
     }
   }
 
   function handleQuickLaunch() {
-    if (streaming) return;
+    if (streamingRef.current || loadAbortRef.current) return;
     const seed = draft.trim() || activeModeOption.quickActionPrompt;
     void sendMessage(seed, quickMode);
   }
 
   async function handleCardDecision(cardId: string, action: AgentCardAction) {
-    if (cardBusy[cardId]) return;
+    if (cardBusyRef.current.has(cardId)) return;
+    cardBusyRef.current.add(cardId);
     setCardBusy((prev) => ({ ...prev, [cardId]: action }));
     setCardErrors((prev) => ({ ...prev, [cardId]: null }));
 
@@ -570,8 +619,11 @@ export function AgentWorkspace() {
             : item,
         ),
       );
-      if (!response.ok && response.error) {
-        setCardErrors((prev) => ({ ...prev, [cardId]: response.error ?? null }));
+      if (!response.ok) {
+        setCardErrors((prev) => ({
+          ...prev,
+          [cardId]: response.error || formatAgentError("server"),
+        }));
       }
       if (response.ok && response.card.status === "applied") {
         void actions.refreshRemote();
@@ -579,10 +631,11 @@ export function AgentWorkspace() {
     } catch (error) {
       const message =
         error instanceof AgentClientError
-          ? formatAgentError(error.code, error.message)
+          ? formatAgentError(error.code)
           : "تعذّر حفظ القرار على البطاقة، حاول مرة أخرى.";
       setCardErrors((prev) => ({ ...prev, [cardId]: message }));
     } finally {
+      cardBusyRef.current.delete(cardId);
       setCardBusy((prev) => ({ ...prev, [cardId]: null }));
     }
   }
@@ -789,8 +842,9 @@ export function AgentWorkspace() {
                         key={item.label}
                         type="button"
                         onClick={() => void sendMessage(item.prompt, item.mode)}
+                        disabled={streaming || loadingConversation}
                         className={cn(
-                          "group flex w-full items-center gap-2.5 rounded-xl border bg-white/95 px-3 py-2.5 text-right shadow-[0_2px_8px_rgba(28,27,24,0.05)] transition-all hover:shadow-[0_4px_12px_rgba(28,27,24,0.1)] active:scale-[0.99] [html[data-theme='dark']_&]:bg-surface",
+                          "group flex w-full items-center gap-2.5 rounded-xl border bg-white/95 px-3 py-2.5 text-right shadow-[0_2px_8px_rgba(28,27,24,0.05)] transition-all hover:shadow-[0_4px_12px_rgba(28,27,24,0.1)] active:scale-[0.99] disabled:opacity-60 [html[data-theme='dark']_&]:bg-surface",
                           activeModeOption.accentBorder,
                         )}
                       >
@@ -989,7 +1043,7 @@ export function AgentWorkspace() {
             <button
               type="button"
               onClick={handleQuickLaunch}
-              disabled={streaming}
+              disabled={streaming || loadingConversation}
               className={cn(
                 "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-all active:scale-[0.98] disabled:opacity-50",
                 activeModeOption.chipActive,
@@ -1076,7 +1130,7 @@ export function AgentWorkspace() {
             ) : (
               <button
                 type="submit"
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || loadingConversation}
                 aria-label="إرسال"
                 className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#C58B2A] text-white shadow-[0_3px_10px_rgba(197,139,42,0.3)] transition-all hover:bg-[#B87E22] active:scale-95 disabled:opacity-45 disabled:shadow-none sm:w-auto sm:gap-1.5 sm:px-4"
               >

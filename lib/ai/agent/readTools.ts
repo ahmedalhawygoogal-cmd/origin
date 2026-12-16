@@ -87,10 +87,8 @@ async function readBible(
       : Promise.resolve(null),
   ]);
   if (projectRes.error) {
-    return {
-      ok: false,
-      error: `Could not read the story bible: ${projectRes.error.message}`,
-    };
+    console.warn(`[origin] agent read_bible project read failed: ${projectRes.error.message}`);
+    return { ok: false, error: "Could not read the story bible." };
   }
   if (!projectRes.data) return { ok: false, error: "Project not found." };
 
@@ -141,7 +139,8 @@ async function listCharacters(
     .limit(MAX_CHARACTERS);
 
   if (error) {
-    return { ok: false, error: `Could not list characters: ${error.message}` };
+    console.warn(`[origin] agent list_characters failed: ${error.message}`);
+    return { ok: false, error: "Could not list characters." };
   }
 
   const roleFilter = stringValue(args.role).toLowerCase();
@@ -183,7 +182,8 @@ async function readScene(
     .range(sceneNumber - 1, sceneNumber - 1);
 
   if (error) {
-    return { ok: false, error: `Could not read scene ${sceneNumber}: ${error.message}` };
+    console.warn(`[origin] agent read_scene ${sceneNumber} failed: ${error.message}`);
+    return { ok: false, error: `Could not read scene ${sceneNumber}.` };
   }
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) {
@@ -240,10 +240,8 @@ async function timelineSecrets(
   ]);
 
   if (scenesRes.error) {
-    return {
-      ok: false,
-      error: `Could not read the scene timeline: ${scenesRes.error.message}`,
-    };
+    console.warn(`[origin] agent timeline read failed: ${scenesRes.error.message}`);
+    return { ok: false, error: "Could not read the scene timeline." };
   }
 
   const sceneRows = (scenesRes.data ?? []) as SceneRowLite[];
@@ -264,7 +262,8 @@ async function timelineSecrets(
         created_at: string;
       }[]);
   if (secretsRes.error) {
-    warning = `story_secrets could not be read: ${secretsRes.error.message}`;
+    console.warn(`[origin] agent secrets read failed: ${secretsRes.error.message}`);
+    warning = "story_secrets could not be read";
   }
 
   const allSecrets = secretRows.map((row) => {
