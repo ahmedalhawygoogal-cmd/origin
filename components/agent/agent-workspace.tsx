@@ -49,7 +49,10 @@ import type {
 import { projectScenes, useStudio } from "@/lib/data";
 import { AgentCardView } from "@/components/agent/agent-card-view";
 import { AgentHistoryDrawer } from "@/components/agent/agent-history-drawer";
-import { MarkdownRenderer } from "@/components/agent/markdown-renderer";
+import {
+  AgentResponseCard,
+  inferAgentModeFromContent,
+} from "@/components/agent/agent-response-card";
 import {
   QUICK_MODE_OPTIONS,
   formatAgentError,
@@ -735,7 +738,7 @@ export function AgentWorkspace() {
 
       {/* Stream & Timeline Area */}
       <main
-        className="flex-1 overflow-y-auto px-3.5 py-5 sm:px-5"
+        className="flex-1 overflow-y-auto px-3.5 py-3 sm:px-5"
         onClick={() => {
           if (scopeOpen) setScopeOpen(false);
         }}
@@ -749,52 +752,36 @@ export function AgentWorkspace() {
           ) : timeline.length === 0 ? (
             <section
               className={cn(
-                "animate-fade-up mx-auto mt-2 w-full max-w-xl rounded-3xl border-2 p-4 shadow-[0_8px_28px_rgba(28,27,24,0.06)] sm:mt-4 sm:p-5",
+                "animate-fade-up mx-auto w-full max-w-xl rounded-2xl border-2 p-3 shadow-[0_8px_28px_rgba(28,27,24,0.06)] sm:mt-1 sm:p-4",
                 activeModeOption.accentBorder,
                 activeModeOption.accentSoft,
               )}
             >
-              {/* Mode Workstation Badge & Subtitle */}
               <div className="flex flex-col items-center text-center">
                 <span
                   className={cn(
-                    "grid h-14 w-14 place-items-center rounded-2xl border border-white/30 bg-gradient-to-b shadow-[0_6px_18px_rgba(28,27,24,0.16)]",
+                    "grid h-10 w-10 place-items-center rounded-xl border border-white/30 bg-gradient-to-b shadow-[0_4px_12px_rgba(28,27,24,0.14)]",
                     activeModeOption.accentGradient,
                     activeModeOption.iconText,
                   )}
                 >
-                  <ActiveModeIcon className="h-6 w-6" />
+                  <ActiveModeIcon className="h-5 w-5" />
                 </span>
 
-                <span
-                  className={cn(
-                    "mt-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold",
-                    activeModeOption.badge,
-                  )}
-                >
-                  <ActiveModeIcon className="h-3 w-3 shrink-0" />
-                  {activeModeOption.label}
-                </span>
-
-                <h2 className="mt-2 font-manga text-[22px] font-bold leading-tight text-[#1C1B18] sm:text-[24px] [html[data-theme='dark']_&]:text-ink">
+                <h2 className="mt-2 font-manga text-[19px] font-bold leading-tight text-[#1C1B18] sm:text-[21px] [html[data-theme='dark']_&]:text-ink">
                   {activeModeOption.welcomeTitle}
                 </h2>
-                <p className="mt-1 text-[13px] font-medium leading-relaxed text-[#5B554A] [html[data-theme='dark']_&]:text-muted">
-                  {activeModeOption.roleSummary}
-                </p>
-                <p className="mt-1 text-[11.5px] font-semibold text-[#7A6B54] [html[data-theme='dark']_&]:text-muted">
-                  {activeProject
-                    ? `متصل الآن بعالم «${activeProject.title}»`
-                    : "وضع العصف الذهني العام — لبناء أفكار وعوالم جديدة"}
+                <p className="mt-0.5 line-clamp-1 text-[12px] font-medium text-[#5B554A] [html[data-theme='dark']_&]:text-muted">
+                  {activeModeOption.welcomeSubtitle}
                 </p>
               </div>
 
               {/* Starter Prompt Cards */}
-              <div className="mt-6 space-y-2.5">
-                <p className="px-0.5 text-[12px] font-semibold text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
+              <div className="mt-3 space-y-1.5">
+                <p className="px-0.5 text-[11px] font-semibold text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
                   جرّب البداية بأحد هذه المقترحات:
                 </p>
-                <div className="flex flex-col gap-2.5">
+                <div className="flex flex-col gap-1.5">
                   {starters.map((item) => {
                     const StarterIcon = item.icon;
                     return (
@@ -803,24 +790,24 @@ export function AgentWorkspace() {
                         type="button"
                         onClick={() => void sendMessage(item.prompt, item.mode)}
                         className={cn(
-                          "group flex w-full items-center gap-3 rounded-2xl border bg-white/95 px-3.5 py-3.5 text-right shadow-[0_2px_10px_rgba(28,27,24,0.05)] transition-all hover:shadow-[0_4px_14px_rgba(28,27,24,0.12)] active:scale-[0.99] [html[data-theme='dark']_&]:bg-surface",
+                          "group flex w-full items-center gap-2.5 rounded-xl border bg-white/95 px-3 py-2.5 text-right shadow-[0_2px_8px_rgba(28,27,24,0.05)] transition-all hover:shadow-[0_4px_12px_rgba(28,27,24,0.1)] active:scale-[0.99] [html[data-theme='dark']_&]:bg-surface",
                           activeModeOption.accentBorder,
                         )}
                       >
                         <span
                           className={cn(
-                            "grid h-11 w-11 shrink-0 place-items-center rounded-xl",
+                            "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
                             activeModeOption.iconTile,
                           )}
                         >
-                          <StarterIcon className="h-5 w-5" />
+                          <StarterIcon className="h-4 w-4" />
                         </span>
 
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[14.5px] font-bold text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
+                          <span className="block truncate text-[13px] font-bold text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
                             {item.label}
                           </span>
-                          <span className="mt-0.5 block text-[12px] leading-relaxed text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
+                          <span className="mt-0.5 line-clamp-1 block text-[11.5px] leading-normal text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
                             {item.prompt}
                           </span>
                         </span>
@@ -904,40 +891,15 @@ export function AgentWorkspace() {
               }
 
               if (entry.kind === "assistant") {
-                const modeOption =
-                  entry.mode && entry.mode !== "free"
-                    ? getAgentModeOption(entry.mode)
-                    : null;
-                const ModeIcon = modeOption?.icon;
+                const effectiveMode =
+                  entry.mode ?? inferAgentModeFromContent(entry.content);
                 return (
-                  <div
+                  <AgentResponseCard
                     key={entry.id}
-                    className="animate-fade-up max-w-[92%] self-end rounded-2xl rounded-se-sm border border-[#1C1B18]/10 bg-white px-4 py-3 text-[#1C1B18] shadow-[0_2px_10px_rgba(28,27,24,0.05)] sm:max-w-[82%] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
-                  >
-                    {modeOption && ModeIcon ? (
-                      <span
-                        className={cn(
-                          "mb-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
-                          modeOption.badge,
-                        )}
-                      >
-                        <ModeIcon className="h-3 w-3 shrink-0" />
-                        {modeOption.label}
-                      </span>
-                    ) : null}
-                    <div
-                      dir="auto"
-                      className="bidi break-words text-[13.5px] leading-[1.8]"
-                    >
-                      <MarkdownRenderer content={entry.content} />
-                      {entry.streaming ? (
-                        <span
-                          aria-hidden="true"
-                          className="ms-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#C58B2A] align-middle"
-                        />
-                      ) : null}
-                    </div>
-                  </div>
+                    content={entry.content}
+                    mode={effectiveMode}
+                    streaming={entry.streaming}
+                  />
                 );
               }
 
@@ -968,7 +930,7 @@ export function AgentWorkspace() {
 
       {/* Bottom Composer Area */}
       <footer className="shrink-0 border-t border-[#1C1B18]/8 bg-[#FAF6EE]/95 px-3.5 pt-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-5 [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-paper">
-        <div className="workspace-container mx-auto max-w-3xl space-y-2.5">
+        <div className="workspace-container mx-auto max-w-3xl space-y-2">
           {errorBanner ? (
             <div
               role="alert"
@@ -1002,40 +964,38 @@ export function AgentWorkspace() {
           {/* Active mode bar above the composer */}
           <div
             className={cn(
-              "flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2",
+              "flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5",
               activeModeOption.accentBorder,
               activeModeOption.accentSoft,
             )}
           >
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
               <span
                 className={cn(
-                  "grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-b",
+                  "grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-gradient-to-b",
                   activeModeOption.accentGradient,
                   activeModeOption.iconText,
                 )}
               >
-                <ActiveModeIcon className="h-4 w-4" />
+                <ActiveModeIcon className="h-3.5 w-3.5" />
               </span>
-              <div className="min-w-0">
-                <p className={cn("text-[12px] font-bold", activeModeOption.accentText)}>
-                  {activeModeOption.label}
-                </p>
-                <p className="text-[11px] font-medium leading-snug text-[#5B554A] [html[data-theme='dark']_&]:text-muted">
-                  {activeModeOption.roleSummary}
-                </p>
-              </div>
+              <p className={cn("shrink-0 text-[12px] font-bold", activeModeOption.accentText)}>
+                {activeModeOption.label}
+              </p>
+              <span className="min-w-0 flex-1 truncate text-[10.5px] font-medium text-[#5B554A] [html[data-theme='dark']_&]:text-muted">
+                {activeModeOption.hint}
+              </span>
             </div>
             <button
               type="button"
               onClick={handleQuickLaunch}
               disabled={streaming}
               className={cn(
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-all active:scale-[0.98] disabled:opacity-50",
+                "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-all active:scale-[0.98] disabled:opacity-50",
                 activeModeOption.chipActive,
               )}
             >
-              <Zap className="h-3.5 w-3.5 shrink-0" />
+              <Zap className="h-3 w-3 shrink-0" />
               <span>{activeModeOption.quickActionLabel}</span>
             </button>
           </div>

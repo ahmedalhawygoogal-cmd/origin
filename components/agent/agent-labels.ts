@@ -29,6 +29,7 @@ export interface AgentModeOption {
   badge: string;
   iconTile: string;
   welcomeTitle: string;
+  welcomeSubtitle: string;
   roleSummary: string;
   placeholder: string;
   quickActionLabel: string;
@@ -54,6 +55,7 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     iconTile:
       "bg-gradient-to-b from-[#F4DC9A] to-[#DFB253] text-[#1C1B18]",
     welcomeTitle: "مرحباً بك في الوكيل الإبداعي",
+    welcomeSubtitle: "عصف ذهني وبناء عوالم وتطوير قصة.",
     roleSummary:
       "شريكك الإبداعي المفتوح للعصف الذهني وبناء العوالم وتطوير القصة.",
     placeholder: "تحدث مع الوكيل لبناء عالم أو تطوير فكرة قصة…",
@@ -79,6 +81,7 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     iconTile:
       "bg-gradient-to-b from-[#F87171] to-[#DC2626] text-white",
     welcomeTitle: "مختبر كشف الثغرات",
+    welcomeSubtitle: "تدقيق صارم للتناقضات والخط الزمني.",
     roleSummary:
       "مدقّق صارم للتناقضات والثغرات المنطقية في العالم والخط الزمني والأسرار.",
     placeholder: "اكتب مشهداً أو فكرة أو سؤالاً لفحص الثغرات والتناقضات…",
@@ -123,6 +126,7 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     iconTile:
       "bg-gradient-to-b from-[#A78BFA] to-[#7C3AED] text-white",
     welcomeTitle: "غرفة تخطيط الخصم",
+    welcomeSubtitle: "تفكير بعقل الخصم: قراءة، حركة، محاصرة.",
     roleSummary:
       "يفكّر بعقل الخصم فقط: قراءة الموقف، أذكى حركة مضادة، وكيف يحاصر البطل.",
     placeholder: "صف الموقف أو اسأل: ما حركة الخصم التالية؟",
@@ -167,6 +171,7 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     iconTile:
       "bg-gradient-to-b from-[#2DD4BF] to-[#0D9488] text-white",
     welcomeTitle: "مختبر المسارات البديلة",
+    welcomeSubtitle: "فرضية واحدة و3 مسارات بديلة متباينة.",
     roleSummary:
       "يحوّل فرضيتك إلى 3 مسارات بديلة متباينة مع نتائجها على الشخصيات والأسرار.",
     placeholder: "اكتب فرضيتك: ماذا لو تغيّر حدث أو قرار في القصة؟",
@@ -211,6 +216,7 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     iconTile:
       "bg-gradient-to-b from-[#60A5FA] to-[#2563EB] text-white",
     welcomeTitle: "غرفة القراءة النقدية",
+    welcomeSubtitle: "تقييم الجذب والإيقاع والحوار.",
     roleSummary:
       "قارئ نقدي ومحرّر: يقيس الجذب والإيقاع والحوار ويقترح تعديلات فورية.",
     placeholder: "ألصق مشهداً أو فصلاً ليقيمه قارئ نقدي بصراحة…",
@@ -253,6 +259,7 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     iconTile:
       "bg-gradient-to-b from-[#64748B] to-[#1E293B] text-white",
     welcomeTitle: "استوديو إخراج المانجا",
+    welcomeSubtitle: "مشهدك إلى بانلات مرقمة بزوايا وإضاءة.",
     roleSummary:
       "مخرج مانجا: يحوّل المشهد إلى بانلات مرقمة بزوايا وإضاءة وحركة وحوار وSFX.",
     placeholder: "صف المشهد أو الصقه لتحويله إلى بانلات مانجا مرقمة…",
