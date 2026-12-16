@@ -83,17 +83,17 @@ export function StudioShell({
                 <Link href="/dashboard" className="shrink-0" aria-label="Origin">
                   <Brand withTagline={false} />
                 </Link>
-                <AgentEntryButton />
                 <Link
                   href={`/p/${projectId}`}
                   dir="auto"
-                  className="bidi min-w-0 max-w-[24vw] truncate text-[12px] font-medium text-ink sm:max-w-[200px] sm:text-[12.5px]"
+                  className="bidi min-w-0 max-w-[32vw] truncate text-[12px] font-medium text-ink sm:max-w-[220px] sm:text-[12.5px]"
                   title={project.title}
                 >
                   {project.title}
                 </Link>
               </div>
               <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                <AgentEntryButton />
                 <QuotaBadge className="hidden shrink-0 lg:flex" />
                 <MockPanel />
                 <Link

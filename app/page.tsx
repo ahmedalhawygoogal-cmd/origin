@@ -93,14 +93,14 @@ export default function LandingPage() {
             <Link href="/" aria-label="Origin" className="min-w-0">
               <Brand />
             </Link>
-            <AgentEntryButton />
           </div>
           <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <AgentEntryButton />
             <Link
               href="/settings"
               aria-label="الإعدادات"
               title="الإعدادات"
-              className="grid h-9 w-9 place-items-center rounded-full border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+              className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-xl border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
             >
               <Settings className="h-4 w-4" />
             </Link>

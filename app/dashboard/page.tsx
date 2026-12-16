@@ -36,10 +36,10 @@ export default function DashboardPage() {
             <span className="min-w-0 shrink-0" aria-label="Origin">
               <Brand withTagline={false} />
             </span>
-            <AgentEntryButton />
           </div>
 
-          <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
+            <AgentEntryButton />
             <Link
               href="/"
               className="inline-flex h-8 shrink-0 items-center rounded-full border border-ink/15 px-2.5 text-[11.5px] font-bold transition-colors hover:border-ink/40 sm:h-9 sm:px-3 sm:text-[12.5px]"
