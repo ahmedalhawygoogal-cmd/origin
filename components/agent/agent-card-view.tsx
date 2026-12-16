@@ -64,7 +64,7 @@ export function AgentCardView({
   return (
     <article
       dir="rtl"
-      className="animate-fade-up w-full rounded-2xl border-2 border-[#1C1B18] bg-[#FAF6EE] p-3.5 shadow-[3px_3px_0_#1C1B18] sm:p-4 [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:shadow-[3px_3px_0_var(--ink)]"
+      className="animate-fade-up w-full min-w-0 max-w-full break-words rounded-2xl border-2 border-[#1C1B18] bg-[#FAF6EE] p-3.5 shadow-[3px_3px_0_#1C1B18] sm:p-4 [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:shadow-[3px_3px_0_var(--ink)]"
     >
       {/* Card Header: Tool icon + Arabic type + status badge */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1C1B18]/15 pb-2.5 [html[data-theme='dark']_&]:border-ink/15">
@@ -92,14 +92,14 @@ export function AgentCardView({
       <div className="mt-2.5 space-y-1">
         <h3
           dir="auto"
-          className="bidi text-[15px] font-bold leading-snug text-[#1C1B18] [html[data-theme='dark']_&]:text-ink"
+          className="bidi break-words text-[15px] font-bold leading-snug text-[#1C1B18] [html[data-theme='dark']_&]:text-ink"
         >
           {card.title || TOOL_ARABIC_LABEL[card.tool]}
         </h3>
         {card.summary ? (
           <p
             dir="auto"
-            className="bidi text-[13px] leading-relaxed text-[#4A463E] [html[data-theme='dark']_&]:text-ink-soft"
+            className="bidi break-words text-[13px] leading-relaxed text-[#4A463E] [html[data-theme='dark']_&]:text-ink-soft"
           >
             {card.summary}
           </p>
@@ -146,7 +146,7 @@ export function AgentCardView({
       {(card.status === "failed" && card.error) || errorText ? (
         <p
           dir="auto"
-          className="bidi mt-2.5 rounded-xl border border-[#B91C1C]/40 bg-[#FEE2E2] px-3 py-2 text-[11.5px] font-bold text-[#991B1B]"
+          className="bidi mt-2.5 break-words rounded-xl border border-[#B91C1C]/40 bg-[#FEE2E2] px-3 py-2 text-[11.5px] font-bold text-[#991B1B]"
           role="alert"
         >
           {errorText || card.error}

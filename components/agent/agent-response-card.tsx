@@ -128,21 +128,31 @@ function CopyReplyButton({
 }) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      mountedRef.current = false;
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
     };
   }, []);
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(text);
+      if (!mountedRef.current) return;
       setCopied(true);
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        if (mountedRef.current) setCopied(false);
+      }, 1800);
     } catch {
-      setCopied(false);
+      if (mountedRef.current) setCopied(false);
     }
   }
 
@@ -169,7 +179,7 @@ function CopyReplyButton({
 function SectionBody({ body }: { body: string }) {
   if (!body) return null;
   return (
-    <div className="mt-1.5 text-[12.8px] text-[#2B2822] [html[data-theme='dark']_&]:text-ink-soft">
+    <div className="mt-1.5 break-words text-[12.8px] text-[#2B2822] [html[data-theme='dark']_&]:text-ink-soft">
       <MarkdownRenderer content={body} />
     </div>
   );
@@ -269,7 +279,7 @@ function renderSection(
           className="overflow-hidden rounded-[3px] border-2 border-[#1C1B18] bg-white shadow-[3px_3px_0_0_#1C1B18] [html[data-theme='dark']_&]:border-ink/55 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:shadow-[3px_3px_0_0_rgba(242,195,116,0.25)]"
         >
           <div className="border-b-2 border-[#1C1B18] bg-[#1C1B18] px-2.5 py-1 [html[data-theme='dark']_&]:border-ink/55 [html[data-theme='dark']_&]:bg-ink">
-            <span className="font-manga text-[11.5px] font-bold tracking-wide text-white [html[data-theme='dark']_&]:text-paper">
+            <span className="break-words font-manga text-[11.5px] font-bold tracking-wide text-white [html[data-theme='dark']_&]:text-paper">
               {section.heading}
             </span>
           </div>
@@ -299,7 +309,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
 
   if (mode === "free") {
     return (
-      <div className="animate-fade-up max-w-[92%] self-end rounded-2xl rounded-se-sm border border-[#1C1B18]/10 bg-white px-3.5 py-2.5 text-[#1C1B18] shadow-[0_2px_10px_rgba(28,27,24,0.05)] sm:max-w-[82%] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink">
+      <div className="animate-fade-up min-w-0 max-w-[92%] self-end rounded-2xl rounded-se-sm border border-[#1C1B18]/10 bg-white px-3.5 py-2.5 text-[#1C1B18] shadow-[0_2px_10px_rgba(28,27,24,0.05)] sm:max-w-[82%] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink">
         <div className="mb-1 flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#7A6B54] [html[data-theme='dark']_&]:text-muted">
             <Sparkles className="h-3 w-3 shrink-0 text-[#B57F24] [html[data-theme='dark']_&]:text-[#F2C374]" />
@@ -323,7 +333,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   return (
     <div
       className={cn(
-        "animate-fade-up w-full overflow-hidden rounded-2xl border bg-white text-[#1C1B18] shadow-[0_3px_14px_rgba(28,27,24,0.07)] [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink",
+        "animate-fade-up w-full min-w-0 overflow-hidden rounded-2xl border bg-white text-[#1C1B18] shadow-[0_3px_14px_rgba(28,27,24,0.07)] [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink",
         meta.shellClass,
       )}
     >
@@ -343,7 +353,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
       <div
         dir="auto"
         className={cn(
-          "p-2.5 sm:p-3",
+          "min-w-0 break-words p-2.5 sm:p-3",
           isReader ? "grid gap-2 sm:grid-cols-2" : "space-y-2",
           mode === "manga_director" &&
             "space-y-2.5 bg-[#FAF6EE]/70 [html[data-theme='dark']_&]:bg-paper",

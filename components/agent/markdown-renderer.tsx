@@ -15,7 +15,7 @@ export function MarkdownRenderer({ content }: { content: string }) {
     elements.push(
       <ul key={`ul-${elements.length}`} className="my-2 space-y-1 pe-4 list-disc">
         {listItems.map((item, idx) => (
-          <li key={idx} className="leading-relaxed">
+          <li key={idx} className="break-words leading-relaxed">
             <InlineMarkdown text={item} />
           </li>
         ))}
@@ -43,7 +43,7 @@ export function MarkdownRenderer({ content }: { content: string }) {
     }
 
     elements.push(
-      <p key={`p-${i}`} className="leading-[1.8] my-1">
+      <p key={`p-${i}`} className="my-1 break-words leading-[1.8]">
         <InlineMarkdown text={rawLine} />
       </p>,
     );
@@ -64,7 +64,7 @@ function InlineMarkdown({ text }: { text: string }) {
         if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
           const inner = part.slice(2, -2);
           return (
-            <strong key={index} className="font-bold text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
+            <strong key={index} className="break-words font-bold text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
               {inner}
             </strong>
           );

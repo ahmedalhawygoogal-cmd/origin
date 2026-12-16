@@ -59,6 +59,7 @@ let remoteError: string | null = null;
 /** True once a load succeeded for the current session; token refreshes keep it. */
 let remoteSignedIn = false;
 let remoteLoading: Promise<void> | null = null;
+let authEpoch = 0;
 const listeners = new Set<() => void>();
 const SERVER_SNAPSHOT = emptyDatabase();
 const remote = getRemoteAdapter();
@@ -101,6 +102,10 @@ function getServerSnapshot(): MockDatabase {
 
 function getHydrated(): boolean {
   return remote ? remoteReady : true;
+}
+
+function getAuthEpoch(): number {
+  return authEpoch;
 }
 
 function getServerHydrated(): boolean {
@@ -162,14 +167,19 @@ function requestRemoteLoad() {
 function handleAuthChange(signedIn: boolean) {
   if (!remote) return;
   if (!signedIn) {
+    const hadSession = remoteSignedIn;
     remoteSignedIn = false;
     remoteError = null;
     remoteReady = true;
     state = emptyDatabase();
+    if (hadSession) authEpoch += 1;
     notify();
     return;
   }
   if (remoteSignedIn || remoteLoading) return; // Token refresh or a load already running.
+  // A new user session must not inherit any in-memory UI state from the last one.
+  authEpoch += 1;
+  state = emptyDatabase();
   requestRemoteLoad();
 }
 
@@ -291,6 +301,8 @@ interface StudioContextValue {
   actions: StudioActions;
   /** Set when the Supabase load failed (wrong keys, migrations not applied…). */
   syncError: string | null;
+  /** Changes on sign-out and on a new sign-in so screens can drop user-scoped state. */
+  authEpoch: number;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -939,6 +951,7 @@ const actions: StudioActions = {
     remoteSignedIn = false;
     remoteError = null;
     state = emptyDatabase();
+    authEpoch += 1;
     notify();
   },
 
@@ -965,6 +978,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     getHydrated,
     getServerHydrated,
   );
+  const authEpoch = getAuthEpoch();
 
   useEffect(() => {
     if (!remote) return;
@@ -978,8 +992,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   // `actions` is a module-level constant, so it never changes identity; keeping
   // it out of the deps avoids rebuilding the object on every render.
   const value = useMemo(
-    () => ({ db, hydrated, actions, syncError: remoteError }),
-    [db, hydrated],
+    () => ({ db, hydrated, actions, syncError: remoteError, authEpoch }),
+    [db, hydrated, authEpoch],
   );
 
   return (

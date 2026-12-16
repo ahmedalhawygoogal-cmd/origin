@@ -86,8 +86,11 @@ export function AgentHistoryDrawer({
               <span>جارٍ تحميل السجل…</span>
             </div>
           ) : error ? (
-            <div className="rounded-xl border-2 border-[#B91C1C]/40 bg-[#FEE2E2] p-3.5 text-center text-[12.5px] font-bold text-[#991B1B]">
-              <p>{error}</p>
+            <div
+              role="alert"
+              className="rounded-xl border-2 border-[#B91C1C]/40 bg-[#FEE2E2] p-3.5 text-center text-[12.5px] font-bold text-[#991B1B]"
+            >
+              <p className="break-words">{error}</p>
               <button
                 type="button"
                 onClick={onRetry}

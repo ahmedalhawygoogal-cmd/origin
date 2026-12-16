@@ -250,6 +250,10 @@ export function AgentWorkspace() {
   const sentSceneContextRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const mountedRef = useRef(true);
+  const historyAbortRef = useRef<AbortController | null>(null);
+  const historySeqRef = useRef(0);
+  const lifecycleAbortRef = useRef<AbortController | null>(null);
 
   const activeProject = useMemo(
     () =>
@@ -274,9 +278,9 @@ export function AgentWorkspace() {
 
   const backHref = useMemo(() => {
     if (urlFrom) return urlFrom;
-    if (selectedProjectId) return `/p/${selectedProjectId}/script`;
+    if (activeProject) return `/p/${activeProject.id}/script`;
     return "/dashboard";
-  }, [selectedProjectId, urlFrom]);
+  }, [activeProject, urlFrom]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -294,29 +298,49 @@ export function AgentWorkspace() {
   }, [conversationId]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       activeTurnRef.current = null;
       streamingRef.current = false;
       loadSeqRef.current += 1;
+      historySeqRef.current += 1;
       abortRef.current?.abort();
       loadAbortRef.current?.abort();
+      historyAbortRef.current?.abort();
+      lifecycleAbortRef.current?.abort();
     };
   }, []);
 
+  function lifecycleSignal() {
+    if (!lifecycleAbortRef.current || lifecycleAbortRef.current.signal.aborted) {
+      lifecycleAbortRef.current = new AbortController();
+    }
+    return lifecycleAbortRef.current.signal;
+  }
+
   const loadHistory = useCallback(async () => {
+    historyAbortRef.current?.abort();
+    const controller = new AbortController();
+    historyAbortRef.current = controller;
+    const seq = ++historySeqRef.current;
     setHistoryLoading(true);
     setHistoryError(null);
     try {
-      const list = await listAgentConversations();
+      const list = await listAgentConversations({ signal: controller.signal });
+      if (historySeqRef.current !== seq || !mountedRef.current) return;
       setConversations(list);
     } catch (error) {
+      if (historySeqRef.current !== seq || !mountedRef.current) return;
+      if (error instanceof Error && error.name === "AbortError") return;
       if (error instanceof AgentClientError) {
         setHistoryError(formatAgentError(error.code));
       } else {
         setHistoryError("تعذّر تحميل سجل المحادثات.");
       }
     } finally {
-      setHistoryLoading(false);
+      if (historyAbortRef.current === controller) historyAbortRef.current = null;
+      if (historySeqRef.current === seq && mountedRef.current) setHistoryLoading(false);
     }
   }, []);
 
@@ -386,21 +410,25 @@ export function AgentWorkspace() {
     if (deletingConvIdRef.current) return;
     deletingConvIdRef.current = id;
     setDeletingConvId(id);
+    const signal = lifecycleSignal();
     try {
-      await deleteAgentConversation(id);
+      await deleteAgentConversation(id, { signal });
+      if (!mountedRef.current || signal.aborted) return;
       setConversations((prev) => prev.filter((item) => item.id !== id));
       if (conversationIdRef.current === id) {
         startNewConversation();
       }
     } catch (error) {
+      if (!mountedRef.current || signal.aborted) return;
+      if (error instanceof Error && error.name === "AbortError") return;
       setHistoryError(
         error instanceof AgentClientError
           ? formatAgentError(error.code)
           : "تعذّر حذف المحادثة.",
       );
     } finally {
-      deletingConvIdRef.current = null;
-      setDeletingConvId(null);
+      if (deletingConvIdRef.current === id) deletingConvIdRef.current = null;
+      if (mountedRef.current) setDeletingConvId(null);
     }
   }
 
@@ -446,7 +474,7 @@ export function AgentWorkspace() {
         {
           message: outgoingMessage,
           conversationId: conversationId ?? undefined,
-          projectId: selectedProjectId,
+          projectId: activeProject?.id ?? null,
           mode: effectiveMode,
         },
         {
@@ -609,9 +637,11 @@ export function AgentWorkspace() {
     cardBusyRef.current.add(cardId);
     setCardBusy((prev) => ({ ...prev, [cardId]: action }));
     setCardErrors((prev) => ({ ...prev, [cardId]: null }));
+    const signal = lifecycleSignal();
 
     try {
-      const response = await decideAgentCard(cardId, action);
+      const response = await decideAgentCard(cardId, action, { signal });
+      if (!mountedRef.current || signal.aborted) return;
       setTimeline((prev) =>
         prev.map((item) =>
           item.kind === "card" && item.card.id === cardId
@@ -629,6 +659,8 @@ export function AgentWorkspace() {
         void actions.refreshRemote();
       }
     } catch (error) {
+      if (!mountedRef.current || signal.aborted) return;
+      if (error instanceof Error && error.name === "AbortError") return;
       const message =
         error instanceof AgentClientError
           ? formatAgentError(error.code)
@@ -636,7 +668,9 @@ export function AgentWorkspace() {
       setCardErrors((prev) => ({ ...prev, [cardId]: message }));
     } finally {
       cardBusyRef.current.delete(cardId);
-      setCardBusy((prev) => ({ ...prev, [cardId]: null }));
+      if (mountedRef.current) {
+        setCardBusy((prev) => ({ ...prev, [cardId]: null }));
+      }
     }
   }
 
@@ -659,26 +693,26 @@ export function AgentWorkspace() {
       {/* Top Bar */}
       <header className="relative z-30 shrink-0 border-b border-[#1C1B18]/8 bg-[#FAF6EE]/90 backdrop-blur-md [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-paper/95">
         <div className="workspace-container mx-auto max-w-4xl px-3.5 py-2.5 sm:px-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
               <Link
                 href={backHref}
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[13px] font-bold text-[#3A3730] transition-colors hover:bg-[#1C1B18]/5 [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-white/5"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1 text-[12px] font-bold text-[#3A3730] transition-colors hover:bg-[#1C1B18]/5 sm:px-1.5 sm:text-[13px] [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-white/5"
               >
                 <span>رجوع</span>
                 <ArrowLeft className="h-4 w-4 shrink-0" />
               </Link>
 
-              <h1 className="truncate font-manga text-[18px] font-bold leading-tight text-[#1C1B18] sm:text-[20px] [html[data-theme='dark']_&]:text-ink">
+              <h1 className="min-w-0 truncate font-manga text-[16px] font-bold leading-tight text-[#1C1B18] sm:text-[20px] [html[data-theme='dark']_&]:text-ink">
                 الوكيل الإبداعي
               </h1>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => startNewConversation()}
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#C58B2A]/40 bg-gradient-to-b from-[#F1D58B] to-[#DFB659] px-3 text-[12px] font-bold text-[#1C1B18] shadow-[0_1px_4px_rgba(197,139,42,0.2)] transition-all hover:brightness-95 active:scale-[0.98]"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#C58B2A]/40 bg-gradient-to-b from-[#F1D58B] to-[#DFB659] px-2.5 text-[12px] font-bold text-[#1C1B18] shadow-[0_1px_4px_rgba(197,139,42,0.2)] transition-all hover:brightness-95 active:scale-[0.98] sm:px-3"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden sm:inline">محادثة جديدة</span>
@@ -688,9 +722,10 @@ export function AgentWorkspace() {
               <button
                 type="button"
                 onClick={openHistory}
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[12.5px] font-bold text-[#4A463E] transition-colors hover:bg-[#1C1B18]/5 [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-white/5"
+                aria-label="سجل المحادثات"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[12px] font-bold text-[#4A463E] transition-colors hover:bg-[#1C1B18]/5 sm:px-2 sm:text-[12.5px] [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-white/5"
               >
-                <span>السجل</span>
+                <span className="hidden min-[380px]:inline">السجل</span>
                 <History className="h-4 w-4 shrink-0 text-[#7A6B54] [html[data-theme='dark']_&]:text-[#F2C374]" />
               </button>
             </div>
@@ -745,7 +780,7 @@ export function AgentWorkspace() {
                     onClick={() => startNewConversation(null)}
                     className={cn(
                       "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-right text-[12.5px] font-bold transition-colors",
-                      !selectedProjectId
+                      !activeProject
                         ? "bg-[#C58B2A] text-[#1C1B18]"
                         : "hover:bg-white [html[data-theme='dark']_&]:hover:bg-paper-2",
                     )}
@@ -754,8 +789,14 @@ export function AgentWorkspace() {
                       <Globe2 className="h-3.5 w-3.5 shrink-0" />
                       <span>عصف ذهني عام</span>
                     </span>
-                    {!selectedProjectId ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
+                    {!activeProject ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
                   </button>
+
+                  {hydrated && db.projects.length === 0 ? (
+                    <p className="px-2.5 py-2 text-[11.5px] leading-relaxed text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
+                      لا توجد عوالم محفوظة بعد. استخدم العصف الذهني العام أو أنشئ عالماً جديداً.
+                    </p>
+                  ) : null}
 
                   {hydrated &&
                     db.projects.map((project) => {
@@ -791,12 +832,12 @@ export function AgentWorkspace() {
 
       {/* Stream & Timeline Area */}
       <main
-        className="flex-1 overflow-y-auto px-3.5 py-3 sm:px-5"
+        className="flex-1 overflow-x-hidden overflow-y-auto px-3.5 py-3 sm:px-5"
         onClick={() => {
           if (scopeOpen) setScopeOpen(false);
         }}
       >
-        <div className="workspace-container mx-auto flex max-w-3xl flex-col gap-3 pb-4">
+        <div className="workspace-container mx-auto flex min-w-0 max-w-3xl flex-col gap-3 pb-4">
           {loadingConversation ? (
             <div className="flex items-center justify-center gap-2 py-16 text-[13px] font-bold text-[#6B6458]">
               <Loader2 className="h-4 w-4 animate-spin text-[#C58B2A]" />
@@ -889,7 +930,7 @@ export function AgentWorkspace() {
                 return (
                   <div
                     key={entry.id}
-                    className="animate-fade-up max-w-[88%] self-start rounded-2xl rounded-ss-sm border border-[#C58B2A]/30 bg-[#F3E5C8] px-4 py-3 text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.05)] sm:max-w-[78%] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-accent/20 [html[data-theme='dark']_&]:text-ink"
+                    className="animate-fade-up min-w-0 max-w-[88%] self-start break-words rounded-2xl rounded-ss-sm border border-[#C58B2A]/30 bg-[#F3E5C8] px-4 py-3 text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.05)] sm:max-w-[78%] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-accent/20 [html[data-theme='dark']_&]:text-ink"
                   >
                     {modeOption && ModeIcon ? (
                       <span
@@ -958,7 +999,7 @@ export function AgentWorkspace() {
               }
 
               return (
-                <div key={entry.id} className="w-full max-w-[96%] self-end sm:max-w-[88%]">
+                <div key={entry.id} className="w-full min-w-0 max-w-[96%] self-end sm:max-w-[88%]">
                   <AgentCardView
                     card={entry.card}
                     busyAction={cardBusy[entry.card.id] ?? null}
@@ -1045,7 +1086,7 @@ export function AgentWorkspace() {
               onClick={handleQuickLaunch}
               disabled={streaming || loadingConversation}
               className={cn(
-                "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-all active:scale-[0.98] disabled:opacity-50",
+                "inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-bold transition-all active:scale-[0.98] disabled:opacity-50",
                 activeModeOption.chipActive,
               )}
             >
@@ -1056,7 +1097,7 @@ export function AgentWorkspace() {
 
           {/* Mode selector: single horizontal scrollable row */}
           <div
-            className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             role="group"
             aria-label="أوضاع الوكيل السريعة"
           >
@@ -1113,7 +1154,7 @@ export function AgentWorkspace() {
                   : activeModeOption.placeholder
               }
               aria-label="رسالتك للوكيل الإبداعي"
-              className="bidi max-h-36 min-h-[42px] flex-1 resize-none overflow-hidden rounded-[24px] border border-[#1C1B18]/12 bg-white px-4 py-2.5 text-[13.5px] leading-relaxed text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.04)] [scrollbar-width:none] placeholder:text-[#8A8378] focus:border-[#C58B2A]/60 focus:outline-none [&::-webkit-scrollbar]:hidden [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
+              className="bidi max-h-36 min-h-[42px] min-w-0 flex-1 resize-none overflow-hidden rounded-[24px] border border-[#1C1B18]/12 bg-white px-4 py-2.5 text-[13.5px] leading-relaxed text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.04)] [scrollbar-width:none] placeholder:text-[#8A8378] focus:border-[#C58B2A]/60 focus:outline-none [&::-webkit-scrollbar]:hidden [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
             />
 
             {streaming ? (
