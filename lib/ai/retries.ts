@@ -29,7 +29,12 @@ function prune(now: number) {
 /** True when this id already paid for a run that did not finish. */
 export function isFreeRetry(requestId: string): boolean {
   const entry = entries.get(requestId);
-  return entry !== undefined && entry.status === "failed";
+  if (!entry) return false;
+  if (Date.now() - entry.updatedAt > TTL_MS) {
+    entries.delete(requestId);
+    return false;
+  }
+  return entry.status === "failed";
 }
 
 export function markRunning(requestId: string) {

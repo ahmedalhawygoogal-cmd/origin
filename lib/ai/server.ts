@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { User } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
@@ -131,6 +132,16 @@ export async function refundQuota(
   if (error) console.error(`[origin] refund_quota failed: ${error.message}`);
 }
 
+/** Schedules a non-blocking task after the response, with an inline fallback. */
+export function scheduleAfter(task: () => Promise<void>): void {
+  try {
+    after(task);
+  } catch (error) {
+    console.warn(`[origin] after() task ran inline: ${String(error)}`);
+    void task().catch(() => {});
+  }
+}
+
 /**
  * Writes one ai_events row with the user's own session (the table has an
  * insert-own policy). Failure to log must never fail the request, so this is
@@ -139,21 +150,23 @@ export async function refundQuota(
 export function createEventSink(supabase: SupabaseClient, userId: string): AiEventSink {
   return (event) => {
     consoleAiEvent(event);
-    void supabase
-      .from("ai_events")
-      .insert({
-        user_id: userId,
-        request_id: event.requestId,
-        surface: event.surface,
-        provider: event.provider,
-        outcome: event.outcome,
-        category: event.category ?? null,
-        latency_ms: event.latencyMs,
-        meta: { ...(event.meta ?? {}), attempt: event.attempt ?? 1 },
-      })
-      .then(({ error }) => {
+    scheduleAfter(async () => {
+      try {
+        const { error } = await supabase.from("ai_events").insert({
+          user_id: userId,
+          request_id: event.requestId,
+          surface: event.surface,
+          provider: event.provider,
+          outcome: event.outcome,
+          category: event.category ?? null,
+          latency_ms: event.latencyMs,
+          meta: { ...(event.meta ?? {}), attempt: event.attempt ?? 1 },
+        });
         if (error) console.warn(`[origin] ai_events insert failed: ${error.message}`);
-      });
+      } catch (error) {
+        console.warn(`[origin] ai_events insert failed: ${String(error)}`);
+      }
+    });
   };
 }
 

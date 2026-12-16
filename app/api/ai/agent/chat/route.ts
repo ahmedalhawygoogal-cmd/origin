@@ -9,6 +9,7 @@ import {
   readJson,
   refundQuota,
   safeRequestId,
+  scheduleAfter,
   tryConsumeQuota,
 } from "@/lib/ai/server";
 import { ProviderError } from "@/lib/ai/types";
@@ -63,8 +64,6 @@ const MAX_MESSAGE_CHARS = 4_000;
 const MAX_HISTORY_MESSAGES = 30;
 const MAX_HISTORY_MESSAGE_CHARS = 8_000;
 const MAX_PENDING_CARDS_PER_TURN = 4;
-
-const AGENT_TOOL_DEFINITIONS = AGENT_TOOLS;
 
 const MODE_TEMPERATURE: Record<AgentMode, number> = {
   free: 0.7,
@@ -125,7 +124,7 @@ const TOOL_LABELS: Record<AgentToolName, string> = {
 };
 
 function toolLabel(name: AgentToolName): string {
-  return TOOL_LABELS[name] ?? "Running a tool";
+  return TOOL_LABELS[name];
 }
 
 function sendStep(
@@ -377,16 +376,21 @@ export async function POST(request: NextRequest) {
   }
 
   // Touch the conversation so listing order puts the active thread first.
-  void supabase
-    .from("agent_conversations")
-    .update({
-      updated_at: new Date().toISOString(),
-      ...(agentConversation.title ? {} : { title }),
-    })
-    .eq("id", agentConversation.id)
-    .then(({ error }) => {
+  // This is not on the critical path, so it runs after the response.
+  scheduleAfter(async () => {
+    try {
+      const { error } = await supabase
+        .from("agent_conversations")
+        .update({
+          updated_at: new Date().toISOString(),
+          ...(agentConversation.title ? {} : { title }),
+        })
+        .eq("id", agentConversation.id);
       if (error) console.warn(`[origin] agent conversation touch failed: ${error.message}`);
-    });
+    } catch (error) {
+      console.warn(`[origin] agent conversation touch failed: ${String(error)}`);
+    }
+  });
 
   const log = createEventSink(supabase, user.id);
   const abort = request.signal;
@@ -471,7 +475,7 @@ export async function POST(request: NextRequest) {
           request: {
             system: systemPrompt,
             messages,
-            tools: AGENT_TOOL_DEFINITIONS,
+            tools: AGENT_TOOLS,
             temperature: MODE_TEMPERATURE[mode],
             maxTokens: 1800,
           },

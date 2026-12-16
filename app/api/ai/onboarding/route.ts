@@ -8,6 +8,7 @@ import {
   createEventSink,
   jsonError,
   readJson,
+  scheduleAfter,
 } from "@/lib/ai/server";
 import { recordOnboardingPreferences } from "@/lib/ai/writerProfile";
 import { allowRequest } from "@/lib/ai/rateLimit";
@@ -93,10 +94,16 @@ export async function POST(request: NextRequest) {
       : "fusha";
 
   // Best-effort memory: it never blocks the proposal.
-  void recordOnboardingPreferences(auth.supabase, auth.user.id, {
-    genre: answers.genre,
-    tone: answers.tone,
-  }).catch(() => {});
+  scheduleAfter(async () => {
+    try {
+      await recordOnboardingPreferences(auth.supabase, auth.user.id, {
+        genre: answers.genre,
+        tone: answers.tone,
+      });
+    } catch {
+      // Memory is optional; a failed write must not affect the proposal.
+    }
+  });
 
   const fallback = () =>
     Response.json(

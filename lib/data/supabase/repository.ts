@@ -251,14 +251,6 @@ async function flush(supabase: SupabaseClient, prev: MockDatabase, next: MockDat
     if (error) console.error(`[origin] ${table} delete failed: ${error.message}`);
   }
 
-  if (prev.profile !== next.profile) {
-    const { error } = await supabase
-      .from("profiles")
-      .update(profileToRow(next.profile))
-      .eq("id", next.profile.id);
-    if (error) console.error(`[origin] profiles update failed: ${error.message}`);
-  }
-
   const projects = diff(prev.projects, next.projects);
   const characters = diff(prev.characters, next.characters);
   const scenes = diff(prev.scenes, next.scenes);
@@ -267,39 +259,64 @@ async function flush(supabase: SupabaseClient, prev: MockDatabase, next: MockDat
   const roleplay = diff(prev.roleplaySessions, next.roleplaySessions);
   const images = diff(prev.images, next.images);
 
-  // Parents before children: the foreign keys demand it.
-  await upsert("projects", projects.upserts.map(projectToRow));
-  await upsert("characters", characters.upserts.map(characterToRow));
-  await upsert("scenes", scenes.upserts.map(sceneToRow));
-  await upsert("canon_proposals", canon.upserts.map(canonProposalToRow));
-  await upsert("scene_proposals", proposals.upserts.map(sceneProposalToRow));
-  await upsert("roleplay_sessions", roleplay.upserts.map(roleplaySessionToRow));
+  // Stage 1: the profile row and projects are independent.
+  const profileWrite = (async () => {
+    if (prev.profile === next.profile) return;
+    const { error } = await supabase
+      .from("profiles")
+      .update(profileToRow(next.profile))
+      .eq("id", next.profile.id);
+    if (error) console.error(`[origin] profiles update failed: ${error.message}`);
+  })();
+  await Promise.all([
+    profileWrite,
+    upsert("projects", projects.upserts.map(projectToRow)),
+  ]);
+
+  // Stage 2: characters and scenes only need their project to exist.
+  await Promise.all([
+    upsert("characters", characters.upserts.map(characterToRow)),
+    upsert("scenes", scenes.upserts.map(sceneToRow)),
+  ]);
+
+  // Stage 3: proposals, roleplay sessions and images reference scenes.
+  await Promise.all([
+    upsert("canon_proposals", canon.upserts.map(canonProposalToRow)),
+    upsert("scene_proposals", proposals.upserts.map(sceneProposalToRow)),
+    upsert("roleplay_sessions", roleplay.upserts.map(roleplaySessionToRow)),
+  ]);
 
   if (images.upserts.length > 0) {
     // `scene_images_one_active_idx` allows a single active row per scene, so the
     // previous one must be deactivated in its own statement before inserting.
     const sceneIds = [...new Set(images.upserts.map((image) => image.scene_id))];
-    for (const sceneId of sceneIds) {
-      const { error } = await supabase
-        .from("scene_images")
-        .update({ is_active: false })
-        .eq("scene_id", sceneId)
-        .eq("is_active", true);
-      if (error) {
-        console.error(`[origin] scene_images deactivate failed: ${error.message}`);
-      }
-    }
+    await Promise.all(
+      sceneIds.map(async (sceneId) => {
+        const { error } = await supabase
+          .from("scene_images")
+          .update({ is_active: false })
+          .eq("scene_id", sceneId)
+          .eq("is_active", true);
+        if (error) {
+          console.error(`[origin] scene_images deactivate failed: ${error.message}`);
+        }
+      }),
+    );
     await upsert("scene_images", images.upserts.map(sceneImageToRow));
   }
 
   // Children before parents on the way out (the project delete would cascade
   // anyway; deleting children first keeps each statement small).
-  await remove("scene_images", images.deletes);
-  await remove("roleplay_sessions", roleplay.deletes);
-  await remove("scene_proposals", proposals.deletes);
-  await remove("canon_proposals", canon.deletes);
-  await remove("scenes", scenes.deletes);
-  await remove("characters", characters.deletes);
+  await Promise.all([
+    remove("scene_images", images.deletes),
+    remove("roleplay_sessions", roleplay.deletes),
+    remove("scene_proposals", proposals.deletes),
+    remove("canon_proposals", canon.deletes),
+  ]);
+  await Promise.all([
+    remove("scenes", scenes.deletes),
+    remove("characters", characters.deletes),
+  ]);
   await remove("projects", projects.deletes);
 }
 
@@ -382,18 +399,23 @@ export function createSupabaseRemote(): RemoteAdapter {
       if (delError) {
         console.error(`[origin] scene_images discard failed: ${delError.message}`);
       }
-      if (storagePath) {
-        await supabase.storage.from(BUCKET).remove([storagePath]);
-      }
-      if (restoreActiveId) {
-        const { error: restoreError } = await supabase
-          .from("scene_images")
-          .update({ is_active: true })
-          .eq("id", restoreActiveId);
-        if (restoreError) {
-          console.error(`[origin] scene_images restore failed: ${restoreError.message}`);
-        }
-      }
+      // The storage cleanup and restoring the previous active row are independent.
+      await Promise.all([
+        storagePath
+          ? supabase.storage.from(BUCKET).remove([storagePath])
+          : Promise.resolve(null),
+        restoreActiveId
+          ? (async () => {
+              const { error: restoreError } = await supabase
+                .from("scene_images")
+                .update({ is_active: true })
+                .eq("id", restoreActiveId);
+              if (restoreError) {
+                console.error(`[origin] scene_images restore failed: ${restoreError.message}`);
+              }
+            })()
+          : Promise.resolve(),
+      ]);
     },
   };
 }

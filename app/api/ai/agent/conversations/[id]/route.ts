@@ -112,20 +112,12 @@ export async function GET(
   if (!auth) return jsonError("unauthenticated", 401);
   const { supabase } = auth;
 
-  const conversationRes = await supabase
-    .from("agent_conversations")
-    .select("id, project_id, title, created_at, updated_at")
-    .eq("id", id)
-    .maybeSingle();
-  if (conversationRes.error) {
-    console.error(`[origin] agent conversation read failed: ${conversationRes.error.message}`);
-    return jsonError("server", 503);
-  }
-  if (!conversationRes.data) {
-    return jsonError("not_found", 404, { message: "Conversation not found." });
-  }
-
-  const [messagesRes, cardsRes] = await Promise.all([
+  const [conversationRes, messagesRes, cardsRes] = await Promise.all([
+    supabase
+      .from("agent_conversations")
+      .select("id, project_id, title, created_at, updated_at")
+      .eq("id", id)
+      .maybeSingle(),
     supabase
       .from("agent_messages")
       .select("id, conversation_id, role, content, tool_calls, tool_call_id, tool_name, created_at")
@@ -139,6 +131,14 @@ export async function GET(
       .order("created_at", { ascending: true })
       .limit(200),
   ]);
+
+  if (conversationRes.error) {
+    console.error(`[origin] agent conversation read failed: ${conversationRes.error.message}`);
+    return jsonError("server", 503);
+  }
+  if (!conversationRes.data) {
+    return jsonError("not_found", 404, { message: "Conversation not found." });
+  }
 
   if (messagesRes.error || cardsRes.error) {
     console.error(

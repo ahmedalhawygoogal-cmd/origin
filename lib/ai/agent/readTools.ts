@@ -80,17 +80,21 @@ async function readBible(
     return { ok: false, error: "scene_number must be a positive integer." };
   }
 
-  const { data, error } = await ctx.supabase
-    .from("projects")
-    .select("*")
-    .eq("id", projectId)
-    .maybeSingle();
-  if (error) {
-    return { ok: false, error: `Could not read the story bible: ${error.message}` };
+  const [projectRes, sceneResult] = await Promise.all([
+    ctx.supabase.from("projects").select("*").eq("id", projectId).maybeSingle(),
+    sceneNumber !== undefined
+      ? readScene(ctx, projectId, sceneNumber)
+      : Promise.resolve(null),
+  ]);
+  if (projectRes.error) {
+    return {
+      ok: false,
+      error: `Could not read the story bible: ${projectRes.error.message}`,
+    };
   }
-  if (!data) return { ok: false, error: "Project not found." };
+  if (!projectRes.data) return { ok: false, error: "Project not found." };
 
-  const project = toProject(data as ProjectRow);
+  const project = toProject(projectRes.data as ProjectRow);
   const projectData = {
     id: project.id,
     title: project.title,
@@ -113,8 +117,7 @@ async function readBible(
       : null,
   };
 
-  if (sceneNumber !== undefined) {
-    const sceneResult = await readScene(ctx, projectId, sceneNumber);
+  if (sceneResult) {
     if (!sceneResult.ok) return sceneResult;
     return {
       ok: true,

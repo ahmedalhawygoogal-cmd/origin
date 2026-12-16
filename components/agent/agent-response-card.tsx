@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Check, Copy, Sparkles } from "lucide-react";
 import type { AgentMode } from "@/lib/ai/agent/types";
 import { getAgentModeOption } from "@/components/agent/agent-labels";
@@ -281,7 +281,7 @@ function renderSection(
   }
 }
 
-export function AgentResponseCard({
+export const AgentResponseCard = memo(function AgentResponseCard({
   content,
   mode,
   streaming,
@@ -380,4 +380,4 @@ export function AgentResponseCard({
       </div>
     </div>
   );
-}
+});
