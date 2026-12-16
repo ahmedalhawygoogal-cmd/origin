@@ -23,12 +23,11 @@ export type AgentReadToolName =
 
 export type AgentWriteToolName =
   | "create_scene"
-  | "rewrite_scene"
-  | "create_character"
-  | "update_character"
-  | "add_world_rule"
-  | "update_world_rule"
-  | "create_world";
+  | "update_scene"
+  | "upsert_character"
+  | "upsert_world_rule"
+  | "create_world"
+  | "upsert_secret";
 
 export type AgentToolName = AgentReadToolName | AgentWriteToolName;
 
@@ -41,12 +40,11 @@ export const AGENT_READ_TOOLS: readonly AgentReadToolName[] = [
 
 export const AGENT_WRITE_TOOLS: readonly AgentWriteToolName[] = [
   "create_scene",
-  "rewrite_scene",
-  "create_character",
-  "update_character",
-  "add_world_rule",
-  "update_world_rule",
+  "update_scene",
+  "upsert_character",
+  "upsert_world_rule",
   "create_world",
+  "upsert_secret",
 ];
 
 export interface ReadBibleArgs {
@@ -74,20 +72,21 @@ export interface CreateSceneArgs {
   summary?: string;
 }
 
-export interface RewriteSceneArgs {
+export interface UpdateSceneArgs {
   scene_number: number;
   title?: string;
   beat?: string;
   summary?: string;
+  status?: "beats" | "draft" | "script" | "locked";
   /** Full replacement block list. The approval card shows before/after. */
   blocks?: JsonObject[];
-  /** Replacement prose when the tool rewrites the scene as one text unit. */
+  /** Replacement prose when the tool updates the scene as one text unit. */
   text?: string;
   reason?: string;
 }
 
-export interface CreateCharacterArgs {
-  name: string;
+export interface CharacterValues {
+  name?: string;
   role?: "protagonist" | "antagonist" | "ally" | "mentor" | "other";
   bio?: string;
   appearance_prompt?: string;
@@ -98,19 +97,24 @@ export interface CreateCharacterArgs {
   };
 }
 
-export interface UpdateCharacterArgs extends CreateCharacterArgs {
-  character_id: string;
+export interface UpsertCharacterArgs extends CharacterValues {
+  /** When present the existing character is updated; otherwise a new one is created (or matched by name). */
+  character_id?: string;
+  reason?: string;
 }
 
-export interface AddWorldRuleArgs {
+export interface UpsertWorldRuleArgs {
   key: string;
   value: string;
   reason?: string;
 }
 
-export interface UpdateWorldRuleArgs {
-  key: string;
-  value: string;
+export interface UpsertSecretArgs {
+  secret_id?: string;
+  title?: string;
+  content: string;
+  status?: "hidden" | "revealed";
+  reveal_scene_number?: number;
   reason?: string;
 }
 
@@ -122,7 +126,7 @@ export interface CreateWorldArgs {
   tone?: string;
   language_mode?: "ar" | "en" | "mixed";
   canon?: { key: string; value: string }[];
-  characters?: CreateCharacterArgs[];
+  characters?: (CharacterValues & { name: string })[];
   opening_scene?: {
     title: string;
     beat: string;
@@ -212,10 +216,10 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     },
   },
   {
-    name: "rewrite_scene",
+    name: "update_scene",
     kind: "write",
     description:
-      "Propose a rewrite of one scene by number. The approval card shows the before/after diff. The user must approve before the scene changes.",
+      "Propose changes to one scene by its 1-based number. The approval card shows a server-computed before/after diff. The user must approve before the scene changes.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -223,6 +227,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         title: { type: STRING_SCHEMA },
         beat: { type: STRING_SCHEMA },
         summary: { type: STRING_SCHEMA },
+        status: { type: STRING_SCHEMA },
         blocks: { type: ARRAY_SCHEMA, items: { type: OBJECT_SCHEMA } },
         text: { type: STRING_SCHEMA },
         reason: { type: STRING_SCHEMA },
@@ -232,36 +237,10 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     },
   },
   {
-    name: "create_character",
+    name: "upsert_character",
     kind: "write",
     description:
-      "Propose a new character with role, bio, voice card and appearance prompt. The user must approve the card before the character is added.",
-    parameters: {
-      type: OBJECT_SCHEMA,
-      properties: {
-        name: { type: STRING_SCHEMA },
-        role: { type: STRING_SCHEMA },
-        bio: { type: STRING_SCHEMA },
-        appearance_prompt: { type: STRING_SCHEMA },
-        voice_card: {
-          type: OBJECT_SCHEMA,
-          properties: {
-            style: { type: STRING_SCHEMA },
-            vocabulary: { type: STRING_SCHEMA },
-            tics: { type: STRING_SCHEMA },
-          },
-          additionalProperties: false,
-        },
-      },
-      required: ["name"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "update_character",
-    kind: "write",
-    description:
-      "Propose edits to an existing character. The approval card shows the changed fields. The user must approve before the character changes.",
+      "Propose creating or updating a character (update when character_id is given or the name matches an existing character). The user must approve the card before the cast changes.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -279,16 +258,16 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
           },
           additionalProperties: false,
         },
+        reason: { type: STRING_SCHEMA },
       },
-      required: ["character_id"],
       additionalProperties: false,
     },
   },
   {
-    name: "add_world_rule",
+    name: "upsert_world_rule",
     kind: "write",
     description:
-      "Propose a new story-bible rule. The user must approve the card before the rule is added.",
+      "Propose adding a new story-bible rule or updating the rule with the same key. The user must approve the card before the rule changes.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -301,18 +280,21 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     },
   },
   {
-    name: "update_world_rule",
+    name: "upsert_secret",
     kind: "write",
     description:
-      "Propose a change to an existing story-bible rule. The user must approve the card before the rule changes.",
+      "Propose adding or updating a hidden/revealed story secret, optionally tied to a reveal scene number. The user must approve the card before the secret changes.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
-        key: { type: STRING_SCHEMA },
-        value: { type: STRING_SCHEMA },
+        secret_id: { type: STRING_SCHEMA },
+        title: { type: STRING_SCHEMA },
+        content: { type: STRING_SCHEMA },
+        status: { type: STRING_SCHEMA },
+        reveal_scene_number: { type: NUMBER_SCHEMA },
         reason: { type: STRING_SCHEMA },
       },
-      required: ["key", "value"],
+      required: ["content"],
       additionalProperties: false,
     },
   },
@@ -471,6 +453,7 @@ export interface AgentStoredMessage {
 export type AgentCardStatus = "pending" | "applied" | "rejected" | "failed";
 
 export type AgentCardDecision = "approve" | "reject";
+export type AgentCardAction = AgentCardDecision;
 
 export interface AgentCardDiff {
   label?: string;
@@ -526,7 +509,50 @@ export type AgentCard =
   | FailedAgentCard;
 
 export interface AgentCardDecisionRequest {
-  decision: AgentCardDecision;
+  action: AgentCardAction;
+}
+
+export interface AgentCardDecisionResponse {
+  ok: boolean;
+  unchanged?: boolean;
+  card: AgentCard;
+  error?: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Quick creative modes                                               */
+/* ------------------------------------------------------------------ */
+
+export type AgentMode =
+  | "plot_audit"
+  | "antagonist_move"
+  | "what_if"
+  | "first_reader"
+  | "manga_director";
+
+export const AGENT_MODES: readonly AgentMode[] = [
+  "plot_audit",
+  "antagonist_move",
+  "what_if",
+  "first_reader",
+  "manga_director",
+];
+
+export const AGENT_MODE_HINTS: Record<AgentMode, string> = {
+  plot_audit:
+    "Quick mode: plot-hole and continuity audit. Read the bible, timeline and secrets, then report contradictions between scenes, rules and character knowledge. List each finding with the scene number and the conflicting fact.",
+  antagonist_move:
+    "Quick mode: the antagonist's next move. Think as the main antagonist using only established goals, resources and secrets. Propose one concrete next action that follows from what is already true.",
+  what_if:
+    "Quick mode: What-If ripple analysis. Take the writer's hypothetical change and trace its consequences across characters, world rules, secrets and later scenes. Separate direct effects from second-order effects.",
+  first_reader:
+    "Quick mode: First-Reader lens. React as a new reader who knows only what has been shown up to now. Say what is clear, what confuses you, what you expect next and where you would stop reading.",
+  manga_director:
+    "Quick mode: Manga director. Focus on visual storytelling: panel flow, camera angles, page turns, silhouettes and readable action. Suggest concrete panel-level changes while respecting the story facts.",
+};
+
+export function isAgentMode(value: unknown): value is AgentMode {
+  return typeof value === "string" && (AGENT_MODES as readonly string[]).includes(value);
 }
 
 /* ------------------------------------------------------------------ */

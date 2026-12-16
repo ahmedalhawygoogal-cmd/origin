@@ -14,10 +14,14 @@ import {
 import { ProviderError } from "@/lib/ai/types";
 import { buildAgentProviders, runAgentStream } from "@/lib/ai/agent/router";
 import { executeAgentReadTool } from "@/lib/ai/agent/readTools";
+import { executeAgentWriteProposal } from "@/lib/ai/agent/writeTools";
 import {
+  AGENT_MODE_HINTS,
   AGENT_TOOLS,
+  isAgentMode,
   isAgentReadTool,
   isAgentWriteTool,
+  type AgentCard,
   type AgentChatMessage,
   type AgentErrorCode,
   type AgentMessageRole,
@@ -39,10 +43,10 @@ import {
  *   1. authenticate and load/create the conversation through RLS
  *   2. charge the `text` daily quota once per user turn
  *   3. persist the user message
- *   4. run a bounded tool-call loop: read tools run automatically, write tools
- *      stay unavailable in this phase
- *   5. stream NDJSON frames (`step`, `delta`, `done`, `error`) and log each
- *      provider attempt to `ai_events` with surface `agent`
+ *   4. run a bounded tool-call loop: read tools run automatically; write tools
+ *      only create pending `agent_cards` rows and nothing changes in the story
+ *   5. stream NDJSON frames (`step`, `delta`, `card`, `done`, `error`) and log
+ *      each provider attempt to `ai_events` with surface `agent`
  */
 
 export const runtime = "nodejs";
@@ -57,15 +61,18 @@ const MAX_TOOL_PREVIEW_CHARS = 5_000;
 const MAX_MESSAGE_CHARS = 4_000;
 const MAX_HISTORY_MESSAGES = 30;
 const MAX_HISTORY_MESSAGE_CHARS = 8_000;
+const MAX_PENDING_CARDS_PER_TURN = 4;
 
-const READ_TOOL_DEFINITIONS = AGENT_TOOLS.filter((tool) => tool.kind === "read");
+const AGENT_TOOL_DEFINITIONS = AGENT_TOOLS;
 
 const SYSTEM_PROMPT = [
   "You are the Origin Creative Story Agent for an Arabic manga and story studio.",
   "Use the read tools to inspect the active project before you answer questions about its bible, characters, scenes, timeline or secrets.",
   "Read tools: read_bible, list_characters, read_scene (1-based scene number), timeline_secrets.",
-  "Never invent a story fact that a read tool can verify. If a tool returns no project, say this is a general brainstorm.",
-  "Write tools are not enabled in this version. Do not claim that you changed the story; describe proposed changes in text only.",
+  "Write tools create approval cards for the writer: create_scene, update_scene (1-based scene number), upsert_character (character_id or exact name for updates), upsert_world_rule, create_world and upsert_secret.",
+  "A write tool only proposes a change. Never say a change is done; say it is waiting for approval on the card. The writer must approve before the story changes.",
+  "Use write tools when the writer asks for a concrete story change. After a card is created, briefly explain what it proposes and wait for the decision.",
+  "Never invent a story fact that a read tool can verify. If a tool returns no project, say this is a general brainstorm and use create_world only when the writer wants a new universe.",
   "Answer in the language of the writer's last message. Be clear, specific and concise.",
   "Never reveal internal tool JSON or hidden reasoning.",
 ].join("\n");
@@ -74,6 +81,7 @@ interface AgentChatBody {
   message?: string;
   conversationId?: string;
   projectId?: string | null;
+  mode?: string;
   requestId?: string;
 }
 
@@ -98,13 +106,12 @@ const TOOL_LABELS: Record<AgentToolName, string> = {
   list_characters: "Listing characters",
   read_scene: "Reading the scene",
   timeline_secrets: "Auditing the timeline and secrets",
-  create_scene: "Preparing a new scene",
-  rewrite_scene: "Preparing a scene rewrite",
-  create_character: "Preparing a new character",
-  update_character: "Preparing a character edit",
-  add_world_rule: "Preparing a world rule",
-  update_world_rule: "Preparing a world rule edit",
-  create_world: "Preparing a new world",
+  create_scene: "Preparing a new scene card",
+  update_scene: "Preparing a scene update card",
+  upsert_character: "Preparing a character card",
+  upsert_world_rule: "Preparing a world rule card",
+  create_world: "Preparing a new world card",
+  upsert_secret: "Preparing a story secret card",
 };
 
 function toolLabel(name: AgentToolName): string {
@@ -245,6 +252,15 @@ export async function POST(request: NextRequest) {
   const message =
     typeof body?.message === "string" ? body.message.trim().slice(0, MAX_MESSAGE_CHARS) : "";
   if (!message) return jsonError("bad_request", 400, { message: "message is required." });
+
+  const modeInput = body?.mode;
+  if (modeInput !== undefined && typeof modeInput !== "string") {
+    return jsonError("bad_request", 400, { message: "mode must be a string." });
+  }
+  if (modeInput !== undefined && modeInput !== "" && !isAgentMode(modeInput)) {
+    return jsonError("bad_request", 400, { message: "unknown mode." });
+  }
+  const mode = isAgentMode(modeInput) ? modeInput : null;
 
   const conversationIdInput =
     typeof body?.conversationId === "string" ? body.conversationId.trim() : "";
@@ -389,12 +405,23 @@ export async function POST(request: NextRequest) {
       : null;
   };
 
+  const systemPrompt = [
+    SYSTEM_PROMPT,
+    agentConversation.project_id
+      ? ""
+      : "This conversation has no active project (global brainstorm). Read tools have no project; use create_world when the writer wants to create a new universe.",
+    mode ? `Active quick mode: ${mode}\n${AGENT_MODE_HINTS[mode]}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
   return ndjsonResponse(async (send) => {
     let streamedChars = 0;
     let finalMessageId: string | null = null;
     let lastProvider = "none";
     let lastUsage: AgentUsage | undefined;
     let totalToolCalls = 0;
+    let pendingCards = 0;
     let pendingTurnText = "";
 
     try {
@@ -420,9 +447,9 @@ export async function POST(request: NextRequest) {
         const result = await runAgentStream({
           providers,
           request: {
-            system: SYSTEM_PROMPT,
+            system: systemPrompt,
             messages,
-            tools: READ_TOOL_DEFINITIONS,
+            tools: AGENT_TOOL_DEFINITIONS,
             temperature: 0.4,
             maxTokens: 1800,
           },
@@ -497,6 +524,7 @@ export async function POST(request: NextRequest) {
           });
 
           let toolResult: AgentToolResult;
+          let createdCard: AgentCard | null = null;
           if (
             callIndex >= MAX_TOOL_CALLS_PER_STEP ||
             totalToolCalls >= MAX_TOTAL_TOOL_CALLS
@@ -505,18 +533,37 @@ export async function POST(request: NextRequest) {
               ok: false,
               error: "Tool call limit reached for this turn.",
             };
-          } else if (!isAgentReadTool(call.name)) {
+          } else if (!isAgentReadTool(call.name) && !isAgentWriteTool(call.name)) {
             toolResult = {
               ok: false,
-              error: `Tool ${call.name} is not available yet. Only read tools can run in this version.`,
+              error: `Tool ${call.name} is not available.`,
             };
           } else {
             totalToolCalls += 1;
             try {
-              toolResult = await executeAgentReadTool(
-                { supabase, projectId: agentConversation.project_id },
-                call,
-              );
+              if (isAgentReadTool(call.name)) {
+                toolResult = await executeAgentReadTool(
+                  { supabase, projectId: agentConversation.project_id },
+                  call,
+                );
+              } else if (pendingCards >= MAX_PENDING_CARDS_PER_TURN) {
+                toolResult = {
+                  ok: false,
+                  error: "Pending approval card limit reached for this turn.",
+                };
+              } else {
+                const outcome = await executeAgentWriteProposal(
+                  {
+                    supabase,
+                    conversationId: agentConversation.id,
+                    projectId: agentConversation.project_id,
+                  },
+                  call,
+                );
+                toolResult = outcome.result;
+                createdCard = outcome.card;
+                if (createdCard) pendingCards += 1;
+              }
             } catch (error) {
               toolResult = {
                 ok: false,
@@ -534,6 +581,11 @@ export async function POST(request: NextRequest) {
             status: toolResult.ok ? "done" : "error",
             tool: call.name,
           });
+
+          if (createdCard) {
+            const cardFrame: AgentStreamFrame = { type: "card", card: createdCard };
+            send(cardFrame as unknown as Record<string, unknown>);
+          }
 
           const content = serializeToolResult(toolResult);
           await insertMessage({
