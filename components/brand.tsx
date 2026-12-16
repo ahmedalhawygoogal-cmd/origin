@@ -31,7 +31,7 @@ export function Brand({
           Origin
         </span>
         {withTagline ? (
-          <span className="truncate text-[10.5px] font-medium text-muted">
+          <span className="hidden truncate text-[10.5px] font-medium text-muted sm:inline-block">
             {t("brand.tagline")}
           </span>
         ) : null}

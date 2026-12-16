@@ -31,7 +31,7 @@ export function AgentEntryButton({ className }: { className?: string }) {
       aria-label="الوكيل الإبداعي"
       title="الوكيل الإبداعي"
       className={cn(
-        "inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#1C1B18] bg-[#FAF6EE] px-2.5 text-[11.5px] font-bold text-[#1C1B18] shadow-[1.5px_1.5px_0_#1C1B18] transition-all hover:bg-[#C58B2A]/18 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:shadow-none",
+        "inline-flex h-7 sm:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#1C1B18] bg-[#FAF6EE] px-2 sm:px-2.5 text-[11px] sm:text-[11.5px] font-bold text-[#1C1B18] shadow-[1px_1px_0_#1C1B18] sm:shadow-[1.5px_1.5px_0_#1C1B18] transition-all hover:bg-[#C58B2A]/18 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:shadow-none",
         className,
       )}
     >

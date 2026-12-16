@@ -44,6 +44,7 @@ import { projectScenes, useStudio } from "@/lib/data";
 import { BrandMark } from "@/components/brand";
 import { AgentCardView } from "@/components/agent/agent-card-view";
 import { AgentHistoryDrawer } from "@/components/agent/agent-history-drawer";
+import { MarkdownRenderer } from "@/components/agent/markdown-renderer";
 import {
   QUICK_MODE_OPTIONS,
   formatAgentError,
@@ -815,18 +816,18 @@ export function AgentWorkspace() {
                     key={entry.id}
                     className="animate-fade-up max-w-[92%] self-end rounded-2xl rounded-se-sm border-2 border-[#1C1B18] bg-white px-4 py-3 text-[#1C1B18] shadow-[2px_2px_0_#1C1B18] sm:max-w-[82%] [html[data-theme='dark']_&]:border-ink [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:shadow-[2px_2px_0_var(--ink)]"
                   >
-                    <p
+                    <div
                       dir="auto"
-                      className="bidi whitespace-pre-wrap break-words text-[13.5px] leading-[1.8]"
+                      className="bidi break-words text-[13.5px] leading-[1.8]"
                     >
-                      {entry.content}
+                      <MarkdownRenderer content={entry.content} />
                       {entry.streaming ? (
                         <span
                           aria-hidden="true"
                           className="ms-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#C58B2A] align-middle"
                         />
                       ) : null}
-                    </p>
+                    </div>
                   </div>
                 );
               }
