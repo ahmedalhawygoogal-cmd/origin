@@ -37,6 +37,14 @@ const cooldowns = new Map<string, number>();
 
 const key = (surface: AiSurface, provider: string) => `${surface}:${provider}`;
 
+/** Removes token-like strings from provider error text before it is logged. */
+function redactSecrets(value: string): string {
+  return value
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(?:sk|gsk|nvapi|xai|AIza)[-_A-Za-z0-9]{8,}\b/g, "[redacted]")
+    .replace(/\bAQ\.[A-Za-z0-9_-]{8,}/g, "[redacted]");
+}
+
 export function coolDown(
   surface: AiSurface,
   provider: string,
@@ -144,6 +152,11 @@ export async function streamText(run: StreamTextRun): Promise<StreamTextResult> 
         });
       }
 
+      console.info(
+        `[origin] ${run.surface} provider ${provider.name} ok (chars=${produced}${
+          text.length > produced ? `, continued=${text.length - produced}` : ""
+        })`,
+      );
       run.log({
         requestId: run.requestId,
         surface: run.surface,
@@ -170,6 +183,13 @@ export async function streamText(run: StreamTextRun): Promise<StreamTextResult> 
 
       lastError = providerError;
       coolDown(run.surface, provider.name, providerError.category);
+      // Server-side trace only: provider, category, HTTP status and a redacted
+      // message. The client still gets one generic error, never raw details.
+      console.warn(
+        `[origin] ${run.surface} provider ${provider.name} failed (${providerError.category}${
+          providerError.status ? ` ${providerError.status}` : ""
+        }): ${redactSecrets(providerError.message).slice(0, 300)}`,
+      );
 
       if (text.length === 0) switched = true;
       run.log({

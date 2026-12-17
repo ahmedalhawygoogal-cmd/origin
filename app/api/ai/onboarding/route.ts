@@ -35,12 +35,23 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 
-/** Per-provider budget: long Arabic ideas need time to finish the full JSON. */
-const PROVIDER_TIMEOUT_MS = 35_000;
-/** Overall budget inside maxDuration, so every configured provider gets a turn. */
-const TOTAL_TIMEOUT_MS = 85_000;
-/** Full bible + cast + scene JSON needs a generous output budget. */
-const MAX_TOKENS = 16_000;
+/** Per-provider budget: a full 4096-token Arabic JSON usually lands well inside this. */
+const PROVIDER_TIMEOUT_MS = 25_000;
+/**
+ * Overall budget inside maxDuration. With 25s per provider, at least three
+ * providers get a full turn even when the first ones hang, and the outer
+ * signal still protects the function from running past the platform limit.
+ */
+const TOTAL_TIMEOUT_MS = 80_000;
+/**
+ * Safe default output cap. Free-tier providers answer HTTP 400 when max_tokens
+ * is 16k, so every OpenAI-compatible lane gets 4096 and Gemini gets 8192.
+ */
+const MAX_TOKENS = 4_096;
+const PROVIDER_MAX_TOKENS: Record<string, number> = {
+  gemini: 8_192,
+  gemini_orchestrator: 8_192,
+};
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -54,14 +65,35 @@ const ERRORS = {
 } as const;
 
 function withTimeout(provider: TextProvider, timeoutMs: number): TextProvider {
+  const cap = PROVIDER_MAX_TOKENS[provider.name] ?? MAX_TOKENS;
   return {
     name: provider.name,
     async *stream(request, signal) {
       const timeout = AbortSignal.timeout(timeoutMs);
       const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
-      yield* provider.stream(request, composed);
+      yield* provider.stream(
+        { ...request, maxTokens: Math.min(request.maxTokens, cap) },
+        composed,
+      );
     },
   };
+}
+
+function errorSummary(error: unknown): string {
+  const err = error as {
+    provider?: string;
+    category?: string;
+    status?: number;
+    message?: string;
+  } | null;
+  const raw = err?.message ?? (error instanceof Error ? error.message : String(error));
+  const safe = raw
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(?:sk|gsk|nvapi|xai|AIza)[-_A-Za-z0-9]{8,}\b/g, "[redacted]")
+    .replace(/\bAQ\.[A-Za-z0-9_-]{8,}/g, "[redacted]");
+  return `provider=${err?.provider ?? "none"} category=${err?.category ?? "unknown"} status=${
+    err?.status ?? "n/a"
+  } message=${safe.slice(0, 300)}`;
 }
 
 interface OnboardingBody {
@@ -122,6 +154,9 @@ export async function POST(request: NextRequest) {
   }
 
   const providers = buildOnboardingProviders();
+  console.info(
+    `[origin] onboarding request providers=[${providers.map((p) => p.name).join(",")}] ideaChars=${answers.idea.length}`,
+  );
   if (providers.length === 0) {
     return jsonError("no_provider", 503, { message: ERRORS.no_provider });
   }
@@ -152,21 +187,23 @@ export async function POST(request: NextRequest) {
 
     // parseProposalJson repairs fences, unescaped Arabic quotes/newlines and a
     // response that was cut off before the closing brace.
-    const proposal = normalizeProposal(
-      parseProposalJson(result.text),
-      answers,
-      aiLanguage,
-    );
+    const parsed = parseProposalJson(result.text);
+    const proposal = normalizeProposal(parsed, answers, aiLanguage);
     if (!proposal) {
       console.warn(
-        `[origin] onboarding proposal invalid after JSON repair (provider=${result.provider}, chars=${result.text.length})`,
+        `[origin] onboarding proposal invalid after JSON repair (provider=${result.provider}, attempts=${result.attempts}, chars=${result.text.length}, parsed=${parsed ? "object" : "null"}, start=${JSON.stringify(
+          result.text.slice(0, 120),
+        )})`,
       );
       return jsonError("bad_output", 502, { message: ERRORS.failed });
     }
 
+    console.info(
+      `[origin] onboarding proposal ok provider=${result.provider} attempts=${result.attempts} chars=${result.text.length}`,
+    );
     return Response.json({ proposal, provider: result.provider }, { headers });
   } catch (error) {
-    console.warn("[origin] onboarding proposal failed", error);
+    console.warn(`[origin] onboarding proposal failed (${errorSummary(error)})`);
     return jsonError("provider_failed", 502, { message: ERRORS.failed });
   }
 }

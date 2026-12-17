@@ -12,6 +12,11 @@ import {
 import { createPollinationsProvider } from "./pollinations";
 import { createNvidiaProvider, DEFAULT_NVIDIA_MODEL } from "./nvidia";
 import {
+  createJarvisTextProvider,
+  DEFAULT_JARVIS_BASE_URL,
+  DEFAULT_JARVIS_MODEL,
+} from "./jarvis";
+import {
   createHuggingFaceProvider,
   HUGGINGFACE_IMAGE_MODEL,
 } from "./huggingface";
@@ -84,12 +89,16 @@ function buildCreativeProviders(): TextProvider[] {
   return buildTextProvidersInOrder([...order, ...tail]);
 }
 
-/* Onboarding writes a full Bible and opening scene, so it can also use the
-   main NVIDIA key between the Spark key and Gemini. */
+/* Onboarding writes a full Bible and opening scene, so it falls back across
+   every configured fast key: Groq, all NVIDIA keys, Jarvis, both Gemini keys
+   and OpenRouter. A deployment with only agent keys still gets a proposal. */
 export const DEFAULT_ONBOARDING_ORDER = [
   "groq",
   "nvidia_spark",
   "nvidia",
+  "nvidia_chat_1",
+  "nvidia_chat_2",
+  "jarvis",
   "gemini_orchestrator",
   "gemini",
   "openrouter",
@@ -152,6 +161,35 @@ export function buildTextProvider(
         process.env.NVIDIA_SPARK_MODEL,
         options?.reasoningFallback === true,
       );
+    }
+    case "nvidia_chat_1": {
+      const key = process.env.NVIDIA_CHAT_API_KEY;
+      if (!key) return null;
+      return createNvidiaProvider(
+        "nvidia_chat_1",
+        key,
+        process.env.NVIDIA_TEXT_MODEL,
+        options?.reasoningFallback === true,
+      );
+    }
+    case "nvidia_chat_2": {
+      const key = process.env.NVIDIA_CHAT_API_KEY_2;
+      if (!key) return null;
+      return createNvidiaProvider(
+        "nvidia_chat_2",
+        key,
+        process.env.NVIDIA_TEXT_MODEL,
+        options?.reasoningFallback === true,
+      );
+    }
+    case "jarvis": {
+      const key = process.env.JARVIS_API_KEY;
+      if (!key) return null;
+      return createJarvisTextProvider(key, {
+        name: "jarvis",
+        baseUrl: process.env.JARVIS_BASE_URL || DEFAULT_JARVIS_BASE_URL,
+        model: process.env.JARVIS_MODEL || DEFAULT_JARVIS_MODEL,
+      });
     }
     case "gemini_orchestrator": {
       const key = process.env.GEMINI_ORCHESTRATOR_API_KEY;
@@ -223,6 +261,9 @@ export function providerModels() {
       process.env.GROQ_ROLEPLAY_MODEL || process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
     nvidia: process.env.NVIDIA_TEXT_MODEL || DEFAULT_NVIDIA_MODEL,
     nvidia_spark: process.env.NVIDIA_SPARK_MODEL || DEFAULT_NVIDIA_MODEL,
+    nvidia_chat_1: process.env.NVIDIA_TEXT_MODEL || DEFAULT_NVIDIA_MODEL,
+    nvidia_chat_2: process.env.NVIDIA_TEXT_MODEL || DEFAULT_NVIDIA_MODEL,
+    jarvis: process.env.JARVIS_MODEL || DEFAULT_JARVIS_MODEL,
     gemini: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
     gemini_orchestrator:
       process.env.GEMINI_ORCHESTRATOR_MODEL || DEFAULT_GEMINI_MODEL,

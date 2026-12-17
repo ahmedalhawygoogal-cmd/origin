@@ -2,6 +2,7 @@ import {
   ProviderError,
   categoryForStatus,
 } from "../types";
+import type { TextProvider, TextRequest } from "../types";
 import type {
   AgentChatMessage,
   AgentFinishReason,
@@ -605,6 +606,51 @@ export function createJarvisProvider(
         } catch {
           // Reader already released.
         }
+      }
+    },
+  };
+}
+
+/**
+ * Text-only adapter for lanes that use the plain TextProvider interface
+ * (onboarding, spark, writing). Jarvis serves the Responses API, not Chat
+ * Completions, so this wraps `createJarvisProvider` with no tools and yields
+ * only text deltas. Reasoning is already filtered by the provider.
+ */
+export function createJarvisTextProvider(
+  apiKey: string,
+  options: {
+    name?: string;
+    baseUrl?: string;
+    model?: string;
+  } = {},
+): TextProvider {
+  const name = options.name ?? "jarvis";
+  const agent = createJarvisProvider(apiKey, {
+    name,
+    baseUrl: options.baseUrl || DEFAULT_JARVIS_BASE_URL,
+    model: options.model || DEFAULT_JARVIS_MODEL,
+    firstTokenTimeoutMs: 20_000,
+    idleTimeoutMs: 25_000,
+  });
+  return {
+    name,
+    async *stream(request: TextRequest, signal?: AbortSignal) {
+      for await (const event of agent.stream(
+        {
+          system: request.system,
+          messages: request.messages,
+          tools: [],
+          ...(request.maxTokens !== undefined
+            ? { maxTokens: request.maxTokens }
+            : {}),
+          ...(request.temperature !== undefined
+            ? { temperature: request.temperature }
+            : {}),
+        },
+        signal,
+      )) {
+        if (event.type === "text_delta" && event.text) yield event.text;
       }
     },
   };

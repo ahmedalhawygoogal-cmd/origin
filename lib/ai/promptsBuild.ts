@@ -435,6 +435,9 @@ export function buildOnboardingPrompt(input: OnboardingPromptInput): {
     'scene.blocks[].speaker: اسم الشخصية كما كتبته حرفيًا في characters، فقط في الحوار وتوجيه الأداء.',
   ].join("\n");
 
+  const blankIdea =
+    !input.title.trim() && !input.hero.trim() && !input.idea.trim();
+
   const content = [
     "هذه إجابات الكاتب الست:",
     `1. نوع العالم: ${input.genre}`,
@@ -445,7 +448,19 @@ export function buildOnboardingPrompt(input: OnboardingPromptInput): {
     `6. البطل أو الحكاية في سطر: ${input.hero || "(لم يحدد)"}`,
     "",
     "فكرة الكاتب الكاملة:",
-    input.idea || "(لم يكتب تفاصيل إضافية، اعتمد على الإجابات السابقة)",
+    input.idea ||
+      (blankIdea
+        ? "(لم يكتب الكاتب أي فكرة ولا اسمًا ولا بطلًا)"
+        : "(لم يكتب تفاصيل إضافية، اعتمد على الإجابات السابقة)"),
+    blankIdea
+      ? [
+          "",
+          "## الكاتب لم يكتب أي نص إضافي",
+          "اخترع الآن عالمًا أصليًا جديدًا بالكامل من النوع والنبرة وأسلوب الكتابة والستايل المختار أعلاه فقط.",
+          "لا تسأل الكاتب أي سؤال ولا تطلب توضيحًا ولا تترك أي حقل فارغًا: اسم عالم محدد، لوغلاين، ملخص، 5 إلى 8 قواعد، 5 شخصيات مختلفة الأدوار وبطاقات الصوت، ومشهد افتتاحي كامل.",
+          "لا تستخدم أي قالب جاهز ولا أسماء عامة مستهلكة؛ ابتكر أسماء وأماكن وصراعًا خاصًا بهذا العالم الجديد.",
+        ].join("\n")
+      : "",
     "",
     "اكتب الآن الكائن التالي فقط، بمفاتيحه الحرفية:",
     '{"title":"...","logline":"...","summary":"...","genre":"...","tone":"...","format":"...","visualStyle":"...","style_lock":{"palette":["#hex","#hex","#hex","#hex"],"descriptor":"...","negative":"..."},"rules":[{"key":"...","value":"..."}],"characters":[{"name":"...","role":"protagonist","bio":"...","voice_card":{"style":"...","vocabulary":"...","tics":"..."},"appearance_prompt":"..."}],"scene":{"title":"...","beat":"...","blocks":[{"type":"action","text":"..."}]}}',
