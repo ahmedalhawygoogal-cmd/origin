@@ -29,6 +29,7 @@ import {
   type AgentErrorCode,
   type AgentMessageRole,
   type AgentMode,
+  type AgentPingStage,
   type AgentStep,
   type AgentStepKind,
   type AgentStepStatus,
@@ -55,9 +56,13 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+// Long multi-step turns can fail over across the agent chain. Keep enough
+// room beyond the slowest first-token failover path without changing the
+// provider budgets below.
+export const maxDuration = 90;
 
 const MAX_STEPS = 5;
+const STREAM_HEARTBEAT_MS = 6_000;
 const MAX_TOOL_CALLS_PER_STEP = 6;
 const MAX_TOTAL_TOOL_CALLS = 12;
 const MAX_TOOL_RESULT_CHARS = 12_000;
@@ -491,6 +496,11 @@ export async function POST(request: NextRequest) {
   const languageDirective = arabicLock
     ? "MANDATORY LANGUAGE LOCK (ARABIC): The writer is writing in Arabic. Your entire answer and EVERY field you pass to a write tool, including approval card titles and summaries, character bios, world rules, scene titles, scene beats, scene blocks, secrets, canon and loglines, MUST be 100% Arabic. Do not write English sentences or English card labels. Latin letters are allowed only inside a proper name the writer supplied, and even then the text around it stays Arabic."
     : "Answer in the language of the writer's last message. If that language is Arabic, every approval card title, summary, character bio, world rule, scene title/beat/block and secret MUST also be written in Arabic, even when a name or world title contains English.";
+  const noProjectGapAudit =
+    mode === "gap_detector" && !agentConversation.project_id;
+  const requestTools = noProjectGapAudit ? [] : AGENT_TOOLS;
+  const maxSteps = noProjectGapAudit ? 1 : MAX_STEPS;
+
   const systemPrompt = [
     SYSTEM_PROMPT,
     agentConversation.project_id
@@ -498,6 +508,9 @@ export async function POST(request: NextRequest) {
       : "This conversation has no active project (global brainstorm). Read tools have no project; use create_world when the writer wants to create a new universe.",
     languageDirective,
     modeDirective,
+    noProjectGapAudit
+      ? "NO ACTIVE WORLD (gap audit): No project is linked to this conversation. Do not call any tool. Audit the premise in the writer's message directly and answer with the exact three headings only."
+      : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -510,6 +523,28 @@ export async function POST(request: NextRequest) {
     let totalToolCalls = 0;
     let pendingCards = 0;
     let pendingTurnText = "";
+    let keepalive: ReturnType<typeof setInterval> | undefined;
+    let keepaliveStage: AgentPingStage = "waiting";
+
+    const sendPing = (stage?: AgentPingStage) => {
+      const frame: AgentStreamFrame = stage
+        ? { type: "ping", stage }
+        : { type: "ping" };
+      send(frame as unknown as Record<string, unknown>);
+    };
+    const startKeepalive = () => {
+      if (keepalive) clearInterval(keepalive);
+      keepalive = setInterval(
+        () => sendPing(keepaliveStage),
+        STREAM_HEARTBEAT_MS,
+      );
+    };
+    const stopKeepalive = () => {
+      if (keepalive) {
+        clearInterval(keepalive);
+        keepalive = undefined;
+      }
+    };
 
     try {
       let messages: AgentChatMessage[] = [
@@ -517,7 +552,7 @@ export async function POST(request: NextRequest) {
         { role: "user", content: message },
       ];
 
-      for (let stepIndex = 0; stepIndex < MAX_STEPS; stepIndex += 1) {
+      for (let stepIndex = 0; stepIndex < maxSteps; stepIndex += 1) {
         const turnStepId = `turn-${stepIndex}`;
         const turnLabel =
           stepIndex === 0 ? "Thinking" : "Checking tool results";
@@ -531,12 +566,13 @@ export async function POST(request: NextRequest) {
           status: "active",
         });
 
+        startKeepalive();
         const result = await runAgentStream({
           providers,
           request: {
             system: systemPrompt,
             messages,
-            tools: AGENT_TOOLS,
+            tools: requestTools,
             temperature: MODE_TEMPERATURE[mode],
             // Large enough for create_world / update_scene tool-call JSON,
             // still inside every provider's safe output cap.
@@ -545,6 +581,10 @@ export async function POST(request: NextRequest) {
           requestId,
           signal: abort,
           log,
+          onAttempt: ({ switched }) => {
+            keepaliveStage = switched ? "provider_switch" : "waiting";
+            sendPing(keepaliveStage);
+          },
           onEvent: (event) => {
             if (event.type !== "text_delta" || !event.text) return;
             if (!writeStepStarted) {
@@ -561,7 +601,7 @@ export async function POST(request: NextRequest) {
             const frame: AgentStreamFrame = { type: "delta", text: event.text };
             send(frame as unknown as Record<string, unknown>);
           },
-        });
+        }).finally(stopKeepalive);
 
         lastProvider = result.provider;
         lastUsage = result.usage;
@@ -715,6 +755,7 @@ export async function POST(request: NextRequest) {
       };
       send(doneFrame as unknown as Record<string, unknown>);
     } catch (error) {
+      stopKeepalive();
       // Keep a partial reply in the transcript when a provider failed mid-stream.
       if (pendingTurnText.trim()) {
         await insertMessage({ role: "assistant", content: pendingTurnText });

@@ -27,8 +27,17 @@ export interface ChatToolsProviderOptions {
   model: string;
   headers?: Record<string, string>;
   extraBody?: Record<string, unknown>;
+  /** Whole-attempt cap, including connect and streaming. */
   timeoutMs?: number;
+  /** Abort when no first text or tool-call token arrives within this window. */
+  firstTokenTimeoutMs?: number;
+  /** Abort a stream that goes silent between SSE chunks for this long. */
+  idleTimeoutMs?: number;
 }
+
+const DEFAULT_FIRST_TOKEN_TIMEOUT_MS = 9_000;
+const DEFAULT_IDLE_TIMEOUT_MS = 15_000;
+const DEFAULT_TOTAL_TIMEOUT_MS = 45_000;
 
 interface PendingToolCall {
   index: number;
@@ -137,8 +146,27 @@ export function createChatToolsProvider(
     name: options.name,
     model: options.model,
     async *stream(request, signal) {
-      const timeout = AbortSignal.timeout(options.timeoutMs ?? 45_000);
-      const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      const firstTokenTimeoutMs =
+        options.firstTokenTimeoutMs ?? DEFAULT_FIRST_TOKEN_TIMEOUT_MS;
+      const idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
+      const totalTimeoutMs = options.timeoutMs ?? DEFAULT_TOTAL_TIMEOUT_MS;
+      const controller = new AbortController();
+      let timedOut = false;
+      const markTimedOut = () => {
+        timedOut = true;
+        controller.abort();
+      };
+      const totalTimer = setTimeout(markTimedOut, totalTimeoutMs);
+      const onExternalAbort = () => controller.abort();
+      if (signal) {
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener("abort", onExternalAbort, { once: true });
+      }
+      const cleanupAbort = () => {
+        clearTimeout(totalTimer);
+        signal?.removeEventListener("abort", onExternalAbort);
+      };
+
       const tools = toChatTools(request);
       const body: Record<string, unknown> = {
         model: options.model,
@@ -153,28 +181,52 @@ export function createChatToolsProvider(
       };
 
       let response: Response;
+      let connectTimer: ReturnType<typeof setTimeout> | undefined;
       try {
-        response = await fetch(options.endpoint, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${options.apiKey}`,
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-            ...(options.headers ?? {}),
-          },
-          body: JSON.stringify(body),
-          signal: composed,
+        const connectDeadline = new Promise<never>((_, reject) => {
+          connectTimer = setTimeout(() => {
+            markTimedOut();
+            reject(
+              new ProviderError({
+                provider: options.name,
+                category: "timeout",
+                message: `${options.name}: no response within ${firstTokenTimeoutMs}ms.`,
+              }),
+            );
+          }, firstTokenTimeoutMs);
         });
+        response = await Promise.race([
+          fetch(options.endpoint, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${options.apiKey}`,
+              "Content-Type": "application/json",
+              Accept: "text/event-stream",
+              ...(options.headers ?? {}),
+            },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+          }),
+          connectDeadline,
+        ]);
       } catch (error) {
+        cleanupAbort();
+        if (error instanceof ProviderError) throw error;
         throw new ProviderError({
           provider: options.name,
-          category: isAbort(error) ? "timeout" : "server",
+          category:
+            timedOut || isAbort(error) || controller.signal.aborted
+              ? "timeout"
+              : "server",
           message: error instanceof Error ? error.message : String(error),
         });
+      } finally {
+        if (connectTimer) clearTimeout(connectTimer);
       }
 
       if (!response.ok || !response.body) {
         const text = await response.text().catch(() => "");
+        cleanupAbort();
         throw new ProviderError({
           provider: options.name,
           category: categoryForStatus(response.status, text),
@@ -189,6 +241,47 @@ export function createChatToolsProvider(
       let buffer = "";
       let finishReason: AgentFinishReason | null = null;
       let usage: AgentUsage | undefined;
+      let firstTokenSeen = false;
+      const firstTokenDeadline = Date.now() + firstTokenTimeoutMs;
+
+      const readChunk = async () => {
+        const firstRemaining = firstTokenDeadline - Date.now();
+        if (!firstTokenSeen && firstRemaining <= 0) {
+          markTimedOut();
+          reader.cancel().catch(() => {});
+          throw new ProviderError({
+            provider: options.name,
+            category: "timeout",
+            message: `${options.name}: no token within ${firstTokenTimeoutMs}ms.`,
+          });
+        }
+        const budgetMs = firstTokenSeen
+          ? idleTimeoutMs
+          : Math.max(0, firstRemaining);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            reader.read(),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(() => {
+                markTimedOut();
+                reader.cancel().catch(() => {});
+                reject(
+                  new ProviderError({
+                    provider: options.name,
+                    category: "timeout",
+                    message: firstTokenSeen
+                      ? `${options.name}: stream stalled for ${idleTimeoutMs}ms.`
+                      : `${options.name}: no token within ${firstTokenTimeoutMs}ms.`,
+                  }),
+                );
+              }, budgetMs);
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      };
 
       const emitPending = (): AgentProviderEvent[] => {
         const events: AgentProviderEvent[] = [];
@@ -208,7 +301,7 @@ export function createChatToolsProvider(
 
       try {
         while (true) {
-          const { done, value } = await reader.read();
+          const { done, value } = await readChunk();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
@@ -258,9 +351,11 @@ export function createChatToolsProvider(
 
             const delta = choice.delta;
             if (delta?.content) {
+              firstTokenSeen = true;
               yield { type: "text_delta", text: delta.content };
             }
             for (const deltaCall of delta?.tool_calls ?? []) {
+              firstTokenSeen = true;
               const index =
                 typeof deltaCall.index === "number" ? deltaCall.index : 0;
               let entry = pending.get(index);
@@ -310,6 +405,7 @@ export function createChatToolsProvider(
           message: error instanceof Error ? error.message : String(error),
         });
       } finally {
+        cleanupAbort();
         try {
           reader.releaseLock();
         } catch {

@@ -50,6 +50,10 @@ export const DEFAULT_AGENT_ORDER = [
 ] as const;
 
 export const AGENT_PROVIDER_TIMEOUT_MS = 45_000;
+const AGENT_FIRST_TOKEN_TIMEOUT_MS = 9_000;
+const AGENT_FAST_FIRST_TOKEN_TIMEOUT_MS = 8_000;
+const AGENT_FINAL_FIRST_TOKEN_TIMEOUT_MS = 10_000;
+const AGENT_IDLE_TIMEOUT_MS = 15_000;
 
 const NVIDIA_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
@@ -87,6 +91,9 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         endpoint: NVIDIA_ENDPOINT,
         apiKey: key,
         model: DEFAULT_NVIDIA_MODEL,
+        timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
+        firstTokenTimeoutMs: AGENT_FIRST_TOKEN_TIMEOUT_MS,
+        idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
       });
     }
     case "nvidia_chat_2": {
@@ -97,6 +104,9 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         endpoint: NVIDIA_ENDPOINT,
         apiKey: key,
         model: DEFAULT_NVIDIA_MODEL,
+        timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
+        firstTokenTimeoutMs: AGENT_FIRST_TOKEN_TIMEOUT_MS,
+        idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
       });
     }
     case "groq": {
@@ -107,6 +117,9 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         endpoint: GROQ_ENDPOINT,
         apiKey: key,
         model: process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
+        timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
+        firstTokenTimeoutMs: AGENT_FAST_FIRST_TOKEN_TIMEOUT_MS,
+        idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
       });
     }
     case "openrouter": {
@@ -117,7 +130,9 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         endpoint: OPENROUTER_ENDPOINT,
         apiKey: key,
         model: process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
-        timeoutMs: 60_000,
+        timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
+        firstTokenTimeoutMs: AGENT_FINAL_FIRST_TOKEN_TIMEOUT_MS,
+        idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
         extraBody: { reasoning: { enabled: false } },
         headers: {
           "HTTP-Referer": "https://origin.studio",
@@ -179,6 +194,13 @@ export interface AgentStreamRun {
   signal?: AbortSignal;
   /** Receives already-filtered text deltas and untouched tool calls. */
   onEvent: (event: AgentProviderEvent) => void;
+  /** Called before each provider attempt so the stream can send a keepalive. */
+  onAttempt?: (info: {
+    provider: string;
+    attempt: number;
+    total: number;
+    switched: boolean;
+  }) => void;
   log: (event: AiEvent) => void;
   timeoutMs?: number;
 }
@@ -236,8 +258,22 @@ export async function runAgentStream(
     const startedAt = Date.now();
     const filter = new ThinkingStreamFilter();
     let text = "";
+    let firstEventMs: number | null = null;
     const toolCalls: AgentToolCall[] = [];
     let received = 0;
+    console.info(
+      `[origin-agent] provider=${provider.name} attempt=${attempts}/${ordered.length} stage=start`,
+    );
+    try {
+      run.onAttempt?.({
+        provider: provider.name,
+        attempt: attempts,
+        total: ordered.length,
+        switched,
+      });
+    } catch {
+      // A keepalive callback must never break the provider attempt.
+    }
     let providerFinish: {
       reason?: AgentFinishReason;
       model?: string;
@@ -264,6 +300,7 @@ export async function runAgentStream(
           if (!clean) continue;
           text += clean;
           received += 1;
+          if (firstEventMs === null) firstEventMs = Date.now() - startedAt;
           run.onEvent({ type: "text_delta", text: clean });
           continue;
         }
@@ -272,6 +309,7 @@ export async function runAgentStream(
           if (!call) continue;
           toolCalls.push(call);
           received += 1;
+          if (firstEventMs === null) firstEventMs = Date.now() - startedAt;
           run.onEvent({ type: "tool_call", call });
           continue;
         }
@@ -312,12 +350,13 @@ export async function runAgentStream(
       };
       run.onEvent(finishEvent);
 
+      const elapsedMs = Date.now() - startedAt;
       run.log({
         requestId: run.requestId,
         surface,
         provider: provider.name,
         outcome: "ok",
-        latencyMs: Date.now() - startedAt,
+        latencyMs: elapsedMs,
         attempt: attempts,
         meta: {
           model,
@@ -326,6 +365,9 @@ export async function runAgentStream(
           finish: finishReason,
         },
       });
+      console.info(
+        `[origin-agent] provider=${provider.name} outcome=ok status=200 category=none elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} chars=${fullText.length} tool_calls=${toolCalls.length}`,
+      );
 
       return {
         provider: provider.name,
@@ -352,13 +394,16 @@ export async function runAgentStream(
 
       lastError = providerError;
       coolDown(surface, provider.name, providerError.category);
+      const elapsedMs = Date.now() - startedAt;
+      const nextProvider =
+        index < ordered.length - 1 ? ordered[index + 1].name : "none";
       run.log({
         requestId: run.requestId,
         surface,
         provider: provider.name,
         outcome: received === 0 ? "fallback" : "retry",
         category: providerError.category,
-        latencyMs: Date.now() - startedAt,
+        latencyMs: elapsedMs,
         attempt: attempts,
         meta: {
           model: provider.model,
@@ -367,6 +412,9 @@ export async function runAgentStream(
           tool_calls: toolCalls.length,
         },
       });
+      console.warn(
+        `[origin-agent] provider=${provider.name} outcome=${received === 0 ? "fallback" : "retry"} category=${providerError.category} status=${providerError.status ?? 0} elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} next=${nextProvider}`,
+      );
 
       if (received > 0) {
         const canContinueAfterStall =

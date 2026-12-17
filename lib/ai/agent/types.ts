@@ -645,6 +645,7 @@ export function normalizeAgentMode(value: unknown): AgentMode | null {
 /* ------------------------------------------------------------------ */
 
 export type AgentStepKind = "thinking" | "tool" | "writing" | "done";
+export type AgentPingStage = "waiting" | "provider_switch";
 export type AgentStepStatus = "active" | "done" | "error";
 
 export interface AgentStep {
@@ -669,6 +670,7 @@ export type AgentErrorCode =
 /** One JSON object per NDJSON line on the agent chat stream. */
 export type AgentStreamFrame =
   | { type: "step"; step: AgentStep }
+  | { type: "ping"; stage?: AgentPingStage }
   | { type: "delta"; text: string }
   | { type: "card"; card: AgentCard }
   | {

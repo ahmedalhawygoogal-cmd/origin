@@ -31,9 +31,9 @@ export const DEFAULT_JARVIS_BASE_URL = "https://jarvisai.to/v1";
 export const DEFAULT_JARVIS_MODEL = "gpt-6.3-astra";
 
 /** Abort when Jarvis does not start answering within this window. */
-export const JARVIS_FIRST_TOKEN_TIMEOUT_MS = 10_000;
+export const JARVIS_FIRST_TOKEN_TIMEOUT_MS = 8_000;
 /** Abort a stream that goes silent between SSE chunks for this long. */
-export const JARVIS_IDLE_TIMEOUT_MS = 15_000;
+export const JARVIS_IDLE_TIMEOUT_MS = 12_000;
 
 interface PendingCall {
   itemId: string;
