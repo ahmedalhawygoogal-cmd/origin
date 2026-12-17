@@ -239,12 +239,36 @@ async function loadHistory(
     return [{ role: "user", content }];
   });
 
-  // A limited window can start with an orphan tool result; drop those rows so
-  // every tool message still answers an assistant tool call.
-  while (messages.length > 0 && messages[0].role === "tool") {
-    messages.shift();
+  // Repair broken tool-call pairing before it reaches a provider: drop tool
+  // results whose assistant call is missing (e.g. a failed insert), and drop
+  // tool calls whose result is missing. An unmatched pair makes OpenAI-style
+  // providers reject the whole history with HTTP 400.
+  const toolResultIds = new Set<string>();
+  for (const message of messages) {
+    if (message.role === "tool" && message.toolCallId) {
+      toolResultIds.add(message.toolCallId);
+    }
   }
-  return messages;
+  const keptCallIds = new Set<string>();
+  const repaired: AgentChatMessage[] = [];
+  for (const message of messages) {
+    if (message.role === "assistant" && message.toolCalls && message.toolCalls.length > 0) {
+      const calls = message.toolCalls.filter((call) => toolResultIds.has(call.id));
+      for (const call of calls) keptCallIds.add(call.id);
+      if (calls.length > 0) {
+        repaired.push({ ...message, toolCalls: calls });
+      } else {
+        repaired.push({ role: "assistant", content: message.content });
+      }
+      continue;
+    }
+    repaired.push(message);
+  }
+  return repaired.filter(
+    (message) =>
+      message.role !== "tool" ||
+      Boolean(message.toolCallId && keptCallIds.has(message.toolCallId)),
+  );
 }
 
 function agentErrorCode(error: ProviderError | null): AgentErrorCode {
@@ -514,7 +538,9 @@ export async function POST(request: NextRequest) {
             messages,
             tools: AGENT_TOOLS,
             temperature: MODE_TEMPERATURE[mode],
-            maxTokens: 1800,
+            // Large enough for create_world / update_scene tool-call JSON,
+            // still inside every provider's safe output cap.
+            maxTokens: 4_096,
           },
           requestId,
           signal: abort,

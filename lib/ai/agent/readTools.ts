@@ -98,6 +98,14 @@ async function readBible(
     console.warn(`[origin] agent read_bible project read failed: ${projectRes.error.message}`);
     return { ok: false, error: "Could not read the story bible." };
   }
+  if (charactersRes.error || scenesRes.error) {
+    console.warn(
+      `[origin] agent read_bible count failed: ${
+        charactersRes.error?.message ?? scenesRes.error?.message ?? "unknown"
+      }`,
+    );
+    return { ok: false, error: "Could not read the story bible." };
+  }
   if (!projectRes.data) return { ok: false, error: "Project not found." };
 
   const project = toProject(projectRes.data as ProjectRow);

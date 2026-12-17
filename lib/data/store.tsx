@@ -936,6 +936,16 @@ const actions: StudioActions = {
 
   refreshRemote: async () => {
     if (!remote) return;
+    // If another load is already in flight it may have read the database before
+    // the just-approved agent card was applied. Wait for it, then load again so
+    // the refreshed world always includes the change.
+    if (remoteLoading) {
+      try {
+        await remoteLoading;
+      } catch {
+        // loadRemote records its own error; still try a fresh load below.
+      }
+    }
     remoteSignedIn = false;
     requestRemoteLoad();
     if (remoteLoading) await remoteLoading;

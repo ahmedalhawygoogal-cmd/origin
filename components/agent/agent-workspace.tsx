@@ -47,6 +47,7 @@ import type {
   AgentStoredMessage,
 } from "@/lib/ai/agent/types";
 import { projectScenes, useStudio } from "@/lib/data";
+import { readSettings } from "@/lib/settings";
 import { AgentCardView } from "@/components/agent/agent-card-view";
 import { AgentHistoryDrawer } from "@/components/agent/agent-history-drawer";
 import {
@@ -79,6 +80,9 @@ type StarterItem = {
   mode: AgentMode;
   icon: LucideIcon;
 };
+
+/** Matches the `max-h-40` class on the composer textarea (160px). */
+const TEXTAREA_MAX_HEIGHT = 160;
 
 const PROJECT_STARTERS: StarterItem[] = [
   {
@@ -290,7 +294,10 @@ export function AgentWorkspace() {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+    const contentHeight = el.scrollHeight;
+    el.style.height = `${Math.min(contentHeight, TEXTAREA_MAX_HEIGHT)}px`;
+    // Grow with the text, then scroll inside the box once the cap is reached.
+    el.style.overflowY = contentHeight > TEXTAREA_MAX_HEIGHT ? "auto" : "hidden";
   }, [draft]);
 
   useEffect(() => {
@@ -364,6 +371,7 @@ export function AgentWorkspace() {
     loadAbortRef.current = null;
     setLoadingConversation(false);
     cancelActiveTurn();
+    conversationIdRef.current = null;
     setConversationId(null);
     setTimeline([]);
     setErrorBanner(null);
@@ -386,6 +394,7 @@ export function AgentWorkspace() {
     try {
       const detail = await getAgentConversation(id, { signal: loadController.signal });
       if (loadSeqRef.current !== loadSeq) return;
+      conversationIdRef.current = detail.conversation.id;
       setConversationId(detail.conversation.id);
       setSelectedProjectId(detail.conversation.projectId);
       setSceneContextActive(false);
@@ -451,10 +460,14 @@ export function AgentWorkspace() {
     const assistantEntryId = `assistant-${turnId}`;
 
     let outgoingMessage = trimmed;
-    if (activeSceneInfo && !sentSceneContextRef.current && !conversationId) {
+    const usedSceneContext = Boolean(
+      activeSceneInfo && !sentSceneContextRef.current && !conversationId,
+    );
+    if (activeSceneInfo && usedSceneContext) {
       outgoingMessage = `[سياق المشهد الحالي: مشهد رقم ${activeSceneInfo.number} - ${activeSceneInfo.scene.title || "بدون عنوان"}]\n${trimmed}`;
       sentSceneContextRef.current = true;
     }
+    let conversationKnown = Boolean(conversationId);
 
     setTimeline((prev) => [
       ...prev,
@@ -474,8 +487,11 @@ export function AgentWorkspace() {
         {
           message: outgoingMessage,
           conversationId: conversationId ?? undefined,
-          projectId: activeProject?.id ?? null,
+          // Use the selected id directly so a send before db hydration still
+          // links the new conversation to the project from the URL.
+          projectId: selectedProjectId ?? null,
           mode: effectiveMode,
+          aiLanguage: readSettings().aiLanguage,
         },
         {
           signal: controller.signal,
@@ -533,6 +549,8 @@ export function AgentWorkspace() {
           },
           onDone: (frame) => {
             if (!isActiveTurn()) return;
+            conversationKnown = true;
+            conversationIdRef.current = frame.conversationId;
             setConversationId(frame.conversationId);
             setTimeline((prev) =>
               prev.map((item) => {
@@ -554,6 +572,8 @@ export function AgentWorkspace() {
           onError: (frame) => {
             if (!isActiveTurn()) return;
             if (frame.conversationId) {
+              conversationKnown = true;
+              conversationIdRef.current = frame.conversationId;
               setConversationId(frame.conversationId);
             }
             setErrorBanner({
@@ -601,6 +621,11 @@ export function AgentWorkspace() {
         });
       }
     } finally {
+      if (usedSceneContext && !conversationKnown) {
+        // The turn never reached a saved conversation; send the scene context
+        // again on retry instead of silently dropping it.
+        sentSceneContextRef.current = false;
+      }
       if (activeTurnRef.current === turnId) {
         activeTurnRef.current = null;
         streamingRef.current = false;
@@ -1132,6 +1157,7 @@ export function AgentWorkspace() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
+              if (streamingRef.current || loadAbortRef.current) return;
               void sendMessage(draft);
             }}
             className="flex items-end gap-2"
@@ -1143,10 +1169,17 @@ export function AgentWorkspace() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                // Never send while an IME is composing (Arabic/other keyboards).
+                if (event.nativeEvent.isComposing) return;
+                // Space always types a space; it never submits the form.
+                if (event.key === " " || event.code === "Space") return;
+                if (event.key !== "Enter") return;
+                if (event.ctrlKey || event.metaKey) {
                   event.preventDefault();
+                  if (streamingRef.current || loadAbortRef.current) return;
                   void sendMessage(draft);
                 }
+                // Plain Enter and Shift+Enter keep the native newline behavior.
               }}
               placeholder={
                 quickMode === "free" && activeProject
@@ -1154,7 +1187,7 @@ export function AgentWorkspace() {
                   : activeModeOption.placeholder
               }
               aria-label="رسالتك للوكيل الإبداعي"
-              className="bidi max-h-36 min-h-[42px] min-w-0 flex-1 resize-none overflow-hidden rounded-[24px] border border-[#1C1B18]/12 bg-white px-4 py-2.5 text-[13.5px] leading-relaxed text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.04)] [scrollbar-width:none] placeholder:text-[#8A8378] focus:border-[#C58B2A]/60 focus:outline-none [&::-webkit-scrollbar]:hidden [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
+              className="bidi max-h-40 min-h-[42px] min-w-0 flex-1 resize-none overflow-y-hidden rounded-[24px] border border-[#1C1B18]/12 bg-white px-4 py-2.5 text-[13.5px] leading-relaxed text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.04)] [scrollbar-width:none] placeholder:text-[#8A8378] focus:border-[#C58B2A]/60 focus:outline-none [&::-webkit-scrollbar]:hidden [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
             />
 
             {streaming ? (

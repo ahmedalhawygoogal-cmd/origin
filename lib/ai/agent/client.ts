@@ -21,6 +21,8 @@ export interface AgentChatRequest {
   projectId?: string | null;
   mode?: AgentMode;
   requestId?: string;
+  /** Writer's language setting; Arabic locks every answer and card to Arabic. */
+  aiLanguage?: string;
 }
 
 type DoneFrame = Extract<AgentStreamFrame, { type: "done" }>;
@@ -227,13 +229,23 @@ export async function streamAgentChat(
       const frame = parseFrame(buffer);
       if (frame) emitFrame(frame);
     }
-    if (!terminal) settleActiveSteps("error");
+    if (!terminal) {
+      // The server closed the stream without `done` or `error`: never treat a
+      // cut connection as a complete answer.
+      throw new AgentClientError(
+        "bad_response",
+        response.status,
+        agentErrorMessage("bad_response"),
+      );
+    }
   } catch (error) {
     controller.abort();
     reader.cancel().catch(() => {});
-    settleActiveSteps("error");
+    const aborted = isAbortError(error) || Boolean(external?.aborted);
+    // A user stop is not an error: close the spinner pills without red state.
+    settleActiveSteps(aborted ? "done" : "error");
     if (error instanceof AgentClientError) throw error;
-    if (isAbortError(error) || external?.aborted) throw error;
+    if (aborted) throw error;
     throw new AgentClientError("network", 0, agentErrorMessage("network"));
   } finally {
     external?.removeEventListener("abort", onExternalAbort);
