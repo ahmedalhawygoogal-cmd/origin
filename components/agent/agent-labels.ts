@@ -7,7 +7,12 @@ import {
   Swords,
   type LucideIcon,
 } from "lucide-react";
-import type { AgentCardStatus, AgentMode, AgentToolName } from "@/lib/ai/agent/types";
+import {
+  isAgentWriteTool,
+  type AgentCardStatus,
+  type AgentMode,
+  type AgentToolName,
+} from "@/lib/ai/agent/types";
 import { agentErrorMessage } from "@/lib/ai/agent/messages";
 
 export interface AgentModeStarter {
@@ -317,19 +322,19 @@ export const CARD_STATUS_META: Record<
       "border-[#C58B2A] bg-[#C58B2A]/15 text-[#7A510D] [html[data-theme='dark']_&]:text-[#F2C374]",
   },
   applied: {
-    label: "تم التنفيذ",
+    label: "مكتملة",
     className:
-      "border-[#15803D] bg-[#15803D]/12 text-[#166534] [html[data-theme='dark']_&]:text-[#86EFAC]",
+      "border-[#15803D]/35 bg-[#15803D]/10 text-[#166534] [html[data-theme='dark']_&]:text-[#86EFAC]",
   },
   rejected: {
-    label: "مرفوض",
+    label: "متجاهلة",
     className:
-      "border-[#1C1B18]/35 bg-[#1C1B18]/8 text-[#4A473F] [html[data-theme='dark']_&]:border-ink/30 [html[data-theme='dark']_&]:bg-surface-3 [html[data-theme='dark']_&]:text-muted",
+      "border-[#1C1B18]/20 bg-[#1C1B18]/5 text-[#4A473F] [html[data-theme='dark']_&]:border-ink/30 [html[data-theme='dark']_&]:bg-surface-3 [html[data-theme='dark']_&]:text-muted",
   },
   failed: {
-    label: "فشل",
+    label: "فشلت",
     className:
-      "border-[#B91C1C] bg-[#B91C1C]/12 text-[#991B1B] [html[data-theme='dark']_&]:text-[#FCA5A5]",
+      "border-[#B91C1C]/35 bg-[#B91C1C]/10 text-[#991B1B] [html[data-theme='dark']_&]:text-[#FCA5A5]",
   },
 };
 
@@ -340,11 +345,17 @@ export function formatAgentError(code: string): string {
 export function formatStepLabel(
   step: { kind: string; label: string; tool?: AgentToolName },
 ): string {
-  if (step.tool && STEP_ARABIC_LABEL[step.tool]) {
-    return STEP_ARABIC_LABEL[step.tool];
+  if (step.kind === "thinking") {
+    return /checking tool results/i.test(step.label)
+      ? "يراجع نتائج الأدوات…"
+      : "يحلل طلبك…";
   }
-  if (step.kind === "thinking") return "يفكّر الوكيل في الخطوة التالية…";
   if (step.kind === "writing") return "يصوغ الرد…";
   if (step.kind === "done") return "اكتمل التحليل";
+  if (step.tool) {
+    if (step.tool === "create_world") return "يجهز العالم…";
+    if (isAgentWriteTool(step.tool)) return "ينشئ الاقتراح…";
+    return STEP_ARABIC_LABEL[step.tool] ?? step.label;
+  }
   return step.label;
 }

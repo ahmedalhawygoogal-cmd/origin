@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  ArrowDown,
   ArrowLeft,
   BookOpen,
   Check,
@@ -50,6 +51,7 @@ import { projectScenes, useStudio } from "@/lib/data";
 import { readSettings } from "@/lib/settings";
 import { AgentCardView } from "@/components/agent/agent-card-view";
 import { AgentHistoryDrawer } from "@/components/agent/agent-history-drawer";
+import { AgentStepsTracker } from "@/components/agent/agent-steps-tracker";
 import {
   AgentResponseCard,
   inferAgentModeFromContent,
@@ -73,6 +75,74 @@ type TimelineEntry =
       streaming?: boolean;
     }
   | { id: string; kind: "card"; card: AgentCard };
+
+type UserEntry = Extract<TimelineEntry, { kind: "user" }>;
+type AssistantEntry = Extract<TimelineEntry, { kind: "assistant" }>;
+type CardEntry = Extract<TimelineEntry, { kind: "card" }>;
+
+type TimelineTurn = {
+  key: string;
+  user: UserEntry | null;
+  steps: AgentStep[];
+  assistants: AssistantEntry[];
+  cards: CardEntry[];
+};
+
+/**
+ * Group entries into natural turns: user message, one merged steps tracker,
+ * assistant reply(s), then approval cards always below the reply.
+ * Live events can arrive out of order (cards before final text), and stored
+ * history sorts by timestamp, so this normalization fixes both paths.
+ */
+function groupTimelineIntoTurns(entries: TimelineEntry[]): TimelineTurn[] {
+  const turns: TimelineTurn[] = [];
+  let current: TimelineTurn | null = null;
+
+  const ensureTurn = (): TimelineTurn => {
+    if (!current) {
+      current = {
+        key: `turn-auto-${turns.length}`,
+        user: null,
+        steps: [],
+        assistants: [],
+        cards: [],
+      };
+      turns.push(current);
+    }
+    return current;
+  };
+
+  for (const entry of entries) {
+    if (entry.kind === "user") {
+      current = {
+        key: entry.id,
+        user: entry,
+        steps: [],
+        assistants: [],
+        cards: [],
+      };
+      turns.push(current);
+      continue;
+    }
+
+    const turn = ensureTurn();
+    if (entry.kind === "steps") {
+      for (const step of entry.steps) {
+        const idx = turn.steps.findIndex((item) => item.id === step.id);
+        if (idx === -1) turn.steps.push(step);
+        else turn.steps[idx] = step;
+      }
+    } else if (entry.kind === "assistant") {
+      turn.assistants.push(entry);
+    } else {
+      turn.cards.push(entry);
+    }
+  }
+
+  return turns;
+}
+
+const NEAR_BOTTOM_PX = 96;
 
 type StarterItem = {
   label: string;
@@ -253,6 +323,9 @@ export function AgentWorkspace() {
   const turnSeqRef = useRef(0);
   const sentSceneContextRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLElement>(null);
+  const nearBottomRef = useRef(true);
+  const [showScrollButton, setShowScrollButton] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const mountedRef = useRef(true);
   const historyAbortRef = useRef<AbortController | null>(null);
@@ -286,9 +359,48 @@ export function AgentWorkspace() {
     return "/dashboard";
   }, [activeProject, urlFrom]);
 
+  const scrollToLatest = useCallback((smooth = true) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const reduce =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: smooth && !reduce ? "smooth" : "auto",
+    });
+  }, []);
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // Follow new tokens only while the reader is near the bottom.
+    if (!nearBottomRef.current) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const reduce =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: streaming || reduce ? "auto" : "smooth",
+    });
   }, [timeline, streaming]);
+
+  function handleTimelineScroll() {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const near = distance <= NEAR_BOTTOM_PX;
+    nearBottomRef.current = near;
+    setShowScrollButton((prev) => (prev === !near ? prev : !near));
+  }
+
+  function jumpToLatest() {
+    nearBottomRef.current = true;
+    setShowScrollButton(false);
+    scrollToLatest(true);
+  }
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -375,6 +487,8 @@ export function AgentWorkspace() {
     setConversationId(null);
     setTimeline([]);
     setErrorBanner(null);
+    nearBottomRef.current = true;
+    setShowScrollButton(false);
     sentSceneContextRef.current = false;
     if (nextProjectId !== undefined) {
       setSelectedProjectId(nextProjectId);
@@ -399,6 +513,8 @@ export function AgentWorkspace() {
       setSelectedProjectId(detail.conversation.projectId);
       setSceneContextActive(false);
       sentSceneContextRef.current = true;
+      nearBottomRef.current = true;
+      setShowScrollButton(false);
       setTimeline(buildTimelineFromHistory(detail.messages, detail.cards));
       setHistoryOpen(false);
     } catch (error) {
@@ -453,6 +569,8 @@ export function AgentWorkspace() {
     setDraft("");
     setErrorBanner(null);
     setScopeOpen(false);
+    nearBottomRef.current = true;
+    setShowScrollButton(false);
 
     const turnId = `turn-${++turnSeqRef.current}`;
     const userEntryId = `user-${turnId}`;
@@ -699,6 +817,8 @@ export function AgentWorkspace() {
     }
   }
 
+  const displayTurns = useMemo(() => groupTimelineIntoTurns(timeline), [timeline]);
+
   const starters: StarterItem[] =
     quickMode === "free"
       ? activeProject
@@ -856,12 +976,15 @@ export function AgentWorkspace() {
       </header>
 
       {/* Stream & Timeline Area */}
-      <main
-        className="flex-1 overflow-x-hidden overflow-y-auto px-3.5 py-3 sm:px-5"
-        onClick={() => {
-          if (scopeOpen) setScopeOpen(false);
-        }}
-      >
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <main
+          ref={scrollRef}
+          onScroll={handleTimelineScroll}
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3.5 py-3 sm:px-5"
+          onClick={() => {
+            if (scopeOpen) setScopeOpen(false);
+          }}
+        >
         <div className="workspace-container mx-auto flex min-w-0 max-w-3xl flex-col gap-3 pb-4">
           {loadingConversation ? (
             <div className="flex items-center justify-center gap-2 py-16 text-[13px] font-bold text-[#6B6458]">
@@ -945,112 +1068,97 @@ export function AgentWorkspace() {
               </div>
             </section>
           ) : (
-            timeline.map((entry) => {
-              if (entry.kind === "user") {
-                const modeOption =
-                  entry.mode && entry.mode !== "free"
-                    ? getAgentModeOption(entry.mode)
-                    : null;
-                const ModeIcon = modeOption?.icon;
-                return (
-                  <div
-                    key={entry.id}
-                    className="animate-fade-up min-w-0 max-w-[88%] self-start break-words rounded-2xl rounded-ss-sm border border-[#C58B2A]/30 bg-[#F3E5C8] px-4 py-3 text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.05)] sm:max-w-[78%] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-accent/20 [html[data-theme='dark']_&]:text-ink"
-                  >
-                    {modeOption && ModeIcon ? (
-                      <span
-                        className={cn(
-                          "mb-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
-                          modeOption.badge,
-                        )}
-                      >
-                        <ModeIcon className="h-3 w-3 shrink-0" />
-                        {modeOption.label}
-                      </span>
-                    ) : null}
-                    <p
-                      dir="auto"
-                      className="bidi whitespace-pre-wrap break-words text-[13.5px] font-medium leading-[1.7]"
-                    >
-                      {entry.content}
-                    </p>
-                  </div>
-                );
-              }
-
-              if (entry.kind === "steps") {
-                return (
-                  <div
-                    key={entry.id}
-                    className="flex flex-wrap items-center gap-1.5 self-end"
-                  >
-                    {entry.steps.map((step) => (
-                      <span
-                        key={step.id}
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold",
-                          step.status === "error"
-                            ? "border-[#B91C1C]/35 bg-[#FEE2E2] text-[#991B1B]"
-                            : step.status === "active"
-                              ? "border-[#C58B2A]/50 bg-[#C58B2A]/15 text-[#7A510D] [html[data-theme='dark']_&]:text-[#F2C374]"
-                              : "border-[#1C1B18]/12 bg-white text-[#4A463E] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink-soft",
-                        )}
-                      >
-                        {step.status === "active" ? (
-                          <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
-                        ) : step.status === "error" ? (
-                          <AlertCircle className="h-3 w-3 shrink-0" />
-                        ) : (
-                          <Check className="h-3 w-3 shrink-0 text-[#15803D]" />
-                        )}
-                        <span>{formatStepLabel(step)}</span>
-                      </span>
-                    ))}
-                  </div>
-                );
-              }
-
-              if (entry.kind === "assistant") {
-                const effectiveMode =
-                  entry.mode ?? inferAgentModeFromContent(entry.content);
-                return (
-                  <AgentResponseCard
-                    key={entry.id}
-                    content={entry.content}
-                    mode={effectiveMode}
-                    streaming={entry.streaming}
-                  />
-                );
-              }
+            displayTurns.map((turn, turnIndex) => {
+              const isRunningTurn =
+                streaming && turnIndex === displayTurns.length - 1;
+              const userModeOption =
+                turn.user?.mode && turn.user.mode !== "free"
+                  ? getAgentModeOption(turn.user.mode)
+                  : null;
+              const UserModeIcon = userModeOption?.icon;
 
               return (
-                <div key={entry.id} className="w-full min-w-0 max-w-[96%] self-end sm:max-w-[88%]">
-                  <AgentCardView
-                    card={entry.card}
-                    busyAction={cardBusy[entry.card.id] ?? null}
-                    errorText={cardErrors[entry.card.id] ?? null}
-                    onDecide={handleCardDecision}
-                  />
+                <div key={turn.key} className="flex min-w-0 flex-col gap-3">
+                  {turn.user ? (
+                    <div className="agent-msg-enter min-w-0 max-w-[88%] self-start break-words rounded-2xl rounded-ss-sm border border-[#C58B2A]/30 bg-[#F3E5C8] px-4 py-3 text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.05)] sm:max-w-[78%] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-accent/20 [html[data-theme='dark']_&]:text-ink">
+                      {userModeOption && UserModeIcon ? (
+                        <span
+                          className={cn(
+                            "mb-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                            userModeOption.badge,
+                          )}
+                        >
+                          <UserModeIcon className="h-3 w-3 shrink-0" />
+                          {userModeOption.label}
+                        </span>
+                      ) : null}
+                      <p
+                        dir="auto"
+                        className="bidi whitespace-pre-wrap break-words text-[13.5px] font-medium leading-[1.75]"
+                      >
+                        {turn.user.content}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {turn.steps.length > 0 || isRunningTurn ? (
+                    <AgentStepsTracker
+                      steps={turn.steps}
+                      running={isRunningTurn}
+                    />
+                  ) : null}
+
+                  {turn.assistants.map((entry) => {
+                    const effectiveMode =
+                      entry.mode ?? inferAgentModeFromContent(entry.content);
+                    return (
+                      <AgentResponseCard
+                        key={entry.id}
+                        content={entry.content}
+                        mode={effectiveMode}
+                        streaming={entry.streaming}
+                      />
+                    );
+                  })}
+
+                  {turn.cards.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="w-full min-w-0 max-w-[96%] self-end sm:max-w-[88%]"
+                    >
+                      <AgentCardView
+                        card={entry.card}
+                        busyAction={cardBusy[entry.card.id] ?? null}
+                        errorText={cardErrors[entry.card.id] ?? null}
+                        onDecide={handleCardDecision}
+                      />
+                    </div>
+                  ))}
                 </div>
               );
             })
           )}
 
-          {streaming &&
-          timeline[timeline.length - 1]?.kind === "user" ? (
-            <div className="inline-flex items-center gap-2 self-end rounded-2xl border border-[#1C1B18]/12 bg-white px-3.5 py-2 text-[12px] font-bold text-[#6B6458] shadow-xs [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-muted">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C58B2A]" />
-              <span>يتصل الوكيل بعالمك…</span>
-            </div>
-          ) : null}
-
           <div ref={bottomRef} />
         </div>
-      </main>
+        </main>
+
+        {showScrollButton ? (
+          <button
+            type="button"
+            onClick={jumpToLatest}
+            aria-label="العودة للأحدث"
+            className="absolute bottom-3 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#C58B2A]/35 bg-[#FAF6EE]/95 px-3 py-1.5 text-[11.5px] font-bold text-[#7A510D] shadow-[0_4px_14px_rgba(28,27,24,0.16)] backdrop-blur active:scale-[0.98] [html[data-theme='dark']_&]:border-accent/30 [html[data-theme='dark']_&]:bg-surface/95 [html[data-theme='dark']_&]:text-[#F2C374]"
+          >
+            <ArrowDown className="h-3.5 w-3.5 shrink-0" />
+            <span>العودة للأحدث</span>
+          </button>
+        ) : null}
+      </div>
 
       {/* Bottom Composer Area */}
       <footer className="shrink-0 border-t border-[#1C1B18]/8 bg-[#FAF6EE]/95 px-3.5 pt-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-5 [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-paper">
-        <div className="workspace-container mx-auto max-w-3xl space-y-2">
+        <div className="workspace-container mx-auto max-w-3xl space-y-1.5">
           {errorBanner ? (
             <div
               role="alert"
@@ -1084,7 +1192,7 @@ export function AgentWorkspace() {
           {/* Active mode bar above the composer */}
           <div
             className={cn(
-              "flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5",
+              "flex min-h-8 items-center justify-between gap-2 rounded-2xl border px-2.5 py-1",
               activeModeOption.accentBorder,
               activeModeOption.accentSoft,
             )}
@@ -1092,17 +1200,17 @@ export function AgentWorkspace() {
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
               <span
                 className={cn(
-                  "grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-gradient-to-b",
+                  "grid h-5 w-5 shrink-0 place-items-center rounded-md bg-gradient-to-b",
                   activeModeOption.accentGradient,
                   activeModeOption.iconText,
                 )}
               >
-                <ActiveModeIcon className="h-3.5 w-3.5" />
+                <ActiveModeIcon className="h-3 w-3" />
               </span>
-              <p className={cn("shrink-0 text-[12px] font-bold", activeModeOption.accentText)}>
+              <p className={cn("shrink-0 text-[11.5px] font-bold", activeModeOption.accentText)}>
                 {activeModeOption.label}
               </p>
-              <span className="min-w-0 flex-1 truncate text-[10.5px] font-medium text-[#5B554A] [html[data-theme='dark']_&]:text-muted">
+              <span className="hidden min-w-0 flex-1 truncate text-[10.5px] font-medium text-[#5B554A] min-[390px]:inline [html[data-theme='dark']_&]:text-muted">
                 {activeModeOption.hint}
               </span>
             </div>
@@ -1111,7 +1219,7 @@ export function AgentWorkspace() {
               onClick={handleQuickLaunch}
               disabled={streaming || loadingConversation}
               className={cn(
-                "inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-bold transition-all active:scale-[0.98] disabled:opacity-50",
+                "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[10.5px] font-bold transition-all active:scale-[0.98] disabled:opacity-50",
                 activeModeOption.chipActive,
               )}
             >
@@ -1137,7 +1245,7 @@ export function AgentWorkspace() {
                   aria-pressed={active}
                   onClick={() => setQuickMode(opt.value)}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11.5px] font-bold transition-all",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11.5px] font-bold transition-all active:scale-[0.97]",
                     active
                       ? opt.chipActive
                       : cn(
@@ -1196,7 +1304,7 @@ export function AgentWorkspace() {
                 onClick={() => abortRef.current?.abort()}
                 aria-label="إيقاف التوليد"
                 title="إيقاف التوليد"
-                className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-[#B91C1C]/25 bg-[#FEE2E2] text-[#991B1B] shadow-xs transition-all hover:bg-[#FECACA] sm:w-auto sm:gap-1.5 sm:px-3.5"
+                className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-[#B91C1C]/25 bg-[#FEE2E2] text-[#991B1B] shadow-xs transition-all hover:bg-[#FECACA] active:scale-[0.98] sm:w-auto sm:gap-1.5 sm:px-3.5"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span className="hidden text-[12.5px] font-bold sm:inline">إيقاف</span>
@@ -1206,7 +1314,7 @@ export function AgentWorkspace() {
                 type="submit"
                 disabled={!draft.trim() || loadingConversation}
                 aria-label="إرسال"
-                className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#C58B2A] text-white shadow-[0_3px_10px_rgba(197,139,42,0.3)] transition-all hover:bg-[#B87E22] active:scale-95 disabled:opacity-45 disabled:shadow-none sm:w-auto sm:gap-1.5 sm:px-4"
+                className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#C58B2A] text-white shadow-[0_3px_10px_rgba(197,139,42,0.3)] transition-all hover:bg-[#B87E22] active:scale-[0.98] disabled:opacity-45 disabled:shadow-none disabled:active:scale-100 sm:w-auto sm:gap-1.5 sm:px-4"
               >
                 <Send className="h-4 w-4 shrink-0" />
                 <span className="hidden text-[12.5px] font-bold sm:inline">إرسال</span>

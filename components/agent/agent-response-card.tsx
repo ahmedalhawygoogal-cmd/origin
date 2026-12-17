@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Sparkles } from "lucide-react";
 import type { AgentMode } from "@/lib/ai/agent/types";
 import { getAgentModeOption } from "@/components/agent/agent-labels";
@@ -29,39 +29,63 @@ const SECTION_PATTERNS: Partial<Record<AgentMode, RegExp>> = {
 
 const TEMPLATE_HEADER: Record<
   TemplateMode,
-  { title: string; headerClass: string; shellClass: string; darkCopy: boolean }
+  {
+    title: string;
+    headerClass: string;
+    shellClass: string;
+    iconTile: string;
+    titleClass: string;
+    copyTone: "onDark" | "light";
+  }
 > = {
   gap_detector: {
     title: "تقرير كشف الثغرات",
-    headerClass: "bg-gradient-to-l from-[#B91C1C] to-[#DC2626] text-white",
-    shellClass: "border-[#B91C1C]/35",
-    darkCopy: true,
+    headerClass:
+      "border-b border-[#B91C1C]/15 bg-[#FEF2F2]/70 [html[data-theme='dark']_&]:border-[#F87171]/20 [html[data-theme='dark']_&]:bg-[#B91C1C]/10",
+    shellClass: "border-[#B91C1C]/20",
+    iconTile:
+      "bg-[#B91C1C]/10 text-[#B91C1C] [html[data-theme='dark']_&]:bg-[#F87171]/15 [html[data-theme='dark']_&]:text-[#FCA5A5]",
+    titleClass: "text-[#7F1D1D] [html[data-theme='dark']_&]:text-[#FECACA]",
+    copyTone: "light",
   },
   opponent_move: {
     title: "تحليل خطوة الخصم",
-    headerClass: "bg-gradient-to-l from-[#1E1B4B] to-[#4338CA] text-white",
-    shellClass: "border-[#4338CA]/35",
-    darkCopy: true,
+    headerClass:
+      "border-b border-[#4338CA]/15 bg-[#EEF2FF]/75 [html[data-theme='dark']_&]:border-[#818CF8]/20 [html[data-theme='dark']_&]:bg-[#4338CA]/15",
+    shellClass: "border-[#4338CA]/20",
+    iconTile:
+      "bg-[#4338CA]/10 text-[#4338CA] [html[data-theme='dark']_&]:bg-[#818CF8]/15 [html[data-theme='dark']_&]:text-[#C7D2FE]",
+    titleClass: "text-[#312E81] [html[data-theme='dark']_&]:text-[#C7D2FE]",
+    copyTone: "light",
   },
   what_if: {
     title: "مسارات ماذا لو؟",
-    headerClass: "bg-gradient-to-l from-[#0F766E] to-[#059669] text-white",
-    shellClass: "border-[#0D9488]/35",
-    darkCopy: true,
+    headerClass:
+      "border-b border-[#0D9488]/15 bg-[#F0FDFA]/80 [html[data-theme='dark']_&]:border-[#2DD4BF]/20 [html[data-theme='dark']_&]:bg-[#0D9488]/12",
+    shellClass: "border-[#0D9488]/20",
+    iconTile:
+      "bg-[#0D9488]/10 text-[#0F766E] [html[data-theme='dark']_&]:bg-[#2DD4BF]/15 [html[data-theme='dark']_&]:text-[#5EEAD4]",
+    titleClass: "text-[#115E59] [html[data-theme='dark']_&]:text-[#5EEAD4]",
+    copyTone: "light",
   },
   reader_lens: {
     title: "تقييم القارئ",
-    headerClass: "bg-gradient-to-l from-[#1D4ED8] to-[#2563EB] text-white",
-    shellClass: "border-[#2563EB]/35",
-    darkCopy: true,
+    headerClass:
+      "border-b border-[#2563EB]/15 bg-[#EFF6FF]/80 [html[data-theme='dark']_&]:border-[#60A5FA]/20 [html[data-theme='dark']_&]:bg-[#2563EB]/12",
+    shellClass: "border-[#2563EB]/20",
+    iconTile:
+      "bg-[#2563EB]/10 text-[#1D4ED8] [html[data-theme='dark']_&]:bg-[#60A5FA]/15 [html[data-theme='dark']_&]:text-[#93C5FD]",
+    titleClass: "text-[#1E3A8A] [html[data-theme='dark']_&]:text-[#93C5FD]",
+    copyTone: "light",
   },
   manga_director: {
     title: "تقطيع بانلز المانجا",
     headerClass:
-      "border-b-2 border-[#1C1B18] bg-[#FAF6EE] text-[#1C1B18] [html[data-theme='dark']_&]:border-ink/55 [html[data-theme='dark']_&]:bg-surface-2 [html[data-theme='dark']_&]:text-ink",
-    shellClass:
-      "rounded-xl border-2 border-[#1C1B18] shadow-[0_4px_0_0_rgba(28,27,24,0.85)] [html[data-theme='dark']_&]:border-ink/55 [html[data-theme='dark']_&]:shadow-[0_4px_0_0_rgba(255,255,255,0.12)]",
-    darkCopy: false,
+      "border-b border-[#1C1B18] bg-[#1C1B18] text-[#FAF6EE] [html[data-theme='dark']_&]:border-ink/55 [html[data-theme='dark']_&]:bg-ink [html[data-theme='dark']_&]:text-paper",
+    shellClass: "border-[#1C1B18]/30 [html[data-theme='dark']_&]:border-ink/40",
+    iconTile: "bg-white/10 text-[#F2C374]",
+    titleClass: "text-[#FAF6EE] [html[data-theme='dark']_&]:text-paper",
+    copyTone: "onDark",
   },
 };
 
@@ -114,9 +138,9 @@ export function inferAgentModeFromContent(content: string): AgentMode {
 }
 
 const COPY_TONE_CLASS: Record<"onDark" | "light", string> = {
-  onDark: "border-white/25 bg-white/15 text-white hover:bg-white/25",
+  onDark: "border-white/20 bg-white/10 text-[#FAF6EE] hover:bg-white/20",
   light:
-    "border-[#1C1B18]/15 bg-white/85 text-[#4A463E] hover:bg-white [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-paper-2",
+    "border-[#1C1B18]/12 bg-white/80 text-[#5A5449] hover:bg-white [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface-2 [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-paper-2",
 };
 
 function CopyReplyButton({
@@ -162,37 +186,43 @@ function CopyReplyButton({
       onClick={() => void handleCopy()}
       aria-label={copied ? "تم النسخ" : "نسخ الرد"}
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[10.5px] font-bold transition-all active:scale-95",
+        "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold transition-all active:scale-[0.97]",
         COPY_TONE_CLASS[tone],
       )}
     >
       {copied ? (
-        <Check className="h-3 w-3 shrink-0" />
+        <Check className="h-3.5 w-3.5 shrink-0 text-[#15803D] [html[data-theme='dark']_&]:text-[#86EFAC]" />
       ) : (
-        <Copy className="h-3 w-3 shrink-0" />
+        <Copy className="h-3.5 w-3.5 shrink-0" />
       )}
       <span>{copied ? "تم النسخ" : "نسخ"}</span>
     </button>
   );
 }
 
-function SectionBody({ body }: { body: string }) {
-  if (!body) return null;
+function SectionBody({
+  body,
+  trailing,
+}: {
+  body: string;
+  trailing?: ReactNode;
+}) {
+  if (!body && !trailing) return null;
   return (
-    <div className="mt-1.5 break-words text-[12.8px] text-[#2B2822] [html[data-theme='dark']_&]:text-ink-soft">
-      <MarkdownRenderer content={body} />
+    <div className="mt-1.5 break-words text-[13.2px] leading-[1.85] text-[#2B2822] [html[data-theme='dark']_&]:text-ink-soft">
+      {body ? <MarkdownRenderer content={body} trailing={trailing} /> : trailing}
     </div>
   );
 }
 
 function gapToneClass(heading: string): string {
   if (heading.includes("🔴")) {
-    return "border-[#DC2626] bg-[#FEF2F2] [html[data-theme='dark']_&]:border-[#F87171] [html[data-theme='dark']_&]:bg-[#B91C1C]/15";
+    return "border-[#DC2626]/18 border-s-[#DC2626] bg-[#FEF2F2]/55 [html[data-theme='dark']_&]:border-[#F87171]/20 [html[data-theme='dark']_&]:border-s-[#F87171] [html[data-theme='dark']_&]:bg-[#B91C1C]/12";
   }
   if (heading.includes("🟡")) {
-    return "border-[#D97706] bg-[#FFFBEB] [html[data-theme='dark']_&]:border-[#FBBF24] [html[data-theme='dark']_&]:bg-[#D97706]/15";
+    return "border-[#D97706]/20 border-s-[#D97706] bg-[#FFFBEB]/70 [html[data-theme='dark']_&]:border-[#FBBF24]/20 [html[data-theme='dark']_&]:border-s-[#FBBF24] [html[data-theme='dark']_&]:bg-[#D97706]/12";
   }
-  return "border-[#16A34A] bg-[#F0FDF4] [html[data-theme='dark']_&]:border-[#4ADE80] [html[data-theme='dark']_&]:bg-[#15803D]/15";
+  return "border-[#16A34A]/20 border-s-[#16A34A] bg-[#F0FDF4]/70 [html[data-theme='dark']_&]:border-[#4ADE80]/20 [html[data-theme='dark']_&]:border-s-[#4ADE80] [html[data-theme='dark']_&]:bg-[#15803D]/12";
 }
 
 function renderSection(
@@ -200,6 +230,7 @@ function renderSection(
   section: ParsedSection,
   index: number,
   total: number,
+  trailing?: ReactNode,
 ) {
   const key = `${mode}-${index}`;
 
@@ -208,12 +239,18 @@ function renderSection(
       return (
         <div
           key={key}
-          className={cn("rounded-xl border-s-4 px-3 py-2.5", gapToneClass(section.heading))}
+          className={cn(
+            "rounded-xl border border-s-[3px] px-3.5 py-3",
+            gapToneClass(section.heading),
+          )}
         >
-          <p className="text-[12.5px] font-bold leading-snug text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
+          <p
+            dir="auto"
+            className="bidi text-[13px] font-bold leading-snug text-[#1C1B18] [html[data-theme='dark']_&]:text-ink"
+          >
             {section.heading}
           </p>
-          <SectionBody body={section.body} />
+          <SectionBody body={section.body} trailing={trailing} />
         </div>
       );
 
@@ -222,19 +259,22 @@ function renderSection(
         <div
           key={key}
           className={cn(
-            "rounded-xl border p-3",
+            "rounded-xl border px-3.5 py-3",
             index === 1
-              ? "border-[#4338CA]/50 bg-[#4338CA]/10 [html[data-theme='dark']_&]:border-[#818CF8]/45 [html[data-theme='dark']_&]:bg-[#4338CA]/20"
-              : "border-[#4338CA]/25 bg-[#EEF2FF]/80 [html[data-theme='dark']_&]:border-[#818CF8]/25 [html[data-theme='dark']_&]:bg-[#4338CA]/12",
+              ? "border-[#4338CA]/30 bg-[#EEF2FF]/80 [html[data-theme='dark']_&]:border-[#818CF8]/30 [html[data-theme='dark']_&]:bg-[#4338CA]/18"
+              : "border-[#4338CA]/15 bg-[#F7F8FF]/70 [html[data-theme='dark']_&]:border-[#818CF8]/20 [html[data-theme='dark']_&]:bg-[#4338CA]/10",
           )}
         >
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#4338CA] [html[data-theme='dark']_&]:bg-[#A5B4FC]" />
-            <p className="text-[12.5px] font-bold leading-snug text-[#312E81] [html[data-theme='dark']_&]:text-[#C7D2FE]">
+          <div className="flex items-start gap-2">
+            <span className="mt-[0.5em] h-1.5 w-1.5 shrink-0 rounded-full bg-[#4338CA] [html[data-theme='dark']_&]:bg-[#A5B4FC]" />
+            <p
+              dir="auto"
+              className="bidi min-w-0 text-[13px] font-bold leading-snug text-[#312E81] [html[data-theme='dark']_&]:text-[#C7D2FE]"
+            >
               {section.heading}
             </p>
           </div>
-          <SectionBody body={section.body} />
+          <SectionBody body={section.body} trailing={trailing} />
         </div>
       );
 
@@ -243,15 +283,18 @@ function renderSection(
       return (
         <div
           key={key}
-          className="relative rounded-xl border border-[#0D9488]/30 bg-[#F0FDFA]/85 p-3 ps-11 [html[data-theme='dark']_&]:border-[#2DD4BF]/25 [html[data-theme='dark']_&]:bg-[#0D9488]/12"
+          className="relative rounded-xl border border-[#0D9488]/20 bg-[#F0FDFA]/70 px-3.5 py-3 ps-11 [html[data-theme='dark']_&]:border-[#2DD4BF]/20 [html[data-theme='dark']_&]:bg-[#0D9488]/12"
         >
-          <span className="absolute start-3 top-3 grid h-6 w-6 place-items-center rounded-full bg-gradient-to-b from-[#2DD4BF] to-[#0D9488] text-[11px] font-bold text-white shadow-[0_1px_4px_rgba(13,148,136,0.35)]">
+          <span className="absolute start-3 top-3 grid h-6 w-6 place-items-center rounded-full bg-gradient-to-b from-[#2DD4BF] to-[#0D9488] text-[11px] font-bold text-white shadow-[0_1px_4px_rgba(13,148,136,0.28)]">
             {letter}
           </span>
-          <p className="text-[12.5px] font-bold leading-snug text-[#115E59] [html[data-theme='dark']_&]:text-[#5EEAD4]">
+          <p
+            dir="auto"
+            className="bidi text-[13px] font-bold leading-snug text-[#115E59] [html[data-theme='dark']_&]:text-[#5EEAD4]"
+          >
             {section.heading}
           </p>
-          <SectionBody body={section.body} />
+          <SectionBody body={section.body} trailing={trailing} />
         </div>
       );
     }
@@ -261,14 +304,17 @@ function renderSection(
         <div
           key={key}
           className={cn(
-            "rounded-xl border border-[#2563EB]/20 bg-[#EFF6FF]/85 p-3 [html[data-theme='dark']_&]:border-[#60A5FA]/25 [html[data-theme='dark']_&]:bg-[#2563EB]/12",
+            "rounded-xl border border-[#2563EB]/15 bg-[#F5F9FF]/75 px-3.5 py-3 [html[data-theme='dark']_&]:border-[#60A5FA]/20 [html[data-theme='dark']_&]:bg-[#2563EB]/12",
             total >= 4 && index === total - 1 && "sm:col-span-2",
           )}
         >
-          <p className="text-[12.5px] font-bold leading-snug text-[#1E3A8A] [html[data-theme='dark']_&]:text-[#93C5FD]">
+          <p
+            dir="auto"
+            className="bidi text-[13px] font-bold leading-snug text-[#1E3A8A] [html[data-theme='dark']_&]:text-[#93C5FD]"
+          >
             {section.heading}
           </p>
-          <SectionBody body={section.body} />
+          <SectionBody body={section.body} trailing={trailing} />
         </div>
       );
 
@@ -276,15 +322,18 @@ function renderSection(
       return (
         <div
           key={key}
-          className="overflow-hidden rounded-[3px] border-2 border-[#1C1B18] bg-white shadow-[3px_3px_0_0_#1C1B18] [html[data-theme='dark']_&]:border-ink/55 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:shadow-[3px_3px_0_0_rgba(242,195,116,0.25)]"
+          className="overflow-hidden rounded-lg border border-[#1C1B18]/80 bg-white shadow-[2px_2px_0_0_rgba(28,27,24,0.78)] [html[data-theme='dark']_&]:border-ink/55 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:shadow-[2px_2px_0_0_rgba(242,195,116,0.22)]"
         >
-          <div className="border-b-2 border-[#1C1B18] bg-[#1C1B18] px-2.5 py-1 [html[data-theme='dark']_&]:border-ink/55 [html[data-theme='dark']_&]:bg-ink">
-            <span className="break-words font-manga text-[11.5px] font-bold tracking-wide text-white [html[data-theme='dark']_&]:text-paper">
+          <div className="border-b border-[#1C1B18] bg-[#1C1B18] px-3 py-1.5 [html[data-theme='dark']_&]:border-ink/55 [html[data-theme='dark']_&]:bg-ink">
+            <span
+              dir="auto"
+              className="bidi break-words font-manga text-[12px] font-bold tracking-wide text-white [html[data-theme='dark']_&]:text-paper"
+            >
               {section.heading}
             </span>
           </div>
-          <div className="px-3 py-2">
-            <SectionBody body={section.body} />
+          <div className="px-3.5 py-2.5">
+            <SectionBody body={section.body} trailing={trailing} />
           </div>
         </div>
       );
@@ -301,25 +350,26 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   streaming?: boolean;
 }) {
   const cursor = streaming ? (
-    <span
-      aria-hidden="true"
-      className="ms-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#C58B2A] align-middle"
-    />
+    <span aria-hidden="true" className="agent-stream-cursor" />
   ) : null;
 
   if (mode === "free") {
     return (
-      <div className="animate-fade-up min-w-0 max-w-[92%] self-end rounded-2xl rounded-se-sm border border-[#1C1B18]/10 bg-white px-3.5 py-2.5 text-[#1C1B18] shadow-[0_2px_10px_rgba(28,27,24,0.05)] sm:max-w-[82%] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#7A6B54] [html[data-theme='dark']_&]:text-muted">
-            <Sparkles className="h-3 w-3 shrink-0 text-[#B57F24] [html[data-theme='dark']_&]:text-[#F2C374]" />
+      <div className="agent-msg-enter min-w-0 max-w-[95%] self-end rounded-2xl rounded-se-md border border-[#1C1B18]/10 bg-white px-4 py-3 text-[#1C1B18] shadow-[0_3px_14px_rgba(28,27,24,0.06)] sm:max-w-[86%] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-[#7A6B54] [html[data-theme='dark']_&]:text-muted">
+            <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#F5E6C4] text-[#B57F24] [html[data-theme='dark']_&]:bg-[#C58B2A]/20 [html[data-theme='dark']_&]:text-[#F2C374]">
+              <Sparkles className="h-3 w-3" />
+            </span>
             الوكيل الإبداعي
           </span>
           <CopyReplyButton text={content} tone="light" />
         </div>
-        <div dir="auto" className="bidi break-words text-[13.5px] leading-[1.8]">
-          <MarkdownRenderer content={content} />
-          {cursor}
+        <div
+          dir="auto"
+          className="bidi break-words text-[14px] leading-[1.85] text-[#25231F] [html[data-theme='dark']_&]:text-ink"
+        >
+          <MarkdownRenderer content={content} trailing={cursor} />
         </div>
       </div>
     );
@@ -333,28 +383,42 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   return (
     <div
       className={cn(
-        "animate-fade-up w-full min-w-0 overflow-hidden rounded-2xl border bg-white text-[#1C1B18] shadow-[0_3px_14px_rgba(28,27,24,0.07)] [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink",
+        "agent-msg-enter w-full min-w-0 self-end overflow-hidden rounded-2xl border bg-white text-[#1C1B18] shadow-[0_4px_18px_rgba(28,27,24,0.06)] [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink",
         meta.shellClass,
       )}
     >
       <header
         className={cn(
-          "flex items-center justify-between gap-2 px-3.5 py-2",
+          "flex items-center justify-between gap-2 px-3.5 py-2.5",
           meta.headerClass,
         )}
       >
-        <div className="flex min-w-0 items-center gap-1.5">
-          <ModeIcon className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate text-[12px] font-bold">{meta.title}</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className={cn(
+              "grid h-6 w-6 shrink-0 place-items-center rounded-lg",
+              meta.iconTile,
+            )}
+          >
+            <ModeIcon className="h-3.5 w-3.5 shrink-0" />
+          </span>
+          <span
+            className={cn(
+              "truncate text-[12.5px] font-bold tracking-[0.01em]",
+              meta.titleClass,
+            )}
+          >
+            {meta.title}
+          </span>
         </div>
-        <CopyReplyButton text={content} tone={meta.darkCopy ? "onDark" : "light"} />
+        <CopyReplyButton text={content} tone={meta.copyTone} />
       </header>
 
       <div
         dir="auto"
         className={cn(
-          "min-w-0 break-words p-2.5 sm:p-3",
-          isReader ? "grid gap-2 sm:grid-cols-2" : "space-y-2",
+          "bidi min-w-0 break-words p-3 sm:p-3.5",
+          isReader ? "grid gap-2.5 sm:grid-cols-2" : "space-y-2.5",
           mode === "manga_director" &&
             "space-y-2.5 bg-[#FAF6EE]/70 [html[data-theme='dark']_&]:bg-paper",
         )}
@@ -362,19 +426,18 @@ export const AgentResponseCard = memo(function AgentResponseCard({
         {parsed.sections.length === 0 ? (
           <div
             className={cn(
-              "text-[13px] leading-[1.8]",
+              "text-[13.5px] leading-[1.85] text-[#25231F] [html[data-theme='dark']_&]:text-ink",
               isReader && "sm:col-span-2",
             )}
           >
-            <MarkdownRenderer content={content} />
-            {cursor}
+            <MarkdownRenderer content={content} trailing={cursor} />
           </div>
         ) : (
           <>
             {parsed.intro ? (
               <div
                 className={cn(
-                  "text-[12.5px] leading-[1.7] text-[#4A463E] [html[data-theme='dark']_&]:text-ink-soft",
+                  "text-[13px] leading-[1.85] text-[#4A463E] [html[data-theme='dark']_&]:text-ink-soft",
                   isReader && "sm:col-span-2",
                 )}
               >
@@ -382,9 +445,14 @@ export const AgentResponseCard = memo(function AgentResponseCard({
               </div>
             ) : null}
             {parsed.sections.map((section, index) =>
-              renderSection(mode, section, index, parsed.sections.length),
+              renderSection(
+                mode,
+                section,
+                index,
+                parsed.sections.length,
+                index === parsed.sections.length - 1 ? cursor : undefined,
+              ),
             )}
-            {cursor ? <div className={cn(isReader && "sm:col-span-2")}>{cursor}</div> : null}
           </>
         )}
       </div>
