@@ -1,4 +1,5 @@
 import React from "react";
+import { cn } from "@/lib/utils";
 
 /**
  * Renders assistant Markdown into calm, editorial HTML:
@@ -10,9 +11,11 @@ import React from "react";
 export function MarkdownRenderer({
   content,
   trailing,
+  className,
 }: {
   content: string;
   trailing?: React.ReactNode;
+  className?: string;
 }) {
   const lines = content.split("\n");
   const elements: React.ReactNode[] = [];
@@ -192,7 +195,7 @@ export function MarkdownRenderer({
   }
 
   return (
-    <div dir="auto" className="bidi space-y-1.5 break-words">
+    <div dir="auto" className={cn("bidi break-words", className ?? "space-y-1.5")}>
       {elements}
     </div>
   );

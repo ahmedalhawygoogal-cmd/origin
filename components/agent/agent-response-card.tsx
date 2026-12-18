@@ -209,7 +209,7 @@ function SectionBody({
 }) {
   if (!body && !trailing) return null;
   return (
-    <div className="mt-1.5 break-words text-[13.2px] leading-[1.85] text-[#2B2822] [html[data-theme='dark']_&]:text-ink-soft">
+    <div dir="auto" className="mt-1.5 break-words text-[13.2px] leading-[1.85] text-[#2B2822] [html[data-theme='dark']_&]:text-ink-soft">
       {body ? <MarkdownRenderer content={body} trailing={trailing} /> : trailing}
     </div>
   );
@@ -305,7 +305,7 @@ function renderSection(
           key={key}
           className={cn(
             "rounded-xl border border-[#2563EB]/15 bg-[#F5F9FF]/75 px-3.5 py-3 [html[data-theme='dark']_&]:border-[#60A5FA]/20 [html[data-theme='dark']_&]:bg-[#2563EB]/12",
-            total >= 4 && index === total - 1 && "sm:col-span-2",
+
           )}
         >
           <p
@@ -367,9 +367,9 @@ export const AgentResponseCard = memo(function AgentResponseCard({
         </div>
         <div
           dir="auto"
-          className="bidi break-words text-[14px] leading-[1.85] text-[#25231F] [html[data-theme='dark']_&]:text-ink"
+          className="bidi break-words text-[14px] leading-relaxed text-[#25231F] [html[data-theme='dark']_&]:text-ink"
         >
-          <MarkdownRenderer content={content} trailing={cursor} />
+          <MarkdownRenderer content={content} trailing={cursor} className="space-y-3" />
         </div>
       </div>
     );
@@ -418,7 +418,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
         dir="auto"
         className={cn(
           "bidi min-w-0 break-words p-3 sm:p-3.5",
-          isReader ? "grid gap-2.5 sm:grid-cols-2" : "space-y-2.5",
+          isReader ? "grid gap-2.5 md:grid-cols-2" : "space-y-2.5",
           mode === "manga_director" &&
             "space-y-2.5 bg-[#FAF6EE]/70 [html[data-theme='dark']_&]:bg-paper",
         )}
