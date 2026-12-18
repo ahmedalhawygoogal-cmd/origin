@@ -5,6 +5,12 @@ import { Check, Copy, Sparkles } from "lucide-react";
 import type { AgentMode } from "@/lib/ai/agent/types";
 import { getAgentModeOption } from "@/components/agent/agent-labels";
 import { MarkdownRenderer } from "@/components/agent/markdown-renderer";
+import {
+  AgentLayoutBlocks,
+  extractReadableText,
+  hasOriginLayout,
+  parseSegments,
+} from "@/components/agent/agent-layout-blocks";
 import { cn } from "@/lib/utils";
 
 type TemplateMode = Exclude<AgentMode, "free">;
@@ -352,6 +358,40 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   const cursor = streaming ? (
     <span aria-hidden="true" className="agent-stream-cursor" />
   ) : null;
+
+  if (hasOriginLayout(content)) {
+    const copyText = extractReadableText(content) || content;
+    const segments = parseSegments(content, Boolean(streaming));
+    return (
+      <div className="agent-msg-enter min-w-0 max-w-[95%] self-end rounded-2xl rounded-se-md border border-[#1C1B18]/10 bg-white px-4 py-3 text-[#1C1B18] shadow-[0_3px_14px_rgba(28,27,24,0.06)] sm:max-w-[86%] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-[#7A6B54] [html[data-theme='dark']_&]:text-muted">
+            <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#F5E6C4] text-[#B57F24] [html[data-theme='dark']_&]:bg-[#C58B2A]/20 [html[data-theme='dark']_&]:text-[#F2C374]">
+              <Sparkles className="h-3 w-3" />
+            </span>
+            الوكيل الإبداعي
+          </span>
+          <CopyReplyButton text={copyText} tone="light" />
+        </div>
+        <div dir="auto" className="bidi break-words space-y-3 text-[14px] leading-relaxed text-[#25231F] [html[data-theme='dark']_&]:text-ink">
+          {segments.map((seg, idx) =>
+            seg.type === "text" ? (
+              seg.value?.trim() ? (
+                <MarkdownRenderer
+                  key={idx}
+                  content={seg.value}
+                  trailing={streaming && idx === segments.length - 1 ? cursor : null}
+                />
+              ) : null
+            ) : (
+              <AgentLayoutBlocks key={idx} blocks={seg.blocks ?? []} />
+            ),
+          )}
+          {streaming && segments[segments.length - 1]?.type === "layout" ? cursor : null}
+        </div>
+      </div>
+    );
+  }
 
   if (mode === "free") {
     return (

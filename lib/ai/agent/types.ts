@@ -628,6 +628,32 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
   ].join("\n"),
 };
 
+/* ------------------------------------------------------------------ */
+/* Optional adaptive layout guidance for replies                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Brief guidance injected into the system prompt: the agent may emit an
+ * optional fenced `origin-layout` JSON block to choose a richer visual
+ * presentation, or plain prose for short casual replies.
+ */
+export const AGENT_LAYOUT_GUIDANCE = [
+  "RESPONSE LAYOUT (optional): For rich, structured answers you may choose the best visual presentation by emitting one or more fenced blocks:",
+  "```origin-layout",
+  "{ \"type\": \"summary|section|cards|steps|callout|quote|panels|checklist\", ... }",
+  "```",
+  "Block shapes:",
+  "- summary: { type, title?, body? }",
+  "- section: { type, title?, body? }",
+  "- cards: { type, title?, items: [{ title, tag?, body? }] } (2-4 cards)",
+  "- steps: { type, title?, items: [{ title, body? }] }",
+  "- callout: { type, tone: tip|warning|info|success, title?, body? }",
+  "- quote: { type, speaker?, text? }",
+  "- panels: { type, title?, items: [{ number?, shot?, visual?, dialogue? }] }",
+  "- checklist: { type, title?, items: [string | { text?, done? }] }",
+  "Use plain readable prose (no fence) for short casual replies. Match the writer's Arabic language; keep mixed English terms as-is (the client applies dir=auto). Emit valid JSON only; never leave a fence unclosed.",
+].join("\n");
+
 export function isAgentMode(value: unknown): value is AgentMode {
   return typeof value === "string" && (AGENT_MODES as readonly string[]).includes(value);
 }

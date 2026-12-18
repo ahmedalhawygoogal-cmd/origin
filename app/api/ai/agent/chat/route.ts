@@ -19,6 +19,7 @@ import { buildAgentProviders, runAgentStream } from "@/lib/ai/agent/router";
 import { executeAgentReadTool } from "@/lib/ai/agent/readTools";
 import { executeAgentWriteProposal } from "@/lib/ai/agent/writeTools";
 import {
+  AGENT_LAYOUT_GUIDANCE,
   AGENT_MODE_DIRECTIVES,
   AGENT_TOOLS,
   isAgentReadTool,
@@ -507,6 +508,7 @@ export async function POST(request: NextRequest) {
       ? "This conversation already has a linked projectId. Do not call create_world unless the writer explicitly asks for a separate second world; populate the linked world with upsert_character, upsert_world_rule, create_scene and upsert_secret."
       : "This conversation has no active project (global brainstorm). Read tools have no project; use create_world when the writer wants to create a new universe.",
     languageDirective,
+    AGENT_LAYOUT_GUIDANCE,
     modeDirective,
     noProjectGapAudit
       ? "NO ACTIVE WORLD (gap audit): No project is linked to this conversation. Do not call any tool. Audit the premise in the writer's message directly and answer with the exact three headings only."

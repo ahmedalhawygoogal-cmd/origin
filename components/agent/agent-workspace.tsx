@@ -1017,10 +1017,10 @@ export function AgentWorkspace() {
   return (
     <div
       dir="rtl"
-      className="flex h-dvh flex-col overflow-hidden bg-gradient-to-b from-[#FAF6EE] via-[#FBF7EF] to-[#F5EFE2] text-[#1C1B18] [html[data-theme='dark']_&]:bg-paper [html[data-theme='dark']_&]:bg-none [html[data-theme='dark']_&]:text-ink"
+      className="flex h-dvh flex-col overflow-hidden bg-gradient-to-b from-paper via-paper to-paper-2 text-ink"
     >
       {/* Top Bar */}
-      <header className="relative z-30 shrink-0 border-b border-[#1C1B18]/8 bg-[#FAF6EE]/90 backdrop-blur-md [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-paper/95">
+      <header className="relative z-30 shrink-0 border-b border-line/60 bg-paper/90 backdrop-blur-md">
         <div className="workspace-container mx-auto max-w-4xl px-3.5 py-2.5 sm:px-5">
           <div className="flex items-center justify-between gap-1.5 sm:gap-2">
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
@@ -1341,7 +1341,7 @@ export function AgentWorkspace() {
       </div>
 
       {/* Bottom Composer Area */}
-      <footer className="shrink-0 border-t border-[#1C1B18]/8 bg-[#FAF6EE]/95 px-3.5 pt-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-5 [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-paper">
+      <footer className="shrink-0 border-t border-line/60 bg-paper/95 px-3.5 pt-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-5">
         <div className="workspace-container mx-auto max-w-3xl space-y-1.5">
           {errorBanner ? (
             <div
@@ -1376,7 +1376,7 @@ export function AgentWorkspace() {
           {/* Active mode bar above the composer */}
           <div
             className={cn(
-              "flex min-h-8 items-center justify-between gap-2 rounded-2xl border px-2.5 py-1",
+              "flex min-h-7 items-center justify-between gap-2 rounded-xl border px-2 py-0.5",
               activeModeOption.accentBorder,
               activeModeOption.accentSoft,
             )}
@@ -1433,7 +1433,7 @@ export function AgentWorkspace() {
                     if (cid) writeStoredMode(cid, opt.value);
                   }}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11.5px] font-bold transition-all active:scale-[0.97]",
+                    "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-bold transition-all active:scale-[0.97]",
                     active
                       ? opt.chipActive
                       : cn(
