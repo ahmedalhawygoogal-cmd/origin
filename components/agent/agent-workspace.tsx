@@ -47,6 +47,7 @@ import type {
   AgentStep,
   AgentStoredMessage,
 } from "@/lib/ai/agent/types";
+import { isAgentMode } from "@/lib/ai/agent/types";
 import { projectScenes, useStudio } from "@/lib/data";
 import { readSettings } from "@/lib/settings";
 import { AgentCardView } from "@/components/agent/agent-card-view";
@@ -206,6 +207,103 @@ function cleanStoredUserContent(raw: string): string {
   return raw.replace(/^\[سياق المشهد الحالي:[^\]]+\]\s*/u, "").trim();
 }
 
+const CONVERSATION_PARAM = "c";
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const AGENT_DRAFT_PREFIX = "origin:agent:draft";
+const AGENT_MODE_PREFIX = "origin:agent:mode";
+const AGENT_DRAFT_TTL_MS = 12 * 60 * 60 * 1000;
+
+/** Keep `?c=<id>` in sync with the active conversation without a navigation. */
+function syncConversationParam(id: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    const url = new URL(window.location.href);
+    const current = url.searchParams.get(CONVERSATION_PARAM);
+    if (id ? current === id : current === null) return;
+    if (id) url.searchParams.set(CONVERSATION_PARAM, id);
+    else url.searchParams.delete(CONVERSATION_PARAM);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  } catch {
+    // A blocked history API must never break sending or switching chats.
+  }
+}
+
+function agentDraftKey(id: string | null): string {
+  return id ? `${AGENT_DRAFT_PREFIX}:${id}` : AGENT_DRAFT_PREFIX;
+}
+
+/** Unsent composer text survives an accidental refresh for this tab session. */
+function readStoredDraft(id: string | null): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const raw = window.sessionStorage.getItem(agentDraftKey(id));
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as { text?: unknown; at?: unknown };
+    if (
+      typeof parsed.text !== "string" ||
+      typeof parsed.at !== "number" ||
+      Date.now() - parsed.at > AGENT_DRAFT_TTL_MS
+    ) {
+      window.sessionStorage.removeItem(agentDraftKey(id));
+      return "";
+    }
+    return parsed.text;
+  } catch {
+    return "";
+  }
+}
+
+function writeStoredDraft(id: string | null, text: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (!text) {
+      window.sessionStorage.removeItem(agentDraftKey(id));
+      return;
+    }
+    window.sessionStorage.setItem(
+      agentDraftKey(id),
+      JSON.stringify({ text, at: Date.now() }),
+    );
+  } catch {
+    // Storage can be full or blocked; the composer still works in memory.
+  }
+}
+
+function readStoredMode(id: string): AgentMode | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${AGENT_MODE_PREFIX}:${id}`);
+    return isAgentMode(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredMode(id: string, mode: AgentMode): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(`${AGENT_MODE_PREFIX}:${id}`, mode);
+  } catch {
+    // Ignore blocked storage.
+  }
+}
+
+/** Fallback mode restore when sessionStorage has no saved mode for this tab. */
+function inferModeFromMessages(messages: AgentStoredMessage[]): AgentMode | null {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    if (msg.role !== "assistant" || !msg.content.trim()) continue;
+    const inferred = inferAgentModeFromContent(msg.content);
+    if (inferred !== "free") return inferred;
+  }
+  return null;
+}
+
 function buildTimelineFromHistory(
   messages: AgentStoredMessage[],
   cards: AgentCard[],
@@ -298,6 +396,10 @@ export function AgentWorkspace() {
   const [draft, setDraft] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [loadingConversation, setLoadingConversation] = useState(false);
+  const initialConversationParam = (searchParams.get(CONVERSATION_PARAM) ?? "").trim();
+  const [restoringConversation, setRestoringConversation] = useState<boolean>(() =>
+    Boolean(initialConversationParam),
+  );
   const [errorBanner, setErrorBanner] = useState<{
     code: string;
     message: string;
@@ -331,6 +433,10 @@ export function AgentWorkspace() {
   const historyAbortRef = useRef<AbortController | null>(null);
   const historySeqRef = useRef(0);
   const lifecycleAbortRef = useRef<AbortController | null>(null);
+  const initialConversationRef = useRef(initialConversationParam);
+  const initialRestoreRef = useRef(false);
+  const draftReadyRef = useRef(false);
+  const instantScrollRef = useRef(false);
 
   const activeProject = useMemo(
     () =>
@@ -383,8 +489,9 @@ export function AgentWorkspace() {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollTo({
       top: el.scrollHeight,
-      behavior: streaming || reduce ? "auto" : "smooth",
+      behavior: streaming || reduce || instantScrollRef.current ? "auto" : "smooth",
     });
+    instantScrollRef.current = false;
   }, [timeline, streaming]);
 
   function handleTimelineScroll() {
@@ -415,6 +522,11 @@ export function AgentWorkspace() {
   useEffect(() => {
     conversationIdRef.current = conversationId;
   }, [conversationId]);
+
+  useEffect(() => {
+    if (!draftReadyRef.current) return;
+    writeStoredDraft(conversationId, draft);
+  }, [conversationId, draft]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -453,7 +565,7 @@ export function AgentWorkspace() {
       if (historySeqRef.current !== seq || !mountedRef.current) return;
       if (error instanceof Error && error.name === "AbortError") return;
       if (error instanceof AgentClientError) {
-        setHistoryError(formatAgentError(error.code));
+        setHistoryError(error.message || formatAgentError(error.code));
       } else {
         setHistoryError("تعذّر تحميل سجل المحادثات.");
       }
@@ -468,28 +580,33 @@ export function AgentWorkspace() {
     void loadHistory();
   }
 
-  function cancelActiveTurn() {
+  const cancelActiveTurn = useCallback(() => {
     activeTurnRef.current = null;
     streamingRef.current = false;
     const controller = abortRef.current;
     abortRef.current = null;
     if (controller) controller.abort();
     setStreaming(false);
-  }
+  }, []);
 
   function startNewConversation(nextProjectId?: string | null) {
     loadSeqRef.current += 1;
     loadAbortRef.current?.abort();
     loadAbortRef.current = null;
     setLoadingConversation(false);
+    setRestoringConversation(false);
     cancelActiveTurn();
     conversationIdRef.current = null;
     setConversationId(null);
+    syncConversationParam(null);
     setTimeline([]);
     setErrorBanner(null);
+    setCardErrors({});
     nearBottomRef.current = true;
     setShowScrollButton(false);
     sentSceneContextRef.current = false;
+    draftReadyRef.current = true;
+    setDraft(readStoredDraft(null));
     if (nextProjectId !== undefined) {
       setSelectedProjectId(nextProjectId);
       setSceneContextActive(Boolean(nextProjectId && nextProjectId === urlProjectId && urlSceneId));
@@ -497,39 +614,99 @@ export function AgentWorkspace() {
     setScopeOpen(false);
   }
 
-  async function selectConversation(id: string) {
-    cancelActiveTurn();
-    loadAbortRef.current?.abort();
-    const loadController = new AbortController();
-    loadAbortRef.current = loadController;
-    const loadSeq = ++loadSeqRef.current;
-    setLoadingConversation(true);
-    setErrorBanner(null);
-    try {
-      const detail = await getAgentConversation(id, { signal: loadController.signal });
-      if (loadSeqRef.current !== loadSeq) return;
-      conversationIdRef.current = detail.conversation.id;
-      setConversationId(detail.conversation.id);
-      setSelectedProjectId(detail.conversation.projectId);
-      setSceneContextActive(false);
-      sentSceneContextRef.current = true;
-      nearBottomRef.current = true;
-      setShowScrollButton(false);
-      setTimeline(buildTimelineFromHistory(detail.messages, detail.cards));
-      setHistoryOpen(false);
-    } catch (error) {
-      if (loadSeqRef.current !== loadSeq) return;
-      if (error instanceof Error && error.name === "AbortError") return;
-      const msg =
-        error instanceof AgentClientError
-          ? formatAgentError(error.code)
-          : "تعذّر فتح المحادثة.";
-      setErrorBanner({ code: "history", message: msg });
-    } finally {
-      if (loadAbortRef.current === loadController) loadAbortRef.current = null;
-      if (loadSeqRef.current === loadSeq) setLoadingConversation(false);
+  const selectConversation = useCallback(
+    async (id: string, options: { fromUrl?: boolean } = {}) => {
+      const fromUrl = Boolean(options.fromUrl);
+      cancelActiveTurn();
+      loadAbortRef.current?.abort();
+      const loadController = new AbortController();
+      loadAbortRef.current = loadController;
+      const loadSeq = ++loadSeqRef.current;
+      setLoadingConversation(true);
+      setErrorBanner(null);
+      try {
+        const detail = await getAgentConversation(id, { signal: loadController.signal });
+        if (loadSeqRef.current !== loadSeq) return;
+        conversationIdRef.current = detail.conversation.id;
+        setConversationId(detail.conversation.id);
+        syncConversationParam(detail.conversation.id);
+        setSelectedProjectId(detail.conversation.projectId);
+        setSceneContextActive(false);
+        sentSceneContextRef.current = true;
+        const storedMode = readStoredMode(detail.conversation.id);
+        setQuickMode(storedMode ?? inferModeFromMessages(detail.messages) ?? "free");
+        draftReadyRef.current = true;
+        setDraft(readStoredDraft(detail.conversation.id));
+        setCardErrors({});
+        instantScrollRef.current = true;
+        nearBottomRef.current = true;
+        setShowScrollButton(false);
+        setTimeline(buildTimelineFromHistory(detail.messages, detail.cards));
+        setHistoryOpen(false);
+      } catch (error) {
+        if (loadSeqRef.current !== loadSeq) return;
+        if (error instanceof Error && error.name === "AbortError") return;
+        const code = error instanceof AgentClientError ? error.code : "network";
+        if (fromUrl) {
+          // A refresh into a missing or foreign conversation falls back to a
+          // fresh chat instead of re-trying the same URL on every reload.
+          draftReadyRef.current = true;
+          setDraft(readStoredDraft(null));
+          if (code === "not_found") {
+            syncConversationParam(null);
+            return;
+          }
+          if (code === "unauthenticated") {
+            syncConversationParam(null);
+            setErrorBanner({
+              code,
+              message:
+                error instanceof AgentClientError
+                  ? error.message || formatAgentError(code)
+                  : formatAgentError(code),
+            });
+            return;
+          }
+          setErrorBanner({
+            code: "history",
+            message:
+              error instanceof AgentClientError
+                ? error.message || formatAgentError(code)
+                : "تعذّر فتح المحادثة.",
+          });
+          return;
+        }
+        setErrorBanner({
+          code: "history",
+          message:
+            error instanceof AgentClientError
+              ? error.message || formatAgentError(code)
+              : "تعذّر فتح المحادثة.",
+        });
+      } finally {
+        if (loadAbortRef.current === loadController) loadAbortRef.current = null;
+        if (loadSeqRef.current === loadSeq) {
+          setLoadingConversation(false);
+          if (fromUrl) setRestoringConversation(false);
+        }
+      }
+    },
+    [cancelActiveTurn],
+  );
+
+  useEffect(() => {
+    if (initialRestoreRef.current || !hydrated) return;
+    initialRestoreRef.current = true;
+    const raw = initialConversationRef.current;
+    if (!raw || !UUID_RE.test(raw)) {
+      if (raw) syncConversationParam(null);
+      draftReadyRef.current = true;
+      setDraft(readStoredDraft(null));
+      setRestoringConversation(false);
+      return;
     }
-  }
+    void selectConversation(raw, { fromUrl: true });
+  }, [hydrated, selectConversation]);
 
   async function handleDeleteConversation(id: string) {
     if (deletingConvIdRef.current) return;
@@ -548,7 +725,7 @@ export function AgentWorkspace() {
       if (error instanceof Error && error.name === "AbortError") return;
       setHistoryError(
         error instanceof AgentClientError
-          ? formatAgentError(error.code)
+          ? error.message || formatAgentError(error.code)
           : "تعذّر حذف المحادثة.",
       );
     } finally {
@@ -564,6 +741,9 @@ export function AgentWorkspace() {
     const effectiveMode = overrideMode ?? quickMode;
     if (overrideMode !== undefined) {
       setQuickMode(overrideMode);
+    }
+    if (conversationId) {
+      writeStoredMode(conversationId, effectiveMode);
     }
 
     setDraft("");
@@ -670,6 +850,8 @@ export function AgentWorkspace() {
             conversationKnown = true;
             conversationIdRef.current = frame.conversationId;
             setConversationId(frame.conversationId);
+            syncConversationParam(frame.conversationId);
+            writeStoredMode(frame.conversationId, effectiveMode);
             setTimeline((prev) =>
               prev.map((item) => {
                 if (item.id === assistantEntryId && item.kind === "assistant") {
@@ -693,6 +875,8 @@ export function AgentWorkspace() {
               conversationKnown = true;
               conversationIdRef.current = frame.conversationId;
               setConversationId(frame.conversationId);
+              syncConversationParam(frame.conversationId);
+              writeStoredMode(frame.conversationId, effectiveMode);
             }
             setErrorBanner({
               code: frame.code,
@@ -730,7 +914,7 @@ export function AgentWorkspace() {
       } else if (error instanceof AgentClientError) {
         setErrorBanner({
           code: error.code,
-          message: formatAgentError(error.code),
+          message: error.message || formatAgentError(error.code),
         });
       } else {
         setErrorBanner({
@@ -806,7 +990,7 @@ export function AgentWorkspace() {
       if (error instanceof Error && error.name === "AbortError") return;
       const message =
         error instanceof AgentClientError
-          ? formatAgentError(error.code)
+          ? error.message || formatAgentError(error.code)
           : "تعذّر حفظ القرار على البطاقة، حاول مرة أخرى.";
       setCardErrors((prev) => ({ ...prev, [cardId]: message }));
     } finally {
@@ -986,7 +1170,7 @@ export function AgentWorkspace() {
           }}
         >
         <div className="workspace-container mx-auto flex min-w-0 max-w-3xl flex-col gap-3 pb-4">
-          {loadingConversation ? (
+          {loadingConversation || restoringConversation ? (
             <div className="flex items-center justify-center gap-2 py-16 text-[13px] font-bold text-[#6B6458]">
               <Loader2 className="h-4 w-4 animate-spin text-[#C58B2A]" />
               <span>جارٍ استعادة المحادثة…</span>
@@ -1243,7 +1427,11 @@ export function AgentWorkspace() {
                   type="button"
                   title={opt.hint}
                   aria-pressed={active}
-                  onClick={() => setQuickMode(opt.value)}
+                  onClick={() => {
+                    setQuickMode(opt.value);
+                    const cid = conversationIdRef.current;
+                    if (cid) writeStoredMode(cid, opt.value);
+                  }}
                   className={cn(
                     "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11.5px] font-bold transition-all active:scale-[0.97]",
                     active

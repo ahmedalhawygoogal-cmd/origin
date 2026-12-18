@@ -89,8 +89,15 @@ async function readError(
     payload && typeof payload === "object" && !Array.isArray(payload)
       ? (payload as Record<string, unknown>)
       : {};
-  const code = typeof record.error === "string" ? record.error : "http_error";
-  return { code, message: agentErrorMessage(code), details: payload ?? undefined };
+  const rawCode = typeof record.error === "string" ? record.error : "http_error";
+  const rawMessage =
+    typeof record.message === "string" && record.message.trim()
+      ? record.message.trim()
+      : null;
+  // Unknown error shapes still get a readable message instead of silence.
+  const message =
+    rawCode === "http_error" && rawMessage ? rawMessage : agentErrorMessage(rawCode);
+  return { code: rawCode, message, details: payload ?? undefined };
 }
 
 function dispatchFrame(frame: AgentStreamFrame, handlers: AgentChatHandlers): void {
@@ -277,7 +284,12 @@ export async function decideAgentCard(
     const failure = await readError(response);
     throw new AgentClientError(failure.code, response.status, failure.message, failure.details);
   }
-  const payload = (await response.json()) as AgentCardDecisionResponse;
+  let payload: AgentCardDecisionResponse | null = null;
+  try {
+    payload = (await response.json()) as AgentCardDecisionResponse;
+  } catch {
+    payload = null;
+  }
   if (!payload || !payload.card) {
     throw new AgentClientError(
       "bad_response",
@@ -300,8 +312,24 @@ export async function listAgentConversations(
     const failure = await readError(response);
     throw new AgentClientError(failure.code, response.status, failure.message, failure.details);
   }
-  const payload = (await response.json()) as { conversations?: AgentConversation[] };
-  return Array.isArray(payload.conversations) ? payload.conversations : [];
+  let payload: { conversations?: AgentConversation[] } | null = null;
+  try {
+    payload = (await response.json()) as { conversations?: AgentConversation[] };
+  } catch {
+    throw new AgentClientError(
+      "bad_response",
+      response.status,
+      agentErrorMessage("bad_response"),
+    );
+  }
+  if (!payload || !Array.isArray(payload.conversations)) {
+    throw new AgentClientError(
+      "bad_response",
+      response.status,
+      agentErrorMessage("bad_response"),
+    );
+  }
+  return payload.conversations;
 }
 
 /** Load one conversation with its messages and cards. */
@@ -317,7 +345,30 @@ export async function getAgentConversation(
     const failure = await readError(response);
     throw new AgentClientError(failure.code, response.status, failure.message, failure.details);
   }
-  return (await response.json()) as AgentConversationDetail;
+  let payload: AgentConversationDetail | null = null;
+  try {
+    payload = (await response.json()) as AgentConversationDetail;
+  } catch {
+    throw new AgentClientError(
+      "bad_response",
+      response.status,
+      agentErrorMessage("bad_response"),
+    );
+  }
+  if (
+    !payload ||
+    !payload.conversation ||
+    typeof payload.conversation.id !== "string" ||
+    !Array.isArray(payload.messages) ||
+    !Array.isArray(payload.cards)
+  ) {
+    throw new AgentClientError(
+      "bad_response",
+      response.status,
+      agentErrorMessage("bad_response"),
+    );
+  }
+  return payload;
 }
 
 /** Delete one conversation and its messages and cards. */
