@@ -102,93 +102,9 @@ const settingsBootScript = `(() => {
     var saved = raw ? JSON.parse(raw) : null;
     var s = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
     var root = document.documentElement;
-    var theme = (s.theme === "crimson" || s.theme === "blue" || s.theme === "dark" || s.theme === "obsidian" || s.theme === "custom")
-      ? s.theme
-      : "gold";
-    function normHex(v, f) {
-      if (typeof v !== "string") return f;
-      var m = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(v.trim());
-      if (!m) return f;
-      var d = m[1].toLowerCase();
-      if (d.length === 3) d = d[0] + d[0] + d[1] + d[1] + d[2] + d[2];
-      return "#" + d;
-    }
-    function hexRgb(h) {
-      return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-    }
-    function lin(c) {
-      c = c / 255;
-      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-    }
-    function lum(h) {
-      var c = hexRgb(h);
-      return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-    }
-    function cr(a, b) {
-      var x = lum(a), y = lum(b);
-      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-    }
-    function mixc(a, b, w) {
-      var A = hexRgb(a), B = hexRgb(b), out = "#";
-      for (var i = 0; i < 3; i++) {
-        var v = Math.max(0, Math.min(255, Math.round(A[i] + (B[i] - A[i]) * w)));
-        out += (v < 16 ? "0" : "") + v.toString(16);
-      }
-      return out;
-    }
-    var tone = theme;
-    var custom = null;
-    if (theme === "obsidian") tone = "dark";
-    if (theme === "custom") {
-      var bg = normHex(s.customBg, "#141210");
-      var acc = normHex(s.customAccent, "#C9A063");
-      var darkInk = "#f7f1e6", lightInk = "#1c1917";
-      var ink = cr(bg, darkInk) >= cr(bg, lightInk) ? darkInk : lightInk;
-      var isDark = ink === darkInk;
-      var surface = isDark ? mixc(bg, "#ffffff", 0.055) : mixc(bg, "#ffffff", 0.55);
-      var paper2 = isDark ? mixc(bg, ink, 0.08) : mixc(bg, ink, 0.045);
-      var surface2 = mixc(surface, ink, 0.035);
-      var surface3 = mixc(surface, ink, 0.1);
-      var line = mixc(bg, ink, isDark ? 0.16 : 0.12);
-      var inkSoft = mixc(ink, bg, 0.24);
-      var muted = inkSoft;
-      var weights = [0.4, 0.34, 0.28, 0.22, 0.16, 0.1];
-      for (var j = 0; j < weights.length; j++) {
-        var cand = mixc(ink, bg, weights[j]);
-        if (cr(cand, bg) >= 4.5 && cr(cand, surface) >= 4.5) {
-          muted = cand;
-          break;
-        }
-      }
-      var accentFg = cr(acc, "#171410") >= cr(acc, "#fffdf9") ? "#171410" : "#fffdf9";
-      tone = isDark ? "dark" : "gold";
-      custom = {
-        "--paper": bg,
-        "--paper-2": paper2,
-        "--bg": bg,
-        "--surface": surface,
-        "--surface-2": surface2,
-        "--surface-3": surface3,
-        "--ink": ink,
-        "--ink-soft": inkSoft,
-        "--line": line,
-        "--line-strong": ink,
-        "--fg": ink,
-        "--muted": muted,
-        "--accent": acc,
-        "--accent-2": acc,
-        "--accent-fg": accentFg,
-        "--gold": acc,
-        "--gold-bright": accentFg
-      };
-    }
-    root.setAttribute("data-theme", tone);
-    root.setAttribute("data-theme-preset", theme);
-    if (custom) {
-      for (var key in custom) {
-        root.style.setProperty(key, custom[key]);
-      }
-    }
+    var themeMap = { gold: "gold", crimson: "crimson", blue: "blue", dark: "dark", warm: "gold", crisp: "gold" };
+    var theme = themeMap[s.theme] || "gold";
+    root.setAttribute("data-theme", theme);
     var style = s.uiStyle === "comic" ? "comic" : "soft";
     root.setAttribute("data-style", style);
     var motion = (s.motionStrength === "none" || s.motionStrength === "medium" || s.motionStrength === "extra")

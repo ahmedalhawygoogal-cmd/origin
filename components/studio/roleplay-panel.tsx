@@ -368,7 +368,7 @@ export function RoleplayPanel({
 
             return (
               <div key={turn.id} className="animate-fade-up flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-surface px-4 py-3 text-ink shadow-sm sm:max-w-[78%]">
+                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-white px-4 py-3 text-ink shadow-sm sm:max-w-[78%] [html[data-theme='dark']_&]:bg-surface">
                   {turn.speaker_name ? (
                     <span
                       dir="auto"
@@ -388,7 +388,7 @@ export function RoleplayPanel({
           {stream.text ? (
             stream.role === "character" ? (
               <div className="animate-fade-up flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-surface px-4 py-3 text-ink shadow-sm sm:max-w-[78%]">
+                <div className="max-w-[85%] rounded-2xl rounded-ss-sm border border-ink/12 bg-white px-4 py-3 text-ink shadow-sm sm:max-w-[78%] [html[data-theme='dark']_&]:bg-surface">
                   <span
                     dir="auto"
                     className="bidi mb-1.5 inline-flex items-center rounded-full border border-ink/10 bg-paper-2 px-2.5 py-0.5 text-[10.5px] font-black text-accent"
@@ -494,7 +494,7 @@ export function RoleplayPanel({
                   className={cn(
                     "flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition-colors",
                     saveMode === mode
-                      ? "border-accent/60 bg-accent/10"
+                      ? "border-ink/40 bg-[#fdf8e7]"
                       : "border-ink/10 hover:border-ink/30",
                   )}
                 >
@@ -533,7 +533,7 @@ export function RoleplayPanel({
           )}
 
           {notice ? (
-            <p className="mt-3 border-2 border-success/40 bg-success/10 px-2.5 py-2 text-[11.5px] font-bold text-success">
+            <p className="mt-3 border-2 border-ink bg-[#dcfce7] px-2.5 py-2 text-[11.5px] font-bold text-[#166534]">
               {notice}
             </p>
           ) : null}

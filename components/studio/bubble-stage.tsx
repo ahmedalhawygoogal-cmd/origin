@@ -438,7 +438,7 @@ export function BubbleStage({
         <p
           dir="auto"
           role="status"
-          className="bidi border-2 border-accent/50 bg-accent/10 px-3 py-2 text-[12px] font-bold leading-relaxed text-ink shadow-[2px_2px_0_var(--ink)]"
+          className="bidi border-2 border-ink bg-[#fdf3d7] px-3 py-2 text-[12px] font-bold leading-relaxed text-ink shadow-[2px_2px_0_var(--ink)]"
         >
           {notice}
         </p>

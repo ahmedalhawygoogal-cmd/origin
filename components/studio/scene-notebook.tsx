@@ -360,7 +360,7 @@ export function SceneNotebook({
             disabled={locked}
             aria-label={t("scene.title")}
             style={{ fontFamily: font.family }}
-            className="bidi mb-3 w-full border-0 bg-transparent text-right text-lg font-bold leading-snug text-ink placeholder:text-muted focus:outline-none disabled:opacity-60 sm:text-xl"
+            className="bidi mb-3 w-full border-0 bg-transparent text-right text-lg font-bold leading-snug text-neutral-900 placeholder:text-neutral-500 focus:outline-none disabled:opacity-60 sm:text-xl [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted"
           />
           <div className="h-px w-full bg-ink/10" aria-hidden="true" />
         </div>
@@ -427,7 +427,7 @@ export function SceneNotebook({
                     : "pan-y",
               }}
               className={cn(
-                "notebook-text bidi block min-h-[54vh] w-full resize-none overflow-y-hidden touch-pan-y bg-transparent px-3 pb-24 pt-2.5 leading-[1.75] text-ink placeholder:text-muted focus:outline-none sm:px-6",
+                "notebook-text bidi block min-h-[54vh] w-full resize-none overflow-y-hidden touch-pan-y bg-transparent px-3 pb-24 pt-2.5 leading-[1.75] text-neutral-900 placeholder:text-neutral-500 focus:outline-none sm:px-6 [html[data-theme='dark']_&]:text-ink [html[data-theme='dark']_&]:placeholder:text-muted",
                 (locked || penOn) && "opacity-95",
               )}
             />
@@ -451,7 +451,7 @@ export function SceneNotebook({
         <p
           dir="auto"
           role="status"
-          className="bidi mt-2 flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-[11.5px] font-bold leading-relaxed text-ink"
+          className="bidi mt-2 flex items-start gap-2 rounded-xl border border-ink/12 bg-[#fdf3d7] px-3 py-2 text-[11.5px] font-bold leading-relaxed text-ink"
         >
           <span className="min-w-0 flex-1">{notice}</span>
           <button
@@ -466,7 +466,7 @@ export function SceneNotebook({
       ) : null}
 
       {proposals.length > 0 ? (
-        <section className="mt-2 rounded-2xl border border-ink/12 bg-paper-2 p-3.5">
+        <section className="mt-2 rounded-2xl border border-ink/12 bg-[#fdf8e7] p-3.5">
           <h2 className="text-[12px] font-bold text-ink">
             {t("notebook.suggestions")}
           </h2>
@@ -815,7 +815,7 @@ export function SceneNotebook({
                   >
                     <span
                       className={cn(
-                        "inline-block h-4 w-4 rounded-full bg-accent-fg shadow transition-transform",
+                        "inline-block h-4 w-4 rounded-full bg-white shadow transition-transform",
                         settings.notebookRuledLines
                           ? "translate-x-6"
                           : "translate-x-1",
@@ -844,7 +844,7 @@ export function SceneNotebook({
                   >
                     <span
                       className={cn(
-                        "inline-block h-4 w-4 rounded-full bg-accent-fg shadow transition-transform",
+                        "inline-block h-4 w-4 rounded-full bg-white shadow transition-transform",
                         settings.notebookAutosave
                           ? "translate-x-6"
                           : "translate-x-1",

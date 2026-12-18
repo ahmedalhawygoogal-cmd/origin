@@ -19,11 +19,6 @@ import {
   useNativeDeviceViewport,
 } from "@/lib/settings";
 import type { AppSettings, Theme, UiStyle } from "@/lib/settings";
-import {
-  DEFAULT_CUSTOM_ACCENT,
-  DEFAULT_CUSTOM_BG,
-  normalizeHex,
-} from "@/lib/theme/customColors";
 
 const THEME_OPTIONS: {
   value: Theme;
@@ -35,7 +30,6 @@ const THEME_OPTIONS: {
   { value: "crimson", label: "قرمزي دافئ", paper: "#FAF7F2", accent: "#C81E4C" },
   { value: "blue", label: "أزرق كوميكس", paper: "#F8FAFC", accent: "#2563EB" },
   { value: "dark", label: "ليلي هادئ", paper: "#141312", accent: "#D99B38" },
-  { value: "obsidian", label: "أوبسيديان وذهب", paper: "#141210", accent: "#C9A063" },
 ];
 
 const UI_STYLE_OPTIONS: {
@@ -57,93 +51,6 @@ const UI_STYLE_OPTIONS: {
     icon: Layers,
   },
 ];
-
-function HexColorControl({
-  id,
-  label,
-  hint,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  value: string;
-  onChange: (hex: string) => void;
-}) {
-  // React's "adjust state on prop change" pattern keeps the text input in sync
-  // with the swatch and preset reset without an effect or a remount.
-  const [draft, setDraft] = useState(value);
-  const [syncedValue, setSyncedValue] = useState(value);
-  if (value !== syncedValue) {
-    setSyncedValue(value);
-    setDraft(value);
-  }
-
-  const normalizedDraft = normalizeHex(draft, "");
-  const invalid = draft.trim() !== "" && !normalizedDraft;
-
-  return (
-    <div className="min-w-0">
-      <label
-        htmlFor={`${id}-hex`}
-        className="block text-[11.5px] font-bold text-muted"
-      >
-        {label}
-      </label>
-      <p className="mt-0.5 text-[10.5px] leading-snug text-muted">{hint}</p>
-      <div className="mt-2 flex min-w-0 items-center gap-2">
-        <input
-          id={`${id}-picker`}
-          type="color"
-          aria-label={label}
-          value={normalizeHex(value, "#000000")}
-          onChange={(event) => {
-            const next = normalizeHex(event.target.value, value);
-            setDraft(next);
-            onChange(next);
-          }}
-          className="h-9 w-11 shrink-0 cursor-pointer rounded-lg border border-ink/20 bg-transparent p-0.5"
-        />
-        <input
-          id={`${id}-hex`}
-          type="text"
-          dir="ltr"
-          inputMode="text"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={7}
-          value={draft}
-          aria-invalid={invalid || undefined}
-          onChange={(event) => {
-            const raw = event.target.value;
-            setDraft(raw);
-            // Apply only a full 6-digit hex while typing; #abc applies on blur.
-            if (/^#?[0-9a-fA-F]{6}$/.test(raw.trim())) {
-              onChange(normalizeHex(raw, value));
-            }
-          }}
-          onBlur={() => {
-            const next = normalizeHex(draft, "");
-            setDraft(next || value);
-            if (next && next !== value) onChange(next);
-          }}
-          className={
-            "h-9 min-w-0 flex-1 rounded-xl border bg-surface px-2.5 font-mono text-[12px] font-bold text-ink outline-none transition-colors " +
-            (invalid
-              ? "border-danger focus:border-danger"
-              : "border-ink/15 focus:border-accent")
-          }
-        />
-      </div>
-      {invalid ? (
-        <p className="mt-1 text-[10.5px] font-bold text-danger">
-          أدخل لوناً صحيحاً مثل #C9A063
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -244,13 +151,6 @@ export default function SettingsPage() {
       ? settings.viewportMode
       : nativeViewport;
 
-  const customActive = settings.theme === "custom";
-  const customBgPreview = normalizeHex(settings.customBg, DEFAULT_CUSTOM_BG);
-  const customAccentPreview = normalizeHex(
-    settings.customAccent,
-    DEFAULT_CUSTOM_ACCENT,
-  );
-
   function back() {
     router.push("/");
   }
@@ -283,7 +183,7 @@ export default function SettingsPage() {
         <Card title="مظهر التطبيق">
           <div>
             <p className="mb-2 text-[11.5px] font-bold text-muted">ألوان التطبيق</p>
-            <div className="settings-theme-grid grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="settings-theme-grid grid grid-cols-2 gap-2 sm:grid-cols-4">
               {THEME_OPTIONS.map((item) => {
                 const active = settings.theme === item.value;
                 return (
@@ -293,115 +193,23 @@ export default function SettingsPage() {
                     onClick={() => update({ theme: item.value })}
                     aria-pressed={active}
                     className={
-                      "flex min-w-0 flex-col items-center gap-2 rounded-xl border p-2.5 text-[11.5px] font-bold transition-colors sm:p-3 sm:text-[12px] " +
+                      "flex flex-col items-center gap-2 rounded-xl border p-3 text-[12px] font-bold transition-colors " +
                       (active
                         ? "border-accent bg-accent text-accent-fg"
                         : "border-ink/15 bg-paper-2/40 text-ink hover:border-ink/40")
                     }
                   >
                     <span
-                      className="flex h-6 w-11 shrink-0 overflow-hidden rounded-full border border-ink/25 shadow-sm"
+                      className="flex h-6 w-11 overflow-hidden rounded-full border border-ink/25 shadow-sm"
                       aria-hidden
                     >
                       <span className="h-full w-1/2" style={{ backgroundColor: item.paper }} />
                       <span className="h-full w-1/2" style={{ backgroundColor: item.accent }} />
                     </span>
-                    <span className="text-center leading-tight">{item.label}</span>
+                    <span>{item.label}</span>
                   </button>
                 );
               })}
-            </div>
-
-            {/* Custom dual colors: background + accent with live preview */}
-            <div
-              className={
-                "mt-2 rounded-2xl border p-3 transition-colors sm:p-3.5 " +
-                (customActive
-                  ? "border-accent bg-accent/8"
-                  : "border-ink/15 bg-paper-2/40")
-              }
-            >
-              <button
-                type="button"
-                onClick={() => update({ theme: "custom" })}
-                aria-pressed={customActive}
-                className="flex w-full min-w-0 items-center justify-between gap-3 text-right"
-              >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className="flex h-6 w-11 shrink-0 overflow-hidden rounded-full border border-ink/25 shadow-sm"
-                    aria-hidden
-                  >
-                    <span
-                      className="h-full w-1/2"
-                      style={{ backgroundColor: customBgPreview }}
-                    />
-                    <span
-                      className="h-full w-1/2"
-                      style={{ backgroundColor: customAccentPreview }}
-                    />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[12.5px] font-bold text-ink">
-                      مخصص
-                    </span>
-                    <span className="mt-0.5 block text-[10.5px] leading-snug text-muted">
-                      اختر لون الخلفية ولون الأزرار والإبراز بنفسك
-                    </span>
-                  </span>
-                </span>
-                <span
-                  className={
-                    "inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-[10.5px] font-bold transition-colors " +
-                    (customActive
-                      ? "border-accent bg-accent text-accent-fg"
-                      : "border-ink/20 text-muted")
-                  }
-                >
-                  {customActive ? "مفعّل" : "تفعيل"}
-                </span>
-              </button>
-
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <HexColorControl
-                  id="custom-bg"
-                  label="لون الخلفية (--bg)"
-                  hint="لون الصفحة والورق في كل أنحاء التطبيق"
-                  value={customBgPreview}
-                  onChange={(hex) =>
-                    update({ theme: "custom", customBg: hex })
-                  }
-                />
-                <HexColorControl
-                  id="custom-accent"
-                  label="لون الأزرار والإبراز (--accent)"
-                  hint="الأزرار والروابط والعناصر المميزة"
-                  value={customAccentPreview}
-                  onChange={(hex) =>
-                    update({ theme: "custom", customAccent: hex })
-                  }
-                />
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[10.5px] leading-snug text-muted">
-                  يُحسب تباين النصوص والأسطح تلقائياً من اللونين.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    update({
-                      theme: "custom",
-                      customBg: DEFAULT_CUSTOM_BG,
-                      customAccent: DEFAULT_CUSTOM_ACCENT,
-                    });
-                  }}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[11px] font-bold text-ink transition-colors hover:border-ink/40"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  استعادة اللونين الافتراضيين
-                </button>
-              </div>
             </div>
           </div>
 
