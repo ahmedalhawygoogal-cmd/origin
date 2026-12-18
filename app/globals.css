@@ -106,6 +106,32 @@ html[data-theme="dark"] {
   --info: #38bdf8;
 }
 
+/* أوبسيديان وذهب — flagship dark obsidian + champagne gold */
+html[data-theme="dark"][data-theme-preset="obsidian"] {
+  color-scheme: dark;
+  --paper: #141210;
+  --paper-2: #1d1a16;
+  --bg: #141210;
+  --surface: #1b1815;
+  --surface-2: #221e19;
+  --surface-3: #2c271f;
+  --ink: #f4ecdf;
+  --ink-soft: #d8cdbb;
+  --line: #3a332a;
+  --line-strong: #f4ecdf;
+  --fg: #f4ecdf;
+  --muted: #a99d8a;
+  --accent: #c9a063;
+  --accent-fg: #171410;
+  --accent-2: #c9a063;
+  --gold: #c9a063;
+  --gold-bright: var(--accent-fg);
+  --success: #6fd69a;
+  --danger: #f0908a;
+  --warning: #e8bd6a;
+  --info: #7cc7e8;
+}
+
 :root,
 html[data-motion="medium"] {
   --motion-duration: 280ms;
@@ -599,7 +625,7 @@ html[data-viewport-mode="desktop"] .dashboard-projects-grid {
 }
 
 html[data-viewport-mode="desktop"] .settings-theme-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 html[data-viewport-mode="mobile"][data-viewport-forced="true"] .app-shell-frame {

@@ -1,8 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import {
+  CUSTOM_CSS_VAR_KEYS,
+  DEFAULT_CUSTOM_ACCENT,
+  DEFAULT_CUSTOM_BG,
+  deriveCustomColors,
+  normalizeHex,
+  themeTone,
+} from "@/lib/theme/customColors";
 
-export type Theme = "gold" | "crimson" | "blue" | "dark";
+export type Theme =
+  | "gold"
+  | "crimson"
+  | "blue"
+  | "dark"
+  | "obsidian"
+  | "custom";
 export type UiStyle = "soft" | "comic";
 export type MotionStrength = "none" | "medium" | "extra";
 export type MotionType = "slide" | "fade" | "zoom" | "spring";
@@ -17,6 +31,10 @@ export type AiLanguage = "fusha" | "simple" | "english";
 
 export interface AppSettings {
   theme: Theme;
+  /** Custom theme background color (#rrggbb). */
+  customBg: string;
+  /** Custom theme button/accent color (#rrggbb). */
+  customAccent: string;
   uiStyle: UiStyle;
   motionStrength: MotionStrength;
   motionType: MotionType;
@@ -38,6 +56,8 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "gold",
+  customBg: DEFAULT_CUSTOM_BG,
+  customAccent: DEFAULT_CUSTOM_ACCENT,
   uiStyle: "soft",
   motionStrength: "medium",
   motionType: "slide",
@@ -83,7 +103,14 @@ let cachedRaw: string | null | undefined = undefined;
 let cachedSettings: AppSettings = DEFAULT_SETTINGS;
 
 export function normalizeTheme(value: unknown): Theme {
-  if (value === "crimson" || value === "blue" || value === "dark" || value === "gold") {
+  if (
+    value === "crimson" ||
+    value === "blue" ||
+    value === "dark" ||
+    value === "gold" ||
+    value === "obsidian" ||
+    value === "custom"
+  ) {
     return value;
   }
   return "gold";
@@ -211,6 +238,8 @@ export function readSettings(): AppSettings {
       ...DEFAULT_SETTINGS,
       ...partial,
       theme: normalizeTheme(partial.theme),
+      customBg: normalizeHex(partial.customBg, DEFAULT_CUSTOM_BG),
+      customAccent: normalizeHex(partial.customAccent, DEFAULT_CUSTOM_ACCENT),
       uiStyle: normalizeUiStyle(partial.uiStyle),
       motionStrength: normalizeMotionStrength(
         partial.motionStrength,
@@ -247,7 +276,14 @@ export function writeSettings(next: AppSettings) {
 export function applySettings(settings: AppSettings) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.setAttribute("data-theme", normalizeTheme(settings.theme));
+  const theme = normalizeTheme(settings.theme);
+  const custom = deriveCustomColors(settings.customBg, settings.customAccent);
+  root.setAttribute("data-theme", themeTone(theme, custom));
+  root.setAttribute("data-theme-preset", theme);
+  for (const key of CUSTOM_CSS_VAR_KEYS) {
+    if (theme === "custom") root.style.setProperty(key, custom.vars[key]);
+    else root.style.removeProperty(key);
+  }
   root.setAttribute("data-style", normalizeUiStyle(settings.uiStyle));
   root.setAttribute("data-motion", normalizeMotionStrength(settings.motionStrength));
   root.setAttribute("data-motion-type", normalizeMotionType(settings.motionType));

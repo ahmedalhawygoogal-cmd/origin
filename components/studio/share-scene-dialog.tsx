@@ -99,7 +99,7 @@ export function ShareSceneDialog({
 
           {token ? (
             <>
-              <span className="inline-flex items-center gap-1 border border-ink bg-[#e8f5ec] px-1.5 py-0.5 text-[10.5px] font-bold text-[#15803d]">
+              <span className="inline-flex items-center gap-1 border border-success/40 bg-success/10 px-1.5 py-0.5 text-[10.5px] font-bold text-success">
                 <Check className="h-3 w-3" />
                 {t("share.active")}
               </span>
@@ -136,7 +136,7 @@ export function ShareSceneDialog({
               <div className="border-t-2 border-ink/15 pt-3">
                 {confirmRevoke ? (
                   <div className="space-y-2">
-                    <p className="text-[12px] leading-relaxed text-[#991b1b]">
+                    <p className="text-[12px] leading-relaxed text-danger">
                       {t("share.revokeConfirm")}
                     </p>
                     <div className="flex flex-wrap gap-2">

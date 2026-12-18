@@ -152,7 +152,7 @@ export function DailySpark() {
             <div className="h-5 w-44 rounded-lg bg-ink/10" />
             <div className="h-6 w-28 rounded-full bg-accent/20" />
           </div>
-          <div className="space-y-2 rounded-xl border border-black/5 bg-[#faf7f2] p-3.5 [html[data-theme='dark']_&]:border-ink/10 [html[data-theme='dark']_&]:bg-paper-2/70">
+          <div className="space-y-2 rounded-xl border border-ink/10 bg-paper-2 p-3.5">
             <div className="h-3.5 w-full rounded bg-ink/10" />
             <div className="h-3.5 w-5/6 rounded bg-ink/10" />
           </div>
@@ -206,7 +206,7 @@ export function DailySpark() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-black/5 bg-[#faf7f2] p-3.5 [html[data-theme='dark']_&]:border-ink/10 [html[data-theme='dark']_&]:bg-paper-2/70">
+          <div className="rounded-xl border border-ink/10 bg-paper-2 p-3.5">
             <p
               dir="auto"
               className="bidi space-y-1.5 text-[14.5px] font-medium leading-[1.75] text-ink"
@@ -220,7 +220,7 @@ export function DailySpark() {
           </div>
         </div>
       ) : (
-        <div className="mt-3 rounded-xl border border-black/5 bg-[#faf7f2] p-3.5 [html[data-theme='dark']_&]:border-ink/10 [html[data-theme='dark']_&]:bg-paper-2/70">
+        <div className="mt-3 rounded-xl border border-ink/10 bg-paper-2 p-3.5">
           <p className="text-[13px] leading-[1.7] text-muted">{t("spark.empty")}</p>
         </div>
       )}
