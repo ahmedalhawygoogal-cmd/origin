@@ -263,7 +263,7 @@ export async function runAgentStream(
     const toolCalls: AgentToolCall[] = [];
     let received = 0;
     console.info(
-      `[origin-agent] provider=${provider.name} attempt=${attempts}/${ordered.length} stage=start`,
+      `[origin-agent] provider=${provider.name} model=${provider.model} attempt=${attempts}/${ordered.length} stage=start`,
     );
     try {
       run.onAttempt?.({
@@ -372,7 +372,7 @@ export async function runAgentStream(
         },
       });
       console.info(
-        `[origin-agent] provider=${provider.name} outcome=ok status=200 category=none elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} chars=${fullText.length} tool_calls=${toolCalls.length}`,
+        `[origin-agent] provider=${provider.name} model=${model} outcome=ok status=200 category=none elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} chars=${fullText.length} tool_calls=${toolCalls.length}`,
       );
 
       return {
@@ -419,7 +419,7 @@ export async function runAgentStream(
         },
       });
       console.warn(
-        `[origin-agent] provider=${provider.name} outcome=${received === 0 ? "fallback" : "retry"} category=${providerError.category} status=${providerError.status ?? 0} elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} next=${nextProvider}`,
+        `[origin-agent] provider=${provider.name} model=${provider.model} outcome=${received === 0 ? "fallback" : "retry"} category=${providerError.category} status=${providerError.status ?? 0} elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} next=${nextProvider}`,
       );
 
       if (received > 0) {

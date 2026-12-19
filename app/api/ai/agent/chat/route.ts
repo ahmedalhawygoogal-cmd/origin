@@ -73,8 +73,15 @@ const MAX_MESSAGE_CHARS = 4_000;
 const MAX_HISTORY_MESSAGES = 30;
 const MAX_HISTORY_MESSAGE_CHARS = 8_000;
 const MAX_PENDING_CARDS_PER_TURN = 4;
+const REVIEW_MAX_STEPS = 3;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Verbs that explicitly ask for a story change or approval card. */
+const EXPLICIT_MUTATION_RE =
+  /أضف|اضف|أضيف|عدّل|عدل|طبّق|طبق|احفظ|احذف|أنشئ|انشئ|غيّر|استبدل|بدّل|\b(?:apply|save|create|update|edit|add|delete|remove|change)\b/i;
+/** Words that signal a review, audit or inspection request. */
+const REVIEW_INTENT_RE =
+  /افحص|فحص|راجع|مراجعة|قيّم|قيم|تقييم|دقّق|تدقيق|ثغر|تناقض|حلّل|تحليل|اكتشف|ابحث|نقد|\b(?:review|audit|check|evaluate|find|gaps?|analy[sz]e|inspect)\b/i;
 
 class EmptyAgentReplyError extends Error {}
 
@@ -149,6 +156,9 @@ const SYSTEM_PROMPT = [
   "Always follow the final strict language-matching rule for every user-visible word, including tool arguments and origin-layout values.",
   "Be clear, specific and concise.",
   "Never reveal internal tool JSON or hidden reasoning.",
+  "NEVER mention internal tool names in user-facing text (for example propose, upsert_secret, update_scene, create_scene, upsert_world_rule, read_bible, timeline_secrets). Describe proposed changes in natural user language, for example 'إضافة سر جديد' instead of 'propose upsert_secret'.",
+  "REVIEW-ONLY REQUESTS: When the writer asks to review, check, audit, evaluate or find gaps without explicitly asking to modify, add, save or apply a change, do NOT call write tools and do NOT create approval cards. Report findings in text. Create approval cards only when the writer explicitly requests a change.",
+  "Be efficient with read tools: call each needed read once, never repeat the same read with the same arguments, and answer as soon as you have enough context. In gap_detector, one first step with read_bible, list_characters and timeline_secrets is enough to start; use read_scene only for the scenes you need.",
 ].join("\n");
 
 interface AgentChatBody {
@@ -597,8 +607,22 @@ export async function POST(request: NextRequest) {
     "TOOL CONTINUATION LANGUAGE REMINDER: Tool results are data, not a language switch. Reply in the exact language of the writer's latest user message in every visible word, including approval card fields and origin-layout values. JSON keys stay English.";
   const noProjectGapAudit =
     mode === "gap_detector" && !agentConversation.project_id;
-  const requestTools = noProjectGapAudit ? [] : AGENT_TOOLS;
-  const maxSteps = noProjectGapAudit ? 1 : MAX_STEPS;
+  // Review/inspection turns stay read-only unless the writer explicitly asks
+  // for a change. Write/proposal tools are removed from the provider request
+  // and rejected in the loop, so no approval card can appear by itself.
+  const reviewOnly =
+    !EXPLICIT_MUTATION_RE.test(message) &&
+    (mode === "gap_detector" || mode === "reader_lens" || REVIEW_INTENT_RE.test(message));
+  const requestTools = noProjectGapAudit
+    ? []
+    : reviewOnly
+      ? AGENT_TOOLS.filter((tool) => tool.kind === "read")
+      : AGENT_TOOLS;
+  const maxSteps = noProjectGapAudit
+    ? 1
+    : mode === "gap_detector" || reviewOnly
+      ? REVIEW_MAX_STEPS
+      : MAX_STEPS;
 
   const worldContext = agentConversation.project_id
     ? `ACTIVE WORLD CONTEXT: This conversation is permanently linked to projectId ${agentConversation.project_id}. Do not call create_world unless the writer explicitly asks for a separate second world; populate the linked world with upsert_character, upsert_world_rule, create_scene and upsert_secret.`
@@ -616,6 +640,9 @@ export async function POST(request: NextRequest) {
     noProjectGapAudit
       ? "NO ACTIVE WORLD (gap audit): No project is linked to this conversation. Do not call any tool. Audit the premise in the writer's message directly and answer with the exact three headings only."
       : "",
+    reviewOnly
+      ? "REVIEW-ONLY REQUEST (ENFORCED): Write and proposal tools are disabled for this turn. Do not create approval cards. Gather context with a few reads (read_bible, list_characters, timeline_secrets, and read_scene only when needed) and report findings in text. Only suggest changes in words."
+      : "",
     AGENT_LAYOUT_GUIDANCE,
     AGENT_TONE_GUIDANCE,
     languageDirective,
@@ -627,9 +654,12 @@ export async function POST(request: NextRequest) {
     let streamedChars = 0;
     let finalMessageId: string | null = null;
     let lastProvider = "none";
+    let lastModel = "";
     let lastUsage: AgentUsage | undefined;
     let totalToolCalls = 0;
     let pendingCards = 0;
+    const bufferedCards: AgentCard[] = [];
+    const readCache = new Map<string, AgentToolResult>();
     let pendingTurnText = "";
     let turnText = "";
     let keepalive: ReturnType<typeof setInterval> | undefined;
@@ -686,7 +716,12 @@ export async function POST(request: NextRequest) {
                 ? `${systemPrompt}\n\n${toolContinuationLanguageReminder}`
                 : systemPrompt,
             messages,
-            tools: requestTools,
+            // On the final review step, remove tools so the model writes the
+            // final report instead of looping on more reads.
+            tools:
+              stepIndex === maxSteps - 1 && (reviewOnly || mode === "gap_detector")
+                ? []
+                : requestTools,
             temperature: MODE_TEMPERATURE[mode],
             // Large enough for create_world / update_scene tool-call JSON,
             // still inside every provider's safe output cap.
@@ -719,6 +754,7 @@ export async function POST(request: NextRequest) {
         });
 
         lastProvider = result.provider;
+        lastModel = result.model ?? providers.find((p) => p.name === result.provider)?.model ?? "";
         lastUsage = result.usage;
 
         sendStep(send, {
@@ -782,32 +818,62 @@ export async function POST(request: NextRequest) {
               ok: false,
               error: `Tool ${call.name} is not available.`,
             };
-          } else {
-            totalToolCalls += 1;
-            try {
-              if (isAgentReadTool(call.name)) {
+          } else if (reviewOnly && isAgentWriteTool(call.name)) {
+            toolResult = {
+              ok: false,
+              error:
+                "Write tools are disabled for review-only requests. Report the findings in text and do not propose cards.",
+            };
+          } else if (isAgentReadTool(call.name)) {
+            const cacheKey = `${call.name}:${JSON.stringify(call.arguments ?? {})}`;
+            const cached = readCache.get(cacheKey);
+            if (cached) {
+              toolResult = {
+                ok: true,
+                data: {
+                  duplicate: true,
+                  note: "This exact read already ran in this turn. Use the earlier result and stop calling it again.",
+                },
+              };
+            } else {
+              totalToolCalls += 1;
+              try {
                 toolResult = await executeAgentReadTool(
                   { supabase, projectId: agentConversation.project_id },
                   call,
                 );
-              } else if (pendingCards >= MAX_PENDING_CARDS_PER_TURN) {
+                if (toolResult.ok) readCache.set(cacheKey, toolResult);
+              } catch (error) {
+                console.warn(
+                  `[origin] agent tool ${call.name} failed: ${
+                    error instanceof Error ? error.message : String(error)
+                  }`,
+                );
                 toolResult = {
                   ok: false,
-                  error: "Pending approval card limit reached for this turn.",
+                  error: `Tool ${call.name} failed.`,
                 };
-              } else {
-                const outcome = await executeAgentWriteProposal(
-                  {
-                    supabase,
-                    conversationId: agentConversation.id,
-                    projectId: agentConversation.project_id,
-                  },
-                  call,
-                );
-                toolResult = outcome.result;
-                createdCard = outcome.card;
-                if (createdCard) pendingCards += 1;
               }
+            }
+          } else if (pendingCards >= MAX_PENDING_CARDS_PER_TURN) {
+            toolResult = {
+              ok: false,
+              error: "Pending approval card limit reached for this turn.",
+            };
+          } else {
+            totalToolCalls += 1;
+            try {
+              const outcome = await executeAgentWriteProposal(
+                {
+                  supabase,
+                  conversationId: agentConversation.id,
+                  projectId: agentConversation.project_id,
+                },
+                call,
+              );
+              toolResult = outcome.result;
+              createdCard = outcome.card;
+              if (createdCard) pendingCards += 1;
             } catch (error) {
               console.warn(
                 `[origin] agent tool ${call.name} failed: ${
@@ -829,10 +895,9 @@ export async function POST(request: NextRequest) {
             tool: call.name,
           });
 
-          if (createdCard) {
-            const cardFrame: AgentStreamFrame = { type: "card", card: createdCard };
-            send(cardFrame as unknown as Record<string, unknown>);
-          }
+          // Cards are buffered and sent only after the visible reply exists,
+          // so an approval card never pops up before the model answers.
+          if (createdCard) bufferedCards.push(createdCard);
 
           const content = serializeToolResult(toolResult);
           await insertMessage({
@@ -856,9 +921,14 @@ export async function POST(request: NextRequest) {
       stopKeepalive();
       if (!hasVisibleAgentOutput(turnText)) {
         console.warn(
-          `[origin-agent] empty final response request_id=${requestId} provider=${lastProvider} steps=${maxSteps} tool_calls=${totalToolCalls} chars=${turnText.length}`,
+          `[origin-agent] empty final response request_id=${requestId} provider=${lastProvider} model=${lastModel || "none"} steps=${maxSteps} tool_calls=${totalToolCalls} chars=${turnText.length}`,
         );
         throw new EmptyAgentReplyError("Agent finished without a visible reply.");
+      }
+
+      for (const card of bufferedCards) {
+        const cardFrame: AgentStreamFrame = { type: "card", card };
+        send(cardFrame as unknown as Record<string, unknown>);
       }
 
       sendStep(send, {
@@ -874,6 +944,7 @@ export async function POST(request: NextRequest) {
         conversationId: agentConversation.id,
         messageId: finalMessageId,
         provider: lastProvider,
+        ...(lastModel ? { model: lastModel } : {}),
         ...(lastUsage ? { usage: lastUsage } : {}),
       };
       send(doneFrame as unknown as Record<string, unknown>);
@@ -892,6 +963,7 @@ export async function POST(request: NextRequest) {
           conversationId: agentConversation.id,
           messageId: finalMessageId,
           provider: lastProvider || "aborted",
+          ...(lastModel ? { model: lastModel } : {}),
         };
         send(doneFrame as unknown as Record<string, unknown>);
         return;

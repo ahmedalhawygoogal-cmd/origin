@@ -75,6 +75,8 @@ type TimelineEntry =
       content: string;
       mode: AgentMode | null;
       streaming?: boolean;
+      provider?: string | null;
+      model?: string | null;
     }
   | { id: string; kind: "card"; card: AgentCard };
 
@@ -909,6 +911,8 @@ export function AgentWorkspace() {
     // Scene context is sent on every turn and refreshed when the scene changes.
     const activeSceneId = activeSceneInfo?.scene.id ?? null;
     let streamedAssistantText = "";
+    // Cards stay hidden until the reply is complete; never pop up mid-stream.
+    const liveCards: AgentCard[] = [];
 
     setTimeline((prev) => [
       ...prev,
@@ -979,16 +983,7 @@ export function AgentWorkspace() {
           },
           onCard: (card) => {
             if (!isActiveTurn()) return;
-            setTimeline((prev) => {
-              const cardEntryId = `card-${card.id}`;
-              const idx = prev.findIndex((item) => item.id === cardEntryId);
-              if (idx !== -1) {
-                return prev.map((item, i) =>
-                  i === idx ? { id: cardEntryId, kind: "card", card } : item,
-                );
-              }
-              return [...prev, { id: cardEntryId, kind: "card", card }];
-            });
+            if (!liveCards.some((item) => item.id === card.id)) liveCards.push(card);
           },
           onDone: (frame) => {
             if (!isActiveTurn()) return;
@@ -1014,28 +1009,42 @@ export function AgentWorkspace() {
               };
               return [created, ...prev];
             });
-            if (!hasVisibleAssistantContent(streamedAssistantText)) {
+            const hasReply = hasVisibleAssistantContent(streamedAssistantText);
+            if (!hasReply) {
               setErrorBanner({
                 code: "empty_stream",
                 message: formatAgentError("empty_stream"),
               });
             }
-            setTimeline((prev) =>
-              prev.map((item) => {
+            setTimeline((prev) => {
+              const next: TimelineEntry[] = prev.map((item): TimelineEntry => {
                 if (item.id === assistantEntryId && item.kind === "assistant") {
-                  return { ...item, streaming: false };
+                  return {
+                    ...item,
+                    streaming: false,
+                    provider: frame.provider,
+                    model: frame.model ?? null,
+                  };
                 }
                 if (item.id === stepsEntryId && item.kind === "steps") {
                   return {
                     ...item,
                     steps: item.steps.map((s) =>
-                      s.status === "active" ? { ...s, status: "done" } : s,
+                      s.status === "active" ? { ...s, status: "done" as const } : s,
                     ),
                   };
                 }
                 return item;
-              }),
-            );
+              });
+              if (!hasReply || liveCards.length === 0) return next;
+              const additions: TimelineEntry[] = [];
+              for (const card of liveCards) {
+                const cardEntryId = `card-${card.id}`;
+                if (next.some((item) => item.id === cardEntryId)) continue;
+                additions.push({ id: cardEntryId, kind: "card", card });
+              }
+              return additions.length > 0 ? [...next, ...additions] : next;
+            });
           },
           onError: (frame) => {
             if (!isActiveTurn()) return;
@@ -1467,6 +1476,8 @@ export function AgentWorkspace() {
                         content={entry.content}
                         mode={effectiveMode}
                         streaming={entry.streaming}
+                        provider={entry.provider}
+                        model={entry.model}
                       />
                     );
                   })}

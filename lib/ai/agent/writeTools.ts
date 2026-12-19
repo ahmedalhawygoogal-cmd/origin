@@ -67,9 +67,27 @@ const ROLE_LABELS: Record<string, string> = {
   mentor: "مرشد",
   other: "أخرى",
 };
+const SCENE_STATUS_LABELS: Record<string, string> = {
+  beats: "أفكار",
+  draft: "مسودة",
+  script: "نص",
+  locked: "مقفل",
+};
+const SECRET_STATUS_LABELS: Record<string, string> = {
+  hidden: "مخفي",
+  revealed: "مكشوف",
+};
 
 function roleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role;
+}
+
+function sceneStatusLabel(status: string): string {
+  return SCENE_STATUS_LABELS[status] ?? status;
+}
+
+function secretStatusLabel(status: string): string {
+  return SECRET_STATUS_LABELS[status] ?? status;
 }
 
 function asObject(value: unknown): JsonObject {
@@ -268,7 +286,7 @@ function renderBlocks(blocks: RenderableBlock[]): string {
         return `${block.speaker_name ?? "?"}: ${block.text}`;
       }
       if (block.type === "parenthetical") return `(${block.text})`;
-      if (block.type === "transition") return `[transition] ${block.text}`;
+      if (block.type === "transition") return `[انتقال] ${block.text}`;
       return block.text;
     })
     .join("\n");
@@ -285,7 +303,7 @@ function renderScene(input: {
     `العنوان: ${input.title}`,
     `الفكرة: ${input.beat}`,
     `الملخص: ${input.summary}`,
-    `الحالة: ${input.status}`,
+    `الحالة: ${sceneStatusLabel(input.status)}`,
     "",
     renderBlocks(input.blocks),
   ]
@@ -319,7 +337,7 @@ function renderSecret(input: {
 }): string {
   return [
     `العنوان: ${input.title}`,
-    `الحالة: ${input.status}`,
+    `الحالة: ${secretStatusLabel(input.status)}`,
     `معرّف مشهد الكشف: ${input.reveal_scene_id ?? "(لا يوجد)"}`,
     `المحتوى: ${input.content}`,
   ].join("\n");
@@ -603,7 +621,7 @@ async function proposeUpsertCharacter(
         appearance_prompt: existing.appearance_prompt,
         voice_card: existing.voice_card,
       })
-    : "(new character)";
+    : "شخصية جديدة";
   const after = renderCharacter({
     name,
     role,
@@ -657,7 +675,7 @@ async function proposeUpsertWorldRule(
 
   const diff: AgentCardDiff = {
     label: ruleKey,
-    before: existing ? existing.value : "(new rule)",
+    before: existing ? existing.value : "قاعدة جديدة",
     after: value,
   };
 
@@ -865,7 +883,7 @@ async function proposeUpsertSecret(
         status: existing.status ?? "hidden",
         reveal_scene_id: existing.reveal_scene_id,
       })
-    : "(new secret)";
+    : "سر جديد";
   const after = renderSecret({
     title,
     content,

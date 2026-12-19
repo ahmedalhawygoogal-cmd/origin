@@ -165,11 +165,35 @@ function CopyReplyButton({ text }: { text: string }) {
   );
 }
 
-function ReplyFooter({ text, show }: { text: string; show: boolean }) {
+function ReplyFooter({
+  text,
+  show,
+  provider,
+  model,
+}: {
+  text: string;
+  show: boolean;
+  provider?: string | null;
+  model?: string | null;
+}) {
   if (!show) return null;
+  const modelLabel = model
+    ? provider && provider !== "none"
+      ? `${provider} · ${model}`
+      : model
+    : null;
   return (
-    <div className="mt-1.5 flex items-center gap-1">
+    <div className="mt-1.5 flex items-center gap-1.5">
       <CopyReplyButton text={text} />
+      {modelLabel ? (
+        <span
+          dir="ltr"
+          title={`أجاب بواسطة ${modelLabel}`}
+          className="bidi-isolate truncate text-[10px] font-medium leading-none text-[#9A9286] [html[data-theme='dark']_&]:text-muted"
+        >
+          {modelLabel}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -310,10 +334,14 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   content,
   mode,
   streaming,
+  provider,
+  model,
 }: {
   content: string;
   mode: AgentMode;
   streaming?: boolean;
+  provider?: string | null;
+  model?: string | null;
 }) {
   const cursor = streaming ? (
     <span aria-hidden="true" className="agent-stream-cursor" />
@@ -344,7 +372,12 @@ export const AgentResponseCard = memo(function AgentResponseCard({
           )}
           {streaming && (segments.length === 0 || segments[segments.length - 1]?.type === "layout") ? cursor : null}
         </div>
-        <ReplyFooter text={copyText} show={!streaming} />
+        <ReplyFooter
+          text={copyText}
+          show={!streaming}
+          provider={provider}
+          model={model}
+        />
       </div>
     );
   }
@@ -359,7 +392,12 @@ export const AgentResponseCard = memo(function AgentResponseCard({
         >
           <MarkdownRenderer content={content} trailing={cursor} className="space-y-3" />
         </div>
-        <ReplyFooter text={content} show={!streaming} />
+        <ReplyFooter
+          text={content}
+          show={!streaming}
+          provider={provider}
+          model={model}
+        />
       </div>
     );
   }

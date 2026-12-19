@@ -108,7 +108,7 @@ export function MarkdownRenderer({
     if (headingMatch) {
       flushAll();
       const level = headingMatch[1].length;
-      const text = headingMatch[2].trim();
+      const text = stripUnpairedBold(headingMatch[2]).trim();
       elements.push(
         <h3
           key={nextKey("h")}
@@ -235,9 +235,33 @@ function renderTextWithBidi(text: string): React.ReactNode {
   return parts;
 }
 
+/** Drop `**` markers that have no matching closing marker on the same line. */
+function stripUnpairedBold(text: string): string {
+  if (!text.includes("**")) return text;
+  let result = "";
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("**", index);
+    if (open === -1) {
+      result += text.slice(index);
+      break;
+    }
+    const close = text.indexOf("**", open + 2);
+    if (close === -1) {
+      result += text.slice(index, open) + text.slice(open + 2);
+      break;
+    }
+    result += text.slice(index, close + 2);
+    index = close + 2;
+  }
+  return result;
+}
+
 function InlineMarkdown({ text }: { text: string }) {
+  // Never leak raw orphaned `**` bold markers into the UI.
+  const safeText = stripUnpairedBold(text);
   // Split by bold, inline code, and ==highlight==.
-  const parts = text.split(/(\*\*[^*]+\*\*|==[^=]+==|`[^`]+`)/g);
+  const parts = safeText.split(/(\*\*[^*]+\*\*|==[^=]+==|`[^`]+`)/g);
 
   return (
     <>

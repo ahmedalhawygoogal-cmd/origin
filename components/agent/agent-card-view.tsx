@@ -86,10 +86,10 @@ export function AgentCardView({
   return (
     <article
       dir="rtl"
-      className="agent-card-enter w-full min-w-0 max-w-full break-words rounded-2xl border border-[#1C1B18]/14 bg-[#FAF6EE] p-3.5 shadow-[0_6px_22px_rgba(28,27,24,0.07)] sm:p-4 [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface"
+      className="agent-card-enter w-full min-w-0 max-w-full break-words rounded-2xl bg-[#FAF6EE]/85 p-3.5 sm:p-4 [html[data-theme='dark']_&]:bg-surface/85"
     >
       {/* Header: tool type + real execution status */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#1C1B18]/10 pb-2.5 [html[data-theme='dark']_&]:border-ink/15">
+      <div className="flex items-center justify-between gap-2 border-b border-[#1C1B18]/8 pb-2.5 [html[data-theme='dark']_&]:border-ink/10">
         <div className="flex min-w-0 items-center gap-2">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[#C58B2A]/25 bg-[#C58B2A]/12 text-[#8C5B12] [html[data-theme='dark']_&]:border-accent/25 [html[data-theme='dark']_&]:bg-accent/15 [html[data-theme='dark']_&]:text-[#F2C374]">
             <Icon className="h-4 w-4" />
@@ -137,7 +137,7 @@ export function AgentCardView({
             </p>
           ) : null}
           <div className="grid gap-2 md:grid-cols-2">
-            <div className="rounded-xl border border-[#1C1B18]/10 bg-white/75 p-2.5 [html[data-theme='dark']_&]:border-ink/15 [html[data-theme='dark']_&]:bg-paper-2/70">
+            <div className="rounded-xl bg-white/60 p-2.5 [html[data-theme='dark']_&]:bg-paper-2/50">
               <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-[#991B1B] [html[data-theme='dark']_&]:text-[#FCA5A5]">
                 <span>قبل</span>
               </div>
@@ -149,7 +149,7 @@ export function AgentCardView({
               </pre>
             </div>
 
-            <div className="rounded-xl border border-[#C58B2A]/25 bg-[#FFFDF8] p-2.5 [html[data-theme='dark']_&]:border-accent/35 [html[data-theme='dark']_&]:bg-surface-2">
+            <div className="rounded-xl bg-[#FFFDF8]/80 p-2.5 [html[data-theme='dark']_&]:bg-surface-2/80">
               <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-[#166534] [html[data-theme='dark']_&]:text-[#86EFAC]">
                 <span>بعد</span>
               </div>
