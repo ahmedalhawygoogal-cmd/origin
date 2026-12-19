@@ -19,9 +19,11 @@ export interface AgentChatRequest {
   message: string;
   conversationId?: string;
   projectId?: string | null;
+  /** Active scene in the linked world; refreshed on every turn when present. */
+  sceneId?: string | null;
   mode?: AgentMode;
   requestId?: string;
-  /** Writer's language setting; Arabic locks every answer and card to Arabic. */
+  /** Fallback language when the writer's latest message has no words. */
   aiLanguage?: string;
 }
 

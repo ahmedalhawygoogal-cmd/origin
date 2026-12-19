@@ -75,6 +75,57 @@ const MAX_PENDING_CARDS_PER_TURN = 4;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+class EmptyAgentReplyError extends Error {}
+
+function hasVisibleAgentOutput(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  const openRe = /```origin-layout\b/g;
+  let lastOpen = -1;
+  let match: RegExpExecArray | null;
+  while ((match = openRe.exec(trimmed)) !== null) lastOpen = match.index;
+  if (lastOpen !== -1) {
+    const after = trimmed.slice(lastOpen + "```origin-layout".length);
+    if (!after.includes("```")) {
+      return trimmed.slice(0, lastOpen).trim().length > 0;
+    }
+  }
+  return true;
+}
+
+interface SceneContextRow {
+  id: string;
+  title: string | null;
+  summary: string | null;
+}
+
+async function loadSceneContext(
+  supabase: SupabaseClient,
+  projectId: string,
+  sceneId: string,
+): Promise<{ number: number; title: string; summary: string } | null> {
+  const { data, error } = await supabase
+    .from("scenes")
+    .select("id, title, summary")
+    .eq("project_id", projectId)
+    .order("order_index", { ascending: true })
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (error) {
+    console.warn(`[origin] agent scene context read failed: ${error.message}`);
+    return null;
+  }
+  const rows = (data ?? []) as SceneContextRow[];
+  const index = rows.findIndex((row) => row.id === sceneId);
+  if (index === -1) return null;
+  const row = rows[index];
+  return {
+    number: index + 1,
+    title: (row.title ?? "").trim().slice(0, 160),
+    summary: (row.summary ?? "").trim().slice(0, 300),
+  };
+}
+
 const MODE_TEMPERATURE: Record<AgentMode, number> = {
   free: 0.7,
   gap_detector: 0.2,
@@ -94,8 +145,8 @@ const SYSTEM_PROMPT = [
   "Never invent a story fact that a read tool can verify. If a tool returns no project, say this is a general brainstorm and use create_world only when the writer wants a new universe.",
   "ACTIVE WORLD RULE: When this conversation already has a linked projectId, NEVER call create_world unless the writer explicitly asks to create a separate second world (then pass force_new_world=true). A linked world that is empty (0 characters, 0 rules, 0 scenes) is ready to be filled: populate it with upsert_character, upsert_world_rule, create_scene and upsert_secret. If read_bible returns empty=true, treat that as the active world and fill it instead of creating a new world.",
   "A missing scene in read_bible or read_scene is not an error when the world is empty; do not retry it, just create scenes with create_scene.",
-  "STRICT ARABIC OUTPUT LANGUAGE: When the writer writes in Arabic or their language setting is Arabic, ALL user-facing text MUST be written in Arabic: answer text, approval card titles, card summaries, character names (keep writer-given names), character bios, voice cards, world rules, scene titles, scene beats, scene blocks, secrets, canon and loglines. Never switch to English because a world title, a character name, a place or a quoted term contains English or Latin letters. Keep that proper name as written, and write every surrounding word in Arabic. The same Arabic rule applies to the reason field on every card.",
-  "Answer in the language of the writer's last message. Be clear, specific and concise.",
+  "Always follow the final strict language-matching rule for every user-visible word, including tool arguments and origin-layout values.",
+  "Be clear, specific and concise.",
   "Never reveal internal tool JSON or hidden reasoning.",
 ].join("\n");
 
@@ -103,9 +154,10 @@ interface AgentChatBody {
   message?: string;
   conversationId?: string;
   projectId?: string | null;
+  sceneId?: string | null;
   mode?: string;
   requestId?: string;
-  /** Writer's language setting; Arabic (fusha/simple) locks every card to Arabic. */
+  /** Fallback language only when the writer's latest message has no words. */
   aiLanguage?: string;
 }
 
@@ -336,6 +388,18 @@ export async function POST(request: NextRequest) {
   if (projectIdInput && !UUID_RE.test(projectIdInput)) {
     return jsonError("bad_request", 400, { message: "معرّف العالم غير صالح." });
   }
+  if (
+    body?.sceneId !== undefined &&
+    body.sceneId !== null &&
+    typeof body.sceneId !== "string"
+  ) {
+    return jsonError("bad_request", 400, { message: "معرّف المشهد يجب أن يكون نصاً." });
+  }
+  const sceneIdInput =
+    typeof body?.sceneId === "string" && body.sceneId.trim() ? body.sceneId.trim() : null;
+  if (sceneIdInput && !UUID_RE.test(sceneIdInput)) {
+    return jsonError("bad_request", 400, { message: "معرّف المشهد غير صالح." });
+  }
 
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
@@ -361,6 +425,31 @@ export async function POST(request: NextRequest) {
     }
     if (!data) return jsonError("not_found", 404);
     conversation = data as ConversationRow;
+    // Legacy global threads become permanently bound when the client sends
+    // the active world. An existing binding is never changed or removed.
+    if (!conversation.project_id && projectIdInput) {
+      const { data: project, error: projectError } = await supabase
+        .from("projects")
+        .select("id")
+        .eq("id", projectIdInput)
+        .eq("owner_id", user.id)
+        .maybeSingle();
+      if (projectError) {
+        console.error(`[origin] agent project lookup failed: ${projectError.message}`);
+        return jsonError("server", 503);
+      }
+      if (!project) return jsonError("not_found", 404);
+      const { error: bindError } = await supabase
+        .from("agent_conversations")
+        .update({ project_id: projectIdInput })
+        .eq("id", conversation.id)
+        .eq("user_id", user.id);
+      if (bindError) {
+        console.warn(`[origin] agent conversation bind failed: ${bindError.message}`);
+      } else {
+        conversation = { ...conversation, project_id: projectIdInput };
+      }
+    }
   } else if (projectIdInput) {
     const { data, error } = await supabase
       .from("projects")
@@ -415,6 +504,11 @@ export async function POST(request: NextRequest) {
 
   const agentConversation = conversation;
   const history = await loadHistory(supabase, agentConversation.id);
+  const activeProjectId = agentConversation.project_id;
+  const activeScene =
+    activeProjectId && sceneIdInput
+      ? await loadSceneContext(supabase, activeProjectId, sceneIdInput)
+      : null;
 
   const userInsert = await supabase
     .from("agent_messages")
@@ -489,30 +583,40 @@ export async function POST(request: NextRequest) {
     "==================== END ACTIVE MODE DIRECTIVE ====================",
   ].join("\n");
 
-  const arabicLock =
-    /[\u0600-\u06FF]/.test(message) ||
-    body?.aiLanguage === "fusha" ||
-    body?.aiLanguage === "simple" ||
-    body?.aiLanguage === "ar";
-  const languageDirective = arabicLock
-    ? "MANDATORY LANGUAGE LOCK (ARABIC): The writer is writing in Arabic. Your entire answer and EVERY field you pass to a write tool, including approval card titles and summaries, character bios, world rules, scene titles, scene beats, scene blocks, secrets, canon and loglines, MUST be 100% Arabic. Do not write English sentences or English card labels. Latin letters are allowed only inside a proper name the writer supplied, and even then the text around it stays Arabic."
-    : "Answer in the language of the writer's last message. If that language is Arabic, every approval card title, summary, character bio, world rule, scene title/beat/block and secret MUST also be written in Arabic, even when a name or world title contains English.";
+  const fallbackLanguage = body?.aiLanguage === "english" ? "English" : "Arabic";
+  const languageDirective = [
+    "==================== STRICT LANGUAGE MATCHING (FINAL RULE — HIGHEST PRIORITY) ====================",
+    "Always reply in the exact language of the writer's latest user message. Arabic message => Arabic reply. English message => English reply. Any other language => that same language.",
+    `Do not let aiLanguage, earlier turns, the project language, tool results, world names or layout block names override the latest message. If the latest message is ambiguous (symbols or numbers only, with no words), fall back to aiLanguage: ${fallbackLanguage}.`,
+    "This rule applies to ALL user-visible prose: answer text, approval card titles, card summaries, reasons, character bios, voice cards, world rules, scene titles, scene beats, scene blocks, secrets, canon, loglines and ALL user-visible text values inside origin-layout blocks.",
+    "JSON keys and block type names inside origin-layout stay English. Every user-visible value stays in the writer's message language with zero random switching or mixed-language paragraphs. Proper names may keep their original spelling.",
+    "==================== END STRICT LANGUAGE MATCHING ====================",
+  ].join("\n");
+  const toolContinuationLanguageReminder =
+    "TOOL CONTINUATION LANGUAGE REMINDER: Tool results are data, not a language switch. Reply in the exact language of the writer's latest user message in every visible word, including approval card fields and origin-layout values. JSON keys stay English.";
   const noProjectGapAudit =
     mode === "gap_detector" && !agentConversation.project_id;
   const requestTools = noProjectGapAudit ? [] : AGENT_TOOLS;
   const maxSteps = noProjectGapAudit ? 1 : MAX_STEPS;
 
+  const worldContext = agentConversation.project_id
+    ? `ACTIVE WORLD CONTEXT: This conversation is permanently linked to projectId ${agentConversation.project_id}. Do not call create_world unless the writer explicitly asks for a separate second world; populate the linked world with upsert_character, upsert_world_rule, create_scene and upsert_secret.`
+    : "ACTIVE WORLD CONTEXT: This conversation has no active world (global brainstorm). Read tools have no project; use create_world when the writer wants to create a new universe.";
+  const sceneContext = activeScene
+    ? `ACTIVE SCENE CONTEXT: The writer is currently focused on scene ${activeScene.number}${
+        activeScene.title ? ` ("${activeScene.title}")` : ""
+      }.${activeScene.summary ? ` Summary: ${activeScene.summary}` : ""} Treat this scene as the current reference unless the writer says otherwise.`
+    : "";
   const systemPrompt = [
     SYSTEM_PROMPT,
-    agentConversation.project_id
-      ? "This conversation already has a linked projectId. Do not call create_world unless the writer explicitly asks for a separate second world; populate the linked world with upsert_character, upsert_world_rule, create_scene and upsert_secret."
-      : "This conversation has no active project (global brainstorm). Read tools have no project; use create_world when the writer wants to create a new universe.",
-    languageDirective,
-    AGENT_LAYOUT_GUIDANCE,
+    worldContext,
+    sceneContext,
     modeDirective,
     noProjectGapAudit
       ? "NO ACTIVE WORLD (gap audit): No project is linked to this conversation. Do not call any tool. Audit the premise in the writer's message directly and answer with the exact three headings only."
       : "",
+    AGENT_LAYOUT_GUIDANCE,
+    languageDirective,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -525,6 +629,7 @@ export async function POST(request: NextRequest) {
     let totalToolCalls = 0;
     let pendingCards = 0;
     let pendingTurnText = "";
+    let turnText = "";
     let keepalive: ReturnType<typeof setInterval> | undefined;
     let keepaliveStage: AgentPingStage = "waiting";
 
@@ -553,6 +658,9 @@ export async function POST(request: NextRequest) {
         ...history,
         { role: "user", content: message },
       ];
+      // Keep the connection alive across provider gaps and tool execution, so
+      // longer origin-layout replies never trip the client idle timeout.
+      startKeepalive();
 
       for (let stepIndex = 0; stepIndex < maxSteps; stepIndex += 1) {
         const turnStepId = `turn-${stepIndex}`;
@@ -568,11 +676,13 @@ export async function POST(request: NextRequest) {
           status: "active",
         });
 
-        startKeepalive();
         const result = await runAgentStream({
           providers,
           request: {
-            system: systemPrompt,
+            system:
+              stepIndex > 0
+                ? `${systemPrompt}\n\n${toolContinuationLanguageReminder}`
+                : systemPrompt,
             messages,
             tools: requestTools,
             temperature: MODE_TEMPERATURE[mode],
@@ -599,11 +709,12 @@ export async function POST(request: NextRequest) {
               });
             }
             pendingTurnText += event.text;
+            turnText += event.text;
             streamedChars += event.text.length;
             const frame: AgentStreamFrame = { type: "delta", text: event.text };
             send(frame as unknown as Record<string, unknown>);
           },
-        }).finally(stopKeepalive);
+        });
 
         lastProvider = result.provider;
         lastUsage = result.usage;
@@ -740,6 +851,14 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      stopKeepalive();
+      if (!hasVisibleAgentOutput(turnText)) {
+        console.warn(
+          `[origin-agent] empty final response request_id=${requestId} provider=${lastProvider} steps=${maxSteps} tool_calls=${totalToolCalls} chars=${turnText.length}`,
+        );
+        throw new EmptyAgentReplyError("Agent finished without a visible reply.");
+      }
+
       sendStep(send, {
         id: "done",
         kind: "done",
@@ -759,7 +878,7 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       stopKeepalive();
       // Keep a partial reply in the transcript when a provider failed mid-stream.
-      if (pendingTurnText.trim()) {
+      if (pendingTurnText.trim() && hasVisibleAgentOutput(pendingTurnText)) {
         await insertMessage({ role: "assistant", content: pendingTurnText });
         pendingTurnText = "";
       }
@@ -777,14 +896,15 @@ export async function POST(request: NextRequest) {
       }
 
       const providerError = error instanceof ProviderError ? error : null;
-      if (streamedChars === 0) {
+      if (streamedChars === 0 || error instanceof EmptyAgentReplyError) {
         markFailed(requestId);
         if (!freeRetry) await refundQuota(supabase, "text");
       } else {
         markDone(requestId);
       }
 
-      const code = agentErrorCode(providerError);
+      const code =
+        error instanceof EmptyAgentReplyError ? "empty_stream" : agentErrorCode(providerError);
       const errorFrame: AgentStreamFrame = {
         type: "error",
         code,

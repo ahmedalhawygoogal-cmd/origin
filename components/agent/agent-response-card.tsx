@@ -387,7 +387,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
               <AgentLayoutBlocks key={idx} blocks={seg.blocks ?? []} />
             ),
           )}
-          {streaming && segments[segments.length - 1]?.type === "layout" ? cursor : null}
+          {streaming && (segments.length === 0 || segments[segments.length - 1]?.type === "layout") ? cursor : null}
         </div>
       </div>
     );

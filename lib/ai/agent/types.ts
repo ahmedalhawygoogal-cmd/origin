@@ -651,7 +651,7 @@ export const AGENT_LAYOUT_GUIDANCE = [
   "- quote: { type, speaker?, text? }",
   "- panels: { type, title?, items: [{ number?, shot?, visual?, dialogue? }] }",
   "- checklist: { type, title?, items: [string | { text?, done? }] }",
-  "Use plain readable prose (no fence) for short casual replies. Match the writer's Arabic language; keep mixed English terms as-is (the client applies dir=auto). Emit valid JSON only; never leave a fence unclosed.",
+  "Use plain readable prose (no fence) for short casual replies. Keep layout JSON compact and emit valid JSON only; never leave a fence unclosed. JSON keys and block type names stay English, while all user-visible layout text follows the writer's latest message language.",
 ].join("\n");
 
 export function isAgentMode(value: unknown): value is AgentMode {
@@ -691,7 +691,8 @@ export type AgentErrorCode =
   | "rate_limit"
   | "provider"
   | "timeout"
-  | "server";
+  | "server"
+  | "empty_stream";
 
 /** One JSON object per NDJSON line on the agent chat stream. */
 export type AgentStreamFrame =

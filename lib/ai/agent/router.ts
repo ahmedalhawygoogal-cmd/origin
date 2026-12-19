@@ -258,6 +258,7 @@ export async function runAgentStream(
     const startedAt = Date.now();
     const filter = new ThinkingStreamFilter();
     let text = "";
+    let rawChars = 0;
     let firstEventMs: number | null = null;
     const toolCalls: AgentToolCall[] = [];
     let received = 0;
@@ -296,6 +297,7 @@ export async function runAgentStream(
       for await (const event of provider.stream(request, composed)) {
         if (event.type === "text_delta") {
           // Strictly text only: the reasoning filter never sees tool JSON.
+          rawChars += event.text.length;
           const clean = filter.push(event.text);
           if (!clean) continue;
           text += clean;
@@ -327,7 +329,11 @@ export async function runAgentStream(
         run.onEvent({ type: "text_delta", text: tail });
       }
 
-      if (received === 0) {
+      if (received === 0 || (toolCalls.length === 0 && !text.trim())) {
+        // Redacted diagnostics only: no writer text or provider payload.
+        console.warn(
+          `[origin-agent] provider=${provider.name} outcome=empty category=bad_output request_id=${run.requestId} attempt=${attempts}/${ordered.length} model=${provider.model} elapsed_ms=${Date.now() - startedAt} raw_chars=${rawChars} clean_chars=${text.length} tool_calls=${toolCalls.length} finish=${providerFinish.reason ?? "none"}`,
+        );
         throw new ProviderError({
           provider: provider.name,
           category: "bad_output",

@@ -14,13 +14,13 @@ import {
   ArrowDown,
   ArrowLeft,
   BookOpen,
-  Check,
   ChevronDown,
   ChevronLeft,
   GitBranch,
   Globe2,
   History,
   Loader2,
+  Lock,
   Plus,
   ScanSearch,
   Send,
@@ -57,6 +57,7 @@ import {
   AgentResponseCard,
   inferAgentModeFromContent,
 } from "@/components/agent/agent-response-card";
+import { hasVisibleAssistantContent } from "@/components/agent/agent-layout-blocks";
 import {
   QUICK_MODE_OPTIONS,
   formatAgentError,
@@ -212,6 +213,7 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AGENT_DRAFT_PREFIX = "origin:agent:draft";
 const AGENT_MODE_PREFIX = "origin:agent:mode";
+const AGENT_WORLD_KEY = "origin:agent:world";
 const AGENT_DRAFT_TTL_MS = 12 * 60 * 60 * 1000;
 
 /** Keep `?c=<id>` in sync with the active conversation without a navigation. */
@@ -291,6 +293,47 @@ function writeStoredMode(id: string, mode: AgentMode): void {
   } catch {
     // Ignore blocked storage.
   }
+}
+
+/** Last-used world survives navigation so `/agent` can reopen its thread. */
+function readStoredWorldId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AGENT_WORLD_KEY);
+    return raw && UUID_RE.test(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredWorldId(id: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (id) window.localStorage.setItem(AGENT_WORLD_KEY, id);
+    else window.localStorage.removeItem(AGENT_WORLD_KEY);
+  } catch {
+    // Ignore blocked storage.
+  }
+}
+
+function validProjectId(
+  projects: { id: string }[],
+  id: string | null | undefined,
+): string | null {
+  if (!id) return null;
+  return projects.some((project) => project.id === id) ? id : null;
+}
+
+function pickWorldId(
+  projects: { id: string }[],
+  candidates: Array<string | null | undefined>,
+): string | null {
+  if (projects.length === 0) return null;
+  for (const candidate of candidates) {
+    const valid = validProjectId(projects, candidate);
+    if (valid) return valid;
+  }
+  return projects[0]?.id ?? null;
 }
 
 /** Fallback mode restore when sessionStorage has no saved mode for this tab. */
@@ -397,9 +440,7 @@ export function AgentWorkspace() {
   const [streaming, setStreaming] = useState(false);
   const [loadingConversation, setLoadingConversation] = useState(false);
   const initialConversationParam = (searchParams.get(CONVERSATION_PARAM) ?? "").trim();
-  const [restoringConversation, setRestoringConversation] = useState<boolean>(() =>
-    Boolean(initialConversationParam),
-  );
+  const [restoringConversation, setRestoringConversation] = useState<boolean>(true);
   const [errorBanner, setErrorBanner] = useState<{
     code: string;
     message: string;
@@ -423,7 +464,7 @@ export function AgentWorkspace() {
   const cardBusyRef = useRef<Set<string>>(new Set());
   const deletingConvIdRef = useRef<string | null>(null);
   const turnSeqRef = useRef(0);
-  const sentSceneContextRef = useRef(false);
+  const lastAttemptRef = useRef<{ text: string; mode: AgentMode } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const nearBottomRef = useRef(true);
@@ -604,13 +645,17 @@ export function AgentWorkspace() {
     setCardErrors({});
     nearBottomRef.current = true;
     setShowScrollButton(false);
-    sentSceneContextRef.current = false;
     draftReadyRef.current = true;
     setDraft(readStoredDraft(null));
-    if (nextProjectId !== undefined) {
-      setSelectedProjectId(nextProjectId);
-      setSceneContextActive(Boolean(nextProjectId && nextProjectId === urlProjectId && urlSceneId));
-    }
+    const targetWorld = pickWorldId(db.projects, [
+      nextProjectId,
+      selectedProjectId,
+      readStoredWorldId(),
+      urlProjectId,
+    ]);
+    setSelectedProjectId(targetWorld);
+    writeStoredWorldId(targetWorld);
+    setSceneContextActive(Boolean(targetWorld && targetWorld === urlProjectId && urlSceneId));
     setScopeOpen(false);
   }
 
@@ -630,9 +675,14 @@ export function AgentWorkspace() {
         conversationIdRef.current = detail.conversation.id;
         setConversationId(detail.conversation.id);
         syncConversationParam(detail.conversation.id);
-        setSelectedProjectId(detail.conversation.projectId);
-        setSceneContextActive(false);
-        sentSceneContextRef.current = true;
+        const boundProjectId =
+          validProjectId(db.projects, detail.conversation.projectId) ??
+          pickWorldId(db.projects, [readStoredWorldId(), urlProjectId]);
+        setSelectedProjectId(boundProjectId);
+        writeStoredWorldId(boundProjectId);
+        setSceneContextActive(
+          Boolean(urlSceneId && boundProjectId && boundProjectId === urlProjectId),
+        );
         const storedMode = readStoredMode(detail.conversation.id);
         setQuickMode(storedMode ?? inferModeFromMessages(detail.messages) ?? "free");
         draftReadyRef.current = true;
@@ -687,26 +737,123 @@ export function AgentWorkspace() {
         if (loadAbortRef.current === loadController) loadAbortRef.current = null;
         if (loadSeqRef.current === loadSeq) {
           setLoadingConversation(false);
-          if (fromUrl) setRestoringConversation(false);
+          setRestoringConversation(false);
         }
       }
     },
-    [cancelActiveTurn],
+    [cancelActiveTurn, db.projects, urlProjectId, urlSceneId],
   );
 
   useEffect(() => {
     if (initialRestoreRef.current || !hydrated) return;
     initialRestoreRef.current = true;
     const raw = initialConversationRef.current;
-    if (!raw || !UUID_RE.test(raw)) {
-      if (raw) syncConversationParam(null);
+
+    void (async () => {
+      let list: AgentConversation[] | null = null;
+      try {
+        list = await listAgentConversations({ signal: lifecycleSignal() });
+        if (!mountedRef.current) return;
+        setConversations(list);
+      } catch (error) {
+        if (!mountedRef.current) return;
+        if (error instanceof Error && error.name === "AbortError") return;
+        list = null;
+      }
+      if (!mountedRef.current) return;
+
+      const urlId = raw && UUID_RE.test(raw) ? raw : null;
+      const urlConversation =
+        urlId && list ? list.find((conv) => conv.id === urlId) ?? null : null;
+      if (raw && !urlId) syncConversationParam(null);
+      if (urlId && list && !urlConversation) syncConversationParam(null);
+
+      // A valid `?c=` thread wins; otherwise reopen the last thread for the
+      // active/last-used world. Only a missing thread leaves a blank welcome.
+      if (urlId && (!list || urlConversation)) {
+        void selectConversation(urlId, { fromUrl: true });
+        return;
+      }
+
+      const targetWorld = pickWorldId(db.projects, [
+        urlProjectId,
+        readStoredWorldId(),
+        list?.find((conv) => validProjectId(db.projects, conv.projectId))?.projectId,
+      ]);
+      if (targetWorld) {
+        setSelectedProjectId(targetWorld);
+        writeStoredWorldId(targetWorld);
+      }
+      const autoConversation = targetWorld
+        ? list?.find((conv) => conv.projectId === targetWorld) ?? null
+        : db.projects.length === 0
+          ? list?.[0] ?? null
+          : null;
+      if (autoConversation) {
+        void selectConversation(autoConversation.id);
+        return;
+      }
+
       draftReadyRef.current = true;
       setDraft(readStoredDraft(null));
       setRestoringConversation(false);
+      setSceneContextActive(Boolean(targetWorld && targetWorld === urlProjectId && urlSceneId));
+    })();
+  }, [hydrated, selectConversation, db.projects, urlProjectId, urlSceneId]);
+
+  async function switchWorld(nextProjectId: string) {
+    const targetWorld = validProjectId(db.projects, nextProjectId);
+    setScopeOpen(false);
+    if (!targetWorld) return;
+    if (targetWorld === selectedProjectId) {
+      writeStoredWorldId(targetWorld);
       return;
     }
-    void selectConversation(raw, { fromUrl: true });
-  }, [hydrated, selectConversation]);
+
+    // Clear the previous conversation before looking up the new world's last
+    // active thread, so the old `?c=` never lingers during the switch.
+    loadSeqRef.current += 1;
+    loadAbortRef.current?.abort();
+    loadAbortRef.current = null;
+    cancelActiveTurn();
+    conversationIdRef.current = null;
+    setConversationId(null);
+    syncConversationParam(null);
+    setTimeline([]);
+    setErrorBanner(null);
+    setCardErrors({});
+    setSelectedProjectId(targetWorld);
+    writeStoredWorldId(targetWorld);
+    setSceneContextActive(Boolean(targetWorld === urlProjectId && urlSceneId));
+    setLoadingConversation(true);
+
+    let list: AgentConversation[] | null = null;
+    try {
+      list = await listAgentConversations({ signal: lifecycleSignal() });
+      if (!mountedRef.current) return;
+      setConversations(list);
+    } catch (error) {
+      if (!mountedRef.current) return;
+      if (error instanceof Error && error.name === "AbortError") return;
+      list = null;
+    }
+    if (!mountedRef.current) return;
+
+    const targetConversation = (list ?? conversations).find(
+      (conv) => conv.projectId === targetWorld,
+    );
+    if (targetConversation) {
+      await selectConversation(targetConversation.id);
+    } else {
+      startNewConversation(targetWorld);
+    }
+  }
+
+  function retryLastAttempt() {
+    const attempt = lastAttemptRef.current;
+    if (!attempt || streamingRef.current || loadAbortRef.current) return;
+    void sendMessage(attempt.text, attempt.mode);
+  }
 
   async function handleDeleteConversation(id: string) {
     if (deletingConvIdRef.current) return;
@@ -745,6 +892,7 @@ export function AgentWorkspace() {
     if (conversationId) {
       writeStoredMode(conversationId, effectiveMode);
     }
+    lastAttemptRef.current = { text: trimmed, mode: effectiveMode };
 
     setDraft("");
     setErrorBanner(null);
@@ -757,15 +905,10 @@ export function AgentWorkspace() {
     const stepsEntryId = `steps-${turnId}`;
     const assistantEntryId = `assistant-${turnId}`;
 
-    let outgoingMessage = trimmed;
-    const usedSceneContext = Boolean(
-      activeSceneInfo && !sentSceneContextRef.current && !conversationId,
-    );
-    if (activeSceneInfo && usedSceneContext) {
-      outgoingMessage = `[سياق المشهد الحالي: مشهد رقم ${activeSceneInfo.number} - ${activeSceneInfo.scene.title || "بدون عنوان"}]\n${trimmed}`;
-      sentSceneContextRef.current = true;
-    }
-    let conversationKnown = Boolean(conversationId);
+    const outgoingMessage = trimmed;
+    // Scene context is sent on every turn and refreshed when the scene changes.
+    const activeSceneId = activeSceneInfo?.scene.id ?? null;
+    let streamedAssistantText = "";
 
     setTimeline((prev) => [
       ...prev,
@@ -788,6 +931,7 @@ export function AgentWorkspace() {
           // Use the selected id directly so a send before db hydration still
           // links the new conversation to the project from the URL.
           projectId: selectedProjectId ?? null,
+          sceneId: activeSceneId,
           mode: effectiveMode,
           aiLanguage: readSettings().aiLanguage,
         },
@@ -812,6 +956,7 @@ export function AgentWorkspace() {
           },
           onDelta: (text) => {
             if (!isActiveTurn() || !text) return;
+            streamedAssistantText += text;
             setTimeline((prev) => {
               const existingIdx = prev.findIndex((item) => item.id === assistantEntryId);
               if (existingIdx === -1) {
@@ -847,11 +992,34 @@ export function AgentWorkspace() {
           },
           onDone: (frame) => {
             if (!isActiveTurn()) return;
-            conversationKnown = true;
             conversationIdRef.current = frame.conversationId;
             setConversationId(frame.conversationId);
             syncConversationParam(frame.conversationId);
             writeStoredMode(frame.conversationId, effectiveMode);
+            const now = new Date().toISOString();
+            setConversations((prev) => {
+              if (prev.some((conv) => conv.id === frame.conversationId)) {
+                return prev
+                  .map((conv) =>
+                    conv.id === frame.conversationId ? { ...conv, updatedAt: now } : conv,
+                  )
+                  .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+              }
+              const created: AgentConversation = {
+                id: frame.conversationId,
+                projectId: selectedProjectId ?? null,
+                title: trimmed.replace(/\s+/g, " ").slice(0, 80) || "New conversation",
+                createdAt: now,
+                updatedAt: now,
+              };
+              return [created, ...prev];
+            });
+            if (!hasVisibleAssistantContent(streamedAssistantText)) {
+              setErrorBanner({
+                code: "empty_stream",
+                message: formatAgentError("empty_stream"),
+              });
+            }
             setTimeline((prev) =>
               prev.map((item) => {
                 if (item.id === assistantEntryId && item.kind === "assistant") {
@@ -872,7 +1040,6 @@ export function AgentWorkspace() {
           onError: (frame) => {
             if (!isActiveTurn()) return;
             if (frame.conversationId) {
-              conversationKnown = true;
               conversationIdRef.current = frame.conversationId;
               setConversationId(frame.conversationId);
               syncConversationParam(frame.conversationId);
@@ -923,11 +1090,6 @@ export function AgentWorkspace() {
         });
       }
     } finally {
-      if (usedSceneContext && !conversationKnown) {
-        // The turn never reached a saved conversation; send the scene context
-        // again on retry instead of silently dropping it.
-        sentSceneContextRef.current = false;
-      }
       if (activeTurnRef.current === turnId) {
         activeTurnRef.current = null;
         streamingRef.current = false;
@@ -1060,29 +1222,43 @@ export function AgentWorkspace() {
             </div>
           </div>
 
-          {/* Scope Bar */}
+          {/* Locked World Selector */}
           <div className="relative mt-2 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setScopeOpen((open) => !open)}
-              aria-expanded={scopeOpen}
-              className="inline-flex h-8 max-w-full items-center gap-2 rounded-full border border-[#1C1B18]/10 bg-white/85 px-2.5 text-[12px] font-bold text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.05)] transition-colors hover:border-[#C58B2A]/45 [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
-            >
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#F5E6C4] text-[#B57F24] [html[data-theme='dark']_&]:bg-[#C58B2A]/25 [html[data-theme='dark']_&]:text-[#F2C374]">
-                {activeProject ? (
+            {!hydrated ? (
+              <span className="inline-flex h-8 items-center gap-2 rounded-full border border-line/70 bg-surface/85 px-2.5 text-[11.5px] font-bold text-muted">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+                <span>جارٍ تحديد العالم…</span>
+              </span>
+            ) : db.projects.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setScopeOpen((open) => !open)}
+                aria-expanded={scopeOpen}
+                aria-haspopup="listbox"
+                className="inline-flex h-8 max-w-[min(78vw,320px)] items-center gap-2 rounded-full border border-line/70 bg-surface/90 px-2 text-[12px] font-bold text-ink shadow-[0_2px_8px_rgba(28,27,24,0.05)] transition-colors hover:border-accent/50 sm:px-2.5"
+              >
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
                   <BookOpen className="h-3 w-3" />
-                ) : (
-                  <Globe2 className="h-3 w-3" />
-                )}
+                </span>
+                <span dir="auto" className="truncate">
+                  {activeProject ? activeProject.title : "اختر عالماً"}
+                </span>
+                {conversationId ? (
+                  <Lock className="h-3 w-3 shrink-0 text-accent" aria-label="عالم مرتبط" />
+                ) : null}
+                {db.projects.length > 1 ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted" />
+                ) : null}
+              </button>
+            ) : (
+              <span className="inline-flex h-8 items-center gap-2 rounded-full border border-line/70 bg-surface/85 px-2.5 text-[12px] font-bold text-muted">
+                <Globe2 className="h-3.5 w-3.5 shrink-0 text-accent" />
+                <span>عصف ذهني عام</span>
               </span>
-              <span className="truncate">
-                {activeProject ? activeProject.title : "عصف ذهني عام"}
-              </span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#78716C]" />
-            </button>
+            )}
 
             {activeSceneInfo ? (
-              <span className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-[#C58B2A]/30 bg-[#C58B2A]/12 px-2.5 text-[11px] font-bold text-[#7A510D] [html[data-theme='dark']_&]:text-[#F2C374]">
+              <span className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-accent/30 bg-accent/12 px-2.5 text-[11px] font-bold text-ink">
                 <span className="truncate">
                   المشهد {activeSceneInfo.number}:{" "}
                   {activeSceneInfo.scene.title || "بدون عنوان"}
@@ -1098,60 +1274,42 @@ export function AgentWorkspace() {
               </span>
             ) : null}
 
-            {scopeOpen ? (
-              <div className="animate-fade-in absolute start-0 top-9 z-40 w-[min(300px,88vw)] rounded-2xl border border-[#1C1B18]/15 bg-[#FAF6EE] p-2 shadow-[0_12px_28px_rgba(28,27,24,0.14)] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface">
-                <p className="px-2 py-1 text-[11px] font-bold text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
-                  اختر نطاق عمل الوكيل (يبدأ محادثة جديدة)
+            {scopeOpen && db.projects.length > 0 ? (
+              <div
+                role="listbox"
+                aria-label="اختر العالم"
+                className="animate-fade-in absolute start-0 top-9 z-40 w-[min(300px,88vw)] rounded-2xl border border-line/70 bg-surface p-2 shadow-[0_12px_28px_rgba(28,27,24,0.14)]"
+              >
+                <p className="px-2 py-1 text-[11px] font-bold text-muted">
+                  عالم المحادثة (مرتبط تلقائياً)
                 </p>
                 <div className="mt-1 max-h-56 space-y-1 overflow-y-auto">
-                  <button
-                    type="button"
-                    onClick={() => startNewConversation(null)}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-right text-[12.5px] font-bold transition-colors",
-                      !activeProject
-                        ? "bg-[#C58B2A] text-[#1C1B18]"
-                        : "hover:bg-white [html[data-theme='dark']_&]:hover:bg-paper-2",
-                    )}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Globe2 className="h-3.5 w-3.5 shrink-0" />
-                      <span>عصف ذهني عام</span>
-                    </span>
-                    {!activeProject ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
-                  </button>
-
-                  {hydrated && db.projects.length === 0 ? (
-                    <p className="px-2.5 py-2 text-[11.5px] leading-relaxed text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
-                      لا توجد عوالم محفوظة بعد. استخدم العصف الذهني العام أو أنشئ عالماً جديداً.
-                    </p>
-                  ) : null}
-
-                  {hydrated &&
-                    db.projects.map((project) => {
-                      const active = selectedProjectId === project.id;
-                      return (
-                        <button
-                          key={project.id}
-                          type="button"
-                          onClick={() => startNewConversation(project.id)}
-                          className={cn(
-                            "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-right text-[12.5px] font-bold transition-colors",
-                            active
-                              ? "bg-[#C58B2A] text-[#1C1B18]"
-                              : "hover:bg-white [html[data-theme='dark']_&]:hover:bg-paper-2",
-                          )}
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                            <span dir="auto" className="truncate">
-                              {project.title}
-                            </span>
+                  {db.projects.map((project) => {
+                    const active = selectedProjectId === project.id;
+                    return (
+                      <button
+                        key={project.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => void switchWorld(project.id)}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-right text-[12.5px] font-bold transition-colors",
+                          active
+                            ? "bg-accent text-accent-fg"
+                            : "hover:bg-paper-2 [html[data-theme='dark']_&]:hover:bg-paper-2",
+                        )}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                          <span dir="auto" className="truncate">
+                            {project.title}
                           </span>
-                          {active ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
-                        </button>
-                      );
-                    })}
+                        </span>
+                        {active ? <Lock className="h-3.5 w-3.5 shrink-0" /> : null}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : null}
@@ -1252,7 +1410,17 @@ export function AgentWorkspace() {
               </div>
             </section>
           ) : (
-            displayTurns.map((turn, turnIndex) => {
+            <>
+              {conversationId && activeProject ? (
+                <div className="inline-flex w-fit max-w-full items-center gap-1.5 self-start rounded-full border border-line/70 bg-surface/85 px-2.5 py-1 text-[10.5px] font-bold text-muted">
+                  <Lock className="h-3 w-3 shrink-0 text-accent" />
+                  <span className="shrink-0">محادثة مرتبطة بعالم</span>
+                  <span dir="auto" className="truncate text-ink">
+                    {activeProject.title}
+                  </span>
+                </div>
+              ) : null}
+            {displayTurns.map((turn, turnIndex) => {
               const isRunningTurn =
                 streaming && turnIndex === displayTurns.length - 1;
               const userModeOption =
@@ -1320,7 +1488,8 @@ export function AgentWorkspace() {
                   ))}
                 </div>
               );
-            })
+            })}
+            </>
           )}
 
           <div ref={bottomRef} />
@@ -1360,7 +1529,16 @@ export function AgentWorkspace() {
                   >
                     تسجيل الدخول
                   </Link>
-                ) : null}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={retryLastAttempt}
+                    disabled={streaming || loadingConversation}
+                    className="rounded-lg border border-[#991B1B]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#991B1B] disabled:opacity-50"
+                  >
+                    إعادة المحاولة
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setErrorBanner(null)}

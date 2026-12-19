@@ -170,9 +170,20 @@ export interface ParsedSegment {
   value?: string;
   blocks?: LayoutBlock[];
   raw?: string;
+  /** True for a fallback text segment from an unclosed layout fence. */
+  unclosed?: boolean;
 }
 
 const FENCE_RE = /```origin-layout\b[^\n]*\n?([\s\S]*?)```/g;
+
+/** Strip layout fence markers so broken output still renders as readable text. */
+function cleanBrokenLayoutFence(value: string): string {
+  const stripped = value
+    .replace(/^```origin-layout\b[^\n]*\n?/u, "")
+    .replace(/\n?```\s*$/u, "")
+    .trim();
+  return stripped || value.trim();
+}
 
 export function parseSegments(content: string, streaming: boolean): ParsedSegment[] {
   const segments: ParsedSegment[] = [];
@@ -198,14 +209,14 @@ export function parseSegments(content: string, streaming: boolean): ParsedSegmen
       if (blocks.length > 0) {
         segments.push({ type: "layout", blocks, raw });
       } else {
-        // valid JSON but no recognizable blocks: keep as text
-        const text = content.slice(m.index, m.index + m[0].length);
-        if (text.trim()) segments.push({ type: "text", value: text });
+        // valid JSON but no recognizable blocks: keep cleaned raw text
+        const text = cleanBrokenLayoutFence(content.slice(m.index, m.index + m[0].length));
+        if (text) segments.push({ type: "text", value: text });
       }
     } else {
-      // malformed: keep original fence as text so Markdown renders it
-      const text = content.slice(m.index, m.index + m[0].length);
-      if (text.trim()) segments.push({ type: "text", value: text });
+      // malformed: keep cleaned raw fence text so Markdown renders it
+      const text = cleanBrokenLayoutFence(content.slice(m.index, m.index + m[0].length));
+      if (text) segments.push({ type: "text", value: text });
     }
     lastIndex = m.index + m[0].length;
   }
@@ -217,16 +228,19 @@ export function parseSegments(content: string, streaming: boolean): ParsedSegmen
       const text = tail.slice(0, openIdx);
       if (text.trim()) segments.push({ type: "text", value: text });
     }
-    // unclosed fence: hide raw JSON noise while streaming
+    // Unclosed fence: hide raw JSON noise while streaming, but after the
+    // stream ends always fall back to cleaned text so a reply is never blank.
     if (!streaming) {
-      const text = tail.slice(openIdx);
-      if (text.trim()) segments.push({ type: "text", value: text });
+      const text = cleanBrokenLayoutFence(tail.slice(openIdx));
+      if (text) segments.push({ type: "text", value: text, unclosed: true });
     }
   } else {
     if (tail.trim()) segments.push({ type: "text", value: tail });
   }
 
-  if (segments.length === 0) {
+  // While streaming an unclosed fence-only answer has no visible segment.
+  // After streaming, the fallback above already produced one.
+  if (segments.length === 0 && !streaming && content.trim()) {
     segments.push({ type: "text", value: content });
   }
   return segments;
@@ -234,6 +248,26 @@ export function parseSegments(content: string, streaming: boolean): ParsedSegmen
 
 export function hasOriginLayout(content: string): boolean {
   return /```origin-layout/.test(content);
+}
+
+/**
+ * True when a finished reply has something a writer can actually read.
+ * Whitespace-only replies, unclosed-fence-only replies and empty layouts are
+ * treated as empty so the workspace can offer a retry instead of silence.
+ */
+export function hasVisibleAssistantContent(content: string): boolean {
+  if (!content.trim()) return false;
+  const segments = parseSegments(content, false);
+  for (const segment of segments) {
+    if (segment.type === "layout") {
+      if ((segment.blocks ?? []).some((block) => blockToText(block).trim().length > 0)) {
+        return true;
+      }
+    } else if (!segment.unclosed && segment.value?.trim()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function blockToText(block: LayoutBlock): string {
