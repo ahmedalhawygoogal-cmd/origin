@@ -1012,7 +1012,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       {remoteError ? (
         <div
           role="alert"
-          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl border-2 border-ink bg-[#fee2e2] px-3.5 py-2.5 text-[12px] font-bold leading-relaxed text-[#991b1b] shadow-[3px_3px_0_var(--ink)]"
+          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-xl border border-danger/30 bg-surface px-3.5 py-2.5 text-[12px] font-semibold leading-relaxed text-danger shadow-lg"
         >
           {t("sync.error")}{" "}
           <span dir="ltr" className="brand-latin opacity-80">

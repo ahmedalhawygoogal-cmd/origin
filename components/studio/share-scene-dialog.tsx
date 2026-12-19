@@ -79,18 +79,18 @@ export function ShareSceneDialog({
       className="m-auto w-[min(460px,92vw)] max-w-[92vw] overflow-visible border-0 bg-transparent p-0 text-ink backdrop:bg-ink/55"
     >
       <div className="manga-panel animate-ink-in max-h-[85dvh] overflow-y-auto">
-        <div className="flex items-center justify-between gap-3 border-b-2 border-ink bg-paper-2 px-4 py-2.5">
+        <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-2/60 px-4 py-3">
           <h2 className="flex items-center gap-2 font-manga text-[16px] leading-tight">
-            <Link2 className="h-4 w-4 text-gold" />
+            <Link2 className="h-4 w-4 text-accent" />
             {t("share.title")}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("common.close")}
-            className="grid h-7 w-7 shrink-0 place-items-center border-2 border-ink bg-surface text-ink hover:bg-paper-2"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -99,7 +99,7 @@ export function ShareSceneDialog({
 
           {token ? (
             <>
-              <span className="inline-flex items-center gap-1 border border-ink bg-[#e8f5ec] px-1.5 py-0.5 text-[10.5px] font-bold text-[#15803d]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-ok/30 bg-ok/10 px-2 py-0.5 text-[10.5px] font-bold text-ok">
                 <Check className="h-3 w-3" />
                 {t("share.active")}
               </span>
@@ -126,14 +126,14 @@ export function ShareSceneDialog({
                   href={path}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-surface px-2.5 text-[12.5px] font-semibold shadow-[2px_2px_0_var(--ink)] hover:bg-surface-3"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink transition-colors hover:bg-paper-2"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   {t("share.open")}
                 </a>
               </div>
 
-              <div className="border-t-2 border-ink/15 pt-3">
+              <div className="border-t border-line pt-3">
                 {confirmRevoke ? (
                   <div className="space-y-2">
                     <p className="text-[12px] leading-relaxed text-[#991b1b]">
@@ -166,7 +166,7 @@ export function ShareSceneDialog({
             </>
           ) : (
             <>
-              <span className="inline-flex items-center gap-1 border border-ink bg-paper-2 px-1.5 py-0.5 text-[10.5px] font-bold text-muted">
+              <span className="inline-flex items-center gap-1 rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[10.5px] font-bold text-muted">
                 {t("share.inactive")}
               </span>
               <Button

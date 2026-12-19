@@ -12,8 +12,10 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowDown,
-  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronLeft,
   GitBranch,
@@ -23,7 +25,6 @@ import {
   Lock,
   Plus,
   ScanSearch,
-  Send,
   Square,
   Swords,
   UserRound,
@@ -161,7 +162,7 @@ const TEXTAREA_MAX_HEIGHT = 160;
 const PROJECT_STARTERS: StarterItem[] = [
   {
     label: "فحص الثغرات والتسلسل الزمني",
-    prompt: "افحص الكتاب المقدس والأسرار والمشاهد للبحث عن أي ثغرات أو تناقضات زمنية.",
+    prompt: "افحص دليل القصة والأسرار والمشاهد للبحث عن أي ثغرات أو تناقضات زمنية.",
     mode: "gap_detector",
     icon: ScanSearch,
   },
@@ -434,6 +435,7 @@ export function AgentWorkspace() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(urlProjectId);
   const [sceneContextActive, setSceneContextActive] = useState<boolean>(Boolean(urlSceneId));
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
 
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
@@ -1188,109 +1190,68 @@ export function AgentWorkspace() {
   return (
     <div
       dir="rtl"
-      className="flex h-dvh flex-col overflow-hidden bg-gradient-to-b from-paper via-paper to-paper-2 text-ink"
+      className="flex h-dvh flex-col overflow-hidden bg-paper text-ink"
     >
-      {/* Top Bar */}
-      <header className="relative z-30 shrink-0 border-b border-line/60 bg-paper/90 backdrop-blur-md">
-        <div className="workspace-container mx-auto max-w-4xl px-3.5 py-2.5 sm:px-5">
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
-              <Link
-                href={backHref}
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1 text-[12px] font-bold text-[#3A3730] transition-colors hover:bg-[#1C1B18]/5 sm:px-1.5 sm:text-[13px] [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-white/5"
-              >
-                <span>رجوع</span>
-                <ArrowLeft className="h-4 w-4 shrink-0" />
-              </Link>
+      {/* Single-Row Minimal Header */}
+      <header className="relative z-30 shrink-0 border-b border-line bg-paper/95 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-2 sm:px-4">
+          {/* Right (start in RTL): Icon-only back arrow */}
+          <Link
+            href={backHref}
+            aria-label="رجوع"
+            title="رجوع"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-2 active:bg-paper-2/80"
+          >
+            <ArrowRight className="h-5 w-5 shrink-0" />
+          </Link>
 
-              <h1 className="min-w-0 truncate font-manga text-[16px] font-bold leading-tight text-[#1C1B18] sm:text-[20px] [html[data-theme='dark']_&]:text-ink">
-                الوكيل الإبداعي
-              </h1>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={() => startNewConversation()}
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#C58B2A]/40 bg-gradient-to-b from-[#F1D58B] to-[#DFB659] px-2.5 text-[12px] font-bold text-[#1C1B18] shadow-[0_1px_4px_rgba(197,139,42,0.2)] transition-all hover:brightness-95 active:scale-[0.98] sm:px-3"
-              >
-                <Plus className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline">محادثة جديدة</span>
-                <span className="sm:hidden">جديدة</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={openHistory}
-                aria-label="سجل المحادثات"
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[12px] font-bold text-[#4A463E] transition-colors hover:bg-[#1C1B18]/5 sm:px-2 sm:text-[12.5px] [html[data-theme='dark']_&]:text-ink-soft [html[data-theme='dark']_&]:hover:bg-white/5"
-              >
-                <span className="hidden min-[380px]:inline">السجل</span>
-                <History className="h-4 w-4 shrink-0 text-[#7A6B54] [html[data-theme='dark']_&]:text-[#F2C374]" />
-              </button>
-            </div>
-          </div>
-
-          {/* Locked World Selector */}
-          <div className="relative mt-2 flex flex-wrap items-center gap-2">
+          {/* Center: Compact rounded locked World Pill */}
+          <div className="relative flex min-w-0 flex-1 justify-center">
             {!hydrated ? (
-              <span className="inline-flex h-8 items-center gap-2 rounded-full border border-line/70 bg-surface/85 px-2.5 text-[11.5px] font-bold text-muted">
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-muted">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-                <span>جارٍ تحديد العالم…</span>
+                <span className="truncate">جارٍ التحميل…</span>
               </span>
             ) : db.projects.length > 0 ? (
               <button
                 type="button"
-                onClick={() => setScopeOpen((open) => !open)}
+                onClick={() => {
+                  setScopeOpen((open) => !open);
+                  setModeMenuOpen(false);
+                }}
                 aria-expanded={scopeOpen}
                 aria-haspopup="listbox"
-                className="inline-flex h-7 max-w-[min(70vw,280px)] items-center gap-1.5 rounded-full border border-line/60 bg-surface/80 px-2 text-[11.5px] font-bold text-ink transition-colors hover:border-accent/50"
+                className="inline-flex h-8 max-w-[min(56vw,240px)] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink transition-colors hover:bg-paper-2"
               >
-                <BookOpen className="h-3 w-3 shrink-0 text-accent" />
+                {conversationId ? (
+                  <Lock className="h-3 w-3 shrink-0 text-accent" aria-label="عالم مرتبط" />
+                ) : (
+                  <BookOpen className="h-3 w-3 shrink-0 text-muted" />
+                )}
                 <span dir="auto" className="truncate">
                   {activeProject ? activeProject.title : "اختر عالماً"}
                 </span>
-                {conversationId ? (
-                  <Lock className="h-2.5 w-2.5 shrink-0 text-accent" aria-label="عالم مرتبط" />
-                ) : null}
                 {db.projects.length > 1 ? (
                   <ChevronDown className="h-3 w-3 shrink-0 text-muted" />
                 ) : null}
               </button>
             ) : (
-              <span className="inline-flex h-8 items-center gap-2 rounded-full border border-line/70 bg-surface/85 px-2.5 text-[12px] font-bold text-muted">
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-muted">
                 <Globe2 className="h-3.5 w-3.5 shrink-0 text-accent" />
-                <span>عصف ذهني عام</span>
+                <span>الوكيل الإبداعي</span>
               </span>
             )}
-
-            {activeSceneInfo ? (
-              <span className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-accent/30 bg-accent/12 px-2.5 text-[11px] font-bold text-ink">
-                <span className="truncate">
-                  المشهد {activeSceneInfo.number}:{" "}
-                  {activeSceneInfo.scene.title || "بدون عنوان"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSceneContextActive(false)}
-                  aria-label="إزالة سياق المشهد"
-                  className="rounded-full p-0.5 hover:bg-black/10"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ) : null}
 
             {scopeOpen && db.projects.length > 0 ? (
               <div
                 role="listbox"
                 aria-label="اختر العالم"
-                className="animate-fade-in absolute start-0 top-9 z-40 w-[min(300px,88vw)] rounded-2xl border border-line/70 bg-surface p-2 shadow-[0_12px_28px_rgba(28,27,24,0.14)]"
+                className="animate-fade-in absolute left-1/2 top-10 z-40 w-[min(280px,84vw)] -translate-x-1/2 rounded-2xl border border-line bg-surface p-1.5 shadow-xl"
               >
-                <p className="px-2 py-1 text-[11px] font-bold text-muted">
-                  عالم المحادثة (مرتبط تلقائياً)
+                <p className="px-2.5 py-1.5 text-[11px] font-medium text-muted">
+                  عالم المحادثة
                 </p>
-                <div className="mt-1 max-h-56 space-y-1 overflow-y-auto">
+                <div className="max-h-56 space-y-0.5 overflow-y-auto">
                   {db.projects.map((project) => {
                     const active = selectedProjectId === project.id;
                     return (
@@ -1301,25 +1262,47 @@ export function AgentWorkspace() {
                         aria-selected={active}
                         onClick={() => void switchWorld(project.id)}
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-right text-[12.5px] font-bold transition-colors",
+                          "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-right text-[12.5px] font-medium transition-colors",
                           active
-                            ? "bg-accent text-accent-fg"
-                            : "hover:bg-paper-2 [html[data-theme='dark']_&]:hover:bg-paper-2",
+                            ? "bg-accent/12 text-ink"
+                            : "text-ink-soft hover:bg-paper-2 hover:text-ink",
                         )}
                       >
                         <span className="flex min-w-0 items-center gap-2">
-                          <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                          <BookOpen className="h-3.5 w-3.5 shrink-0 text-muted" />
                           <span dir="auto" className="truncate">
                             {project.title}
                           </span>
                         </span>
-                        {active ? <Lock className="h-3.5 w-3.5 shrink-0" /> : null}
+                        {active ? <Lock className="h-3 w-3 shrink-0 text-accent" /> : null}
                       </button>
                     );
                   })}
                 </div>
               </div>
             ) : null}
+          </div>
+
+          {/* Left (end in RTL): Minimal History & New Chat icon buttons */}
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={openHistory}
+              aria-label="سجل المحادثات"
+              title="سجل المحادثات"
+              className="grid h-10 w-10 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink"
+            >
+              <History className="h-[19px] w-[19px]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => startNewConversation()}
+              aria-label="محادثة جديدة"
+              title="محادثة جديدة"
+              className="grid h-10 w-10 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
           </div>
         </div>
       </header>
@@ -1329,50 +1312,52 @@ export function AgentWorkspace() {
         <main
           ref={scrollRef}
           onScroll={handleTimelineScroll}
-          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-6 sm:py-6"
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-7"
           onClick={() => {
             if (scopeOpen) setScopeOpen(false);
+            if (modeMenuOpen) setModeMenuOpen(false);
           }}
         >
-        <div className="workspace-container mx-auto flex min-w-0 max-w-3xl flex-col gap-5 pb-8">
-          {loadingConversation || restoringConversation ? (
-            <div className="flex items-center justify-center gap-2 py-16 text-[13px] font-bold text-[#6B6458]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#C58B2A]" />
-              <span>جارٍ استعادة المحادثة…</span>
-            </div>
-          ) : timeline.length === 0 ? (
-            <section
-              className={cn(
-                "animate-fade-up mx-auto w-full max-w-xl rounded-2xl border-2 p-3 shadow-[0_8px_28px_rgba(28,27,24,0.06)] sm:mt-1 sm:p-4",
-                activeModeOption.accentBorder,
-                activeModeOption.accentSoft,
-              )}
-            >
-              <div className="flex flex-col items-center text-center">
-                <span
-                  className={cn(
-                    "grid h-10 w-10 place-items-center rounded-xl border border-white/30 bg-gradient-to-b shadow-[0_4px_12px_rgba(28,27,24,0.14)]",
-                    activeModeOption.accentGradient,
-                    activeModeOption.iconText,
-                  )}
-                >
+          <div className="mx-auto flex min-w-0 max-w-2xl flex-col gap-6 pb-6">
+            {activeSceneInfo ? (
+              <div className="flex justify-center">
+                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-medium text-ink-soft">
+                  <span className="truncate">
+                    المشهد {activeSceneInfo.number}:{" "}
+                    {activeSceneInfo.scene.title || "بدون عنوان"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSceneContextActive(false)}
+                    aria-label="إزالة سياق المشهد"
+                    className="rounded-full p-0.5 text-muted hover:bg-paper-2 hover:text-ink"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              </div>
+            ) : null}
+
+            {loadingConversation || restoringConversation ? (
+              <div className="flex items-center justify-center gap-2 py-20 text-[13px] font-medium text-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-accent" />
+                <span>جارٍ استعادة المحادثة…</span>
+              </div>
+            ) : timeline.length === 0 ? (
+              <section className="animate-fade-up mx-auto flex w-full max-w-lg flex-col items-center pt-6 text-center sm:pt-10">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-paper-2 text-accent">
                   <ActiveModeIcon className="h-5 w-5" />
                 </span>
 
-                <h2 className="mt-2 font-manga text-[19px] font-bold leading-tight text-[#1C1B18] sm:text-[21px] [html[data-theme='dark']_&]:text-ink">
+                <h1 className="mt-4 font-manga text-[22px] font-bold leading-tight text-ink sm:text-[24px]">
                   {activeModeOption.welcomeTitle}
-                </h2>
-                <p className="mt-0.5 line-clamp-1 text-[12px] font-medium text-[#5B554A] [html[data-theme='dark']_&]:text-muted">
+                </h1>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                   {activeModeOption.welcomeSubtitle}
                 </p>
-              </div>
 
-              {/* Starter Prompt Cards */}
-              <div className="mt-3 space-y-1.5">
-                <p className="px-0.5 text-[11px] font-semibold text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
-                  جرّب البداية بأحد هذه المقترحات:
-                </p>
-                <div className="flex flex-col gap-1.5">
+                {/* Calm hairline starter rows on open canvas */}
+                <div className="mt-7 w-full space-y-2 text-right">
                   {starters.map((item) => {
                     const StarterIcon = item.icon;
                     return (
@@ -1381,128 +1366,96 @@ export function AgentWorkspace() {
                         type="button"
                         onClick={() => void sendMessage(item.prompt, item.mode)}
                         disabled={streaming || loadingConversation}
-                        className={cn(
-                          "group flex w-full items-center gap-2.5 rounded-xl border bg-white/95 px-3 py-2.5 text-right shadow-[0_2px_8px_rgba(28,27,24,0.05)] transition-all hover:shadow-[0_4px_12px_rgba(28,27,24,0.1)] active:scale-[0.99] disabled:opacity-60 [html[data-theme='dark']_&]:bg-surface",
-                          activeModeOption.accentBorder,
-                        )}
+                        className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface/60 px-3.5 py-3 text-right transition-colors hover:bg-surface disabled:opacity-60"
                       >
-                        <span
-                          className={cn(
-                            "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
-                            activeModeOption.iconTile,
-                          )}
-                        >
-                          <StarterIcon className="h-4 w-4" />
-                        </span>
-
+                        <StarterIcon className="h-4 w-4 shrink-0 text-accent" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-bold text-[#1C1B18] [html[data-theme='dark']_&]:text-ink">
+                          <span className="block truncate text-[13.5px] font-semibold text-ink">
                             {item.label}
                           </span>
-                          <span className="mt-0.5 line-clamp-1 block text-[11.5px] leading-normal text-[#6B6458] [html[data-theme='dark']_&]:text-muted">
+                          <span className="mt-0.5 line-clamp-1 block text-[12px] text-muted">
                             {item.prompt}
                           </span>
                         </span>
-
-                        <ChevronLeft
-                          className={cn(
-                            "h-4 w-4 shrink-0 transition-transform group-hover:-translate-x-0.5",
-                            activeModeOption.accentText,
-                          )}
-                        />
+                        <ChevronLeft className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:-translate-x-0.5 group-hover:text-ink" />
                       </button>
                     );
                   })}
                 </div>
-              </div>
-            </section>
-          ) : (
-            <>
-              {conversationId && activeProject ? (
-                <div className="inline-flex w-fit max-w-full items-center gap-1.5 self-start rounded-full bg-surface-2/70 px-2.5 py-0.5 text-[10.5px] font-bold text-muted">
-                  <Lock className="h-2.5 w-2.5 shrink-0 text-accent" />
-                  <span className="shrink-0">محادثة مرتبطة بعالم</span>
-                  <span dir="auto" className="truncate text-ink">
-                    {activeProject.title}
-                  </span>
-                </div>
-              ) : null}
-            {displayTurns.map((turn, turnIndex) => {
-              const isRunningTurn =
-                streaming && turnIndex === displayTurns.length - 1;
-              const userModeOption =
-                turn.user?.mode && turn.user.mode !== "free"
-                  ? getAgentModeOption(turn.user.mode)
-                  : null;
-              const UserModeIcon = userModeOption?.icon;
+              </section>
+            ) : (
+              <>
+                {displayTurns.map((turn, turnIndex) => {
+                  const isRunningTurn =
+                    streaming && turnIndex === displayTurns.length - 1;
+                  const userModeOption =
+                    turn.user?.mode && turn.user.mode !== "free"
+                      ? getAgentModeOption(turn.user.mode)
+                      : null;
+                  const UserModeIcon = userModeOption?.icon;
 
-              return (
-                <div key={turn.key} className="flex min-w-0 flex-col gap-3.5">
-                  {turn.user ? (
-                    <div className="agent-msg-enter min-w-0 max-w-[88%] self-start break-words rounded-2xl rounded-ss-md bg-[#EFE2C6] px-4 py-2.5 text-[#1C1B18] sm:max-w-[78%] [html[data-theme='dark']_&]:bg-accent/18 [html[data-theme='dark']_&]:text-ink">
-                      {userModeOption && UserModeIcon ? (
-                        <span
-                          className={cn(
-                            "mb-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
-                            userModeOption.badge,
-                          )}
-                        >
-                          <UserModeIcon className="h-3 w-3 shrink-0" />
-                          {userModeOption.label}
-                        </span>
+                  return (
+                    <div key={turn.key} className="flex min-w-0 flex-col gap-3.5">
+                      {turn.user ? (
+                        <div className="agent-msg-enter min-w-0 max-w-[85%] self-start break-words rounded-3xl rounded-ss-lg bg-paper-2 px-4 py-2.5 text-ink sm:max-w-[76%]">
+                          {userModeOption && UserModeIcon ? (
+                            <span className="mb-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-muted">
+                              <UserModeIcon className="h-3 w-3 shrink-0" />
+                              {userModeOption.label}
+                            </span>
+                          ) : null}
+                          <p
+                            dir="auto"
+                            className="bidi whitespace-pre-wrap break-words text-[14.5px] leading-7"
+                          >
+                            {turn.user.content}
+                          </p>
+                        </div>
                       ) : null}
-                      <p
-                        dir="auto"
-                        className="bidi whitespace-pre-wrap break-words text-[14px] font-medium leading-7"
-                      >
-                        {turn.user.content}
-                      </p>
+
+                      {turn.steps.length > 0 || isRunningTurn ? (
+                        <AgentStepsTracker
+                          steps={turn.steps}
+                          running={isRunningTurn}
+                        />
+                      ) : null}
+
+                      {turn.assistants.map((entry) => {
+                        const effectiveMode =
+                          entry.mode ?? inferAgentModeFromContent(entry.content);
+                        return (
+                          <AgentResponseCard
+                            key={entry.id}
+                            content={entry.content}
+                            mode={effectiveMode}
+                            streaming={entry.streaming}
+                            provider={entry.provider}
+                            model={entry.model}
+                          />
+                        );
+                      })}
+
+                      {turn.cards.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="w-full min-w-0 max-w-full"
+                        >
+                          <AgentCardView
+                            card={entry.card}
+                            busyAction={cardBusy[entry.card.id] ?? null}
+                            errorText={cardErrors[entry.card.id] ?? null}
+                            onDecide={handleCardDecision}
+                          />
+                        </div>
+                      ))}
                     </div>
-                  ) : null}
+                  );
+                })}
+              </>
+            )}
 
-                  {turn.steps.length > 0 || isRunningTurn ? (
-                    <AgentStepsTracker
-                      steps={turn.steps}
-                      running={isRunningTurn}
-                    />
-                  ) : null}
-
-                  {turn.assistants.map((entry) => {
-                    const effectiveMode =
-                      entry.mode ?? inferAgentModeFromContent(entry.content);
-                    return (
-                      <AgentResponseCard
-                        key={entry.id}
-                        content={entry.content}
-                        mode={effectiveMode}
-                        streaming={entry.streaming}
-                        provider={entry.provider}
-                        model={entry.model}
-                      />
-                    );
-                  })}
-
-                  {turn.cards.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="w-full min-w-0 max-w-[96%] self-end sm:max-w-[88%]"
-                    >
-                      <AgentCardView
-                        card={entry.card}
-                        busyAction={cardBusy[entry.card.id] ?? null}
-                        errorText={cardErrors[entry.card.id] ?? null}
-                        onDecide={handleCardDecision}
-                      />
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
-            </>
-          )}
-
-          <div ref={bottomRef} />
-        </div>
+            <div ref={bottomRef} />
+          </div>
         </main>
 
         {showScrollButton ? (
@@ -1511,20 +1464,20 @@ export function AgentWorkspace() {
             onClick={jumpToLatest}
             aria-label="العودة للأحدث"
             title="العودة للأحدث"
-            className="absolute bottom-4 end-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-line/60 bg-paper/95 text-[#7A510D] shadow-[0_3px_10px_rgba(28,27,24,0.14)] backdrop-blur transition-colors hover:border-accent/50 active:scale-[0.96] [html[data-theme='dark']_&]:bg-surface/95 [html[data-theme='dark']_&]:text-[#F2C374]"
+            className="absolute bottom-3 left-1/2 z-20 inline-flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-surface text-ink-soft shadow-md transition-colors hover:text-ink active:scale-[0.96]"
           >
             <ArrowDown className="h-4 w-4 shrink-0" />
           </button>
         ) : null}
       </div>
 
-      {/* Bottom Composer Area */}
-      <footer className="shrink-0 border-t border-line/60 bg-paper/95 px-3.5 pt-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-5">
-        <div className="workspace-container mx-auto max-w-3xl space-y-1.5">
+      {/* Single Sleek Floating Composer Area */}
+      <footer className="shrink-0 bg-paper px-3 pt-1.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-5">
+        <div className="mx-auto max-w-2xl space-y-2">
           {errorBanner ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#B91C1C]/35 bg-[#FEE2E2] px-3 py-2 text-[12px] font-bold text-[#991B1B]"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] font-medium text-danger"
             >
               <div className="flex min-w-0 items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" />
@@ -1534,7 +1487,7 @@ export function AgentWorkspace() {
                 {errorBanner.code === "unauthenticated" ? (
                   <Link
                     href="/auth"
-                    className="rounded-lg border border-[#991B1B]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#991B1B]"
+                    className="rounded-lg border border-danger/30 bg-surface px-2.5 py-1 text-[11px] font-semibold text-danger"
                   >
                     تسجيل الدخول
                   </Link>
@@ -1543,7 +1496,7 @@ export function AgentWorkspace() {
                     type="button"
                     onClick={retryLastAttempt}
                     disabled={streaming || loadingConversation}
-                    className="rounded-lg border border-[#991B1B]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#991B1B] disabled:opacity-50"
+                    className="rounded-lg border border-danger/30 bg-surface px-2.5 py-1 text-[11px] font-semibold text-danger disabled:opacity-50"
                   >
                     إعادة المحاولة
                   </button>
@@ -1552,7 +1505,7 @@ export function AgentWorkspace() {
                   type="button"
                   onClick={() => setErrorBanner(null)}
                   aria-label="إغلاق التنبيه"
-                  className="rounded-lg p-1 hover:bg-black/5"
+                  className="rounded-lg p-1 hover:bg-ink/5"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1560,141 +1513,159 @@ export function AgentWorkspace() {
             </div>
           ) : null}
 
-          {/* Active mode bar above the composer */}
-          <div
-            className={cn(
-              "flex min-h-7 items-center justify-between gap-2 rounded-xl border px-2 py-0.5",
-              activeModeOption.accentBorder,
-              activeModeOption.accentSoft,
-            )}
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              <span
-                className={cn(
-                  "grid h-5 w-5 shrink-0 place-items-center rounded-md bg-gradient-to-b",
-                  activeModeOption.accentGradient,
-                  activeModeOption.iconText,
-                )}
-              >
-                <ActiveModeIcon className="h-3 w-3" />
-              </span>
-              <p className={cn("shrink-0 text-[11.5px] font-bold", activeModeOption.accentText)}>
-                {activeModeOption.label}
-              </p>
-              <span className="hidden min-w-0 flex-1 truncate text-[10.5px] font-medium text-[#5B554A] min-[390px]:inline [html[data-theme='dark']_&]:text-muted">
-                {activeModeOption.hint}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleQuickLaunch}
-              disabled={streaming || loadingConversation}
-              className={cn(
-                "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[10.5px] font-bold transition-all active:scale-[0.98] disabled:opacity-50",
-                activeModeOption.chipActive,
-              )}
-            >
-              <Zap className="h-3 w-3 shrink-0" />
-              <span>{activeModeOption.quickActionLabel}</span>
-            </button>
-          </div>
-
-          {/* Mode selector: single horizontal scrollable row */}
-          <div
-            className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            role="group"
-            aria-label="أوضاع الوكيل السريعة"
-          >
-            {QUICK_MODE_OPTIONS.map((opt) => {
-              const active = quickMode === opt.value;
-              const ModeIcon = opt.icon;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  title={opt.hint}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setQuickMode(opt.value);
-                    const cid = conversationIdRef.current;
-                    if (cid) writeStoredMode(cid, opt.value);
-                  }}
-                  className={cn(
-                    "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-bold transition-all active:scale-[0.97]",
-                    active
-                      ? opt.chipActive
-                      : cn(
-                          "border-[#1C1B18]/12 bg-white/95 shadow-[0_1px_3px_rgba(28,27,24,0.04)] hover:border-[#1C1B18]/30 [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface",
-                          opt.accentText,
-                        ),
-                  )}
-                >
-                  <ModeIcon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Input & Send Row */}
           <form
             onSubmit={(event) => {
               event.preventDefault();
               if (streamingRef.current || loadAbortRef.current) return;
               void sendMessage(draft);
             }}
-            className="flex items-end gap-2"
+            className="relative"
           >
-            <textarea
-              ref={textareaRef}
-              dir="auto"
-              rows={1}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                // Never send while an IME is composing (Arabic/other keyboards).
-                if (event.nativeEvent.isComposing) return;
-                // Space always types a space; it never submits the form.
-                if (event.key === " " || event.code === "Space") return;
-                if (event.key !== "Enter") return;
-                if (event.ctrlKey || event.metaKey) {
-                  event.preventDefault();
-                  if (streamingRef.current || loadAbortRef.current) return;
-                  void sendMessage(draft);
-                }
-                // Plain Enter and Shift+Enter keep the native newline behavior.
-              }}
-              placeholder={
-                quickMode === "free" && activeProject
-                  ? `اسأل الوكيل عن «${activeProject.title}» أو اطلب تعديلاً…`
-                  : activeModeOption.placeholder
-              }
-              aria-label="رسالتك للوكيل الإبداعي"
-              className="bidi max-h-40 min-h-[42px] min-w-0 flex-1 resize-none overflow-y-hidden rounded-[24px] border border-[#1C1B18]/12 bg-white px-4 py-2.5 text-[13.5px] leading-relaxed text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.04)] [scrollbar-width:none] placeholder:text-[#8A8378] focus:border-[#C58B2A]/60 focus:outline-none [&::-webkit-scrollbar]:hidden [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-surface [html[data-theme='dark']_&]:text-ink"
-            />
+            {/* Mode Picker Popover */}
+            {modeMenuOpen ? (
+              <div
+                role="menu"
+                aria-label="أوضاع الوكيل"
+                className="animate-fade-in absolute bottom-full start-0 z-40 mb-2 w-[min(290px,90vw)] rounded-2xl border border-line bg-surface p-1.5 shadow-xl"
+              >
+                <div className="space-y-0.5">
+                  {QUICK_MODE_OPTIONS.map((opt) => {
+                    const active = quickMode === opt.value;
+                    const ModeIcon = opt.icon;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        onClick={() => {
+                          setQuickMode(opt.value);
+                          const cid = conversationIdRef.current;
+                          if (cid) writeStoredMode(cid, opt.value);
+                          setModeMenuOpen(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-right transition-colors",
+                          active
+                            ? "bg-paper-2 text-ink"
+                            : "text-ink-soft hover:bg-paper-2/60 hover:text-ink",
+                        )}
+                      >
+                        <ModeIcon className={cn("h-4 w-4 shrink-0", opt.accentText)} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[12.5px] font-semibold leading-tight">
+                            {opt.label}
+                          </span>
+                          <span className="block truncate text-[11px] text-muted">
+                            {opt.hint}
+                          </span>
+                        </span>
+                        {active ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
 
-            {streaming ? (
+                <div className="mt-1.5 border-t border-line pt-1.5">
+                  <button
+                    type="button"
+                    disabled={streaming || loadingConversation}
+                    onClick={() => {
+                      setModeMenuOpen(false);
+                      handleQuickLaunch();
+                    }}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent/12 px-3 py-2 text-[12px] font-semibold text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
+                  >
+                    <Zap className="h-3.5 w-3.5 shrink-0" />
+                    <span>{activeModeOption.quickActionLabel}</span>
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Single sleek floating pill */}
+            <div className="flex items-end gap-1.5 rounded-[26px] border border-line bg-surface p-1.5 shadow-sm transition-colors focus-within:border-accent/50">
               <button
                 type="button"
-                onClick={() => abortRef.current?.abort()}
-                aria-label="إيقاف التوليد"
-                title="إيقاف التوليد"
-                className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-[#B91C1C]/25 bg-[#FEE2E2] text-[#991B1B] shadow-xs transition-all hover:bg-[#FECACA] active:scale-[0.98] sm:w-auto sm:gap-1.5 sm:px-3.5"
+                onClick={() => {
+                  setModeMenuOpen((open) => !open);
+                  setScopeOpen(false);
+                }}
+                aria-expanded={modeMenuOpen}
+                aria-label="اختيار وضع الوكيل"
+                title={
+                  quickMode === "free"
+                    ? "أوضاع الوكيل"
+                    : `الوضع الحالي: ${activeModeOption.label}`
+                }
+                className={cn(
+                  "inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full transition-colors",
+                  quickMode === "free"
+                    ? "w-9 text-ink-soft hover:bg-paper-2 hover:text-ink"
+                    : "bg-paper-2 px-2.5 text-[11.5px] font-semibold text-ink hover:bg-paper-2/80",
+                )}
               >
-                <Square className="h-3.5 w-3.5 fill-current" />
-                <span className="hidden text-[12.5px] font-bold sm:inline">إيقاف</span>
+                {quickMode === "free" ? (
+                  <Plus className="h-5 w-5" />
+                ) : (
+                  <>
+                    <ActiveModeIcon className={cn("h-3.5 w-3.5 shrink-0", activeModeOption.accentText)} />
+                    <span className="max-w-[84px] truncate">{activeModeOption.label}</span>
+                  </>
+                )}
               </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!draft.trim() || loadingConversation}
-                aria-label="إرسال"
-                className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#C58B2A] text-white shadow-[0_3px_10px_rgba(197,139,42,0.3)] transition-all hover:bg-[#B87E22] active:scale-[0.98] disabled:opacity-45 disabled:shadow-none disabled:active:scale-100 sm:w-auto sm:gap-1.5 sm:px-4"
-              >
-                <Send className="h-4 w-4 shrink-0" />
-                <span className="hidden text-[12.5px] font-bold sm:inline">إرسال</span>
-              </button>
-            )}
+
+              <textarea
+                ref={textareaRef}
+                dir="auto"
+                rows={1}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  // Never send while an IME is composing (Arabic/other keyboards).
+                  if (event.nativeEvent.isComposing) return;
+                  // Space always types a space; it never submits the form.
+                  if (event.key === " " || event.code === "Space") return;
+                  if (event.key !== "Enter") return;
+                  if (event.ctrlKey || event.metaKey) {
+                    event.preventDefault();
+                    if (streamingRef.current || loadAbortRef.current) return;
+                    void sendMessage(draft);
+                  }
+                  // Plain Enter and Shift+Enter keep the native newline behavior.
+                }}
+                placeholder={
+                  quickMode === "free"
+                    ? "اسأل عن قصتك..."
+                    : activeModeOption.placeholder
+                }
+                aria-label="رسالتك للوكيل الإبداعي"
+                className="bidi max-h-40 min-h-[36px] min-w-0 flex-1 resize-none overflow-y-hidden bg-transparent px-1.5 py-1.5 text-[14px] leading-relaxed text-ink [scrollbar-width:none] placeholder:text-muted focus:outline-none [&::-webkit-scrollbar]:hidden"
+              />
+
+              {streaming ? (
+                <button
+                  type="button"
+                  onClick={() => abortRef.current?.abort()}
+                  aria-label="إيقاف التوليد"
+                  title="إيقاف التوليد"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-danger/15 text-danger transition-colors hover:bg-danger/25 active:scale-[0.96]"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!draft.trim() || loadingConversation}
+                  aria-label="إرسال"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-opacity hover:opacity-90 active:scale-[0.96] disabled:opacity-35"
+                >
+                  <ArrowUp className="h-4.5 w-4.5 stroke-[2.25]" />
+                </button>
+              )}
+            </div>
           </form>
         </div>
       </footer>

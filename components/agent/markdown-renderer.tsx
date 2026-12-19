@@ -36,7 +36,7 @@ export function MarkdownRenderer({
       <ul
         key={nextKey("ul")}
         dir="auto"
-        className="my-2 space-y-2 pe-5 list-disc marker:text-[#C58B2A] [html[data-theme='dark']_&]:marker:text-[#F2C374]"
+        className="my-2 space-y-2 pe-5 list-disc marker:text-accent/80"
       >
         {bulletItems.map((item, idx) => (
           <li key={idx} className="break-words ps-0.5 leading-8">
@@ -57,7 +57,7 @@ export function MarkdownRenderer({
         key={nextKey("ol")}
         dir="auto"
         start={start}
-        className="my-2 space-y-2 pe-5 list-decimal marker:font-bold marker:text-[#B57F24] [html[data-theme='dark']_&]:marker:text-[#F2C374]"
+        className="my-2 space-y-2 pe-5 list-decimal marker:font-semibold marker:text-accent/80"
       >
         {orderedItems.map((item, idx) => (
           <li key={idx} className="break-words ps-0.5 leading-8">
@@ -75,7 +75,7 @@ export function MarkdownRenderer({
       <blockquote
         key={nextKey("quote")}
         dir="auto"
-        className="my-3 border-s-2 border-s-[#C58B2A]/50 ps-3.5 text-[#4A463E] [html[data-theme='dark']_&]:border-s-accent/50 [html[data-theme='dark']_&]:text-ink-soft"
+        className="my-3 border-s-2 border-s-accent/40 ps-3.5 text-ink-soft"
       >
         {quoteLines.map((line, idx) => (
           <p key={idx} className="break-words leading-8">
@@ -115,13 +115,13 @@ export function MarkdownRenderer({
           dir="auto"
           className={
             level <= 1
-              ? "mt-5 mb-2 flex items-start gap-2 text-[15.5px] font-bold leading-snug text-[#7A510D] first:mt-0 [html[data-theme='dark']_&]:text-[#F2C374]"
-              : "mt-4 mb-1.5 flex items-start gap-2 text-[14.5px] font-bold leading-snug text-[#7A510D] first:mt-0 [html[data-theme='dark']_&]:text-[#F2C374]"
+              ? "mt-5 mb-2 flex items-start gap-2 text-[15.5px] font-bold leading-snug text-ink first:mt-0"
+              : "mt-4 mb-1.5 flex items-start gap-2 text-[14.5px] font-bold leading-snug text-ink first:mt-0"
           }
         >
           <span
             aria-hidden="true"
-            className="mt-[0.52em] h-1.5 w-1.5 shrink-0 rounded-full bg-[#C58B2A] [html[data-theme='dark']_&]:bg-[#F2C374]"
+            className="mt-[0.58em] h-1.5 w-1.5 shrink-0 rounded-full bg-accent/70"
           />
           <span className="min-w-0 break-words">
             <InlineMarkdown text={text} />
@@ -136,7 +136,7 @@ export function MarkdownRenderer({
       elements.push(
         <hr
           key={nextKey("hr")}
-          className="my-4 border-[#1C1B18]/10 [html[data-theme='dark']_&]:border-ink/15"
+          className="my-4 border-line"
         />,
       );
       continue;
@@ -271,7 +271,7 @@ function InlineMarkdown({ text }: { text: string }) {
           return (
             <strong
               key={index}
-              className="break-words font-bold text-[#6B4A12] [html[data-theme='dark']_&]:text-[#F2C374]"
+              className="break-words font-bold text-ink"
             >
               {renderTextWithBidi(inner)}
             </strong>
@@ -282,7 +282,7 @@ function InlineMarkdown({ text }: { text: string }) {
           return (
             <mark
               key={index}
-              className="break-words rounded-[4px] bg-[#F5E6C4]/80 px-1 py-0.5 text-[#3B2F1A] [html[data-theme='dark']_&]:bg-[#C58B2A]/25 [html[data-theme='dark']_&]:text-ink"
+              className="break-words rounded-[4px] bg-accent/15 px-1 py-0.5 text-ink"
             >
               {renderTextWithBidi(inner)}
             </mark>
@@ -294,7 +294,7 @@ function InlineMarkdown({ text }: { text: string }) {
             <code
               key={index}
               dir="ltr"
-              className="bidi-isolate mx-[0.08em] rounded-md bg-[#1C1B18]/6 px-1.5 py-0.5 font-mono text-[0.88em] font-semibold text-[#5F4514] [html[data-theme='dark']_&]:bg-surface-2 [html[data-theme='dark']_&]:text-[#F2C374]"
+              className="bidi-isolate mx-[0.08em] rounded-md bg-paper-2 px-1.5 py-0.5 font-mono text-[0.88em] font-medium text-ink"
             >
               {inner}
             </code>

@@ -63,7 +63,7 @@ export function AgentStepsTracker({
         type="button"
         onClick={() => setExpanded((open) => !open)}
         aria-expanded={expanded}
-        className="group inline-flex max-w-full items-center gap-1.5 rounded-md py-0.5 text-[11.5px] font-medium text-[#7A6B54] transition-colors hover:text-[#3A3730] [html[data-theme='dark']_&]:text-muted [html[data-theme='dark']_&]:hover:text-ink"
+        className="group inline-flex max-w-full items-center gap-1.5 rounded-md py-0.5 text-[11.5px] font-medium text-muted transition-colors hover:text-ink"
       >
         {running ? (
           <span
@@ -75,9 +75,9 @@ export function AgentStepsTracker({
             <span className="agent-thinking-dot" />
           </span>
         ) : hasError ? (
-          <AlertCircle className="h-3 w-3 shrink-0 text-[#B91C1C] [html[data-theme='dark']_&]:text-[#F87171]" />
+          <AlertCircle className="h-3 w-3 shrink-0 text-danger" />
         ) : (
-          <Check className="agent-check-in h-3 w-3 shrink-0 text-[#15803D] [html[data-theme='dark']_&]:text-[#86EFAC]" />
+          <Check className="agent-check-in h-3 w-3 shrink-0 text-ok" />
         )}
         <span className="min-w-0 truncate">{running ? activeLabel : summary}</span>
         <ChevronDown
@@ -94,7 +94,7 @@ export function AgentStepsTracker({
         data-open={expanded ? "true" : "false"}
       >
         <div className="collapsible-inner">
-          <ol className="mt-1.5 space-y-1.5 border-s border-line/60 ps-3 ms-1">
+          <ol className="mt-1.5 space-y-1.5 border-s border-line ps-3 ms-1">
             {steps.map((step) => {
               const settledActive = step.status === "active" && !running;
               const state = settledActive ? "done" : step.status;
@@ -105,21 +105,21 @@ export function AgentStepsTracker({
                 >
                   <span className="shrink-0">
                     {state === "active" ? (
-                      <Loader2 className="h-3 w-3 animate-spin text-[#B57F24] [html[data-theme='dark']_&]:text-[#F2C374]" />
+                      <Loader2 className="h-3 w-3 animate-spin text-accent" />
                     ) : state === "error" ? (
-                      <AlertCircle className="h-3 w-3 text-[#B91C1C] [html[data-theme='dark']_&]:text-[#F87171]" />
+                      <AlertCircle className="h-3 w-3 text-danger" />
                     ) : (
-                      <Check className="agent-check-in h-3 w-3 text-[#15803D] [html[data-theme='dark']_&]:text-[#86EFAC]" />
+                      <Check className="agent-check-in h-3 w-3 text-ok" />
                     )}
                   </span>
                   <span
                     className={cn(
                       "min-w-0 flex-1 truncate",
                       state === "active"
-                        ? "text-[#7A510D] [html[data-theme='dark']_&]:text-[#F2C374]"
+                        ? "text-accent"
                         : state === "error"
-                          ? "text-[#991B1B] [html[data-theme='dark']_&]:text-[#FCA5A5]"
-                          : "text-[#6B6458] [html[data-theme='dark']_&]:text-muted",
+                          ? "text-danger"
+                          : "text-muted",
                     )}
                   >
                     {formatStepLabel(step)}
@@ -129,7 +129,7 @@ export function AgentStepsTracker({
             })}
 
             {running && !activeStep ? (
-              <li className="flex items-center gap-2 text-[11.5px] font-medium text-[#8A8378] [html[data-theme='dark']_&]:text-muted">
+              <li className="flex items-center gap-2 text-[11.5px] font-medium text-muted">
                 <span className="h-1 w-1 rounded-full border border-current" />
                 <span>بانتظار الخطوة التالية…</span>
               </li>

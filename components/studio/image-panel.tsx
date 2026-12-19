@@ -92,7 +92,7 @@ const BubbleStage = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="screentone-soft aspect-video w-full max-h-[70vh] mx-auto animate-pulse-soft border-2 border-ink bg-paper" />
+      <div className="screentone-soft aspect-video w-full max-h-[70vh] mx-auto animate-pulse-soft rounded-2xl border border-line bg-paper" />
     ),
   },
 );
@@ -332,7 +332,7 @@ export function ImagePanel({
         ) : (
           <div
             className={cn(
-              "screentone-soft flex flex-col items-center justify-center gap-2 border-2 border-dashed border-ink bg-paper px-5 text-center",
+              "screentone-soft flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-paper px-5 text-center",
               aspectConfig.frameClass,
             )}
           >
@@ -371,7 +371,7 @@ export function ImagePanel({
         <p
           dir="auto"
           role="status"
-          className="bidi border-2 border-ink bg-[#fdf3d7] px-3 py-2 text-[12px] font-bold leading-relaxed text-ink shadow-[2px_2px_0_var(--ink)]"
+          className="bidi rounded-xl border border-accent/25 bg-accent/10 px-3 py-2 text-[12px] font-medium leading-relaxed text-ink"
         >
           {notice}
         </p>
@@ -387,7 +387,7 @@ export function ImagePanel({
             role="radiogroup"
             aria-label="أبعاد اللوحة"
             dir="ltr"
-            className="grid grid-cols-5 divide-x divide-ink/10 overflow-hidden rounded-xl border border-ink/15 bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+            className="grid grid-cols-5 divide-x divide-line overflow-hidden rounded-xl border border-line bg-paper-2"
           >
             {ASPECT_OPTIONS.map((option) => {
               const activeOption = aspectRatio === option.value;

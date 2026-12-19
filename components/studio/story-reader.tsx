@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Printer, Share2 } from "lucide-react";
+import { ArrowRight, Printer, Share2 } from "lucide-react";
 import { MangaReader, ReaderModeSwitcher } from "@/components/studio/manga-reader";
 import type { Block, Project, Scene, SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
@@ -178,9 +178,9 @@ export function StoryReader({
       {/* Header 2: Compact Reader Header Card flowing cleanly in document flow */}
       <section
         aria-label={project.title || t("script.readAll")}
-        className="no-print mb-4 mt-1 rounded-2xl border border-ink/15 bg-surface p-3.5 shadow-sm sm:p-4 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+        className="no-print mb-4 mt-1 rounded-2xl border border-line bg-surface p-3.5 shadow-xs sm:p-4"
       >
-        {/* Row 1: Project title & subtitle (right) + رجوع ← pill (left) */}
+        {/* Row 1: Project title & subtitle (right) + icon-only back button (left) */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h2
@@ -199,10 +199,10 @@ export function StoryReader({
               type="button"
               onClick={handleExit}
               aria-label={t("common.back")}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+              title={t("common.back")}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-2 active:bg-paper-2/80"
             >
-              <span>{t("common.back")}</span>
-              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+              <ArrowRight className="h-5 w-5 shrink-0" />
             </button>
           ) : null}
         </div>
@@ -218,7 +218,7 @@ export function StoryReader({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-ink/20 bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+            className="inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink transition-colors hover:bg-paper-2"
           >
             <Printer className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{t("print.button")}</span>
@@ -228,7 +228,7 @@ export function StoryReader({
             <button
               type="button"
               onClick={() => setShareOpen(true)}
-              className="inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-ink/20 bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+              className="inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink transition-colors hover:bg-paper-2"
             >
               <Share2 className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{t("share.button")}</span>

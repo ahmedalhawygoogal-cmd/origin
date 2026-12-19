@@ -28,25 +28,20 @@ export function ProposalPreview({ proposal }: { proposal: OnboardingProposal }) 
         <p dir="auto" className="bidi mt-2 text-[12.5px] leading-[1.9]">
           {proposal.summary}
         </p>
-        <div className="mt-2.5 flex flex-wrap gap-1.5 border-t-2 border-ink/10 pt-2 text-[10.5px] font-bold text-ink-soft">
-          <span className="border border-ink/30 bg-paper-2 px-1.5 py-0.5">
-            {keyLabel("genre", proposal.genre)}
-          </span>
-          <span className="border border-ink/30 bg-paper-2 px-1.5 py-0.5">
-            {keyLabel("tone", proposal.tone)}
-          </span>
-          <span className="border border-ink/30 bg-paper-2 px-1.5 py-0.5">
-            {keyLabel("format", proposal.format)}
-          </span>
-          <span className="border border-ink/30 bg-paper-2 px-1.5 py-0.5">
-            {keyLabel("visual", proposal.visualStyle)}
-          </span>
+        <div className="mt-2.5 flex flex-wrap gap-2 border-t border-line pt-2.5 text-[11px] font-semibold text-muted">
+          <span>{keyLabel("genre", proposal.genre)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{keyLabel("tone", proposal.tone)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{keyLabel("format", proposal.format)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{keyLabel("visual", proposal.visualStyle)}</span>
         </div>
-        <div className="mt-2 flex gap-1" aria-hidden>
+        <div className="mt-2.5 flex gap-1.5 overflow-hidden rounded-lg" aria-hidden>
           {proposal.style_lock.palette.slice(0, 5).map((color) => (
             <span
               key={color}
-              className="h-5 flex-1 border border-ink"
+              className="h-5 flex-1 rounded-md border border-line"
               style={{ background: color }}
             />
           ))}
@@ -75,7 +70,7 @@ export function ProposalPreview({ proposal }: { proposal: OnboardingProposal }) 
         </h2>
         <ul className="mt-2 space-y-2">
           {proposal.characters.map((character) => (
-            <li key={character.name} className="border border-ink/25 bg-paper-2 px-2 py-1.5">
+            <li key={character.name} className="rounded-xl border border-line bg-paper-2/50 px-3 py-2">
               <span className="block text-[12.5px] font-bold">
                 {character.name}
                 <span className="ms-1.5 text-[10.5px] font-normal text-muted">
@@ -100,7 +95,7 @@ export function ProposalPreview({ proposal }: { proposal: OnboardingProposal }) 
         <ol className="mt-2 space-y-1.5">
           {proposal.scene.blocks.map((block, index) => (
             <li key={`${block.type}-${index}`} className="flex gap-2 text-[12px] leading-relaxed">
-              <span className="shrink-0 border border-ink/30 bg-paper-2 px-1 text-[10px] font-bold text-ink-soft">
+              <span className="shrink-0 rounded-md bg-paper-2 px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-soft">
                 {t(blockLabel[block.type] ?? "scene.block.action")}
               </span>
               <span dir="auto" className="bidi min-w-0">

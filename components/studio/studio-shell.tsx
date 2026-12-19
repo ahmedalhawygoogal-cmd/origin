@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, BookOpen, PenLine, Settings } from "lucide-react";
+import { ArrowRight, BookOpen, PenLine, Settings } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { QuotaBadge } from "@/components/quota-badge";
@@ -99,10 +99,11 @@ export function StudioShell({
                 <Link
                   href="/dashboard"
                   prefetch
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/15 px-2.5 text-[11.5px] font-bold hover:border-ink/35"
+                  aria-label={t("common.back")}
+                  title={t("common.back")}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
                 >
-                  {t("common.back")}
-                  <ArrowLeft className="h-3 w-3" />
+                  <ArrowRight className="h-5 w-5" />
                 </Link>
               </div>
             </div>

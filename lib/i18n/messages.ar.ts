@@ -10,12 +10,12 @@ export const ar = {
   "landing.eyebrow": "استوديو سردي عربي",
   "landing.title": "ابنِ عالمك، واكتب فيلمك، مشهدًا بمشهد.",
   "landing.subtitle":
-    "كتاب مقدس واحد يقرأه كل شيء: سيناريوك، جلسات «عِش المشهد»، وصور «ارسم المشهد». أنت تكتب، والنظام يحفظ الاتساق.",
+    "دليل قصة واحد يقرأه كل شيء: سيناريوك، جلسات «عِش المشهد»، وصور «ارسم المشهد». أنت تكتب، والنظام يحفظ الاتساق.",
   "landing.cta": "ابدأ عالمك",
   "landing.secondary": "لديّ عالم بالفعل",
   "landing.dashboard": "لوحة العوالم",
   "landing.enterStudio": "ادخل الاستوديو",
-  "landing.feature1.title": "كتاب مقدس واحد",
+  "landing.feature1.title": "دليل قصة واحد",
   "landing.feature1.body":
     "قوانين عالمك وشخصياتك وبطاقات أصواتهم في مكان واحد. لا تناقض بعد اليوم.",
   "landing.feature2.title": "عِش المشهد",
@@ -68,7 +68,7 @@ export const ar = {
   "onboarding.heroPlaceholder": "مثال: مهندسة رادارات تكتشف أن مدينتها ليست على الأرض.",
   "onboarding.q.idea": "احكِ لي فكرتك: البطل، والعالم، والتفاصيل التي في رأسك",
   "onboarding.ideaPlaceholder":
-    "اكتب بحرية: من البطل؟ ماذا يريد؟ ما الذي يمنعه؟ ما القاعدة الغريبة في هذا العالم؟ اكتب ما لديك ولو كان غير مرتب — سنبني منه الكتاب المقدس والشخصيات والمشهد الأول.",
+    "اكتب بحرية: من البطل؟ ماذا يريد؟ ما الذي يمنعه؟ ما القاعدة الغريبة في هذا العالم؟ اكتب ما لديك ولو كان غير مرتب — سنبني منه دليل القصة والشخصيات والمشهد الأول.",
   "onboarding.generate": "أنشئ عالمي",
   "onboarding.generating": "ننسج عالمك…",
   "onboarding.preview.title": "اقرأ الاقتراح قبل الإنشاء",
@@ -80,16 +80,16 @@ export const ar = {
   "onboarding.preview.format": "أسلوب الكتابة",
   "onboarding.preview.visual": "ستايل الرسم",
   "onboarding.preview.fallback": "لم يتوفر مزود الذكاء الاصطناعي الآن، فبنينا الاقتراح من إجاباتك مباشرة. يمكنك تعديل كل شيء بعده.",
-  "onboarding.approve": "موافق — أنشئ العالم والكتاب المقدس والإعدادات",
-  "onboarding.manual": "لا، سأضبط الكتاب المقدس والإعدادات بنفسي",
+  "onboarding.approve": "موافق — أنشئ العالم ودليل القصة والإعدادات",
+  "onboarding.manual": "لا، سأضبط دليل القصة والإعدادات بنفسي",
   "onboarding.manualNote": "سننشئ العالم بإعداداتك فقط: بلا قوانين وبلا شخصيات، لتكتبها بنفسك.",
   "onboarding.retry": "أعد توليد الاقتراح",
   "onboarding.error": "تعذّر توليد الاقتراح الآن. جرّب مرة أخرى.",
   "onboarding.result.manualTitle": "عالمك جاهز للإعداد اليدوي",
-  "onboarding.result.manualBody": "أنشأنا العالم بإعداداتك ومشهدًا أولًا فارغًا. أضف قوانينك وشخصياتك من الكتاب المقدس.",
+  "onboarding.result.manualBody": "أنشأنا العالم بإعداداتك ومشهدًا أولًا فارغًا. أضف قوانينك وشخصياتك من دليل القصة.",
   "onboarding.skip": "تخطَّ الآن",
   "onboarding.result.title": "عالمك الأول جاهز",
-  "onboarding.result.body": "جهّزنا لك كتابًا مقدسًا أوليًا وشخصيتين ومشهد افتتاحي. عدّل ما تشاء.",
+  "onboarding.result.body": "جهّزنا لك دليل قصة أوليًا وشخصيتين ومشهد افتتاحي. عدّل ما تشاء.",
   "onboarding.enterStudio": "ادخل الاستوديو",
   "genre.scifi": "خيال علمي",
   "genre.superhero": "أبطال خارقون",
@@ -112,7 +112,7 @@ export const ar = {
 
   // Dashboard
   "dashboard.title": "كل العوالم",
-  "dashboard.subtitle": "كل عالم يحمل كتابه المقدس وسيناريوه الخاص.",
+  "dashboard.subtitle": "كل عالم يحمل دليل القصة وسيناريوه الخاص.",
   "dashboard.new": "عالم جديد",
   "dashboard.home": "الرئيسية",
   "dashboard.empty.title": "لا يوجد عالم بعد",
@@ -126,7 +126,7 @@ export const ar = {
   "dashboard.open": "افتح",
 
   // Navigation / shell
-  "nav.bible": "الكتاب المقدس",
+  "nav.bible": "دليل القصة",
   "nav.script": "السيناريو",
   "nav.settings": "إعدادات العالم",
   "nav.backToDashboard": "كل العوالم",
@@ -188,7 +188,7 @@ export const ar = {
   "quota.manual": "الكتابة اليدوية غير محدودة دائمًا.",
 
   // Bible
-  "bible.title": "الكتاب المقدس",
+  "bible.title": "دليل القصة",
   "bible.subtitle": "الحقيقة الواحدة التي يقرأها السيناريو و«عِش المشهد» و«ارسم المشهد».",
   "bible.canon": "قوانين العالم",
   "bible.addFact": "أضف حقيقة",
@@ -210,7 +210,7 @@ export const ar = {
   "bible.summary": "ملخص القصة",
   "bible.logline": "اللوغلاين",
   "bible.premise": "فكرة العالم",
-  "bible.proposals": "تحديثات مقترحة على الكتاب",
+  "bible.proposals": "تحديثات مقترحة على دليل القصة",
   "bible.proposalsEmpty": "لا توجد اقتراحات بانتظارك.",
   "bible.proposalReason": "لماذا؟",
   "bible.acceptProposal": "اعتمد التحديث",

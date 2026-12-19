@@ -30,12 +30,12 @@ interface SharedSceneRow {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
-      <header className="border-b-2 border-ink bg-paper">
+      <header className="border-b border-line bg-paper">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-2 px-3 sm:px-5">
           <Link href="/" aria-label="Origin" className="min-w-0">
             <Brand />
           </Link>
-          <span className="shrink-0 border border-ink bg-paper-2 px-1.5 py-0.5 text-[10.5px] font-bold text-ink-soft">
+          <span className="shrink-0 text-[11px] font-semibold text-muted">
             {t("reader.readOnly")}
           </span>
         </div>
@@ -54,7 +54,7 @@ function NotFound() {
         </p>
         <Link
           href="/"
-          className="mt-4 inline-flex h-10 items-center border-2 border-ink bg-surface px-4 text-[12.5px] font-bold shadow-[2px_2px_0_var(--ink)]"
+          className="mt-4 inline-flex h-10 items-center rounded-full border border-line bg-surface px-5 text-[12.5px] font-bold text-ink transition-colors hover:bg-paper-2"
         >
           {t("nav.backToDashboard")}
         </Link>

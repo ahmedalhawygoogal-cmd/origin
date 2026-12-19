@@ -386,7 +386,7 @@ export function BubbleStage({
           type="button"
           onClick={fillWithAi}
           disabled={aiBusy}
-          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-ink/15 bg-paper-2 px-1.5 text-[11px] font-bold text-ink whitespace-nowrap transition-colors hover:border-ink/35 hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:px-2.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-line bg-paper-2 px-1.5 text-[11px] font-semibold text-ink whitespace-nowrap transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:px-2.5 sm:text-[12px]"
         >
           {aiBusy ? (
             <>
@@ -404,7 +404,7 @@ export function BubbleStage({
         <button
           type="button"
           onClick={() => add("bubble")}
-          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-ink/15 bg-paper-2 px-1.5 text-[11px] font-bold text-ink whitespace-nowrap transition-colors hover:border-ink/35 hover:bg-surface-3 sm:h-9 sm:px-2.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-line bg-paper-2 px-1.5 text-[11px] font-semibold text-ink whitespace-nowrap transition-colors hover:bg-surface-3 sm:h-9 sm:px-2.5 sm:text-[12px]"
         >
           <span>+ فقاعة</span>
         </button>
@@ -412,7 +412,7 @@ export function BubbleStage({
         <button
           type="button"
           onClick={() => add("caption")}
-          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-ink/15 bg-paper-2 px-1.5 text-[11px] font-bold text-ink whitespace-nowrap transition-colors hover:border-ink/35 hover:bg-surface-3 sm:h-9 sm:px-2.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-line bg-paper-2 px-1.5 text-[11px] font-semibold text-ink whitespace-nowrap transition-colors hover:bg-surface-3 sm:h-9 sm:px-2.5 sm:text-[12px]"
         >
           <span>+ تعليق</span>
         </button>
@@ -421,7 +421,7 @@ export function BubbleStage({
           type="button"
           onClick={savePng}
           disabled={pngBusy || !image.url}
-          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-ink/15 bg-paper-2 px-1.5 text-[11px] font-bold text-ink whitespace-nowrap transition-colors hover:border-ink/35 hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:px-2.5 sm:text-[12px] [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+          className="inline-flex h-8.5 items-center justify-center gap-1 rounded-full border border-line bg-paper-2 px-1.5 text-[11px] font-semibold text-ink whitespace-nowrap transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:px-2.5 sm:text-[12px]"
         >
           {pngBusy ? (
             <>
@@ -438,7 +438,7 @@ export function BubbleStage({
         <p
           dir="auto"
           role="status"
-          className="bidi border-2 border-ink bg-[#fdf3d7] px-3 py-2 text-[12px] font-bold leading-relaxed text-ink shadow-[2px_2px_0_var(--ink)]"
+          className="bidi rounded-xl border border-accent/25 bg-accent/10 px-3 py-2 text-[12px] font-medium leading-relaxed text-ink"
         >
           {notice}
         </p>
@@ -454,7 +454,7 @@ export function BubbleStage({
               <button
                 type="button"
                 onClick={() => remove(selected.id)}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-danger/35 bg-surface px-2.5 text-[11px] font-bold text-danger hover:bg-paper-2 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-danger/30 bg-surface px-2.5 text-[11px] font-semibold text-danger hover:bg-paper-2"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {t("image.bubbleDelete")}
@@ -463,7 +463,7 @@ export function BubbleStage({
                 type="button"
                 onClick={() => setSelectedId(null)}
                 aria-label="إغلاق محرر الفقاعة"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-ink/20 bg-surface text-muted hover:text-ink [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-ink"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-paper-2 hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -478,7 +478,7 @@ export function BubbleStage({
               value={selected.text}
               onChange={(event) => update(selected.id, { text: event.target.value })}
               placeholder={t("image.bubbleTextPlaceholder")}
-              className="bidi mt-1 max-h-[36dvh] w-full border-2 border-ink bg-paper px-2 py-1.5 text-[13px] leading-relaxed text-ink"
+              className="bidi mt-1 max-h-[36dvh] w-full rounded-xl border border-line bg-paper px-3 py-2 text-[13px] leading-relaxed text-ink focus:border-accent/60 focus:outline-none"
             />
           </label>
 
@@ -489,7 +489,7 @@ export function BubbleStage({
                 dir="auto"
                 value={selected.speaker}
                 onChange={(event) => update(selected.id, { speaker: event.target.value })}
-                className="bidi mt-1 h-8 w-full border-2 border-ink bg-paper px-2 text-[12.5px] text-ink"
+                className="bidi mt-1 h-9 w-full rounded-xl border border-line bg-paper px-3 text-[12.5px] text-ink focus:border-accent/60 focus:outline-none"
               />
             </label>
           ) : null}

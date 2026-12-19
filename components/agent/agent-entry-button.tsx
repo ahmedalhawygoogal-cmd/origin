@@ -4,15 +4,18 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
+/**
+ * Strict allowlist: show the [AI] entry button only on active project, world
+ * (bible/settings), script, and scene editing workspaces.
+ */
+const WORKSPACE_ROUTE_RE =
+  /^\/p\/[^/]+(\/(bible|script|settings|scene\/[^/]+))?\/?$/;
+
 export function AgentEntryButton({ className }: { className?: string }) {
   const pathname = usePathname();
   const params = useParams<{ projectId?: string; sceneId?: string }>();
 
-  if (
-    pathname === "/agent" ||
-    pathname === "/settings" ||
-    pathname === "/onboarding"
-  ) {
+  if (!pathname || !WORKSPACE_ROUTE_RE.test(pathname)) {
     return null;
   }
 
@@ -23,7 +26,7 @@ export function AgentEntryButton({ className }: { className?: string }) {
   if (typeof params?.sceneId === "string" && params.sceneId) {
     query.set("sceneId", params.sceneId);
   }
-  if (pathname && pathname.startsWith("/")) {
+  if (pathname.startsWith("/")) {
     query.set("from", pathname);
   }
 
@@ -37,11 +40,11 @@ export function AgentEntryButton({ className }: { className?: string }) {
       aria-label="الوكيل الإبداعي"
       title="الوكيل الإبداعي"
       className={cn(
-        "grid h-8 w-8 sm:h-9 sm:w-9 shrink-0 place-items-center rounded-xl border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] transition-transform hover:bg-paper-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
+        "grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-accent shadow-xs transition-colors hover:border-accent/40 hover:bg-paper-2 active:bg-surface-3",
         className,
       )}
     >
-      <span className="brand-latin text-[12.5px] font-black tracking-tighter text-[#C58B2A]">
+      <span className="brand-latin text-[12px] font-bold tracking-tight">
         AI
       </span>
     </Link>

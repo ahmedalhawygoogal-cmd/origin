@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   ImageIcon,
   Lightbulb,
@@ -30,13 +31,13 @@ interface TabGuideContent {
 const TABS: TabGuideContent[] = [
   {
     id: "bible",
-    label: "الكتاب المقدس",
+    label: "دليل القصة",
     icon: BookOpen,
     whatIsItTitle: "ما هي هذه الأداة؟",
     whatIsItBody:
-      "الكتاب المقدس هو المرجع الدائم لعالم قصتك؛ يحفظ قوانين العالم، نظام القوة، وتفاصيل الشخصيات من مظهر وطباع وأسلوب حديث في مكان واحد ثابت يرجع إليه الاستوديو والذكاء الاصطناعي في كل مشهد.",
+      "دليل القصة هو المرجع الدائم لعالم قصتك؛ يحفظ قوانين العالم، نظام القوة، وتفاصيل الشخصيات من مظهر وطباع وأسلوب حديث في مكان واحد ثابت يرجع إليه الاستوديو والذكاء الاصطناعي في كل مشهد.",
     steps: [
-      "افتح قسم الكتاب المقدس وأضف القوانين الأساسية التي تحكم عالمك ونظام القوة فيه.",
+      "افتح قسم دليل القصة وأضف القوانين الأساسية التي تحكم عالمك ونظام القوة فيه.",
       "أنشئ بطاقة لكل شخصية تضم اسمها، مظهرها، دوافعها، وطريقة كلامها الخاصة.",
       "ارجع إلى المرجع أثناء الكتابة أو عدّل عليه متى تطوّر عالمك، ليحافظ الاستوديو على اتساق القصة.",
     ],
@@ -70,7 +71,7 @@ const TABS: TabGuideContent[] = [
     icon: ImageIcon,
     whatIsItTitle: "ما هي هذه الأداة؟",
     whatIsItBody:
-      "استوديو اللوحات البصرية الذي يحوّل مشهدك المكتوب إلى لوحة مانجا متناسقة تحترم مظهر شخصياتك في الكتاب المقدس، مع تحكم كامل بأبعاد اللوحة وفقاعات الحوار العربية.",
+      "استوديو اللوحات البصرية الذي يحوّل مشهدك المكتوب إلى لوحة مانجا متناسقة تحترم مظهر شخصياتك في دليل القصة، مع تحكم كامل بأبعاد اللوحة وفقاعات الحوار العربية.",
     steps: [
       "اختر المشهد الذي تريد تجسيده، وتأكّد من وضوح الوصف البصري وأسماء الشخصيات الحاضرة.",
       "حدّد أبعاد اللوحة المناسبة للمشهد (مثل سينمائي أو كوميكس أو طولي)، ثم ابدأ التوليد.",
@@ -115,10 +116,11 @@ function GuideContent() {
 
           <Link
             href="/"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink/20 bg-surface px-3.5 text-[12px] font-bold text-ink hover:border-ink/40"
+            aria-label="رجوع"
+            title="رجوع"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
           >
-            <span>رجوع</span>
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowRight className="h-5 w-5" />
           </Link>
         </div>
       </header>

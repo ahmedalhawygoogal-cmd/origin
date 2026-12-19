@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ImageIcon, PenLine, Sparkles } from "lucide-react";
+import { ArrowRight, ImageIcon, PenLine, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { Button } from "@/components/ui/button";
@@ -101,10 +101,11 @@ export default function ProfilePage() {
                 router.push("/dashboard");
               }
             }}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
+            aria-label={t("common.back")}
+            title={t("common.back")}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
           >
-            {t("common.back")}
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowRight className="h-5 w-5" />
           </button>
         </div>
       </header>

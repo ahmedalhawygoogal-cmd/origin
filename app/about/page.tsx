@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowLeft,
+  ArrowRight,
   BookOpen,
   Compass,
   Cpu,
@@ -20,7 +20,7 @@ import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 
 const CORE_TOOLS = [
   {
-    name: "الكتاب المقدس",
+    name: "دليل القصة",
     desc: "مرجع دائم لقوانين العالم، أنظمة القوة، وبطاقات الشخصيات.",
     icon: BookOpen,
   },
@@ -70,10 +70,11 @@ export default function AboutPage() {
           <button
             type="button"
             onClick={back}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink/15 bg-surface px-3 text-[11.5px] font-bold text-ink hover:border-ink/35"
+            aria-label="رجوع"
+            title="رجوع"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
           >
-            <span>رجوع</span>
-            <ArrowLeft className="h-3 w-3" />
+            <ArrowRight className="h-5 w-5" />
           </button>
         </div>
       </header>
@@ -133,7 +134,7 @@ export default function AboutPage() {
               </h2>
             </div>
             <p className="mt-3 text-[13.5px] leading-[1.9] text-ink-soft">
-              يعتمد على منسّق ذكي يربط الكتاب المقدس (قوانين العالم والشخصيات)
+              يعتمد على منسّق ذكي يربط دليل القصة (قوانين العالم والشخصيات)
               بكل مشهد تكتبه أو تعيشه أو ترسمه، حتى تبقى القصة متماسكة ولا
               تتعارض التفاصيل أو ملامح الشخصيات بين الفصول.
             </p>

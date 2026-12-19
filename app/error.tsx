@@ -29,13 +29,13 @@ export default function AppError({
           <button
             type="button"
             onClick={reset}
-            className="inline-flex h-10 items-center border-2 border-ink bg-surface px-4 text-[12.5px] font-bold shadow-[2px_2px_0_var(--ink)]"
+            className="inline-flex h-10 items-center rounded-full bg-accent px-5 text-[12.5px] font-bold text-accent-fg transition-opacity hover:opacity-90"
           >
             أعد المحاولة
           </button>
           <a
             href="/dashboard"
-            className="inline-flex h-10 items-center border border-ink/20 px-4 text-[12.5px] font-bold text-muted"
+            className="inline-flex h-10 items-center rounded-full border border-line bg-surface px-5 text-[12.5px] font-bold text-ink-soft transition-colors hover:bg-paper-2"
           >
             لوحة العوالم
           </a>

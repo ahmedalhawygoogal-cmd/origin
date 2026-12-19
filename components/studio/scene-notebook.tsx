@@ -510,7 +510,7 @@ export function SceneNotebook({
           </p>
         ) : null}
 
-        <div className="w-full max-w-full rounded-2xl border border-ink/15 bg-surface/95 p-2 shadow-lg backdrop-blur-sm [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink">
+        <div className="w-full max-w-full rounded-2xl border border-line bg-surface/95 p-2 shadow-lg backdrop-blur-sm">
           {penOn ? (
             /* Pen mode: 2 clean, evenly spaced rows */
             <div key="pen-toolbar" className="animate-fade-up space-y-2">

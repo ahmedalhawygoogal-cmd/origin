@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Mail, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Mail, Send } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
@@ -109,17 +109,18 @@ export function AuthForm({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="border-b-2 border-ink bg-paper/95">
+      <header className="border-b border-line bg-paper/95 backdrop-blur">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-5">
           <Link href="/" aria-label="Origin">
             <Brand />
           </Link>
           <Link
             href="/"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[12px] font-bold hover:border-ink/35"
+            aria-label={t("common.back")}
+            title={t("common.back")}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-2 active:bg-paper-2/80"
           >
-            {t("common.back")}
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowRight className="h-5 w-5" />
           </Link>
         </div>
       </header>
@@ -137,7 +138,7 @@ export function AuthForm({
             {t(usesSupabase ? "auth.subtitle.supabase" : "auth.subtitle")}
           </p>
 
-          <div className="mt-4 grid grid-cols-2 border-2 border-ink">
+          <div className="mt-4 grid grid-cols-2 rounded-xl border border-line bg-paper-2 p-1">
             {(["signin", "signup"] as Mode[]).map((item) => (
               <button
                 key={item}
@@ -148,10 +149,10 @@ export function AuthForm({
                   setNotice(null);
                 }}
                 className={cn(
-                  "px-3 py-2 text-[12.5px] font-bold transition-colors",
+                  "rounded-lg px-3 py-2 text-[12.5px] font-bold transition-colors",
                   mode === item
-                    ? "bg-ink text-paper"
-                    : "bg-surface text-muted hover:text-ink",
+                    ? "bg-surface text-ink shadow-xs"
+                    : "text-muted hover:text-ink",
                 )}
               >
                 {t(item === "signin" ? "auth.signin" : "auth.signup")}
@@ -202,14 +203,14 @@ export function AuthForm({
               <p
                 dir="auto"
                 role="alert"
-                className="bidi border-2 border-ink bg-[#fee2e2] px-3 py-2 text-[12px] font-bold leading-relaxed text-[#991b1b] shadow-[2px_2px_0_var(--ink)]"
+                className="bidi rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] font-semibold leading-relaxed text-danger"
               >
                 {error}
               </p>
             ) : null}
 
             {notice ? (
-              <p className="flex items-start gap-2 border-2 border-ink bg-[#dcfce7] px-3 py-2.5 text-[12px] font-bold leading-relaxed text-[#166534]">
+              <p className="flex items-start gap-2 rounded-xl border border-ok/30 bg-ok/10 px-3 py-2.5 text-[12px] font-semibold leading-relaxed text-ok">
                 <Send className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {notice}
               </p>
@@ -240,14 +241,14 @@ export function AuthForm({
             type="button"
             onClick={magicLink}
             disabled={busy}
-            className="mt-3 flex w-full items-center justify-center gap-2 border-2 border-ink bg-surface px-4 py-2.5 text-[12.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-60"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-[12.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-60"
           >
             <Mail className="h-3.5 w-3.5" />
             {t("auth.magic")}
           </button>
 
           {magicSent ? (
-            <p className="mt-3 flex items-start gap-2 border-2 border-ink bg-[#dcfce7] px-3 py-2.5 text-[12px] font-bold leading-relaxed text-[#166534]">
+            <p className="mt-3 flex items-start gap-2 rounded-xl border border-ok/30 bg-ok/10 px-3 py-2.5 text-[12px] font-semibold leading-relaxed text-ok">
               <Send className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {usesSupabase
                 ? t("auth.magicSentReal", { email })
@@ -256,7 +257,7 @@ export function AuthForm({
           ) : null}
 
           {!usesSupabase ? (
-            <p className="mt-4 border-t-2 border-ink/15 pt-3 text-[11px] leading-relaxed text-muted">
+            <p className="mt-4 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
               {t("auth.mockNote")}
             </p>
           ) : null}

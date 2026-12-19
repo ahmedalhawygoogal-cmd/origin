@@ -87,7 +87,7 @@ export function DailySpark() {
   return (
     <section
       dir="rtl"
-      className="mb-6 rounded-2xl border border-ink/12 bg-surface p-4 shadow-sm sm:p-5 [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+      className="mb-6 rounded-2xl border border-line bg-surface p-4 shadow-xs sm:p-5"
     >
       {/* 1. Balanced RTL Card Header */}
       <div className="flex items-center justify-between gap-2">

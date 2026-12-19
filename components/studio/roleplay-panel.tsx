@@ -533,7 +533,7 @@ export function RoleplayPanel({
           )}
 
           {notice ? (
-            <p className="mt-3 border-2 border-ink bg-[#dcfce7] px-2.5 py-2 text-[11.5px] font-bold text-[#166534]">
+            <p className="mt-3 rounded-xl border border-ok/30 bg-ok/10 px-3 py-2 text-[11.5px] font-semibold text-ok">
               {notice}
             </p>
           ) : null}

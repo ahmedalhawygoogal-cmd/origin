@@ -48,20 +48,17 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     label: "حر",
     hint: "حوار إبداعي مفتوح مع الوكيل",
     icon: Sparkles,
-    accentText: "text-[#B57F24] [html[data-theme='dark']_&]:text-[#F2C374]",
-    accentBorder: "border-[#C58B2A]/50",
-    accentSoft: "bg-[#F5E6C4]/70 [html[data-theme='dark']_&]:bg-[#C58B2A]/15",
-    accentGradient: "from-[#F4DC9A] to-[#DFB253]",
-    iconText: "text-[#1C1B18]",
-    chipActive:
-      "border-[#C58B2A]/60 bg-gradient-to-b from-[#F1D58B] to-[#DFB659] text-[#1C1B18] shadow-[0_1px_4px_rgba(197,139,42,0.22)]",
-    badge:
-      "border-[#C58B2A]/35 bg-[#F5E6C4] text-[#7A510D] [html[data-theme='dark']_&]:border-[#C58B2A]/40 [html[data-theme='dark']_&]:bg-[#C58B2A]/20 [html[data-theme='dark']_&]:text-[#F2C374]",
-    iconTile:
-      "bg-gradient-to-b from-[#F4DC9A] to-[#DFB253] text-[#1C1B18]",
+    accentText: "text-accent",
+    accentBorder: "border-line",
+    accentSoft: "bg-paper-2/70",
+    accentGradient: "from-accent/15 to-accent/10",
+    iconText: "text-accent",
+    chipActive: "border-accent/40 bg-accent/12 text-ink",
+    badge: "border-line bg-paper-2 text-ink-soft",
+    iconTile: "bg-paper-2 text-accent",
     welcomeTitle: "مرحباً بك في الوكيل الإبداعي",
     welcomeSubtitle: "عصف ذهني وبناء عوالم وتطوير قصة.",
-    placeholder: "تحدث مع الوكيل لبناء عالم أو تطوير فكرة قصة…",
+    placeholder: "اسأل عن قصتك…",
     quickActionLabel: "اقترح فكرة الآن",
     quickActionPrompt:
       "اقترح لي فكرة قصة مانجا جديدة مع صراع مركزي وسرّ كبير ينكشف تدريجياً.",
@@ -72,28 +69,25 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     label: "كاشف الثغرات",
     hint: "فحص التناقضات والخط الزمني",
     icon: ScanSearch,
-    accentText: "text-[#B91C1C] [html[data-theme='dark']_&]:text-[#FCA5A5]",
-    accentBorder: "border-[#B91C1C]/45",
-    accentSoft: "bg-[#FEE2E2]/70 [html[data-theme='dark']_&]:bg-[#B91C1C]/15",
-    accentGradient: "from-[#F87171] to-[#DC2626]",
-    iconText: "text-white",
-    chipActive:
-      "border-[#B91C1C]/60 bg-gradient-to-b from-[#F87171] to-[#DC2626] text-white shadow-[0_1px_4px_rgba(185,28,28,0.25)]",
-    badge:
-      "border-[#B91C1C]/35 bg-[#FEE2E2] text-[#991B1B] [html[data-theme='dark']_&]:border-[#B91C1C]/40 [html[data-theme='dark']_&]:bg-[#B91C1C]/20 [html[data-theme='dark']_&]:text-[#FCA5A5]",
-    iconTile:
-      "bg-gradient-to-b from-[#F87171] to-[#DC2626] text-white",
+    accentText: "text-[#B45353] [html[data-theme='dark']_&]:text-[#E8A5A5]",
+    accentBorder: "border-line",
+    accentSoft: "bg-paper-2/70",
+    accentGradient: "from-paper-2 to-paper-2",
+    iconText: "text-[#B45353] [html[data-theme='dark']_&]:text-[#E8A5A5]",
+    chipActive: "border-accent/40 bg-accent/12 text-ink",
+    badge: "border-line bg-paper-2 text-ink-soft",
+    iconTile: "bg-paper-2 text-[#B45353] [html[data-theme='dark']_&]:text-[#E8A5A5]",
     welcomeTitle: "مختبر كشف الثغرات",
     welcomeSubtitle: "تدقيق صارم للتناقضات والخط الزمني.",
     placeholder: "اكتب مشهداً أو فكرة أو سؤالاً لفحص الثغرات والتناقضات…",
     quickActionLabel: "فحص القصة الآن",
     quickActionPrompt:
-      "افحص القصة الحالية كاملة: اقرأ الكتاب المقدس والشخصيات والمشاهد والخط الزمني والأسرار، ثم اكشف الثغرات والتناقضات والنواقص والحلول المقترحة.",
+      "افحص القصة الحالية كاملة: اقرأ دليل القصة والشخصيات والمشاهد والخط الزمني والأسرار، ثم اكشف الثغرات والتناقضات والنواقص والحلول المقترحة.",
     starters: [
       {
         label: "فحص شامل للقصة",
         prompt:
-          "افحص الكتاب المقدس والشخصيات والمشاهد والخط الزمني والأسرار وابحث عن كل الثغرات والتناقضات.",
+          "افحص دليل القصة والشخصيات والمشاهد والخط الزمني والأسرار وابحث عن كل الثغرات والتناقضات.",
         icon: ScanSearch,
       },
       {
@@ -105,7 +99,7 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
       {
         label: "ثغرة في قوانين العالم",
         prompt:
-          "راجع قوانين العالم في الكتاب المقدس واكتشف القواعد التي تُخترق أو غير المبررة.",
+          "راجع قوانين العالم في دليل القصة واكتشف القواعد التي تُخترق أو غير المبررة.",
         icon: ScanSearch,
       },
     ],
@@ -115,17 +109,14 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     label: "خطوة الخصم",
     hint: "التفكير بعقل الخصم التالي",
     icon: Swords,
-    accentText: "text-[#6D28D9] [html[data-theme='dark']_&]:text-[#C4B5FD]",
-    accentBorder: "border-[#7C3AED]/45",
-    accentSoft: "bg-[#EDE9FE]/80 [html[data-theme='dark']_&]:bg-[#7C3AED]/15",
-    accentGradient: "from-[#A78BFA] to-[#7C3AED]",
-    iconText: "text-white",
-    chipActive:
-      "border-[#7C3AED]/60 bg-gradient-to-b from-[#A78BFA] to-[#7C3AED] text-white shadow-[0_1px_4px_rgba(124,58,237,0.25)]",
-    badge:
-      "border-[#7C3AED]/35 bg-[#EDE9FE] text-[#5B21B6] [html[data-theme='dark']_&]:border-[#7C3AED]/40 [html[data-theme='dark']_&]:bg-[#7C3AED]/20 [html[data-theme='dark']_&]:text-[#C4B5FD]",
-    iconTile:
-      "bg-gradient-to-b from-[#A78BFA] to-[#7C3AED] text-white",
+    accentText: "text-[#6D5B97] [html[data-theme='dark']_&]:text-[#C4B5E0]",
+    accentBorder: "border-line",
+    accentSoft: "bg-paper-2/70",
+    accentGradient: "from-paper-2 to-paper-2",
+    iconText: "text-[#6D5B97] [html[data-theme='dark']_&]:text-[#C4B5E0]",
+    chipActive: "border-accent/40 bg-accent/12 text-ink",
+    badge: "border-line bg-paper-2 text-ink-soft",
+    iconTile: "bg-paper-2 text-[#6D5B97] [html[data-theme='dark']_&]:text-[#C4B5E0]",
     welcomeTitle: "غرفة تخطيط الخصم",
     welcomeSubtitle: "تفكير بعقل الخصم: قراءة، حركة، محاصرة.",
     placeholder: "صف الموقف أو اسأل: ما حركة الخصم التالية؟",
@@ -158,17 +149,14 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     label: "ماذا لو؟",
     hint: "تتبع أثر تغيير افتراضي في القصة",
     icon: GitBranch,
-    accentText: "text-[#0F766E] [html[data-theme='dark']_&]:text-[#5EEAD4]",
-    accentBorder: "border-[#0D9488]/45",
-    accentSoft: "bg-[#CCFBF1]/80 [html[data-theme='dark']_&]:bg-[#0D9488]/15",
-    accentGradient: "from-[#2DD4BF] to-[#0D9488]",
-    iconText: "text-white",
-    chipActive:
-      "border-[#0D9488]/60 bg-gradient-to-b from-[#2DD4BF] to-[#0D9488] text-white shadow-[0_1px_4px_rgba(13,148,136,0.25)]",
-    badge:
-      "border-[#0D9488]/35 bg-[#CCFBF1] text-[#115E59] [html[data-theme='dark']_&]:border-[#0D9488]/40 [html[data-theme='dark']_&]:bg-[#0D9488]/20 [html[data-theme='dark']_&]:text-[#5EEAD4]",
-    iconTile:
-      "bg-gradient-to-b from-[#2DD4BF] to-[#0D9488] text-white",
+    accentText: "text-[#3B7A75] [html[data-theme='dark']_&]:text-[#94CEC9]",
+    accentBorder: "border-line",
+    accentSoft: "bg-paper-2/70",
+    accentGradient: "from-paper-2 to-paper-2",
+    iconText: "text-[#3B7A75] [html[data-theme='dark']_&]:text-[#94CEC9]",
+    chipActive: "border-accent/40 bg-accent/12 text-ink",
+    badge: "border-line bg-paper-2 text-ink-soft",
+    iconTile: "bg-paper-2 text-[#3B7A75] [html[data-theme='dark']_&]:text-[#94CEC9]",
     welcomeTitle: "مختبر المسارات البديلة",
     welcomeSubtitle: "فرضية واحدة و3 مسارات بديلة متباينة.",
     placeholder: "اكتب فرضيتك: ماذا لو تغيّر حدث أو قرار في القصة؟",
@@ -201,17 +189,14 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     label: "نظرة القارئ",
     hint: "تقييم الوضوح والتشويق لقارئ جديد",
     icon: Eye,
-    accentText: "text-[#1D4ED8] [html[data-theme='dark']_&]:text-[#93C5FD]",
-    accentBorder: "border-[#2563EB]/45",
-    accentSoft: "bg-[#DBEAFE]/80 [html[data-theme='dark']_&]:bg-[#2563EB]/15",
-    accentGradient: "from-[#60A5FA] to-[#2563EB]",
-    iconText: "text-white",
-    chipActive:
-      "border-[#2563EB]/60 bg-gradient-to-b from-[#60A5FA] to-[#2563EB] text-white shadow-[0_1px_4px_rgba(37,99,235,0.25)]",
-    badge:
-      "border-[#2563EB]/35 bg-[#DBEAFE] text-[#1E40AF] [html[data-theme='dark']_&]:border-[#2563EB]/40 [html[data-theme='dark']_&]:bg-[#2563EB]/20 [html[data-theme='dark']_&]:text-[#93C5FD]",
-    iconTile:
-      "bg-gradient-to-b from-[#60A5FA] to-[#2563EB] text-white",
+    accentText: "text-[#4A6B9B] [html[data-theme='dark']_&]:text-[#A5C0E4]",
+    accentBorder: "border-line",
+    accentSoft: "bg-paper-2/70",
+    accentGradient: "from-paper-2 to-paper-2",
+    iconText: "text-[#4A6B9B] [html[data-theme='dark']_&]:text-[#A5C0E4]",
+    chipActive: "border-accent/40 bg-accent/12 text-ink",
+    badge: "border-line bg-paper-2 text-ink-soft",
+    iconTile: "bg-paper-2 text-[#4A6B9B] [html[data-theme='dark']_&]:text-[#A5C0E4]",
     welcomeTitle: "غرفة القراءة النقدية",
     welcomeSubtitle: "تقييم الجذب والإيقاع والحوار.",
     placeholder: "ألصق مشهداً أو فصلاً ليقيمه قارئ نقدي بصراحة…",
@@ -242,17 +227,14 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     label: "مخرج المانجا",
     hint: "توجيه بصري للبانلات والزوايا",
     icon: Clapperboard,
-    accentText: "text-[#334155] [html[data-theme='dark']_&]:text-[#CBD5E1]",
-    accentBorder: "border-[#475569]/45",
-    accentSoft: "bg-[#E2E8F0]/80 [html[data-theme='dark']_&]:bg-[#475569]/20",
-    accentGradient: "from-[#64748B] to-[#1E293B]",
-    iconText: "text-white",
-    chipActive:
-      "border-[#334155]/60 bg-gradient-to-b from-[#64748B] to-[#1E293B] text-white shadow-[0_1px_4px_rgba(51,65,85,0.25)]",
-    badge:
-      "border-[#475569]/35 bg-[#E2E8F0] text-[#1E293B] [html[data-theme='dark']_&]:border-[#64748B]/40 [html[data-theme='dark']_&]:bg-[#475569]/25 [html[data-theme='dark']_&]:text-[#CBD5E1]",
-    iconTile:
-      "bg-gradient-to-b from-[#64748B] to-[#1E293B] text-white",
+    accentText: "text-muted",
+    accentBorder: "border-line",
+    accentSoft: "bg-paper-2/70",
+    accentGradient: "from-paper-2 to-paper-2",
+    iconText: "text-ink-soft",
+    chipActive: "border-accent/40 bg-accent/12 text-ink",
+    badge: "border-line bg-paper-2 text-ink-soft",
+    iconTile: "bg-paper-2 text-ink-soft",
     welcomeTitle: "استوديو إخراج المانجا",
     welcomeSubtitle: "مشهدك إلى بانلات مرقمة بزوايا وإضاءة.",
     placeholder: "صف المشهد أو الصقه لتحويله إلى بانلات مانجا مرقمة…",
@@ -287,7 +269,7 @@ export function getAgentModeOption(mode: AgentMode): AgentModeOption {
 }
 
 export const TOOL_ARABIC_LABEL: Record<AgentToolName, string> = {
-  read_bible: "قراءة الكتاب المقدس",
+  read_bible: "قراءة دليل القصة",
   list_characters: "مراجعة الشخصيات",
   read_scene: "قراءة المشهد",
   timeline_secrets: "فحص الخط الزمني والأسرار",
@@ -300,7 +282,7 @@ export const TOOL_ARABIC_LABEL: Record<AgentToolName, string> = {
 };
 
 export const STEP_ARABIC_LABEL: Record<string, string> = {
-  read_bible: "قراءة الكتاب المقدس",
+  read_bible: "قراءة دليل القصة",
   list_characters: "مراجعة الشخصيات",
   read_scene: "قراءة المشهد",
   timeline_secrets: "فحص الخط الزمني والأسرار",
@@ -318,23 +300,19 @@ export const CARD_STATUS_META: Record<
 > = {
   pending: {
     label: "قيد الانتظار",
-    className:
-      "border-[#C58B2A] bg-[#C58B2A]/15 text-[#7A510D] [html[data-theme='dark']_&]:text-[#F2C374]",
+    className: "border-accent/30 bg-accent/10 text-accent",
   },
   applied: {
     label: "مكتملة",
-    className:
-      "border-[#15803D]/35 bg-[#15803D]/10 text-[#166534] [html[data-theme='dark']_&]:text-[#86EFAC]",
+    className: "border-ok/30 bg-ok/10 text-ok",
   },
   rejected: {
     label: "متجاهلة",
-    className:
-      "border-[#1C1B18]/20 bg-[#1C1B18]/5 text-[#4A473F] [html[data-theme='dark']_&]:border-ink/30 [html[data-theme='dark']_&]:bg-surface-3 [html[data-theme='dark']_&]:text-muted",
+    className: "border-line bg-paper-2 text-muted",
   },
   failed: {
     label: "فشلت",
-    className:
-      "border-[#B91C1C]/35 bg-[#B91C1C]/10 text-[#991B1B] [html[data-theme='dark']_&]:text-[#FCA5A5]",
+    className: "border-danger/30 bg-danger/10 text-danger",
   },
 };
 

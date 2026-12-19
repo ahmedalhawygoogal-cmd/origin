@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { Button } from "@/components/ui/button";
@@ -134,7 +134,7 @@ function OnboardingContent() {
     return (
       <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-4 py-14 sm:px-5">
         <div className="manga-panel animate-fade-up p-6 text-center sm:p-7">
-          <span className="mx-auto grid h-12 w-12 place-items-center border-2 border-ink bg-accent text-accent-fg shadow-[2px_2px_0_var(--ink)]">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-line bg-accent text-accent-fg shadow-xs">
             <Sparkles className="h-5 w-5" />
           </span>
           <h1 className="mt-4 font-manga text-[24px] leading-tight">
@@ -194,10 +194,11 @@ function OnboardingContent() {
         ) : (
           <Link
             href="/dashboard"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 bg-surface px-3.5 text-[12px] font-bold leading-none text-ink hover:border-ink/35"
+            aria-label={t("common.back")}
+            title={t("common.back")}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-2 active:bg-paper-2/80"
           >
-            <span>{t("common.back")}</span>
-            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            <ArrowRight className="h-5 w-5 shrink-0" />
           </Link>
         )}
       </header>
@@ -208,8 +209,8 @@ function OnboardingContent() {
             <span
               key={index}
               className={cn(
-                "h-2 flex-1 border border-ink transition-colors",
-                index <= step ? "bg-accent" : "bg-surface",
+                "h-1.5 flex-1 rounded-full transition-colors",
+                index <= step ? "bg-accent" : "bg-paper-2",
               )}
             />
           ))}
@@ -236,10 +237,10 @@ function OnboardingContent() {
                   onClick={() => setGenre(item)}
                   aria-pressed={genre === item}
                   className={cn(
-                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-colors",
+                    "min-w-0 rounded-2xl border px-3.5 py-5 text-start transition-colors",
                     genre === item
-                      ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
-                      : "bg-surface text-ink hover:bg-paper-2",
+                      ? "border-accent bg-accent/12 text-ink shadow-xs"
+                      : "border-line bg-surface text-ink hover:bg-paper-2",
                   )}
                 >
                   <span className="font-manga text-[17px] leading-tight">
@@ -264,10 +265,10 @@ function OnboardingContent() {
                   onClick={() => setTone(item)}
                   aria-pressed={tone === item}
                   className={cn(
-                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-colors",
+                    "min-w-0 rounded-2xl border px-3.5 py-5 text-start transition-colors",
                     tone === item
-                      ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
-                      : "bg-surface text-ink hover:bg-paper-2",
+                      ? "border-accent bg-accent/12 text-ink shadow-xs"
+                      : "border-line bg-surface text-ink hover:bg-paper-2",
                   )}
                 >
                   <span className="font-manga text-[17px] leading-tight">
@@ -292,10 +293,10 @@ function OnboardingContent() {
                   onClick={() => setFormat(item)}
                   aria-pressed={format === item}
                   className={cn(
-                    "min-w-0 border-2 border-ink px-3 py-4 text-start transition-colors",
+                    "min-w-0 rounded-2xl border px-3.5 py-4 text-start transition-colors",
                     format === item
-                      ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
-                      : "bg-surface text-ink hover:bg-paper-2",
+                      ? "border-accent bg-accent/12 text-ink shadow-xs"
+                      : "border-line bg-surface text-ink hover:bg-paper-2",
                   )}
                 >
                   <span className="font-manga text-[17px] leading-tight">
@@ -320,10 +321,10 @@ function OnboardingContent() {
                   onClick={() => setVisualStyle(item)}
                   aria-pressed={visualStyle === item}
                   className={cn(
-                    "min-w-0 border-2 border-ink px-3 py-5 text-start transition-colors",
+                    "min-w-0 rounded-2xl border px-3.5 py-5 text-start transition-colors",
                     visualStyle === item
-                      ? "bg-accent text-accent-fg shadow-[3px_3px_0_var(--ink)]"
-                      : "bg-surface text-ink hover:bg-paper-2",
+                      ? "border-accent bg-accent/12 text-ink shadow-xs"
+                      : "border-line bg-surface text-ink hover:bg-paper-2",
                   )}
                 >
                   <span className="font-manga text-[15px] leading-tight">
@@ -389,7 +390,7 @@ function OnboardingContent() {
               {error ? (
                 <p
                   role="alert"
-                  className="mt-3 border-2 border-danger/40 bg-surface px-3 py-2 text-[12px] font-bold leading-relaxed text-danger"
+                  className="mt-3 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] font-semibold leading-relaxed text-danger"
                 >
                   {error}
                 </p>
@@ -412,14 +413,14 @@ function OnboardingContent() {
             {error ? (
               <p
                 role="alert"
-                className="border-2 border-danger/40 bg-surface px-3 py-2 text-[12px] font-bold leading-relaxed text-danger"
+                className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] font-semibold leading-relaxed text-danger"
               >
                 {error}
               </p>
             ) : null}
 
             {generating ? (
-              <p className="flex items-center justify-center gap-2 border border-ink/30 bg-paper-2 px-3 py-2 text-[12px] font-bold text-muted">
+              <p className="flex items-center justify-center gap-2 rounded-xl border border-line bg-paper-2 px-3 py-2 text-[12px] font-semibold text-muted">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {t("onboarding.generating")}
               </p>
@@ -430,7 +431,7 @@ function OnboardingContent() {
         ) : null}
       </main>
 
-      <footer className="sticky bottom-0 -mx-4 mt-4 border-t-2 border-ink bg-paper px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] sm:-mx-5 sm:px-5">
+      <footer className="sticky bottom-0 -mx-4 mt-4 border-t border-line bg-paper/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur sm:-mx-5 sm:px-5">
         {previewing && proposal ? (
           <div className="space-y-2.5">
             <Button variant="primary" size="lg" className="w-full" onClick={approve}>

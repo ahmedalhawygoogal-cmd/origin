@@ -36,21 +36,21 @@ export function MockPanel() {
       </Button>
 
       {open ? (
-        <div className="animate-ink-in absolute end-0 top-11 z-40 w-[min(280px,86vw)] border-2 border-ink bg-surface p-3.5 shadow-[4px_4px_0_var(--ink)]">
-          <div className="mb-3 flex items-center justify-between border-b-2 border-ink pb-2">
+        <div className="animate-ink-in absolute end-0 top-11 z-40 w-[min(280px,86vw)] rounded-2xl border border-line bg-surface p-3.5 shadow-lg">
+          <div className="mb-3 flex items-center justify-between border-b border-line pb-2">
             <span className="font-manga text-[14px] leading-tight">
               {t("mock.panel")}
             </span>
             <button
               onClick={() => setOpen(false)}
               aria-label={t("common.close")}
-              className="grid h-6 w-6 place-items-center border-2 border-ink text-ink hover:bg-paper-2"
+              className="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2.5 border-2 border-ink/30 bg-paper-2 p-2.5">
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-paper-2 p-2.5">
             <input
               type="checkbox"
               checked={db.simulateFailure}
@@ -67,13 +67,13 @@ export function MockPanel() {
 
           <button
             onClick={() => setConfirmReset(true)}
-            className="mt-2 flex w-full items-center gap-2 border-2 border-ink bg-surface px-2.5 py-2 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2"
+            className="mt-2 flex w-full items-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2 text-[12px] font-bold text-ink transition-colors hover:bg-paper-2"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t("mock.reset")}
           </button>
 
-          <p className="mt-3 border-t-2 border-ink/15 pt-3 text-[11px] leading-relaxed text-muted">
+          <p className="mt-3 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
             {t("mock.banner")}
           </p>
         </div>

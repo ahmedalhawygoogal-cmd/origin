@@ -27,7 +27,7 @@ export function MockSharedScene({ token }: { token: string }) {
         </p>
         <Link
           href="/dashboard"
-          className="mt-4 inline-flex h-10 items-center border-2 border-ink bg-surface px-4 text-[12.5px] font-bold shadow-[2px_2px_0_var(--ink)]"
+          className="mt-4 inline-flex h-10 items-center rounded-full border border-line bg-surface px-4 text-[12.5px] font-bold text-ink hover:bg-paper-2"
         >
           {t("nav.backToDashboard")}
         </Link>

@@ -405,7 +405,7 @@ export function MangaReader({
       {mode === "page" ? (
         <div
           key={`page-${activePagination?.page ?? safePageIndex}`}
-          className="animate-origin-enter flex min-h-[58vh] min-w-0 flex-col justify-between rounded-2xl border border-ink/15 bg-white p-3 shadow-sm sm:p-5 [html[data-theme='dark']_&]:bg-surface [html[data-style='comic']_&]:rounded-[6px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink"
+          className="animate-origin-enter flex min-h-[58vh] min-w-0 flex-col justify-between rounded-2xl border border-line bg-surface p-3 shadow-xs sm:p-5"
         >
           <div className="min-w-0 space-y-3">
             <header className="flex min-w-0 items-center justify-between gap-2 border-b border-ink/12 pb-2">
@@ -430,7 +430,7 @@ export function MangaReader({
             </header>
 
             {shouldShowImage && image ? (
-              <figure className="overflow-hidden rounded-xl border border-ink/15 bg-ink [html[data-style='comic']_&]:rounded-[4px] [html[data-style='comic']_&]:border-2 [html[data-style='comic']_&]:border-ink">
+              <figure className="overflow-hidden rounded-xl border border-line bg-ink">
                 <PanelWithBubbles
                   scene={sceneStub}
                   projectTitle={projectTitle}

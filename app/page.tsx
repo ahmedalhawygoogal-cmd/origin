@@ -87,7 +87,7 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b-2 border-ink bg-paper/95">
+      <header className="border-b border-line bg-paper/95">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <Link href="/" aria-label="Origin" className="min-w-0">
@@ -100,7 +100,7 @@ export default function LandingPage() {
               href="/settings"
               aria-label="الإعدادات"
               title="الإعدادات"
-              className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-xl border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+              className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface text-ink-soft transition-colors hover:border-ink/25 hover:bg-paper-2 hover:text-ink"
             >
               <Settings className="h-4 w-4" />
             </Link>
@@ -109,13 +109,13 @@ export default function LandingPage() {
                 <Link
                   href="/profile"
                   aria-label={t("nav.profile")}
-                  className="grid h-9 w-9 place-items-center border-2 border-ink bg-surface text-ink shadow-[2px_2px_0_var(--ink)] hover:bg-paper-2"
+                  className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface text-ink-soft transition-colors hover:border-ink/25 hover:bg-paper-2 hover:text-ink"
                 >
                   <UserRound className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/dashboard"
-                  className="inline-flex h-9 items-center border-2 border-ink bg-accent px-3 text-[12.5px] font-bold text-accent-fg shadow-[2px_2px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                  className="inline-flex h-9 items-center rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-accent-fg shadow-xs transition-opacity hover:opacity-90"
                 >
                   {t("landing.dashboard")}
                 </Link>
@@ -124,13 +124,13 @@ export default function LandingPage() {
               <>
                 <Link
                   href="/auth"
-                  className="px-2 py-2 text-[12.5px] font-bold text-ink-soft hover:text-gold"
+                  className="px-2 py-2 text-[12.5px] font-bold text-ink-soft hover:text-accent"
                 >
                   {t("auth.signin")}
                 </Link>
                 <Link
                   href="/onboarding"
-                  className="inline-flex h-9 items-center border-2 border-ink bg-accent px-3 text-[12.5px] font-bold text-accent-fg shadow-[2px_2px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                  className="inline-flex h-9 items-center rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-accent-fg shadow-xs transition-opacity hover:opacity-90"
                 >
                   {t("landing.cta")}
                 </Link>
@@ -141,15 +141,15 @@ export default function LandingPage() {
       </header>
 
       {/* Cover page: masthead, inked frame, one vivid Arabic manga scene panel. */}
-      <section className="relative overflow-hidden border-b-2 border-ink">
+      <section className="relative overflow-hidden border-b border-line">
         <div
           aria-hidden
-          className="speedlines pointer-events-none absolute inset-0 opacity-60"
+          className="speedlines pointer-events-none absolute inset-0 opacity-25"
         />
         <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-5 md:grid-cols-[1.1fr_0.9fr] md:items-center md:py-16">
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 border-2 border-ink bg-surface px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-ink shadow-[2px_2px_0_var(--ink)]">
-              <Sparkles className="h-3 w-3 text-gold" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink-soft">
+              <Sparkles className="h-3 w-3 text-accent" />
               {t("landing.eyebrow")}
             </span>
 
@@ -158,9 +158,8 @@ export default function LandingPage() {
             </h1>
 
             <div className="mt-3 flex items-center gap-2" aria-hidden>
-              <span className="h-1 w-16 bg-gold" />
-              <span className="h-1 w-6 bg-ink" />
-              <span className="h-1 w-3 bg-ink/40" />
+              <span className="h-1 w-16 rounded-full bg-accent" />
+              <span className="h-1 w-6 rounded-full bg-line" />
             </div>
 
             <p className="mt-4 max-w-xl text-[14px] leading-[1.95] text-ink-soft">
@@ -172,14 +171,14 @@ export default function LandingPage() {
                 <>
                   <Link
                     href="/dashboard"
-                    className="inline-flex h-11 items-center gap-2 border-2 border-ink bg-accent px-4 text-[13.5px] font-bold text-accent-fg shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[13.5px] font-bold text-accent-fg shadow-xs transition-opacity hover:opacity-90"
                   >
-                    <PenTool className="h-4 w-4 text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
+                    <PenTool className="h-4 w-4" />
                     {t("landing.enterStudio")}
                   </Link>
                   <Link
                     href="/dashboard"
-                    className="inline-flex h-11 items-center border-2 border-ink bg-surface px-4 text-[13.5px] font-bold text-ink shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                    className="inline-flex h-11 items-center rounded-full border border-line bg-surface px-5 text-[13.5px] font-bold text-ink transition-colors hover:border-ink/25 hover:bg-paper-2"
                   >
                     {t("landing.dashboard")}
                   </Link>
@@ -188,14 +187,14 @@ export default function LandingPage() {
                 <>
                   <Link
                     href="/onboarding"
-                    className="inline-flex h-11 items-center gap-2 border-2 border-ink bg-accent px-4 text-[13.5px] font-bold text-accent-fg shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[13.5px] font-bold text-accent-fg shadow-xs transition-opacity hover:opacity-90"
                   >
-                    <PenTool className="h-4 w-4 text-gold-bright [html[data-theme='dark']_&]:text-accent-fg" />
+                    <PenTool className="h-4 w-4" />
                     {t("landing.cta")}
                   </Link>
                   <Link
                     href="/dashboard"
-                    className="inline-flex h-11 items-center border-2 border-ink bg-surface px-4 text-[13.5px] font-bold text-ink shadow-[3px_3px_0_var(--ink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                    className="inline-flex h-11 items-center rounded-full border border-line bg-surface px-5 text-[13.5px] font-bold text-ink transition-colors hover:border-ink/25 hover:bg-paper-2"
                   >
                     {t("landing.secondary")}
                   </Link>
@@ -204,36 +203,36 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Vivid atmospheric Arabic manga scene preview */}
-          <div className="manga-panel relative min-w-0 rotate-[-0.6deg] p-3 sm:p-4">
-            <div className="flex items-center justify-between border-b-2 border-ink pb-2">
-              <span className="badge-note bg-[#1C1917] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#C99A4E]">
+          {/* Calm Arabic manga scene preview */}
+          <div className="manga-panel relative min-w-0 p-4 sm:p-5">
+            <div className="flex items-center justify-between border-b border-line pb-2.5">
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-accent">
                 PANEL 01
               </span>
-              <span className="text-[10.5px] font-bold text-muted">
+              <span className="text-[11px] font-medium text-muted">
                 مشهد ١ · الصخرة المنعزلة
               </span>
             </div>
             <div className="mt-3 space-y-2.5">
               <p
                 dir="rtl"
-                className="border-2 border-ink bg-paper-2 px-3 py-2 text-[12.5px] leading-[1.9] text-ink-soft"
+                className="rounded-xl bg-paper-2/70 px-3.5 py-2.5 text-[12.5px] leading-[1.9] text-ink-soft"
               >
                 يتشقق الصخر تحت قدمي «Victor» والظلال السوداء تلتفّ حول ذراعيه،
                 بينما يرفع «Avatar» يده فتشتعل شرارة برقٍ وماء في الهواء.
               </p>
-              <div className="speech-bubble ms-auto max-w-[95%] px-3 py-2">
+              <div className="speech-bubble ms-auto max-w-[95%] px-3.5 py-2.5">
                 <p dir="rtl" className="text-[12.5px] leading-[1.9] text-ink">
-                  <span className="mb-1 inline-block rounded border-b-2 border-gold bg-[#1C1917] px-2 py-0.5 text-[10.5px] font-bold text-[#FAF7F0]">
+                  <span className="mb-1 inline-block rounded-md bg-paper-2 px-2 py-0.5 text-[10.5px] font-bold text-ink">
                     Victor
                   </span>
                   <br />
                   كفّ عن الاختباء خلف القناع! الليلة ستدفع ثمن وقوفك في طريقي.
                 </p>
               </div>
-              <div className="speech-bubble me-auto max-w-[95%] px-3 py-2">
+              <div className="speech-bubble me-auto max-w-[95%] px-3.5 py-2.5">
                 <p dir="rtl" className="text-[12.5px] leading-[1.9] text-ink">
-                  <span className="mb-1 inline-block rounded border border-gold/55 bg-gold/15 px-2 py-0.5 text-[10.5px] font-bold text-ink">
+                  <span className="mb-1 inline-block rounded-md bg-accent/12 px-2 py-0.5 text-[10.5px] font-bold text-accent">
                     Avatar
                   </span>
                   <br />
@@ -241,9 +240,9 @@ export default function LandingPage() {
                 </p>
               </div>
             </div>
-            <div className="mt-3 flex items-center justify-between border-t-2 border-ink pt-2 text-[10.5px] font-bold text-muted">
+            <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-[10.5px] font-medium text-muted">
               <span>حوار ونص متناسق · جاهز للرسم</span>
-              <span className="brand-latin text-ink">Origin</span>
+              <span className="brand-latin font-semibold text-ink-soft">Origin</span>
             </div>
           </div>
         </div>
@@ -290,7 +289,7 @@ export default function LandingPage() {
                     <div className="flex items-center justify-between">
                       <span
                         className={cn(
-                          "grid h-9 w-9 place-items-center border-2 border-ink",
+                          "grid h-9 w-9 place-items-center rounded-xl",
                           isOpen
                             ? "bg-accent text-accent-fg"
                             : "bg-paper-2 text-accent",
@@ -340,7 +339,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t-2 border-ink">
+      <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-[11px] text-muted sm:flex-row sm:px-5">
           <span>{t("landing.footer")}</span>
           <span className="brand-latin font-bold text-ink/70">

@@ -33,7 +33,7 @@ export function ScenePoster({
     return (
       <div
         className={cn(
-          "relative overflow-hidden border-2 border-ink bg-ink shadow-[4px_4px_0_var(--ink)]",
+          "relative overflow-hidden rounded-2xl border border-line bg-ink shadow-sm",
           aspectClassName,
           className,
         )}
@@ -56,7 +56,7 @@ export function ScenePoster({
     return (
       <div
         className={cn(
-          "screentone-soft relative flex flex-col justify-between overflow-hidden border-2 border-dashed border-ink bg-paper p-4 sm:p-5",
+          "screentone-soft relative flex flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-line bg-paper p-4 sm:p-5",
           aspectClassName,
           className,
         )}
@@ -86,7 +86,7 @@ export function ScenePoster({
   return (
     <div
       className={cn(
-        "relative overflow-hidden border-2 border-ink shadow-[4px_4px_0_var(--ink)]",
+        "relative overflow-hidden rounded-2xl border border-line shadow-sm",
         aspectClassName,
         className,
       )}

@@ -49,13 +49,13 @@ export function PrintSheet({
 
   return (
     <div className="print-sheet fixed inset-0 z-[60] overflow-y-auto bg-paper">
-      <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-paper px-3 py-2.5">
+      <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-paper/95 px-3 py-2.5 backdrop-blur">
         <p className="text-[12px] font-bold text-ink">{t("print.title")}</p>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex h-8 items-center gap-1.5 border-2 border-ink bg-accent px-2.5 text-[12px] font-bold text-accent-fg shadow-[2px_2px_0_var(--ink)]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-accent/30 bg-accent px-3 text-[12px] font-bold text-accent-fg shadow-xs"
           >
             <Printer className="h-3.5 w-3.5" />
             {t("print.run")}
@@ -64,7 +64,7 @@ export function PrintSheet({
             type="button"
             onClick={onDone}
             aria-label={t("print.close")}
-            className="grid h-8 w-8 place-items-center border-2 border-ink bg-surface text-ink"
+            className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -98,9 +98,9 @@ export function PrintSheet({
           return (
             <section
               key={scene.id}
-              className="mt-5 border-2 border-ink bg-surface p-4 break-inside-avoid"
+              className="mt-5 rounded-2xl border border-line bg-surface p-4 break-inside-avoid"
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 border-ink pb-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-1.5">
                 <h2 className="flex items-baseline gap-2 font-manga text-[19px] leading-tight">
                   <span className="brand-latin text-[12px]">
                     {String(index + 1).padStart(2, "0")}
@@ -127,7 +127,7 @@ export function PrintSheet({
                   image={image}
                   showBubbles={true}
                   aspectClassName="aspect-[16/9] w-full"
-                  className="mt-2.5 border-2 border-ink"
+                  className="mt-2.5 overflow-hidden rounded-xl border border-line"
                 />
               ) : null}
 
@@ -140,7 +140,7 @@ export function PrintSheet({
                       <p
                         key={block.id}
                         dir="auto"
-                        className="bidi border-2 border-ink px-2.5 py-1.5 text-[12.5px] leading-[1.9]"
+                        className="bidi rounded-xl border border-line px-3 py-1.5 text-[12.5px] leading-[1.9]"
                       >
                         {block.speaker_name ? (
                           <strong className="me-1 text-[11px] text-gold">
@@ -169,7 +169,7 @@ export function PrintSheet({
           );
         })}
 
-        <p className="brand-latin mt-6 border-t-2 border-ink/20 pt-2 text-center text-[9px] font-black tracking-[0.18em] text-muted">
+        <p className="brand-latin mt-6 border-t border-line pt-2 text-center text-[9px] font-black tracking-[0.18em] text-muted">
           ORIGIN · {project.title}
         </p>
       </article>
