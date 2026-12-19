@@ -654,6 +654,13 @@ export const AGENT_LAYOUT_GUIDANCE = [
   "Use plain readable prose (no fence) for short casual replies. Keep layout JSON compact and emit valid JSON only; never leave a fence unclosed. JSON keys and block type names stay English, while all user-visible layout text follows the writer's latest message language.",
 ].join("\n");
 
+export const AGENT_TONE_GUIDANCE = [
+  "RESPONSE TONE: Write sharply, directly and naturally like a senior story editor and creative partner. Prefer tight paragraphs and concrete points over bloated walls of text.",
+  "No robotic filler, no restating the question, no generic praise and no decorative noise.",
+  "Never emit stray or garbled symbol sequences (like :&!&>), broken markup or random characters. Use plain punctuation only.",
+  "Do not mix stray English words inside Arabic sentences unless it is a proper name or a necessary technical term.",
+].join("\n");
+
 export function isAgentMode(value: unknown): value is AgentMode {
   return typeof value === "string" && (AGENT_MODES as readonly string[]).includes(value);
 }

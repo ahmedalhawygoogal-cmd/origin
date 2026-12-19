@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
  * Renders assistant Markdown into calm, editorial HTML:
  * - headings (`#` / `##` / `###`) in a subtle gold accent
  * - bullets and numbered lists with warm markers
- * - callouts (`> quote`) in a soft paper box
+ * - callouts (`> quote`) with a quiet hairline rule
  * - inline bold, `code`, and ==highlight== with isolated LTR runs
  */
 export function MarkdownRenderer({
@@ -36,10 +36,10 @@ export function MarkdownRenderer({
       <ul
         key={nextKey("ul")}
         dir="auto"
-        className="my-1.5 space-y-1.5 pe-5 list-disc marker:text-[#C58B2A] [html[data-theme='dark']_&]:marker:text-[#F2C374]"
+        className="my-2 space-y-2 pe-5 list-disc marker:text-[#C58B2A] [html[data-theme='dark']_&]:marker:text-[#F2C374]"
       >
         {bulletItems.map((item, idx) => (
-          <li key={idx} className="break-words ps-0.5 leading-[1.85]">
+          <li key={idx} className="break-words ps-0.5 leading-8">
             <InlineMarkdown text={item} />
           </li>
         ))}
@@ -57,10 +57,10 @@ export function MarkdownRenderer({
         key={nextKey("ol")}
         dir="auto"
         start={start}
-        className="my-1.5 space-y-1.5 pe-5 list-decimal marker:font-bold marker:text-[#B57F24] [html[data-theme='dark']_&]:marker:text-[#F2C374]"
+        className="my-2 space-y-2 pe-5 list-decimal marker:font-bold marker:text-[#B57F24] [html[data-theme='dark']_&]:marker:text-[#F2C374]"
       >
         {orderedItems.map((item, idx) => (
-          <li key={idx} className="break-words ps-0.5 leading-[1.85]">
+          <li key={idx} className="break-words ps-0.5 leading-8">
             <InlineMarkdown text={item.text} />
           </li>
         ))}
@@ -75,10 +75,10 @@ export function MarkdownRenderer({
       <blockquote
         key={nextKey("quote")}
         dir="auto"
-        className="my-2 rounded-xl border border-[#C58B2A]/22 border-s-[3px] border-s-[#C58B2A] bg-[#FBF3E2]/70 px-3 py-2 text-[#4A463E] [html[data-theme='dark']_&]:border-accent/20 [html[data-theme='dark']_&]:border-s-accent [html[data-theme='dark']_&]:bg-surface-2 [html[data-theme='dark']_&]:text-ink-soft"
+        className="my-3 border-s-2 border-s-[#C58B2A]/50 ps-3.5 text-[#4A463E] [html[data-theme='dark']_&]:border-s-accent/50 [html[data-theme='dark']_&]:text-ink-soft"
       >
         {quoteLines.map((line, idx) => (
-          <p key={idx} className="break-words leading-[1.85]">
+          <p key={idx} className="break-words leading-8">
             <InlineMarkdown text={line} />
           </p>
         ))}
@@ -115,8 +115,8 @@ export function MarkdownRenderer({
           dir="auto"
           className={
             level <= 1
-              ? "mt-4 mb-1.5 flex items-start gap-2 text-[14.5px] font-bold leading-snug text-[#7A510D] first:mt-0 [html[data-theme='dark']_&]:text-[#F2C374]"
-              : "mt-3.5 mb-1 flex items-start gap-2 text-[13.5px] font-bold leading-snug text-[#7A510D] first:mt-0 [html[data-theme='dark']_&]:text-[#F2C374]"
+              ? "mt-5 mb-2 flex items-start gap-2 text-[15.5px] font-bold leading-snug text-[#7A510D] first:mt-0 [html[data-theme='dark']_&]:text-[#F2C374]"
+              : "mt-4 mb-1.5 flex items-start gap-2 text-[14.5px] font-bold leading-snug text-[#7A510D] first:mt-0 [html[data-theme='dark']_&]:text-[#F2C374]"
           }
         >
           <span
@@ -136,7 +136,7 @@ export function MarkdownRenderer({
       elements.push(
         <hr
           key={nextKey("hr")}
-          className="my-3 border-[#1C1B18]/10 [html[data-theme='dark']_&]:border-ink/15"
+          className="my-4 border-[#1C1B18]/10 [html[data-theme='dark']_&]:border-ink/15"
         />,
       );
       continue;
@@ -171,7 +171,7 @@ export function MarkdownRenderer({
       <p
         key={nextKey("p")}
         dir="auto"
-        className="break-words leading-[1.85] first:mt-0 last:mb-0"
+        className="break-words leading-8 first:mt-0 last:mb-0"
       >
         <InlineMarkdown text={rawLine.trim()} />
       </p>,
@@ -195,7 +195,7 @@ export function MarkdownRenderer({
   }
 
   return (
-    <div dir="auto" className={cn("bidi break-words", className ?? "space-y-1.5")}>
+    <div dir="auto" className={cn("bidi break-words", className ?? "space-y-3")}>
       {elements}
     </div>
   );
@@ -270,7 +270,7 @@ function InlineMarkdown({ text }: { text: string }) {
             <code
               key={index}
               dir="ltr"
-              className="bidi-isolate mx-[0.08em] rounded-md border border-[#1C1B18]/12 bg-[#FAF6EE] px-1.5 py-0.5 font-mono text-[0.88em] font-semibold text-[#5F4514] [html[data-theme='dark']_&]:border-ink/20 [html[data-theme='dark']_&]:bg-surface-2 [html[data-theme='dark']_&]:text-[#F2C374]"
+              className="bidi-isolate mx-[0.08em] rounded-md bg-[#1C1B18]/6 px-1.5 py-0.5 font-mono text-[0.88em] font-semibold text-[#5F4514] [html[data-theme='dark']_&]:bg-surface-2 [html[data-theme='dark']_&]:text-[#F2C374]"
             >
               {inner}
             </code>

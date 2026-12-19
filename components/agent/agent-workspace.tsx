@@ -1235,19 +1235,17 @@ export function AgentWorkspace() {
                 onClick={() => setScopeOpen((open) => !open)}
                 aria-expanded={scopeOpen}
                 aria-haspopup="listbox"
-                className="inline-flex h-8 max-w-[min(78vw,320px)] items-center gap-2 rounded-full border border-line/70 bg-surface/90 px-2 text-[12px] font-bold text-ink shadow-[0_2px_8px_rgba(28,27,24,0.05)] transition-colors hover:border-accent/50 sm:px-2.5"
+                className="inline-flex h-7 max-w-[min(70vw,280px)] items-center gap-1.5 rounded-full border border-line/60 bg-surface/80 px-2 text-[11.5px] font-bold text-ink transition-colors hover:border-accent/50"
               >
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
-                  <BookOpen className="h-3 w-3" />
-                </span>
+                <BookOpen className="h-3 w-3 shrink-0 text-accent" />
                 <span dir="auto" className="truncate">
                   {activeProject ? activeProject.title : "اختر عالماً"}
                 </span>
                 {conversationId ? (
-                  <Lock className="h-3 w-3 shrink-0 text-accent" aria-label="عالم مرتبط" />
+                  <Lock className="h-2.5 w-2.5 shrink-0 text-accent" aria-label="عالم مرتبط" />
                 ) : null}
                 {db.projects.length > 1 ? (
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted" />
+                  <ChevronDown className="h-3 w-3 shrink-0 text-muted" />
                 ) : null}
               </button>
             ) : (
@@ -1322,12 +1320,12 @@ export function AgentWorkspace() {
         <main
           ref={scrollRef}
           onScroll={handleTimelineScroll}
-          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3.5 py-3 sm:px-5"
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-6 sm:py-6"
           onClick={() => {
             if (scopeOpen) setScopeOpen(false);
           }}
         >
-        <div className="workspace-container mx-auto flex min-w-0 max-w-3xl flex-col gap-3 pb-4">
+        <div className="workspace-container mx-auto flex min-w-0 max-w-3xl flex-col gap-5 pb-8">
           {loadingConversation || restoringConversation ? (
             <div className="flex items-center justify-center gap-2 py-16 text-[13px] font-bold text-[#6B6458]">
               <Loader2 className="h-4 w-4 animate-spin text-[#C58B2A]" />
@@ -1412,8 +1410,8 @@ export function AgentWorkspace() {
           ) : (
             <>
               {conversationId && activeProject ? (
-                <div className="inline-flex w-fit max-w-full items-center gap-1.5 self-start rounded-full border border-line/70 bg-surface/85 px-2.5 py-1 text-[10.5px] font-bold text-muted">
-                  <Lock className="h-3 w-3 shrink-0 text-accent" />
+                <div className="inline-flex w-fit max-w-full items-center gap-1.5 self-start rounded-full bg-surface-2/70 px-2.5 py-0.5 text-[10.5px] font-bold text-muted">
+                  <Lock className="h-2.5 w-2.5 shrink-0 text-accent" />
                   <span className="shrink-0">محادثة مرتبطة بعالم</span>
                   <span dir="auto" className="truncate text-ink">
                     {activeProject.title}
@@ -1430,9 +1428,9 @@ export function AgentWorkspace() {
               const UserModeIcon = userModeOption?.icon;
 
               return (
-                <div key={turn.key} className="flex min-w-0 flex-col gap-3">
+                <div key={turn.key} className="flex min-w-0 flex-col gap-3.5">
                   {turn.user ? (
-                    <div className="agent-msg-enter min-w-0 max-w-[88%] self-start break-words rounded-2xl rounded-ss-sm border border-[#C58B2A]/30 bg-[#F3E5C8] px-4 py-3 text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.05)] sm:max-w-[78%] [html[data-theme='dark']_&]:border-ink/25 [html[data-theme='dark']_&]:bg-accent/20 [html[data-theme='dark']_&]:text-ink">
+                    <div className="agent-msg-enter min-w-0 max-w-[88%] self-start break-words rounded-2xl rounded-ss-md bg-[#EFE2C6] px-4 py-2.5 text-[#1C1B18] sm:max-w-[78%] [html[data-theme='dark']_&]:bg-accent/18 [html[data-theme='dark']_&]:text-ink">
                       {userModeOption && UserModeIcon ? (
                         <span
                           className={cn(
@@ -1446,7 +1444,7 @@ export function AgentWorkspace() {
                       ) : null}
                       <p
                         dir="auto"
-                        className="bidi whitespace-pre-wrap break-words text-[13.5px] font-medium leading-[1.75]"
+                        className="bidi whitespace-pre-wrap break-words text-[14px] font-medium leading-7"
                       >
                         {turn.user.content}
                       </p>
@@ -1501,10 +1499,10 @@ export function AgentWorkspace() {
             type="button"
             onClick={jumpToLatest}
             aria-label="العودة للأحدث"
-            className="absolute bottom-3 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#C58B2A]/35 bg-[#FAF6EE]/95 px-3 py-1.5 text-[11.5px] font-bold text-[#7A510D] shadow-[0_4px_14px_rgba(28,27,24,0.16)] backdrop-blur active:scale-[0.98] [html[data-theme='dark']_&]:border-accent/30 [html[data-theme='dark']_&]:bg-surface/95 [html[data-theme='dark']_&]:text-[#F2C374]"
+            title="العودة للأحدث"
+            className="absolute bottom-4 end-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-line/60 bg-paper/95 text-[#7A510D] shadow-[0_3px_10px_rgba(28,27,24,0.14)] backdrop-blur transition-colors hover:border-accent/50 active:scale-[0.96] [html[data-theme='dark']_&]:bg-surface/95 [html[data-theme='dark']_&]:text-[#F2C374]"
           >
-            <ArrowDown className="h-3.5 w-3.5 shrink-0" />
-            <span>العودة للأحدث</span>
+            <ArrowDown className="h-4 w-4 shrink-0" />
           </button>
         ) : null}
       </div>

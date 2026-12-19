@@ -21,6 +21,7 @@ import { executeAgentWriteProposal } from "@/lib/ai/agent/writeTools";
 import {
   AGENT_LAYOUT_GUIDANCE,
   AGENT_MODE_DIRECTIVES,
+  AGENT_TONE_GUIDANCE,
   AGENT_TOOLS,
   isAgentReadTool,
   isAgentWriteTool,
@@ -616,6 +617,7 @@ export async function POST(request: NextRequest) {
       ? "NO ACTIVE WORLD (gap audit): No project is linked to this conversation. Do not call any tool. Audit the premise in the writer's message directly and answer with the exact three headings only."
       : "",
     AGENT_LAYOUT_GUIDANCE,
+    AGENT_TONE_GUIDANCE,
     languageDirective,
   ]
     .filter(Boolean)

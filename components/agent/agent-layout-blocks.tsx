@@ -352,10 +352,10 @@ export function extractReadableText(content: string): string {
 }
 
 const TONE_CLASSES: Record<LayoutTone, string> = {
-  tip: "border-[#16A34A]/25 bg-[#F0FDF4]/70 text-[#14532D] [html[data-theme='dark']_&]:border-[#4ADE80]/25 [html[data-theme='dark']_&]:bg-[#15803D]/12 [html[data-theme='dark']_&]:text-[#BBF7D0]",
-  warning: "border-[#D97706]/25 bg-[#FFFBEB]/70 text-[#78350F] [html[data-theme='dark']_&]:border-[#FBBF24]/25 [html[data-theme='dark']_&]:bg-[#D97706]/12 [html[data-theme='dark']_&]:text-[#FDE68A]",
-  info: "border-[#0E7490]/25 bg-[#ECFEFF]/70 text-[#155E75] [html[data-theme='dark']_&]:border-[#38BDF8]/25 [html[data-theme='dark']_&]:bg-[#0E7490]/12 [html[data-theme='dark']_&]:text-[#BAE6FD]",
-  success: "border-[#15803D]/25 bg-[#F0FDF4]/70 text-[#14532D] [html[data-theme='dark']_&]:border-[#4ADE80]/25 [html[data-theme='dark']_&]:bg-[#15803D]/12 [html[data-theme='dark']_&]:text-[#BBF7D0]",
+  tip: "bg-[#F0FDF4]/70 text-[#14532D] [html[data-theme='dark']_&]:bg-[#15803D]/12 [html[data-theme='dark']_&]:text-[#BBF7D0]",
+  warning: "bg-[#FFFBEB]/70 text-[#78350F] [html[data-theme='dark']_&]:bg-[#D97706]/12 [html[data-theme='dark']_&]:text-[#FDE68A]",
+  info: "bg-[#ECFEFF]/70 text-[#155E75] [html[data-theme='dark']_&]:bg-[#0E7490]/12 [html[data-theme='dark']_&]:text-[#BAE6FD]",
+  success: "bg-[#F0FDF4]/70 text-[#14532D] [html[data-theme='dark']_&]:bg-[#15803D]/12 [html[data-theme='dark']_&]:text-[#BBF7D0]",
 };
 
 const TONE_ICON: Record<LayoutTone, typeof Info> = {
@@ -366,28 +366,25 @@ const TONE_ICON: Record<LayoutTone, typeof Info> = {
 };
 
 function BlockShell({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("rounded-xl border border-line/60 bg-surface p-3 sm:p-3.5", className)}>{children}</div>;
+  return <div className={cn("rounded-xl bg-surface-2/50 p-3.5 sm:p-4", className)}>{children}</div>;
 }
 
 function BlockTitle({ children }: { children: React.ReactNode }) {
-  return <h3 className="mb-1.5 text-[13.5px] font-bold leading-snug text-ink">{children}</h3>;
+  return <h3 className="mb-1.5 text-[14px] font-bold leading-snug text-ink">{children}</h3>;
 }
 
 export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-3.5">
       {blocks.map((block, idx) => {
         const key = `${block.type}-${idx}`;
         switch (block.type) {
           case "summary":
             return (
-              <div
-                key={key}
-                className="rounded-xl border border-accent/30 bg-accent/8 p-3.5 sm:p-4"
-              >
+              <div key={key} className="rounded-xl bg-accent/8 p-3.5 sm:p-4">
                 {block.title ? <BlockTitle>{block.title}</BlockTitle> : null}
                 {block.body ? (
-                  <div className="text-[13.5px] leading-[1.85] text-ink">
+                  <div className="text-[14px] leading-8 text-ink">
                     <MarkdownRenderer content={block.body} />
                   </div>
                 ) : null}
@@ -403,7 +400,7 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
                   </div>
                 ) : null}
                 {block.body ? (
-                  <div className="text-[13.2px] leading-[1.85] text-ink-soft">
+                  <div className="text-[14px] leading-8 text-ink-soft">
                     <MarkdownRenderer content={block.body} />
                   </div>
                 ) : null}
@@ -411,24 +408,21 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
             );
           case "cards":
             return (
-              <div key={key} className="space-y-2">
+              <div key={key} className="space-y-2.5">
                 {block.title ? <BlockTitle>{block.title}</BlockTitle> : null}
                 <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                   {(block.items ?? []).map((card, i) => (
-                    <div
-                      key={i}
-                      className="rounded-xl border border-line/60 bg-surface-2/60 p-3 transition-colors hover:border-accent/40"
-                    >
+                    <div key={i} className="rounded-xl bg-surface-2/55 p-3.5">
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="text-[13px] font-bold text-ink">{card.title}</span>
+                        <span className="text-[13.5px] font-bold text-ink">{card.title}</span>
                         {card.tag ? (
-                          <span className="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">
+                          <span className="shrink-0 rounded-full bg-accent/12 px-2 py-0.5 text-[10px] font-bold text-accent">
                             {card.tag}
                           </span>
                         ) : null}
                       </div>
                       {card.body ? (
-                        <div className="text-[12.5px] leading-[1.75] text-ink-soft">
+                        <div className="text-[13px] leading-7 text-ink-soft">
                           <MarkdownRenderer content={card.body} />
                         </div>
                       ) : null}
@@ -439,20 +433,20 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
             );
           case "steps":
             return (
-              <div key={key} className="space-y-2">
+              <div key={key} className="space-y-2.5">
                 {block.title ? <BlockTitle>{block.title}</BlockTitle> : null}
-                <ol className="space-y-2">
+                <ol className="space-y-3">
                   {(block.items ?? []).map((step, i) => (
                     <li key={i} className="flex gap-3">
-                      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[11px] font-bold text-accent-fg">
+                      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/12 text-[11px] font-bold text-accent">
                         {i + 1}
                       </span>
                       <div className="min-w-0 flex-1">
                         {step.title ? (
-                          <p className="text-[13px] font-bold text-ink">{step.title}</p>
+                          <p className="text-[13.5px] font-bold leading-7 text-ink">{step.title}</p>
                         ) : null}
                         {step.body ? (
-                          <div className="mt-0.5 text-[12.5px] leading-[1.75] text-ink-soft">
+                          <div className="mt-0.5 text-[13px] leading-7 text-ink-soft">
                             <MarkdownRenderer content={step.body} />
                           </div>
                         ) : null}
@@ -468,13 +462,13 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
             return (
               <div
                 key={key}
-                className={cn("flex gap-2.5 rounded-xl border px-3.5 py-3", TONE_CLASSES[tone])}
+                className={cn("flex gap-2.5 rounded-xl px-3.5 py-3", TONE_CLASSES[tone])}
               >
-                <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+                <Icon className="mt-1 h-4 w-4 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  {block.title ? <p className="mb-0.5 text-[12.5px] font-bold">{block.title}</p> : null}
+                  {block.title ? <p className="mb-0.5 text-[13px] font-bold">{block.title}</p> : null}
                   {block.body ? (
-                    <div className="text-[12.5px] leading-[1.75]">
+                    <div className="text-[13px] leading-7">
                       <MarkdownRenderer content={block.body} />
                     </div>
                   ) : null}
@@ -486,31 +480,28 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
             return (
               <blockquote
                 key={key}
-                className="rounded-xl border border-line/60 border-s-[3px] border-s-accent bg-surface-2/50 px-4 py-3"
+                className="border-s-2 border-s-accent/50 ps-3.5 text-ink"
               >
                 {block.text ? (
-                  <p className="text-[14px] italic leading-[1.85] text-ink">“{block.text}”</p>
+                  <p className="text-[14.5px] italic leading-8 text-ink">“{block.text}”</p>
                 ) : null}
                 {block.speaker ? (
-                  <footer className="mt-1.5 text-[11.5px] font-bold text-muted">— {block.speaker}</footer>
+                  <footer className="mt-1 text-[11.5px] font-bold text-muted">— {block.speaker}</footer>
                 ) : null}
               </blockquote>
             );
           case "panels":
             return (
-              <div key={key} className="space-y-2">
+              <div key={key} className="space-y-2.5">
                 {block.title ? <BlockTitle>{block.title}</BlockTitle> : null}
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {(block.items ?? []).map((panel, i) => (
-                    <div
-                      key={i}
-                      className="overflow-hidden rounded-lg border border-ink/20 bg-surface shadow-[2px_2px_0_0_color-mix(in_srgb,var(--ink)_25%,transparent)]"
-                    >
-                      <div className="border-b border-ink/20 bg-ink/90 px-3 py-1.5 text-[11px] font-bold text-paper">
+                    <div key={i} className="rounded-xl bg-surface-2/55 p-3.5">
+                      <p className="text-[11.5px] font-bold text-muted">
                         Panel {panel.number ?? i + 1}
-                        {panel.shot ? <span className="ms-2 font-normal opacity-80">· {panel.shot}</span> : null}
-                      </div>
-                      <div className="space-y-1.5 px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
+                        {panel.shot ? <span className="ms-2 font-normal">· {panel.shot}</span> : null}
+                      </p>
+                      <div className="mt-1.5 space-y-1.5 text-[13px] leading-7 text-ink-soft">
                         {panel.visual ? (
                           <p>
                             <span className="font-bold text-ink">Visual:</span> {panel.visual}
@@ -531,7 +522,7 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
             return (
               <div key={key} className="space-y-2">
                 {block.title ? <BlockTitle>{block.title}</BlockTitle> : null}
-                <ul className="space-y-1.5">
+                <ul className="space-y-2">
                   {(block.items ?? []).map((item, i) => {
                     const text = typeof item === "string" ? item : (item as { text?: string }).text ?? "";
                     const done = typeof item === "string" ? false : Boolean((item as { done?: boolean }).done);
@@ -539,7 +530,7 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
                       <li key={i} className="flex items-start gap-2.5">
                         <span
                           className={cn(
-                            "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border",
+                            "mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-md border",
                             done
                               ? "border-accent bg-accent text-accent-fg"
                               : "border-line bg-surface text-transparent",
@@ -547,7 +538,7 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
                         >
                           <Check className="h-3.5 w-3.5" />
                         </span>
-                        <span className="text-[13px] leading-[1.75] text-ink">{text}</span>
+                        <span className="text-[13.5px] leading-7 text-ink">{text}</span>
                       </li>
                     );
                   })}
@@ -561,4 +552,3 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
     </div>
   );
 }
-
