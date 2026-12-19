@@ -120,22 +120,7 @@ export default function LandingPage() {
                   {t("landing.dashboard")}
                 </Link>
               </>
-            ) : (
-              <>
-                <Link
-                  href="/auth"
-                  className="px-2 py-2 text-[12.5px] font-bold text-ink-soft hover:text-accent"
-                >
-                  {t("auth.signin")}
-                </Link>
-                <Link
-                  href="/onboarding"
-                  className="inline-flex h-9 items-center rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-accent-fg shadow-xs transition-opacity hover:opacity-90"
-                >
-                  {t("landing.cta")}
-                </Link>
-              </>
-            )}
+            ) : null}
           </nav>
         </div>
       </header>

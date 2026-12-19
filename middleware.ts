@@ -7,7 +7,7 @@ import {
   usesSupabase,
 } from "@/lib/supabase/config";
 
-/** Routes that need a signed-in user. `/` and `/auth` stay public. */
+/** Routes that need a signed-in user. `/auth` stays public; `/` gates signed-out users. */
 const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/profile", "/p"];
 
 function isProtected(pathname: string) {
@@ -23,10 +23,6 @@ export async function middleware(request: NextRequest) {
   }
 
   const { pathname, search } = request.nextUrl;
-
-  // The landing page is public and reads no session, so it must not wait on an
-  // auth round-trip. `/auth` still needs it, to send signed-in users on.
-  if (pathname === "/") return NextResponse.next();
 
   let response = NextResponse.next({ request });
 
@@ -51,6 +47,14 @@ export async function middleware(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // First-visit auth gate: signed-out visitors land on the auth screen.
+  if (!user && pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   if (!user && isProtected(pathname)) {
     const url = request.nextUrl.clone();
