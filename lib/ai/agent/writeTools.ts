@@ -634,7 +634,7 @@ async function proposeUpsertCharacter(
   return createPendingCard(ctx, {
     tool: "upsert_character",
     title: `${existing ? "تحديث" : "إنشاء"} شخصية: ${name}`,
-    summary: reason || `${existing ? "تحديث" : "إضافة"} الشخصية ${name} في الكتاب المقدس.`,
+    summary: reason || `${existing ? "تحديث" : "إضافة"} الشخصية ${name} في دليل القصة.`,
     payload: {
       character_id: existing?.id ?? null,
       values,

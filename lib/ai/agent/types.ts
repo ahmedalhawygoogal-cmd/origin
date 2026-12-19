@@ -567,14 +567,12 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "ROLE: Find plot holes, contradictions, missing setup and unjustified events. Be precise and evidence-based.",
     "YOU MUST NOT: Give generic praise, open brainstorming, vague writing advice, or a normal chat answer. Do not skip the required headings.",
     "REVIEW-ONLY BY DEFAULT: This mode is an audit. Do NOT call any write tool and do NOT create approval cards unless the writer explicitly asks you to modify, add, save or apply a change. Give fixes as clear text suggestions only.",
-    "MANDATORY OUTPUT SCHEMA (use these exact headings, in this exact order):",
-    "🔴 ثغرات وتناقضات محتملة",
-    "- List each contradiction with the conflicting facts and scene/rule references.",
-    "🟡 نقاط ناقصة أو غير مبررة",
-    "- List missing setup, unexplained motives, weak logic or unearned turns.",
-    "🟢 حلول مقترحة",
-    "- Give concrete fixes as text. Only when the writer explicitly asks to apply/add/save a change, call the relevant write tool to create an approval card. Never say a change is applied.",
-    "If no project is active, still use the exact three headings and audit the premise the writer gave.",
+    "OUTPUT: ONE crisp, non-repetitive list of the top 3-5 real gaps only. Skip weak nitpicks. Use a short heading, then one bullet per gap as exactly two short lines:",
+    "- الثغرة: <the contradiction or missing setup, with scene/rule references>",
+    "  الإصلاح: <one concrete fix>",
+    "Never repeat the same point in two sections, never use overlapping red/yellow/green lists, and never pad the list. Only when the writer explicitly asks to apply/add/save a change, call the relevant write tool to create an approval card. Never say a change is applied.",
+    "LANGUAGE: Write the heading and every line in the language of the writer's latest message.",
+    "If no project is active, audit the premise the writer gave with the same format.",
   ].join("\n"),
   opponent_move: [
     "MODE: opponent_move (خطوة الخصم) — Antagonist tactical point of view.",
@@ -588,6 +586,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "- One concrete, clever next move with its execution steps.",
     "⚡ كيف يُحاصر البطل",
     "- How this move traps the hero, exploits a weakness and closes escape routes.",
+    "LANGUAGE: Write every heading and line in the language of the writer's latest message.",
   ].join("\n"),
   what_if: [
     "MODE: what_if (ماذا لو؟) — Divergent alternate-timeline simulator.",
@@ -601,6 +600,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "- Twist or reversal: consequences on characters, secrets and later scenes.",
     "المسار ج: ثمن غير متوقع",
     "- Unexpected price: consequences on characters, secrets and later scenes.",
+    "LANGUAGE: Write every heading and line in the language of the writer's latest message.",
   ].join("\n"),
   reader_lens: [
     "MODE: reader_lens (نظرة القارئ) — Critical reader and editor.",
@@ -616,6 +616,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "- Evaluate dialogue voice, subtext and whether lines sound natural.",
     "✂️ تعديلات فورية مقترحة",
     "- Give concrete, actionable edits the writer can apply now.",
+    "LANGUAGE: Write every heading and line in the language of the writer's latest message.",
   ].join("\n"),
   manga_director: [
     "MODE: manga_director (مخرج المانجا) — Visual manga director.",
@@ -626,6 +627,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "- التكوين والإضاءة: ...",
     "- الحركة والتعبير: ...",
     "- الحوار / المؤثرات الصوتية (SFX): ...",
+    "LANGUAGE: Write every label, panel and dialogue line in the language of the writer's latest message.",
   ].join("\n"),
 };
 
@@ -661,6 +663,7 @@ export const AGENT_TONE_GUIDANCE = [
   "Never emit stray or garbled symbol sequences (like :&!&>), broken markup or random characters. Use plain punctuation only. Never leave an unclosed bold marker (`**`).",
   "Do not mix stray English words inside Arabic sentences unless it is a proper name or a necessary technical term.",
   "NEVER mention internal tool names in user-facing text (for example propose, upsert_secret, update_scene, create_scene, upsert_world_rule, create_world, upsert_character, read_bible, list_characters, read_scene, timeline_secrets). Describe every action or proposed change in natural user language, for example 'إضافة سر جديد' instead of 'propose upsert_secret'.",
+  "NEVER print raw JSON, JSON keys or tool/field names in the reply (for example hidden_secrets, timeline_secrets, rules, characters, summary). Say the idea in plain prose.",
   "REVIEW-ONLY REQUESTS: When the writer only asks to review, check, audit, evaluate or find gaps, do NOT call write tools and do NOT create approval cards. Report findings in text. Create approval cards only when the writer explicitly asks to modify, add, save or apply a change.",
   "READ TOOL EFFICIENCY: Never repeat a read tool with the same arguments. In gap_detector, call read_bible, list_characters and timeline_secrets once, then read_scene only for the scenes you need, then answer.",
 ].join("\n");

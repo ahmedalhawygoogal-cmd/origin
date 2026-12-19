@@ -5,7 +5,6 @@ import {
 } from "../types";
 import { coolDown, orderForAttempt } from "../router";
 import { ThinkingStreamFilter } from "../sanitize";
-import { DEFAULT_GROQ_MODEL } from "../providers/groq";
 import { DEFAULT_OPENROUTER_MODEL } from "../providers/openrouter";
 import { DEFAULT_NVIDIA_MODEL } from "../providers/nvidia";
 import { createChatToolsProvider } from "../providers/chatTools";
@@ -34,8 +33,9 @@ import {
  * Dedicated agent router.
  *
  * The agent lane never borrows the text provider order: it has its own names
- * (`jarvis`, `nvidia_chat_1`, `nvidia_chat_2`, `groq`, `openrouter`) so
- * cooldowns stay independent from the writing, roleplay and spark lanes.
+ * (`jarvis`, `nvidia_chat_1`, `nvidia_chat_2`, `openrouter`) so cooldowns
+ * stay independent from the writing, roleplay and spark lanes. Groq/Qwen is
+ * left out on purpose: it leaks Chinese/Spanish tokens into Arabic replies.
  *
  * `ThinkingStreamFilter` runs on `text_delta` only. Tool-call arguments are
  * passed through verbatim so valid JSON is never altered.
@@ -45,18 +45,15 @@ export const DEFAULT_AGENT_ORDER = [
   "jarvis",
   "nvidia_chat_1",
   "nvidia_chat_2",
-  "groq",
   "openrouter",
 ] as const;
 
 export const AGENT_PROVIDER_TIMEOUT_MS = 45_000;
 const AGENT_FIRST_TOKEN_TIMEOUT_MS = 9_000;
-const AGENT_FAST_FIRST_TOKEN_TIMEOUT_MS = 8_000;
 const AGENT_FINAL_FIRST_TOKEN_TIMEOUT_MS = 10_000;
 const AGENT_IDLE_TIMEOUT_MS = 15_000;
 
 const NVIDIA_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
-const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 
 export function agentProviderModels(): Record<string, string> {
@@ -64,7 +61,6 @@ export function agentProviderModels(): Record<string, string> {
     jarvis: process.env.JARVIS_MODEL || DEFAULT_JARVIS_MODEL,
     nvidia_chat_1: DEFAULT_NVIDIA_MODEL,
     nvidia_chat_2: DEFAULT_NVIDIA_MODEL,
-    groq: process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
     openrouter: process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
   };
 }
@@ -106,19 +102,6 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         model: DEFAULT_NVIDIA_MODEL,
         timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
         firstTokenTimeoutMs: AGENT_FIRST_TOKEN_TIMEOUT_MS,
-        idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
-      });
-    }
-    case "groq": {
-      const key = process.env.GROQ_API_KEY;
-      if (!key) return null;
-      return createChatToolsProvider({
-        name: "groq",
-        endpoint: GROQ_ENDPOINT,
-        apiKey: key,
-        model: process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
-        timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
-        firstTokenTimeoutMs: AGENT_FAST_FIRST_TOKEN_TIMEOUT_MS,
         idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
       });
     }

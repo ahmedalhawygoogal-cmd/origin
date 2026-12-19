@@ -157,6 +157,7 @@ const SYSTEM_PROMPT = [
   "Be clear, specific and concise.",
   "Never reveal internal tool JSON or hidden reasoning.",
   "NEVER mention internal tool names in user-facing text (for example propose, upsert_secret, update_scene, create_scene, upsert_world_rule, read_bible, timeline_secrets). Describe proposed changes in natural user language, for example 'إضافة سر جديد' instead of 'propose upsert_secret'.",
+  "NEVER print raw JSON, JSON keys or tool/field names in the reply (for example hidden_secrets, timeline_secrets, rules, characters, summary). Say the idea in plain prose.",
   "REVIEW-ONLY REQUESTS: When the writer asks to review, check, audit, evaluate or find gaps without explicitly asking to modify, add, save or apply a change, do NOT call write tools and do NOT create approval cards. Report findings in text. Create approval cards only when the writer explicitly requests a change.",
   "Be efficient with read tools: call each needed read once, never repeat the same read with the same arguments, and answer as soon as you have enough context. In gap_detector, one first step with read_bible, list_characters and timeline_secrets is enough to start; use read_scene only for the scenes you need.",
 ].join("\n");

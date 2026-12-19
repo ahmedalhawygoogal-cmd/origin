@@ -21,19 +21,23 @@ import { isAbort } from "./openaiCompat";
  * It requires `stream: true` and does not serve Chat Completions.
  *
  * Live model list (Dec 2026): `gpt-6.3-astra` (strongest), `gpt-6-astra`, and
- * `gpt-6.1-sol` (daily driver). Override with JARVIS_MODEL when needed.
+ * `gpt-6.1-sol` (daily driver). The agent lane defaults to `gpt-6.1-sol`
+ * because it answers fast and reliably. Override with JARVIS_MODEL when needed.
  *
  * The adapter emits raw text deltas and parsed tool calls. The agent router
  * applies `ThinkingStreamFilter` to text only, never to tool JSON.
  */
 
 export const DEFAULT_JARVIS_BASE_URL = "https://jarvisai.to/v1";
-export const DEFAULT_JARVIS_MODEL = "gpt-6.3-astra";
+export const DEFAULT_JARVIS_MODEL = "gpt-6.1-sol";
+
+/** Reasoning effort sent to the Responses API. `medium` keeps replies fast. */
+export const JARVIS_REASONING_EFFORT = "medium";
 
 /** Abort when Jarvis does not start answering within this window. */
-export const JARVIS_FIRST_TOKEN_TIMEOUT_MS = 8_000;
+export const JARVIS_FIRST_TOKEN_TIMEOUT_MS = 15_000;
 /** Abort a stream that goes silent between SSE chunks for this long. */
-export const JARVIS_IDLE_TIMEOUT_MS = 12_000;
+export const JARVIS_IDLE_TIMEOUT_MS = 25_000;
 
 interface PendingCall {
   itemId: string;
@@ -188,6 +192,7 @@ export function createJarvisProvider(
         model,
         stream: true,
         input,
+        reasoning: { effort: JARVIS_REASONING_EFFORT },
         ...(instructions ? { instructions } : {}),
         ...(tools.length > 0 ? { tools, tool_choice: "auto" } : {}),
         ...(request.maxTokens !== undefined
