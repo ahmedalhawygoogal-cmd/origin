@@ -6,9 +6,11 @@ import { t, type MessageKey } from "@/lib/i18n";
 /**
  * Auth helpers used by /auth. They only exist in Supabase mode; in mock mode the
  * page keeps its Phase 1 behaviour and never calls these.
+ *
+ * Email verification follows Supabase's default link flow: the user opens the
+ * email and clicks the link, which lands on /auth/callback to exchange the code
+ * for a session.
  */
-
-export type EmailOtpType = "signup" | "email";
 
 /** Error with the Supabase code kept, so the form can branch when needed. */
 export class AuthError extends Error {
@@ -46,7 +48,7 @@ function mapAuthError(error: {
     lower.includes("invalid token") ||
     lower.includes("invalid otp")
   ) {
-    key = "auth.otpInvalid";
+    key = "auth.linkInvalid";
   } else if (
     code === "over_email_send_rate_limit" ||
     code === "over_request_rate_limit" ||
@@ -74,6 +76,7 @@ export async function signUpWithPassword(
   email: string,
   password: string,
   displayName: string,
+  next = "/dashboard",
 ) {
   const supabase = getSupabaseBrowserClient();
   const { data, error } = await supabase.auth.signUp({
@@ -81,7 +84,7 @@ export async function signUpWithPassword(
     password,
     options: {
       data: { display_name: displayName },
-      emailRedirectTo: callbackUrl(),
+      emailRedirectTo: callbackUrl(next),
     },
   });
   if (error) throw mapAuthError(error);
@@ -93,59 +96,30 @@ export async function signUpWithPassword(
   ) {
     throw new AuthError(t("auth.accountExists"), "user_already_exists");
   }
-  // With "Confirm email" enabled Supabase returns no session and sends an OTP.
+  // With "Confirm email" enabled Supabase returns no session and sends a link.
   return { needsEmailConfirmation: data.session === null };
 }
 
-/** Sends a 6-digit code to an existing account. Unknown emails fail silently. */
-export async function sendLoginOtp(email: string) {
-  const supabase = getSupabaseBrowserClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { shouldCreateUser: false },
-  });
-  if (!error) return;
-  const lower = (error.message ?? "").toLowerCase();
-  if (error.code === "user_not_found" || lower.includes("signups not allowed")) {
-    return;
-  }
-  throw mapAuthError(error);
-}
-
-/** Sends the signup confirmation code again for a pending email. */
-export async function resendSignupOtp(email: string) {
+/** Sends the signup confirmation link again for a pending email. */
+export async function resendSignupConfirmation(
+  email: string,
+  next = "/dashboard",
+) {
   const supabase = getSupabaseBrowserClient();
   const { error } = await supabase.auth.resend({
     type: "signup",
     email,
-    options: { emailRedirectTo: callbackUrl() },
+    options: { emailRedirectTo: callbackUrl(next) },
   });
   if (error) throw mapAuthError(error);
 }
 
-/** Verifies the 6-digit code and writes the session cookies. */
-export async function verifyEmailOtp(
-  email: string,
-  token: string,
-  type: EmailOtpType,
-) {
-  const supabase = getSupabaseBrowserClient();
-  const { data, error } = await supabase.auth.verifyOtp({
-    email,
-    token,
-    type,
-  });
-  if (error) throw mapAuthError(error);
-  if (!data.session) {
-    throw new AuthError(t("auth.otpInvalid"), "otp_expired");
-  }
-}
-
-export async function sendMagicLink(email: string) {
+/** Sends a magic sign-in link. Creates the account if it does not exist. */
+export async function sendMagicLink(email: string, next = "/dashboard") {
   const supabase = getSupabaseBrowserClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: callbackUrl() },
+    options: { emailRedirectTo: callbackUrl(next) },
   });
   if (error) throw mapAuthError(error);
 }

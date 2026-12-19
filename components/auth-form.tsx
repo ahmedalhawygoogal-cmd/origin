@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  KeyRound,
   Loader2,
   Mail,
   Send,
@@ -16,22 +15,20 @@ import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import {
   AuthError,
-  resendSignupOtp,
-  sendLoginOtp,
+  resendSignupConfirmation,
+  sendMagicLink,
   signInWithPassword,
   signUpWithPassword,
-  verifyEmailOtp,
-  type EmailOtpType,
 } from "@/lib/data/auth";
 import { usesSupabase } from "@/lib/supabase/config";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type Mode = "signin" | "signup";
-type Step = "form" | "otp";
+type Step = "form" | "sent";
+type SentKind = "signup" | "magic";
 
 const RESEND_SECONDS = 60;
-const OTP_LENGTH = 6;
 
 export function AuthForm({
   next,
@@ -45,11 +42,10 @@ export function AuthForm({
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
   const [step, setStep] = useState<Step>("form");
+  const [sentKind, setSentKind] = useState<SentKind>("signup");
   const [email, setEmail] = useState(usesSupabase ? "" : "demo@origin.studio");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [otp, setOtp] = useState("");
-  const [otpType, setOtpType] = useState<EmailOtpType>("email");
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState<string | null>(
     callbackError ? t("auth.callbackError") : null,
@@ -74,18 +70,16 @@ export function AuthForm({
     return true;
   }
 
-  function goToOtp(type: EmailOtpType, message: string) {
-    setOtpType(type);
-    setOtp("");
-    setStep("otp");
+  function goToSent(kind: SentKind) {
+    setSentKind(kind);
+    setStep("sent");
     setCooldown(RESEND_SECONDS);
     setError(null);
-    setNotice(message);
+    setNotice(null);
   }
 
   function backToForm() {
     setStep("form");
-    setOtp("");
     setError(null);
     setNotice(null);
   }
@@ -115,9 +109,10 @@ export function AuthForm({
           email,
           password,
           name.trim() || email.split("@")[0],
+          next,
         );
         if (result.needsEmailConfirmation) {
-          goToOtp("signup", t("auth.otpSent", { email }));
+          goToSent("signup");
           return;
         }
       } else {
@@ -127,10 +122,10 @@ export function AuthForm({
       router.refresh();
     } catch (caught) {
       if (caught instanceof AuthError && caught.code === "email_not_confirmed") {
-        // The account exists but was never verified: send a fresh code.
+        // The account exists but was never verified: send a fresh link.
         try {
-          await resendSignupOtp(email);
-          goToOtp("signup", t("auth.emailNotConfirmed"));
+          await resendSignupConfirmation(email, next);
+          goToSent("signup");
         } catch (resent) {
           setError(resent instanceof Error ? resent.message : String(resent));
         }
@@ -142,7 +137,7 @@ export function AuthForm({
     }
   }
 
-  async function sendCode() {
+  async function sendMagic() {
     if (!validEmail()) return;
     setError(null);
     setNotice(null);
@@ -154,8 +149,8 @@ export function AuthForm({
 
     setBusy(true);
     try {
-      await sendLoginOtp(email);
-      goToOtp("email", t("auth.otpSentLogin"));
+      await sendMagicLink(email, next);
+      goToSent("magic");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -163,47 +158,23 @@ export function AuthForm({
     }
   }
 
-  async function resendCode() {
+  async function resendLink() {
     if (cooldown > 0) return;
     setError(null);
     setNotice(null);
     setBusy(true);
     try {
-      if (otpType === "signup") {
-        await resendSignupOtp(email);
+      if (sentKind === "signup") {
+        await resendSignupConfirmation(email, next);
       } else {
-        await sendLoginOtp(email);
+        await sendMagicLink(email, next);
       }
-      setOtp("");
       setCooldown(RESEND_SECONDS);
-      setNotice(t("auth.otpResent", { email }));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function verifyOtp(event: React.FormEvent) {
-    event.preventDefault();
-    if (otp.length !== OTP_LENGTH) {
-      setError(t("auth.otpIncomplete"));
-      return;
-    }
-    setError(null);
-    setNotice(null);
-
-    if (!usesSupabase) {
-      router.push(next);
-      return;
-    }
-
-    setBusy(true);
-    try {
-      await verifyEmailOtp(email, otp, otpType);
-      setNotice(t("auth.verified"));
-      router.push(next);
-      router.refresh();
+      setNotice(
+        t(sentKind === "signup" ? "auth.confirmResent" : "auth.magicResent", {
+          email,
+        }),
+      );
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -253,97 +224,65 @@ export function AuthForm({
             <span className="h-1 w-4 rounded-full bg-line" />
           </div>
 
-          {step === "otp" ? (
+          {step === "sent" ? (
             <>
               <span className="grid h-10 w-10 place-items-center rounded-full border border-line bg-paper-2 text-accent">
-                <KeyRound className="h-4 w-4" />
+                <Mail className="h-4 w-4" />
               </span>
               <h1 className="mt-3 font-manga text-[24px] leading-tight text-ink">
-                {t("auth.otpTitle")}
+                {t(
+                  sentKind === "signup"
+                    ? "auth.confirmationTitle"
+                    : "auth.magicTitle",
+                )}
               </h1>
               <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-                {t("auth.otpSubtitle", { email })}
+                {t(
+                  sentKind === "signup"
+                    ? "auth.confirmationBody"
+                    : "auth.magicBody",
+                  { email },
+                )}
               </p>
 
-              <form onSubmit={verifyOtp} className="mt-5 space-y-3.5">
-                <Field label={t("auth.otpLabel")} htmlFor="otp">
-                  <input
-                    id="otp"
-                    name="otp"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="one-time-code"
-                    maxLength={OTP_LENGTH}
-                    dir="ltr"
-                    autoFocus
-                    value={otp}
-                    onChange={(event) =>
-                      setOtp(
-                        event.target.value
-                          .replace(/\D/g, "")
-                          .slice(0, OTP_LENGTH),
-                      )
-                    }
-                    onPaste={(event) => {
-                      const pasted = event.clipboardData
-                        .getData("text")
-                        .replace(/\D/g, "")
-                        .slice(0, OTP_LENGTH);
-                      if (!pasted) return;
-                      event.preventDefault();
-                      setOtp(pasted);
-                    }}
-                    placeholder="000000"
-                    className="ink-input h-14 w-full pl-[0.4em] text-center font-latin text-[26px] font-bold tracking-[0.4em] text-ink placeholder:text-muted/30"
-                  />
-                </Field>
-
+              <div className="mt-5 space-y-3">
                 {errorBox}
                 {noticeBox}
 
                 <Button
-                  type="submit"
+                  type="button"
                   variant="primary"
                   size="lg"
                   className="w-full"
-                  disabled={busy || otp.length !== OTP_LENGTH}
+                  onClick={resendLink}
+                  disabled={busy || cooldown > 0}
                 >
                   {busy ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      {t("auth.otpVerifying")}
+                      {t("auth.working")}
                     </>
+                  ) : cooldown > 0 ? (
+                    t("auth.linkResendIn", { seconds: cooldown })
                   ) : (
-                    <>
-                      {t("auth.otpVerify")}
-                      <ArrowLeft className="h-4 w-4" />
-                    </>
+                    t(
+                      sentKind === "signup"
+                        ? "auth.confirmResend"
+                        : "auth.magicResend",
+                    )
                   )}
                 </Button>
-              </form>
-
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={backToForm}
-                  disabled={busy}
-                  className="inline-flex items-center gap-1.5 px-1 py-2 text-[12px] font-bold text-muted transition-colors hover:text-ink disabled:opacity-60"
-                >
-                  <ArrowRight className="h-3.5 w-3.5" />
-                  {t("auth.otpBack")}
-                </button>
-                <button
-                  type="button"
-                  onClick={resendCode}
-                  disabled={busy || cooldown > 0}
-                  className="px-1 py-2 text-[12px] font-bold text-accent transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70"
-                >
-                  {cooldown > 0
-                    ? t("auth.otpResendIn", { seconds: cooldown })
-                    : t("auth.otpResend")}
-                </button>
               </div>
+
+              <button
+                type="button"
+                onClick={backToForm}
+                disabled={busy}
+                className="mt-3 inline-flex items-center gap-1.5 px-1 py-2 text-[12px] font-bold text-muted transition-colors hover:text-ink disabled:opacity-60"
+              >
+                <ArrowRight className="h-3.5 w-3.5" />
+                {t("auth.linkBack")}
+              </button>
             </>
           ) : (
             <>
@@ -441,12 +380,12 @@ export function AuthForm({
 
               <button
                 type="button"
-                onClick={sendCode}
+                onClick={sendMagic}
                 disabled={busy}
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-[12.5px] font-bold text-ink transition-colors hover:bg-paper-2 disabled:opacity-60"
               >
                 <Mail className="h-3.5 w-3.5" />
-                {t("auth.sendCode")}
+                {t("auth.sendMagic")}
               </button>
 
               {!usesSupabase ? (
