@@ -2,10 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { ArrowRight, ImageIcon, PenLine, Sparkles } from "lucide-react";
-import { Brand } from "@/components/brand";
-import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass, textareaClass } from "@/components/ui/field";
 import { formatNumber } from "@/lib/format";
@@ -84,14 +81,8 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
-        <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-2 px-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2">
-            <Link href="/dashboard" className="min-w-0 shrink-0" aria-label="Origin">
-              <Brand withTagline={false} />
-            </Link>
-            <AgentEntryButton />
-          </div>
+      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-sm" dir="rtl">
+        <div className="mx-auto flex h-14 max-w-2xl items-center gap-1 px-2 sm:px-4">
           <button
             type="button"
             onClick={() => {
@@ -107,13 +98,13 @@ export default function ProfilePage() {
           >
             <ArrowRight className="h-5 w-5" />
           </button>
+          <h1 className="truncate font-manga text-[20px] leading-tight text-ink">
+            {t("profile.title")}
+          </h1>
         </div>
       </header>
 
-      <main className="animate-fade-up mx-auto max-w-2xl space-y-4 px-3 py-7 sm:px-5 sm:py-9">
-        <div className="px-1">
-          <h1 className="font-manga text-[27px] leading-tight">{t("profile.title")}</h1>
-        </div>
+      <main className="animate-fade-up mx-auto max-w-2xl space-y-4 px-3 pb-24 pt-5 sm:px-5 sm:pt-7">
 
         <section className="rounded-2xl border border-ink/10 bg-surface p-4 sm:p-5">
           <div className="space-y-3.5">

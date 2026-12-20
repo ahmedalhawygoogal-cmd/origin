@@ -5,6 +5,7 @@ import { use, useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
   BookOpen,
   ChevronDown,
   ChevronUp,
@@ -12,6 +13,7 @@ import {
   Printer,
   Trash2,
 } from "lucide-react";
+import { StudioTabs } from "@/components/studio/studio-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SceneStatusBadge } from "@/components/scene-status-badge";
@@ -22,7 +24,39 @@ import {
   projectScenes,
   sceneWordCount,
   useStudio,
+  type Scene,
 } from "@/lib/data";
+
+/**
+ * Extracts a calm ~140-character preview for scene cards.
+ * Uses summary -> beat -> readable prose from the scene's blocks.
+ */
+function scenePreviewText(scene: Scene): string {
+  const summary = scene.summary?.trim();
+  if (summary) return summary;
+  const beat = scene.beat?.trim();
+  if (beat) return beat;
+
+  const rawProse = (scene.blocks ?? [])
+    .map((block) => {
+      const text = block.text?.trim();
+      if (!text) return "";
+      if (block.type === "dialogue" && block.speaker_name?.trim()) {
+        return `${block.speaker_name.trim()}: «${text}»`;
+      }
+      return text;
+    })
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!rawProse) return "—";
+  if (rawProse.length <= 140) return rawProse;
+  const sliced = rawProse.slice(0, 140);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return `${(lastSpace > 90 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
+}
 
 /* The print sheet and confirm dialog only mount on demand, keeping them out of
    the script route's first JS payload. */
@@ -86,47 +120,63 @@ export default function ScriptPage({
   }
 
   return (
-    <div className="animate-fade-up pt-1 sm:pt-0" dir="rtl">
-      <header className="mb-2 flex items-center justify-between gap-2 border-b border-ink/10 px-1 pb-3.5">
-        <h1 className="shrink-0 font-manga text-[22px] leading-[1.35] sm:text-[26px]">
-          {t("script.title")}
-        </h1>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            variant="primary"
-            size="sm"
-            className="h-8 px-2.5 text-[11.5px] sm:h-9 sm:px-3 sm:text-[12px]"
-            onClick={() => {
-              const id = actions.addScene(projectId);
-              router.push(`/p/${projectId}/scene/${id}`);
-            }}
-          >
-            <Plus className="h-3.5 w-3.5 shrink-0" />
-            <span>{t("script.addScene")}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="h-8 px-2.5 text-[11.5px] sm:h-9 sm:px-3 sm:text-[12px]"
-            onClick={() => setReadingAll(true)}
-            disabled={scenes.length === 0}
-          >
-            <BookOpen className="h-3.5 w-3.5 shrink-0" />
-            <span>{t("script.readAll")}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label={t("print.button")}
-            title={t("print.button")}
-            className="h-8 px-2.5 text-[11.5px] sm:h-9 sm:px-3 sm:text-[12px]"
-            onClick={() => setPrinting(true)}
-          >
-            <Printer className="h-3.5 w-3.5 shrink-0" />
-            <span className="sm:hidden">PDF</span>
-            <span className="hidden sm:inline">{t("print.button")}</span>
-          </Button>
+    <div className="animate-fade-up" dir="rtl">
+      <header className="no-print sticky top-0 z-30 -mx-3 mb-4 border-b border-line bg-paper/95 backdrop-blur-sm sm:-mx-4">
+        <div className="flex h-14 items-center justify-between gap-2 px-2 sm:px-3">
+          <div className="flex min-w-0 items-center gap-1">
+            <Link
+              href="/dashboard"
+              prefetch
+              aria-label={t("common.back")}
+              title={t("common.back")}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+            >
+              <ArrowRight className="h-5 w-5" />
+            </Link>
+            <div className="min-w-0">
+              <h1 className="truncate font-manga text-[19px] leading-tight text-ink sm:text-[21px]">
+                {t("script.title")}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setReadingAll(true)}
+              disabled={scenes.length === 0}
+              aria-label={t("script.readAll")}
+              title={t("script.readAll")}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink transition-colors hover:bg-paper-2 disabled:opacity-40 sm:px-3"
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">{t("script.readAll")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPrinting(true)}
+              aria-label={t("print.button")}
+              title={t("print.button")}
+              className="grid h-9 w-9 place-items-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-paper-2 sm:w-auto sm:gap-1.5 sm:px-3 sm:inline-flex"
+            >
+              <Printer className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden text-[12px] font-semibold sm:inline">PDF</span>
+            </button>
+            <Button
+              variant="primary"
+              size="sm"
+              className="h-9 px-3 text-[12px]"
+              onClick={() => {
+                const id = actions.addScene(projectId);
+                router.push(`/p/${projectId}/scene/${id}`);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span>{t("script.addScene")}</span>
+            </Button>
+          </div>
         </div>
+        <StudioTabs projectId={projectId} active="script" />
       </header>
 
       {scenes.length === 0 ? (
@@ -149,17 +199,18 @@ export default function ScriptPage({
         <ol className="space-y-2.5">
           {scenes.map((scene, index) => {
             const words = sceneWordCount(scene);
+            const preview = scenePreviewText(scene);
             return (
               <li
                 key={scene.id}
-                className="group overflow-hidden rounded-2xl border border-ink/12 bg-surface hover:border-ink/25"
+                className="group overflow-hidden rounded-2xl border border-line bg-surface hover:border-ink/25"
               >
                 <Link
                   href={`/p/${projectId}/scene/${scene.id}`}
                   className="block p-3.5 sm:p-4"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="brand-latin shrink-0 rounded-full border border-ink/12 bg-paper-2 px-2 py-0.5 text-[10px] font-black text-muted">
+                    <span className="brand-latin shrink-0 rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[10px] font-black text-muted">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <span
@@ -176,12 +227,12 @@ export default function ScriptPage({
                     dir="auto"
                     className="bidi mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted"
                   >
-                    {scene.beat || "—"}
+                    {preview}
                   </p>
                 </Link>
 
                 {/* Card footer: metadata on the right, reorder/delete controls aligned on the left */}
-                <div className="flex items-center justify-between gap-2 border-t border-ink/8 bg-paper-2/40 px-3 py-1.5 sm:px-4">
+                <div className="flex items-center justify-between gap-2 border-t border-line/70 bg-paper-2/40 px-3 py-1.5 sm:px-4">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] font-bold text-muted">
                     <span>{t("script.wordCount", { count: words })}</span>
                     <span className="text-ink/20">·</span>

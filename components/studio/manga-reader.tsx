@@ -57,10 +57,10 @@ export function ReaderModeSwitcher({
           onClick={onToggleBubbles}
           aria-pressed={showBubbles}
           className={cn(
-            "inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold whitespace-nowrap transition-colors sm:px-3.5 [html[data-style='comic']_&]:rounded-[6px]",
+            "inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold whitespace-nowrap transition-colors sm:px-3.5 [html[data-style='comic']_&]:rounded-[6px]",
             showBubbles
-              ? "border-accent/65 bg-accent/10 text-ink"
-              : "border-ink/20 bg-surface text-muted hover:border-ink/40",
+              ? "border-accent/55 bg-accent/10 text-ink"
+              : "border-line bg-surface text-muted hover:border-ink/30",
           )}
         >
           {showBubbles ? (

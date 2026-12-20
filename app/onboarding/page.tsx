@@ -5,8 +5,6 @@ import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Loader2, RefreshCw, Sparkles } from "lucide-react";
-import { Brand } from "@/components/brand";
-import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { Button } from "@/components/ui/button";
 import { textareaClass, inputClass } from "@/components/ui/field";
 import { Field } from "@/components/ui/field";
@@ -165,16 +163,19 @@ function OnboardingContent() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-6 sm:px-5 sm:py-8">
-      <header className="flex items-center justify-between gap-2 border-b border-ink/10 py-3">
-        <div className="flex min-w-0 items-center gap-2">
+      <header className="flex h-14 items-center justify-between gap-2 border-b border-line">
+        <div className="flex min-w-0 items-center gap-1">
           <Link
-            href="/"
-            aria-label="Origin"
-            className="inline-flex min-w-0 shrink-0 items-center"
+            href={previewing ? "/dashboard" : "/"}
+            aria-label={t("common.back")}
+            title={t("common.back")}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
           >
-            <Brand withTagline={false} />
+            <ArrowRight className="h-5 w-5 shrink-0" />
           </Link>
-          <AgentEntryButton />
+          <span className="truncate font-manga text-[19px] leading-tight text-ink">
+            عالم جديد
+          </span>
         </div>
         {!previewing ? (
           <button
@@ -186,21 +187,12 @@ function OnboardingContent() {
                 createManually();
               }
             }}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 bg-surface px-3.5 text-[12px] font-bold leading-none text-ink transition-colors hover:border-ink/35"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 text-[12px] font-bold leading-none text-ink transition-colors hover:border-ink/35"
           >
             <span>تخطي</span>
             <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           </button>
-        ) : (
-          <Link
-            href="/dashboard"
-            aria-label={t("common.back")}
-            title={t("common.back")}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-2 active:bg-paper-2/80"
-          >
-            <ArrowRight className="h-5 w-5 shrink-0" />
-          </Link>
-        )}
+        ) : null}
       </header>
 
       <div className="mt-5">

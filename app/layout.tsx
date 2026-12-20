@@ -12,6 +12,7 @@ import { DataProvider } from "@/lib/data";
 import PwaRegister from "@/components/pwa-register";
 import { PageTransition } from "@/components/page-transition";
 import { SettingsApplier } from "@/components/settings-applier";
+import { FloatingActionPocket } from "@/components/agent/floating-action-pocket";
 
 /* Primary UI face: the only Arabic family that preloads, so the first paint is
    never blocked by calligraphy files. */
@@ -164,6 +165,7 @@ export default function RootLayout({
           <PageTransition>{children}</PageTransition>
         </DataProvider>
         <SettingsApplier />
+        <FloatingActionPocket />
         <PwaRegister />
       </body>
     </html>

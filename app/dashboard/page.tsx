@@ -4,13 +4,10 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Plus, Trash2 } from "lucide-react";
-import { Brand } from "@/components/brand";
-import { AgentEntryButton } from "@/components/agent/agent-entry-button";
+import { ArrowRight, LogOut, Plus, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DailySpark } from "@/components/studio/daily-spark";
 import { useAppSettings } from "@/lib/settings";
-import { MockPanel } from "@/components/studio/mock-panel";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { usesSupabase } from "@/lib/supabase/config";
@@ -30,25 +27,29 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper" dir="rtl">
-        <div className="workspace-container mx-auto flex h-16 max-w-3xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-5">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <span className="min-w-0 shrink-0" aria-label="Origin">
-              <Brand withTagline={false} />
-            </span>
-          </div>
-
-          <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
-            <AgentEntryButton />
+      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-sm" dir="rtl">
+        <div className="workspace-container mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-1">
             <Link
               href="/"
-              className="inline-flex h-8 shrink-0 items-center rounded-full border border-ink/15 px-2.5 text-[11.5px] font-bold transition-colors hover:border-ink/40 sm:h-9 sm:px-3 sm:text-[12.5px]"
+              prefetch
+              aria-label={t("common.back")}
+              title={t("common.back")}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
             >
-              {t("dashboard.home")}
+              <ArrowRight className="h-5 w-5" />
             </Link>
-            <div className="hidden shrink-0 sm:block">
-              <MockPanel />
-            </div>
+            <h1 className="truncate font-manga text-[20px] leading-tight text-ink sm:text-[22px]">
+              {t("dashboard.title")}
+            </h1>
+            {hydrated && db.projects.length > 0 ? (
+              <span className="shrink-0 rounded-full border border-line bg-surface px-2 py-0.5 text-[10.5px] font-bold text-muted tabular-nums">
+                {db.projects.length}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
             {usesSupabase ? (
               <button
                 type="button"
@@ -59,14 +60,14 @@ export default function DashboardPage() {
                   router.push("/auth");
                   router.refresh();
                 }}
-                className="grid h-8 w-8 place-items-center rounded-full border border-ink/15 text-ink transition-colors hover:border-ink/40 sm:h-9 sm:w-9"
+                className="grid h-9 w-9 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink"
               >
                 <LogOut className="h-4 w-4" />
               </button>
             ) : null}
             <Link
               href="/onboarding"
-              className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-accent px-2.5 text-[11.5px] font-bold text-accent-fg transition-opacity hover:opacity-90 sm:h-9 sm:gap-1.5 sm:px-3.5 sm:text-[12.5px]"
+              className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-accent px-3 text-[12px] font-bold text-accent-fg transition-opacity hover:opacity-90 sm:gap-1.5 sm:px-3.5 sm:text-[12.5px]"
             >
               <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span>{t("dashboard.new")}</span>
@@ -75,19 +76,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <main className="workspace-container animate-fade-up mx-auto max-w-3xl px-3 pb-24 pt-6 sm:px-5 sm:pt-9">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-2 px-1">
-          <div className="min-w-0">
-            <h1 className="font-manga text-[27px] leading-tight sm:text-[31px]">
-              {t("dashboard.title")}
-            </h1>
-          </div>
-          {hydrated && db.projects.length > 0 ? (
-            <span className="rounded-full border border-ink/15 px-2.5 py-0.5 text-[11px] font-bold text-muted">
-              {db.projects.length}
-            </span>
-          ) : null}
-        </div>
+      <main className="workspace-container animate-fade-up mx-auto max-w-3xl px-3 pb-24 pt-5 sm:px-5 sm:pt-7">
 
         {settings.showDailySpark ? <DailySpark /> : null}
 

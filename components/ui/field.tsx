@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "w-full min-w-0 rounded-xl border border-ink/15 bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-ink/40 focus:outline-none disabled:opacity-60";
+  "w-full min-w-0 rounded-xl border border-ink/15 bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-accent/55 focus-visible:border-accent/55 focus:outline-none focus-visible:outline-none disabled:opacity-60";
 
 export const textareaClass =
-  "w-full min-w-0 resize-y rounded-xl border border-ink/15 bg-surface px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted/60 transition-colors focus:border-ink/40 focus:outline-none disabled:opacity-60";
+  "w-full min-w-0 resize-y rounded-xl border border-ink/15 bg-surface px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted/60 transition-colors focus:border-accent/55 focus-visible:border-accent/55 focus:outline-none focus-visible:outline-none disabled:opacity-60";
 
 export function Label({
   children,

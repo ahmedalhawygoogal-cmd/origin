@@ -1586,7 +1586,7 @@ export function AgentWorkspace() {
             ) : null}
 
             {/* Single sleek floating pill */}
-            <div className="flex items-end gap-1.5 rounded-[26px] border border-line bg-surface p-1.5 shadow-sm transition-colors focus-within:border-accent/50">
+            <div className="flex items-end gap-1.5 rounded-[26px] border border-line bg-surface p-1.5 shadow-sm transition-colors focus-within:border-accent/55">
               <button
                 type="button"
                 onClick={() => {
@@ -1601,10 +1601,10 @@ export function AgentWorkspace() {
                     : `الوضع الحالي: ${activeModeOption.label}`
                 }
                 className={cn(
-                  "inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full transition-colors",
+                  "inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-full transition-colors outline-none focus:outline-none focus-visible:outline-none",
                   quickMode === "free"
-                    ? "w-9 text-ink-soft hover:bg-paper-2 hover:text-ink"
-                    : "bg-paper-2 px-2.5 text-[11.5px] font-semibold text-ink hover:bg-paper-2/80",
+                    ? "w-10 text-ink-soft hover:bg-paper-2 hover:text-ink"
+                    : "bg-paper-2 px-3 text-[11.5px] font-semibold text-ink hover:bg-paper-2/80",
                 )}
               >
                 {quickMode === "free" ? (
@@ -1642,7 +1642,7 @@ export function AgentWorkspace() {
                     : activeModeOption.placeholder
                 }
                 aria-label="رسالتك للوكيل الإبداعي"
-                className="bidi max-h-40 min-h-[36px] min-w-0 flex-1 resize-none overflow-y-hidden bg-transparent px-1.5 py-1.5 text-[14px] leading-relaxed text-ink [scrollbar-width:none] placeholder:text-muted focus:outline-none [&::-webkit-scrollbar]:hidden"
+                className="bidi max-h-40 min-h-[40px] min-w-0 flex-1 resize-none overflow-y-hidden border-0 bg-transparent px-2.5 py-2 text-[14px] leading-[1.6] text-ink outline-none [scrollbar-width:none] placeholder:text-muted/85 focus:outline-none focus-visible:outline-none [&::-webkit-scrollbar]:hidden"
               />
 
               {streaming ? (
@@ -1651,7 +1651,7 @@ export function AgentWorkspace() {
                   onClick={() => abortRef.current?.abort()}
                   aria-label="إيقاف التوليد"
                   title="إيقاف التوليد"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-danger/15 text-danger transition-colors hover:bg-danger/25 active:scale-[0.96]"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-danger/15 text-danger transition-colors outline-none hover:bg-danger/25 focus:outline-none focus-visible:outline-none active:scale-[0.96]"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" />
                 </button>
@@ -1660,7 +1660,7 @@ export function AgentWorkspace() {
                   type="submit"
                   disabled={!draft.trim() || loadingConversation}
                   aria-label="إرسال"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-opacity hover:opacity-90 active:scale-[0.96] disabled:opacity-35"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-opacity outline-none hover:opacity-90 focus:outline-none focus-visible:outline-none active:scale-[0.96] disabled:opacity-35"
                 >
                   <ArrowUp className="h-4.5 w-4.5 stroke-[2.25]" />
                 </button>

@@ -13,8 +13,6 @@ import {
   MessagesSquare,
   Sparkles,
 } from "lucide-react";
-import { Brand } from "@/components/brand";
-import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 
 type GuideTab = "bible" | "roleplay" | "draw";
 
@@ -105,15 +103,8 @@ function GuideContent() {
 
   return (
     <div className="min-h-dvh bg-paper text-ink" dir="rtl">
-      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-2 px-4 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2">
-            <Link href="/" aria-label="Origin" className="shrink-0">
-              <Brand withTagline={false} />
-            </Link>
-            <AgentEntryButton />
-          </div>
-
+      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-4xl items-center gap-1 px-2 sm:px-4">
           <Link
             href="/"
             aria-label="رجوع"
@@ -122,10 +113,13 @@ function GuideContent() {
           >
             <ArrowRight className="h-5 w-5" />
           </Link>
+          <span className="truncate font-manga text-[20px] leading-tight text-ink">
+            دليل الاستوديو
+          </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-5 sm:pt-8">
+      <main className="mx-auto max-w-4xl px-4 pb-24 pt-5 sm:px-5 sm:pt-7">
         <div
           role="tablist"
           aria-label="مسارات الاستوديو"

@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { usesSupabase } from "@/lib/supabase/config";
 import { Brand } from "@/components/brand";
-import { AgentEntryButton } from "@/components/agent/agent-entry-button";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -95,7 +94,6 @@ export default function LandingPage() {
             </Link>
           </div>
           <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <AgentEntryButton />
             <Link
               href="/settings"
               aria-label="الإعدادات"

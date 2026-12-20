@@ -3,11 +3,12 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Printer, Share2 } from "lucide-react";
+import { ArrowRight, Maximize2, Minimize2, Printer, Share2 } from "lucide-react";
 import { MangaReader, ReaderModeSwitcher } from "@/components/studio/manga-reader";
 import type { Block, Project, Scene, SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { useAppSettings, type MangaReaderMode } from "@/lib/settings";
+import { cn } from "@/lib/utils";
 
 const ShareSceneDialog = dynamic(
   () => import("@/components/studio/share-scene-dialog").then((mod) => mod.ShareSceneDialog),
@@ -26,9 +27,9 @@ interface PageEntry {
 }
 
 /**
- * Unified reader shared across:
- * - Inline Scenario reader inside StudioShell (Header 1 above, Header 2 card below)
- * - Standalone `/p/[projectId]/read` page (Header 2 card at top)
+ * Unified distraction-free reader shared across:
+ * - Standalone `/p/[projectId]/read` page
+ * - Inline full-screen Scenario & single-scene reader
  * - Optional read-only views (`exitVariant="none"`, `readOnly`)
  */
 export function StoryReader({
@@ -54,9 +55,23 @@ export function StoryReader({
   const [bubblesOverride, setBubblesOverride] = useState<boolean | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
 
   const mode = modeOverride ?? settings.mangaReaderMode;
   const showBubbles = bubblesOverride ?? settings.mangaAutoBubbles;
+
+  // Sync Focus Reading Mode to <html> so the global floating AI pocket hides smoothly.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (focusMode) {
+      root.dataset.readerFocus = "true";
+    } else {
+      delete root.dataset.readerFocus;
+    }
+    return () => {
+      delete root.dataset.readerFocus;
+    };
+  }, [focusMode]);
 
   const hasAnyImage = useMemo(
     () =>
@@ -150,8 +165,14 @@ export function StoryReader({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !shareOpen && exitVariant !== "none") {
-        handleExit();
+      if (event.key === "Escape" && !shareOpen) {
+        if (focusMode) {
+          setFocusMode(false);
+          return;
+        }
+        if (exitVariant !== "none") {
+          handleExit();
+        }
       }
       if (mode === "page" && pageEntries.length > 0 && !shareOpen) {
         if (event.key === "ArrowLeft") {
@@ -165,94 +186,145 @@ export function StoryReader({
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [exitVariant, handleExit, mode, pageEntries.length, shareOpen]);
+  }, [exitVariant, focusMode, handleExit, mode, pageEntries.length, shareOpen]);
+
+  const handleStoryTap = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (!focusMode) return;
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest("button, a, input, textarea, select, [role='button']")) {
+        return;
+      }
+      const selection = window.getSelection();
+      if (selection && selection.toString().trim().length > 0) {
+        return;
+      }
+      setFocusMode(false);
+    },
+    [focusMode],
+  );
 
   const showExitButton = !readOnly && exitVariant !== "none";
   const showShareButton = !readOnly && Boolean(activeSceneForShare);
+  const readerHeading =
+    scenes.length === 1
+      ? scenes[0].title || project.title || t("script.untitled")
+      : project.title || t("script.untitled");
+
+  const isOverlay = exitVariant === "close";
 
   return (
     <div
-      className="print-sheet animate-fade-in w-full min-w-0 max-w-full overflow-x-hidden pb-6"
+      className={cn(
+        "print-sheet animate-fade-in w-full min-w-0 max-w-full overflow-x-hidden",
+        isOverlay && "fixed inset-0 z-40 overflow-y-auto bg-paper",
+        focusMode
+          ? "min-h-dvh bg-paper pb-12 pt-[max(1rem,env(safe-area-inset-top))]"
+          : "pb-20",
+      )}
       dir="rtl"
     >
-      {/* Header 2: Compact Reader Header Card flowing cleanly in document flow */}
-      <section
-        aria-label={project.title || t("script.readAll")}
-        className="no-print mb-4 mt-1 rounded-2xl border border-line bg-surface p-3.5 shadow-xs sm:p-4"
-      >
-        {/* Row 1: Project title & subtitle (right) + icon-only back button (left) */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h2
-              dir="auto"
-              className="bidi truncate font-manga text-[20px] leading-snug text-ink sm:text-[22px]"
-            >
-              {project.title || t("script.untitled")}
-            </h2>
-            <p className="mt-0.5 text-[12px] font-medium text-muted">
-              {t("script.title")} · {scenes.length}
-            </p>
-          </div>
-
-          {showExitButton ? (
-            <button
-              type="button"
-              onClick={handleExit}
-              aria-label={t("common.back")}
-              title={t("common.back")}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-2 active:bg-paper-2/80"
-            >
-              <ArrowRight className="h-5 w-5 shrink-0" />
-            </button>
-          ) : null}
-        </div>
-
-        {/* Row 2: Equal-width PDF/Print + Share pills */}
-        <div
-          className={
-            showShareButton
-              ? "mt-3 grid grid-cols-2 gap-2"
-              : "mt-3 grid grid-cols-1 gap-2"
-          }
+      {/* Floating minimal exit pill visible only in Focus Reading Mode */}
+      {focusMode ? (
+        <button
+          type="button"
+          onClick={() => setFocusMode(false)}
+          aria-label="إظهار أدوات القراءة"
+          title="إظهار أدوات القراءة"
+          className="no-print fixed start-3 top-[max(0.75rem,env(safe-area-inset-top))] z-50 inline-flex h-9 w-9 items-center justify-center rounded-full border border-line/80 bg-surface/75 text-ink-soft shadow-sm backdrop-blur-md transition-opacity hover:bg-surface hover:text-ink"
         >
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink transition-colors hover:bg-paper-2"
-          >
-            <Printer className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{t("print.button")}</span>
-          </button>
+          <Minimize2 className="h-4 w-4" />
+        </button>
+      ) : null}
 
-          {showShareButton ? (
-            <button
-              type="button"
-              onClick={() => setShareOpen(true)}
-              className="inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink transition-colors hover:bg-paper-2"
-            >
-              <Share2 className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t("share.button")}</span>
-            </button>
-          ) : null}
-        </div>
+      {/* Single slim sticky reader bar */}
+      {!focusMode ? (
+        <header
+          aria-label={readerHeading}
+          className="no-print sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-sm"
+        >
+          <div className="mx-auto max-w-4xl px-2 sm:px-3">
+            <div className="flex h-13 items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1">
+                {showExitButton ? (
+                  <button
+                    type="button"
+                    onClick={handleExit}
+                    aria-label={t("common.back")}
+                    title={t("common.back")}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+                  >
+                    <ArrowRight className="h-5 w-5 shrink-0" />
+                  </button>
+                ) : null}
+                <h2
+                  dir="auto"
+                  className="bidi truncate font-manga text-[17px] leading-tight text-ink sm:text-[19px]"
+                >
+                  {readerHeading}
+                </h2>
+              </div>
 
-        {/* Row 3: 3-mode switcher (right) + الفقاعات toggle (left) */}
-        <div className="mt-3 border-t border-ink/10 pt-2.5">
-          <ReaderModeSwitcher
-            mode={mode}
-            onModeChange={(next) => {
-              setModeOverride(next);
-              setPageIndex(0);
-            }}
-            showBubbles={showBubbles}
-            onToggleBubbles={() => setBubblesOverride(!showBubbles)}
-            hasAnyImage={hasAnyImage}
-          />
-        </div>
-      </section>
+              <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  aria-label={t("print.button")}
+                  title={t("print.button")}
+                  className="grid h-9 w-9 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink"
+                >
+                  <Printer className="h-4 w-4 shrink-0" />
+                </button>
 
-      {/* Scene Content */}
-      <div className="w-full min-w-0 max-w-full overflow-x-hidden">
+                {showShareButton ? (
+                  <button
+                    type="button"
+                    onClick={() => setShareOpen(true)}
+                    aria-label={t("share.button")}
+                    title={t("share.button")}
+                    className="grid h-9 w-9 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink"
+                  >
+                    <Share2 className="h-4 w-4 shrink-0" />
+                  </button>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => setFocusMode(true)}
+                  aria-label="وضع القراءة المركّز"
+                  title="وضع القراءة المركّز"
+                  className="grid h-9 w-9 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink"
+                >
+                  <Maximize2 className="h-4 w-4 shrink-0" />
+                </button>
+              </div>
+            </div>
+
+            <div className="pb-2">
+              <ReaderModeSwitcher
+                mode={mode}
+                onModeChange={(next) => {
+                  setModeOverride(next);
+                  setPageIndex(0);
+                }}
+                showBubbles={showBubbles}
+                onToggleBubbles={() => setBubblesOverride(!showBubbles)}
+                hasAnyImage={hasAnyImage}
+              />
+            </div>
+          </div>
+        </header>
+      ) : null}
+
+      {/* Story Content */}
+      <div
+        onClick={handleStoryTap}
+        className={cn(
+          "w-full min-w-0 max-w-full overflow-x-hidden",
+          focusMode ? "px-2 sm:px-4" : "px-2 pt-3 sm:px-4 sm:pt-4",
+        )}
+      >
         {scenes.length === 0 ? (
           <p className="manga-panel-flat px-4 py-10 text-center text-[13px] text-muted">
             {t("reader.empty")}

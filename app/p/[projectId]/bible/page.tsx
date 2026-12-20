@@ -4,6 +4,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   Download,
   Loader2,
@@ -11,6 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { StudioTabs } from "@/components/studio/studio-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -107,16 +109,31 @@ export default function BiblePage({
   }
 
   return (
-    <div className="animate-fade-up space-y-8 pt-2 sm:space-y-10 sm:pt-0">
-      <header className="border-b border-ink/10 pb-4" dir="rtl">
-        <h1 className="font-manga text-[26px] leading-[1.35]">
-          {t("bible.title")}
-        </h1>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <ExpandableBibleCard label={t("bible.logline")} text={project.logline} />
-          <ExpandableBibleCard label={t("bible.summary")} text={project.summary} />
+    <div className="animate-fade-up space-y-6 sm:space-y-8" dir="rtl">
+      <header className="no-print sticky top-0 z-30 -mx-3 border-b border-line bg-paper/95 backdrop-blur-sm sm:-mx-4">
+        <div className="flex h-14 items-center justify-between gap-2 px-2 sm:px-3">
+          <div className="flex min-w-0 items-center gap-1">
+            <Link
+              href="/dashboard"
+              prefetch
+              aria-label={t("common.back")}
+              title={t("common.back")}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+            >
+              <ArrowRight className="h-5 w-5" />
+            </Link>
+            <h1 className="truncate font-manga text-[19px] leading-tight text-ink sm:text-[21px]">
+              {t("bible.title")}
+            </h1>
+          </div>
         </div>
+        <StudioTabs projectId={projectId} active="bible" />
       </header>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <ExpandableBibleCard label={t("bible.logline")} text={project.logline} />
+        <ExpandableBibleCard label={t("bible.summary")} text={project.summary} />
+      </div>
 
       {proposals.length > 0 ? (
         <section className="rounded-2xl border border-ink/10 bg-[#fdf8e7] p-4">

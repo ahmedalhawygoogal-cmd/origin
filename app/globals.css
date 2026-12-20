@@ -191,9 +191,26 @@ body {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
+a,
+button,
+input,
+textarea,
+select,
+summary,
+[role="button"],
+[tabindex] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+*:focus,
 *:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+}
+
+html[data-reader-focus="true"] .floating-action-pocket {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(16px);
 }
 
 /* Latin brand wordmark and Latin-only runs */

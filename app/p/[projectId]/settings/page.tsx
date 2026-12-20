@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Loader2, Trash2 } from "lucide-react";
+import { ArrowRight, Download, Loader2, Trash2 } from "lucide-react";
+import { StudioTabs } from "@/components/studio/studio-shell";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass, textareaClass } from "@/components/ui/field";
 
@@ -106,11 +107,25 @@ export default function SettingsPage({
   };
 
   return (
-    <div className="animate-fade-up mx-auto max-w-3xl space-y-4">
-      <header className="px-1" dir="rtl">
-        <h1 className="font-manga text-[26px] leading-tight">
-          {t("settings.title")}
-        </h1>
+    <div className="animate-fade-up mx-auto w-full max-w-3xl space-y-4" dir="rtl">
+      <header className="no-print sticky top-0 z-30 -mx-3 border-b border-line bg-paper/95 backdrop-blur-sm sm:-mx-4">
+        <div className="flex h-14 items-center justify-between gap-2 px-2 sm:px-3">
+          <div className="flex min-w-0 items-center gap-1">
+            <Link
+              href="/dashboard"
+              prefetch
+              aria-label={t("common.back")}
+              title={t("common.back")}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+            >
+              <ArrowRight className="h-5 w-5" />
+            </Link>
+            <h1 className="truncate font-manga text-[19px] leading-tight text-ink sm:text-[21px]">
+              {t("settings.title")}
+            </h1>
+          </div>
+        </div>
+        <StudioTabs projectId={projectId} active="settings" />
       </header>
 
       <section className="manga-panel p-4 sm:p-5">
