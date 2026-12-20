@@ -100,18 +100,24 @@ function Toggle({
   onChange,
   label,
   hint,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
   hint?: string;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       aria-pressed={checked}
-      className="flex w-full items-center justify-between gap-3 rounded-xl border border-ink/10 bg-paper-2/60 px-3 py-2.5 text-right text-[13px] font-bold"
+      className={
+        "flex w-full items-center justify-between gap-3 rounded-xl border border-ink/10 bg-paper-2/60 px-3 py-2.5 text-right text-[13px] font-bold outline-none transition-opacity focus:outline-none focus-visible:outline-none " +
+        (disabled ? "cursor-not-allowed opacity-45" : "")
+      }
     >
       <span className="min-w-0 flex-1">
         <span className="block">{label}</span>
@@ -371,6 +377,31 @@ export default function SettingsPage() {
 
         {/* 5. تخصيص الواجهة */}
         <Card title="تخصيص الواجهة">
+          <Toggle
+            label="إظهار جيب الذكاء الاصطناعي"
+            hint="يعرض أو يخفي زر AI العائم في صفحات التطبيق"
+            checked={settings.showAiPocket}
+            onChange={(v) => update({ showAiPocket: v })}
+          />
+          <Toggle
+            label="تحريك جيب الذكاء الاصطناعي"
+            hint="اسحب الزر العائم باللمس أو الماوس إلى أي مكان على الشاشة"
+            checked={settings.movableAiPocket}
+            disabled={!settings.showAiPocket}
+            onChange={(v) => update({ movableAiPocket: v })}
+          />
+          {settings.aiPocketPosition ? (
+            <div className="flex justify-start">
+              <button
+                type="button"
+                onClick={() => update({ aiPocketPosition: null })}
+                className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 px-3 py-1.5 text-[11.5px] font-bold text-muted outline-none transition-colors hover:border-ink/40 hover:text-ink focus:outline-none focus-visible:outline-none"
+              >
+                <RotateCcw className="h-3 w-3 shrink-0" />
+                إعادة للموضع الافتراضي
+              </button>
+            </div>
+          ) : null}
           <Toggle
             label="إظهار بطاقة «شرارة اليوم» في لوحة التحكم"
             checked={settings.showDailySpark}

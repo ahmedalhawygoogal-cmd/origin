@@ -15,6 +15,11 @@ export type AiLength = "short" | "balanced" | "detailed";
 export type RoleplayStyle = "cinematic" | "descriptive";
 export type AiLanguage = "fusha" | "simple" | "english";
 
+export interface AiPocketPosition {
+  x: number;
+  y: number;
+}
+
 export interface AppSettings {
   theme: Theme;
   uiStyle: UiStyle;
@@ -34,6 +39,9 @@ export interface AppSettings {
   aiLanguage: AiLanguage;
   showDailySpark: boolean;
   showQuotaPill: boolean;
+  showAiPocket: boolean;
+  movableAiPocket: boolean;
+  aiPocketPosition: AiPocketPosition | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -55,6 +63,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   aiLanguage: "fusha",
   showDailySpark: true,
   showQuotaPill: true,
+  showAiPocket: true,
+  movableAiPocket: false,
+  aiPocketPosition: null,
 };
 
 const STORAGE_KEY = "origin:app-settings";
@@ -191,6 +202,20 @@ export function normalizeAiLanguage(value: unknown): AiLanguage {
   return "fusha";
 }
 
+function normalizeAiPocketPosition(value: unknown): AiPocketPosition | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidate = value as { x?: unknown; y?: unknown };
+  if (
+    typeof candidate.x === "number" &&
+    Number.isFinite(candidate.x) &&
+    typeof candidate.y === "number" &&
+    Number.isFinite(candidate.y)
+  ) {
+    return { x: Math.round(candidate.x), y: Math.round(candidate.y) };
+  }
+  return null;
+}
+
 export function readSettings(): AppSettings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
@@ -223,6 +248,9 @@ export function readSettings(): AppSettings {
       aiLength: normalizeAiLength(partial.aiLength),
       roleplayStyle: normalizeRoleplayStyle(partial.roleplayStyle),
       aiLanguage: normalizeAiLanguage(partial.aiLanguage),
+      showAiPocket: partial.showAiPocket !== false,
+      movableAiPocket: Boolean(partial.movableAiPocket),
+      aiPocketPosition: normalizeAiPocketPosition(partial.aiPocketPosition),
     };
     return cachedSettings;
   } catch {

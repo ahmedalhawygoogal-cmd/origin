@@ -1196,12 +1196,12 @@ export function AgentWorkspace() {
       {/* Soft top ambient mode atmosphere wash */}
       <div
         aria-hidden="true"
-        className="agent-top-wash agent-wash-live pointer-events-none absolute inset-x-0 top-0 z-0 h-44"
+        className="agent-top-wash agent-wash-live pointer-events-none absolute inset-x-0 top-0 z-0 h-60"
       />
       {/* Soft bottom ambient mode atmosphere wash */}
       <div
         aria-hidden="true"
-        className="agent-bottom-wash agent-wash-live pointer-events-none absolute inset-x-0 bottom-0 z-0 h-44"
+        className="agent-bottom-wash agent-wash-live pointer-events-none absolute inset-x-0 bottom-0 z-0 h-60"
       />
 
       {/* Single-Row Minimal Header */}

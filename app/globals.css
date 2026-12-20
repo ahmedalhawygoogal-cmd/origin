@@ -287,7 +287,7 @@ html[data-style="soft"] main :is(div, section, article)[class*="shadow-["] {
 }
 
 html[data-style="comic"] header {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 2px solid var(--line-strong);
 }
 
 html[data-style="comic"] .manga-panel,
@@ -297,51 +297,81 @@ html[data-style="comic"] .caption-box,
 html[data-style="comic"] .notebook-paper,
 html[data-style="comic"] main :is(section, article).rounded-2xl,
 html[data-style="comic"] main div.rounded-2xl[class*="border"] {
-  border: 1px solid color-mix(in srgb, var(--ink) 20%, var(--line));
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(20, 20, 24, 0.04), 0 6px 18px -12px rgba(20, 20, 24, 0.14);
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: 4px 4px 0 0 var(--line-strong);
 }
 
 html[data-style="comic"] .speech-bubble {
-  border: 1px solid color-mix(in srgb, var(--ink) 20%, var(--line));
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(20, 20, 24, 0.04);
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 0 var(--line-strong);
 }
 
 html[data-style="comic"] .speech-bubble::after {
-  border-inline-end: 1px solid color-mix(in srgb, var(--ink) 20%, var(--line));
-  border-block-end: 1px solid color-mix(in srgb, var(--ink) 20%, var(--line));
+  border-inline-end: 2px solid var(--line-strong);
+  border-block-end: 2px solid var(--line-strong);
 }
 
 html[data-style="comic"] .pill-group {
-  border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--line));
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(20, 20, 24, 0.03);
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 0 var(--line-strong);
 }
 
 html[data-style="comic"] .pill-item {
-  border-radius: 8px;
+  border-radius: 4px;
+}
+
+html[data-style="comic"] .studio-tab[aria-current="page"] {
+  border-bottom-width: 3px;
+  border-bottom-color: var(--line-strong);
+}
+
+html[data-style="comic"] .ink-input {
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
 }
 
 html[data-style="comic"] :is(header, main) :is(button:not(.w-full), a):is(.bg-accent, [class*="border-ink"], [class*="border-danger"]) {
-  border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--line));
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(20, 20, 24, 0.06);
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 0 var(--line-strong);
 }
 
 html[data-style="comic"] :is(header, main) :is(button:not(.w-full), a):is(.bg-accent, [class*="border-ink"], [class*="border-danger"]):active {
-  transform: scale(var(--motion-scale-press));
-  box-shadow: none;
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 0 var(--line-strong);
 }
 
 html[data-style="comic"] main button.w-full[class*="border"] {
-  border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--line));
-  border-radius: 10px;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 0 var(--line-strong);
+}
+
+html[data-style="comic"] main button.w-full[class*="border"]:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 0 var(--line-strong);
+}
+
+html[data-style="comic"] .floating-action-pocket nav {
+  border: 2px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 0 var(--line-strong);
+}
+
+html[data-style="comic"] .floating-action-pocket nav a {
+  border-radius: 5px;
 }
 
 html[data-theme="dark"][data-style="comic"] {
-  --comic-line: var(--line);
-  --comic-shadow: rgba(0, 0, 0, 0.28);
+  --comic-line: #d4cdc0;
+  --comic-shadow: #090807;
+}
+
+html[data-theme="dark"][data-style="comic"] header {
+  border-bottom-color: var(--comic-line);
 }
 
 html[data-theme="dark"][data-style="comic"] .manga-panel,
@@ -351,11 +381,26 @@ html[data-theme="dark"][data-style="comic"] .caption-box,
 html[data-theme="dark"][data-style="comic"] .notebook-paper,
 html[data-theme="dark"][data-style="comic"] .speech-bubble,
 html[data-theme="dark"][data-style="comic"] .pill-group,
+html[data-theme="dark"][data-style="comic"] .ink-input,
 html[data-theme="dark"][data-style="comic"] main :is(section, article).rounded-2xl,
 html[data-theme="dark"][data-style="comic"] main div.rounded-2xl[class*="border"],
+html[data-theme="dark"][data-style="comic"] main button.w-full[class*="border"],
+html[data-theme="dark"][data-style="comic"] .floating-action-pocket nav,
 html[data-theme="dark"][data-style="comic"] :is(header, main) :is(button:not(.w-full), a):is(.bg-accent, [class*="border-ink"], [class*="border-danger"]) {
   border-color: var(--comic-line);
-  box-shadow: 0 4px 16px -8px var(--comic-shadow);
+  box-shadow: 3px 3px 0 0 var(--comic-shadow);
+}
+
+html[data-theme="dark"][data-style="comic"] .manga-panel,
+html[data-theme="dark"][data-style="comic"] .manga-panel-soft,
+html[data-theme="dark"][data-style="comic"] .manga-panel-flat,
+html[data-theme="dark"][data-style="comic"] main :is(section, article).rounded-2xl,
+html[data-theme="dark"][data-style="comic"] main div.rounded-2xl[class*="border"] {
+  box-shadow: 4px 4px 0 0 var(--comic-shadow);
+}
+
+html[data-theme="dark"][data-style="comic"] .studio-tab[aria-current="page"] {
+  border-bottom-color: var(--comic-line);
 }
 
 html[data-theme="dark"][data-style="comic"] .speech-bubble::after {
@@ -972,12 +1017,12 @@ html[data-motion-type="spring"] .animate-fade-up {
   --mode-accent: #b8924a;
   --mode-accent-fg: #1c160c;
   --mode-text: #8c6a27;
-  --mode-soft: color-mix(in srgb, var(--mode-accent) 11%, transparent);
-  --mode-soft-hover: color-mix(in srgb, var(--mode-accent) 18%, transparent);
-  --mode-border: color-mix(in srgb, var(--mode-accent) 32%, var(--line));
-  --mode-hairline: color-mix(in srgb, var(--mode-accent) 42%, var(--line));
-  --mode-wash-top: color-mix(in srgb, var(--mode-accent) 14%, transparent);
-  --mode-wash-bottom: color-mix(in srgb, var(--mode-accent) 12%, transparent);
+  --mode-soft: color-mix(in srgb, var(--mode-accent) 16%, transparent);
+  --mode-soft-hover: color-mix(in srgb, var(--mode-accent) 25%, transparent);
+  --mode-border: color-mix(in srgb, var(--mode-accent) 44%, var(--line));
+  --mode-hairline: color-mix(in srgb, var(--mode-accent) 62%, var(--line));
+  --mode-wash-top: color-mix(in srgb, var(--mode-accent) 26%, transparent);
+  --mode-wash-bottom: color-mix(in srgb, var(--mode-accent) 22%, transparent);
 }
 
 [data-agent-mode="free"] {
@@ -1018,12 +1063,12 @@ html[data-motion-type="spring"] .animate-fade-up {
 
 html[data-theme="dark"] .agent-shell,
 html[data-theme="dark"] [data-agent-mode] {
-  --mode-soft: color-mix(in srgb, var(--mode-accent) 19%, transparent);
-  --mode-soft-hover: color-mix(in srgb, var(--mode-accent) 28%, transparent);
-  --mode-border: color-mix(in srgb, var(--mode-accent) 42%, var(--line));
-  --mode-hairline: color-mix(in srgb, var(--mode-accent) 52%, var(--line));
-  --mode-wash-top: color-mix(in srgb, var(--mode-accent) 22%, transparent);
-  --mode-wash-bottom: color-mix(in srgb, var(--mode-accent) 18%, transparent);
+  --mode-soft: color-mix(in srgb, var(--mode-accent) 25%, transparent);
+  --mode-soft-hover: color-mix(in srgb, var(--mode-accent) 36%, transparent);
+  --mode-border: color-mix(in srgb, var(--mode-accent) 56%, var(--line));
+  --mode-hairline: color-mix(in srgb, var(--mode-accent) 72%, var(--line));
+  --mode-wash-top: color-mix(in srgb, var(--mode-accent) 36%, transparent);
+  --mode-wash-bottom: color-mix(in srgb, var(--mode-accent) 30%, transparent);
 }
 
 html[data-theme="dark"] [data-agent-mode="free"] {
@@ -1059,19 +1104,19 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
 
 .agent-top-wash {
   background: radial-gradient(
-    ellipse 85% 120% at 50% 0%,
+    ellipse 95% 130% at 50% 0%,
     var(--mode-wash-top) 0%,
-    color-mix(in srgb, var(--mode-wash-top) 35%, transparent) 46%,
-    transparent 78%
+    color-mix(in srgb, var(--mode-wash-top) 50%, transparent) 44%,
+    transparent 80%
   );
   transition: opacity 450ms ease;
 }
 
 .agent-bottom-wash {
   background: radial-gradient(
-    ellipse 90% 130% at 50% 100%,
+    ellipse 98% 135% at 50% 100%,
     var(--mode-wash-bottom) 0%,
-    color-mix(in srgb, var(--mode-wash-bottom) 35%, transparent) 48%,
+    color-mix(in srgb, var(--mode-wash-bottom) 48%, transparent) 46%,
     transparent 82%
   );
   transition: opacity 450ms ease;
@@ -1079,10 +1124,12 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
 
 .agent-header-surface {
   border-bottom: 1px solid var(--mode-hairline);
+  box-shadow: 0 8px 26px -14px color-mix(in srgb, var(--mode-accent) 34%, transparent);
   transition:
     background-color 450ms ease,
     border-color 450ms ease,
-    color 450ms ease;
+    color 450ms ease,
+    box-shadow 450ms ease;
 }
 
 /* Centered ultra-slim animated mode badge below the header */
@@ -1091,30 +1138,34 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   overflow: hidden;
   display: inline-flex;
   align-items: center;
-  gap: 0.42rem;
-  height: 1.8rem;
-  padding-inline: 0.8rem;
+  gap: 0.44rem;
+  height: 1.9rem;
+  padding-inline: 0.9rem;
   border-radius: 9999px;
-  border: 1px solid var(--mode-border);
-  background-color: color-mix(in srgb, var(--surface) 78%, var(--mode-soft));
+  border: 1px solid var(--mode-hairline);
+  background-color: color-mix(in srgb, var(--surface) 68%, var(--mode-soft));
   color: var(--mode-text);
-  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 14px -4px color-mix(in srgb, var(--mode-accent) 38%, transparent);
+  backdrop-filter: blur(10px);
   transition:
     background-color 450ms ease,
     border-color 450ms ease,
-    color 450ms ease;
+    color 450ms ease,
+    box-shadow 450ms ease;
 }
 
 .agent-mode-pill-btn {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--mode-border);
-  background-color: color-mix(in srgb, var(--surface) 76%, var(--mode-soft));
+  background-color: color-mix(in srgb, var(--surface) 66%, var(--mode-soft));
   color: var(--mode-text);
+  box-shadow: 0 2px 12px -6px color-mix(in srgb, var(--mode-accent) 32%, transparent);
   transition:
     background-color 450ms ease,
     border-color 450ms ease,
     color 450ms ease,
+    box-shadow 450ms ease,
     transform 180ms ease;
 }
 
@@ -1142,15 +1193,17 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
 .agent-mode-send-btn {
   background-color: var(--mode-accent);
   color: var(--mode-accent-fg);
+  box-shadow: 0 3px 12px -4px color-mix(in srgb, var(--mode-accent) 55%, transparent);
   transition:
     background-color 450ms ease,
     color 450ms ease,
+    box-shadow 450ms ease,
     opacity 180ms ease,
     transform 180ms ease;
 }
 
 .agent-composer-shell {
-  border-color: var(--line);
+  border-color: color-mix(in srgb, var(--mode-border) 60%, var(--line));
   transition:
     background-color 450ms ease,
     border-color 450ms ease,
@@ -1159,34 +1212,35 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
 
 .agent-composer-shell:focus-within {
   border-color: var(--mode-hairline);
+  box-shadow: 0 4px 20px -10px color-mix(in srgb, var(--mode-accent) 42%, transparent);
 }
 
 /* Mode 1: free — gentle breathing glow */
 @keyframes agentFreeBreath {
   0%,
   100% {
-    opacity: 0.88;
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--mode-accent) 0%, transparent);
+    opacity: 0.9;
+    box-shadow: 0 0 8px -4px color-mix(in srgb, var(--mode-accent) 30%, transparent);
   }
   50% {
     opacity: 1;
-    box-shadow: 0 0 14px -2px color-mix(in srgb, var(--mode-accent) 42%, transparent);
+    box-shadow: 0 0 20px -2px color-mix(in srgb, var(--mode-accent) 62%, transparent);
   }
 }
 
 .agent-mode-badge[data-mode-anim="free"] {
-  animation: agentFreeBreath 3.4s ease-in-out infinite;
+  animation: agentFreeBreath 3s ease-in-out infinite;
 }
 
 /* Mode 2: gap_detector — subtle pulsing radar dot */
 @keyframes agentRadarRing {
   0% {
-    transform: scale(0.9);
-    opacity: 0.72;
+    transform: scale(0.85);
+    opacity: 0.88;
   }
   75%,
   100% {
-    transform: scale(2.7);
+    transform: scale(3.15);
     opacity: 0;
   }
 }
@@ -1194,13 +1248,27 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
 @keyframes agentRadarCore {
   0%,
   100% {
-    transform: scale(0.95);
-    opacity: 0.85;
+    transform: scale(0.92);
+    opacity: 0.88;
   }
   50% {
-    transform: scale(1.1);
+    transform: scale(1.16);
     opacity: 1;
   }
+}
+
+@keyframes agentGapGlow {
+  0%,
+  100% {
+    box-shadow: 0 2px 12px -4px color-mix(in srgb, var(--mode-accent) 34%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 20px -2px color-mix(in srgb, var(--mode-accent) 60%, transparent);
+  }
+}
+
+.agent-mode-badge[data-mode-anim="gap_detector"] {
+  animation: agentGapGlow 2.4s ease-in-out infinite;
 }
 
 .agent-radar-dot {
@@ -1208,8 +1276,8 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   flex-shrink: 0;
 }
 
@@ -1219,7 +1287,7 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   inset: 0;
   border-radius: 9999px;
   background-color: var(--mode-text);
-  animation: agentRadarRing 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation: agentRadarRing 1.85s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
 .agent-radar-dot::after {
@@ -1229,25 +1297,25 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   height: 6px;
   border-radius: 9999px;
   background-color: var(--mode-text);
-  animation: agentRadarCore 2s ease-in-out infinite;
+  animation: agentRadarCore 1.85s ease-in-out infinite;
 }
 
 /* Mode 3: opponent_move — slow subtle shimmer sweep */
 @keyframes agentShimmerSweep {
   0%,
-  20% {
+  14% {
     transform: translateX(-140%) skewX(-22deg);
     opacity: 0;
   }
-  32% {
+  28% {
     opacity: 1;
   }
   70% {
-    transform: translateX(260%) skewX(-22deg);
-    opacity: 0.9;
+    transform: translateX(270%) skewX(-22deg);
+    opacity: 0.95;
   }
   100% {
-    transform: translateX(260%) skewX(-22deg);
+    transform: translateX(270%) skewX(-22deg);
     opacity: 0;
   }
 }
@@ -1258,14 +1326,14 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   position: absolute;
   inset-block: -20%;
   inset-inline-start: 0;
-  width: 42%;
+  width: 46%;
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--mode-text) 24%, transparent),
+    color-mix(in srgb, var(--mode-text) 38%, transparent),
     transparent
   );
-  animation: agentShimmerSweep 4.6s ease-in-out infinite;
+  animation: agentShimmerSweep 3.6s ease-in-out infinite;
 }
 
 /* Mode 4: what_if — gentle floating / pulsing icon glow */
@@ -1273,16 +1341,16 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   0%,
   100% {
     transform: translateY(0) scale(1);
-    filter: drop-shadow(0 0 0 color-mix(in srgb, var(--mode-text) 0%, transparent));
+    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--mode-text) 20%, transparent));
   }
   50% {
-    transform: translateY(-1.5px) scale(1.06);
-    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--mode-text) 55%, transparent));
+    transform: translateY(-2.5px) scale(1.1);
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--mode-text) 74%, transparent));
   }
 }
 
 .agent-mode-badge[data-mode-anim="what_if"] .agent-mode-badge-icon {
-  animation: agentIconFloat 2.8s ease-in-out infinite;
+  animation: agentIconFloat 2.4s ease-in-out infinite;
 }
 
 /* Mode 5: reader_lens — soft calm lens glow */
@@ -1290,36 +1358,36 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   0%,
   100% {
     opacity: 0.78;
-    transform: scale(0.96);
-    filter: drop-shadow(0 0 0 color-mix(in srgb, var(--mode-text) 0%, transparent));
+    transform: scale(0.95);
+    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--mode-text) 20%, transparent));
   }
   50% {
     opacity: 1;
-    transform: scale(1.08);
-    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mode-text) 58%, transparent));
+    transform: scale(1.12);
+    filter: drop-shadow(0 0 9px color-mix(in srgb, var(--mode-text) 76%, transparent));
   }
 }
 
 .agent-mode-badge[data-mode-anim="reader_lens"] .agent-mode-badge-icon {
-  animation: agentLensGlow 3.2s ease-in-out infinite;
+  animation: agentLensGlow 2.7s ease-in-out infinite;
 }
 
 /* Mode 6: manga_director — subtle cinematic sheen sweep */
 @keyframes agentCinematicSheen {
   0%,
-  28% {
-    transform: translateX(180%) skewX(-28deg);
+  18% {
+    transform: translateX(190%) skewX(-28deg);
     opacity: 0;
   }
-  42% {
+  34% {
     opacity: 1;
   }
-  78% {
-    transform: translateX(-220%) skewX(-28deg);
-    opacity: 0.85;
+  76% {
+    transform: translateX(-230%) skewX(-28deg);
+    opacity: 0.92;
   }
   100% {
-    transform: translateX(-220%) skewX(-28deg);
+    transform: translateX(-230%) skewX(-28deg);
     opacity: 0;
   }
 }
@@ -1330,21 +1398,21 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   position: absolute;
   inset-block: -20%;
   inset-inline-start: 0;
-  width: 36%;
+  width: 42%;
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--mode-text) 28%, transparent),
+    color-mix(in srgb, var(--mode-text) 42%, transparent),
     transparent
   );
-  animation: agentCinematicSheen 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: agentCinematicSheen 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 /* Subtle top/bottom ambient wash pulse synced gently without clutter */
 @keyframes agentWashBreath {
   0%,
   100% {
-    opacity: 0.78;
+    opacity: 0.72;
   }
   50% {
     opacity: 1;
@@ -1352,7 +1420,7 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
 }
 
 .agent-wash-live {
-  animation: agentWashBreath 5.5s ease-in-out infinite;
+  animation: agentWashBreath 4.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1364,6 +1432,7 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   .agent-stream-cursor,
   .agent-wash-live,
   .agent-mode-badge[data-mode-anim="free"],
+  .agent-mode-badge[data-mode-anim="gap_detector"],
   .agent-mode-badge[data-mode-anim="opponent_move"]::after,
   .agent-mode-badge[data-mode-anim="what_if"] .agent-mode-badge-icon,
   .agent-mode-badge[data-mode-anim="reader_lens"] .agent-mode-badge-icon,
