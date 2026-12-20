@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Share2 } from "lucide-react";
+import { BookOpen, ChevronRight, Share2 } from "lucide-react";
 import { SceneEditor } from "@/components/studio/scene-editor";
 import { t } from "@/lib/i18n";
 import {
@@ -100,11 +100,11 @@ export default function ScenePage({
           <Link
             href={`/p/${projectId}/script`}
             prefetch
-            aria-label={t("common.back")}
-            title={t("common.back")}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+            aria-label="رجوع"
+            title="رجوع"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft outline-none transition-colors hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none active:bg-surface-3"
           >
-            <ArrowRight className="h-5 w-5" />
+            <ChevronRight strokeWidth={1.75} className="h-[22px] w-[22px] shrink-0" />
           </Link>
           <div className="flex min-w-0 items-baseline gap-1.5">
             <h1 className="shrink-0 text-[15px] font-bold text-ink">

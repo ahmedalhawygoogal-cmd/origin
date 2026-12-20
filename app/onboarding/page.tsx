@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { textareaClass, inputClass } from "@/components/ui/field";
 import { Field } from "@/components/ui/field";
@@ -167,11 +167,11 @@ function OnboardingContent() {
         <div className="flex min-w-0 items-center gap-1">
           <Link
             href={previewing ? "/dashboard" : "/"}
-            aria-label={t("common.back")}
-            title={t("common.back")}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+            aria-label="رجوع"
+            title="رجوع"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft outline-none transition-colors hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none active:bg-surface-3"
           >
-            <ArrowRight className="h-5 w-5 shrink-0" />
+            <ChevronRight strokeWidth={1.75} className="h-[22px] w-[22px] shrink-0" />
           </Link>
           <span className="truncate font-manga text-[19px] leading-tight text-ink">
             عالم جديد

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Maximize2, Minimize2, Printer, Share2 } from "lucide-react";
+import { ChevronRight, Maximize2, Minimize2, Printer, Share2 } from "lucide-react";
 import { MangaReader, ReaderModeSwitcher } from "@/components/studio/manga-reader";
 import type { Block, Project, Scene, SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
@@ -251,11 +251,11 @@ export function StoryReader({
                   <button
                     type="button"
                     onClick={handleExit}
-                    aria-label={t("common.back")}
-                    title={t("common.back")}
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+                    aria-label="رجوع"
+                    title="رجوع"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft outline-none transition-colors hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none active:bg-surface-3"
                   >
-                    <ArrowRight className="h-5 w-5 shrink-0" />
+                    <ChevronRight strokeWidth={1.75} className="h-[22px] w-[22px] shrink-0" />
                   </button>
                 ) : null}
                 <h2

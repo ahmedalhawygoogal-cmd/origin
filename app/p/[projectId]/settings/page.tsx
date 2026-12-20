@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Download, Loader2, Trash2 } from "lucide-react";
+import { ChevronRight, Download, Loader2, Trash2 } from "lucide-react";
 import { StudioTabs } from "@/components/studio/studio-shell";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass, textareaClass } from "@/components/ui/field";
@@ -114,11 +114,11 @@ export default function SettingsPage({
             <Link
               href="/dashboard"
               prefetch
-              aria-label={t("common.back")}
-              title={t("common.back")}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+              aria-label="رجوع"
+              title="رجوع"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft outline-none transition-colors hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none active:bg-surface-3"
             >
-              <ArrowRight className="h-5 w-5" />
+              <ChevronRight strokeWidth={1.75} className="h-[22px] w-[22px] shrink-0" />
             </Link>
             <h1 className="truncate font-manga text-[19px] leading-tight text-ink sm:text-[21px]">
               {t("settings.title")}

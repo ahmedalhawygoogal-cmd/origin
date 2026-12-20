@@ -68,7 +68,7 @@ export function AgentStepsTracker({
         {running ? (
           <span
             aria-hidden="true"
-            className="inline-flex shrink-0 items-center gap-0.5"
+            className="inline-flex shrink-0 items-center gap-0.5 text-[var(--mode-text)]"
           >
             <span className="agent-thinking-dot" />
             <span className="agent-thinking-dot" />
@@ -105,7 +105,7 @@ export function AgentStepsTracker({
                 >
                   <span className="shrink-0">
                     {state === "active" ? (
-                      <Loader2 className="h-3 w-3 animate-spin text-accent" />
+                      <Loader2 className="h-3 w-3 animate-spin text-[var(--mode-text)]" />
                     ) : state === "error" ? (
                       <AlertCircle className="h-3 w-3 text-danger" />
                     ) : (
@@ -116,7 +116,7 @@ export function AgentStepsTracker({
                     className={cn(
                       "min-w-0 flex-1 truncate",
                       state === "active"
-                        ? "text-accent"
+                        ? "text-[var(--mode-text)]"
                         : state === "error"
                           ? "text-danger"
                           : "text-muted",

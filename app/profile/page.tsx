@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ImageIcon, PenLine, Sparkles } from "lucide-react";
+import { ChevronRight, ImageIcon, PenLine, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass, textareaClass } from "@/components/ui/field";
 import { formatNumber } from "@/lib/format";
@@ -92,11 +92,11 @@ export default function ProfilePage() {
                 router.push("/dashboard");
               }
             }}
-            aria-label={t("common.back")}
-            title={t("common.back")}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+            aria-label="رجوع"
+            title="رجوع"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft outline-none transition-colors hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none active:bg-surface-3"
           >
-            <ArrowRight className="h-5 w-5" />
+            <ChevronRight strokeWidth={1.75} className="h-[22px] w-[22px] shrink-0" />
           </button>
           <h1 className="truncate font-manga text-[20px] leading-tight text-ink">
             {t("profile.title")}

@@ -43,28 +43,28 @@ const TEMPLATE_HEADER: Record<
 > = {
   gap_detector: {
     title: "تقرير كشف الثغرات",
-    iconTile: "text-[#B45353] [html[data-theme='dark']_&]:text-[#E8A5A5]",
-    titleClass: "text-[#9A4444] [html[data-theme='dark']_&]:text-[#E8A5A5]",
+    iconTile: "text-[var(--mode-text)]",
+    titleClass: "text-[var(--mode-text)]",
   },
   opponent_move: {
     title: "تحليل خطوة الخصم",
-    iconTile: "text-[#6D5B97] [html[data-theme='dark']_&]:text-[#C4B5E0]",
-    titleClass: "text-[#5C4B84] [html[data-theme='dark']_&]:text-[#C4B5E0]",
+    iconTile: "text-[var(--mode-text)]",
+    titleClass: "text-[var(--mode-text)]",
   },
   what_if: {
     title: "مسارات ماذا لو؟",
-    iconTile: "text-[#3B7A75] [html[data-theme='dark']_&]:text-[#94CEC9]",
-    titleClass: "text-[#2F6662] [html[data-theme='dark']_&]:text-[#94CEC9]",
+    iconTile: "text-[var(--mode-text)]",
+    titleClass: "text-[var(--mode-text)]",
   },
   reader_lens: {
-    title: "تقييم القارئ",
-    iconTile: "text-[#4A6B9B] [html[data-theme='dark']_&]:text-[#A5C0E4]",
-    titleClass: "text-[#3E5B85] [html[data-theme='dark']_&]:text-[#A5C0E4]",
+    title: "عين القارئ",
+    iconTile: "text-[var(--mode-text)]",
+    titleClass: "text-[var(--mode-text)]",
   },
   manga_director: {
     title: "تقطيع بانلز المانجا",
-    iconTile: "text-accent",
-    titleClass: "text-ink-soft",
+    iconTile: "text-[var(--mode-text)]",
+    titleClass: "text-[var(--mode-text)]",
   },
 };
 
@@ -199,8 +199,8 @@ function ReplyFooter({
 
 function ReplyHeader() {
   return (
-    <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-medium text-muted">
-      <Sparkles className="h-3.5 w-3.5 shrink-0 text-accent" />
+    <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--mode-text)]">
+      <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--mode-text)]" />
       <span>الوكيل الإبداعي</span>
     </div>
   );
@@ -311,7 +311,10 @@ export const AgentResponseCard = memo(function AgentResponseCard({
     const copyText = extractReadableText(content) || content;
     const segments = parseSegments(content, Boolean(streaming));
     return (
-      <div className="agent-msg-enter min-w-0 w-full">
+      <div
+        data-agent-mode={mode}
+        className="agent-msg-enter min-w-0 w-full"
+      >
         <ReplyHeader />
         <div
           dir="auto"
@@ -344,7 +347,10 @@ export const AgentResponseCard = memo(function AgentResponseCard({
 
   if (mode === "free") {
     return (
-      <div className="agent-msg-enter min-w-0 w-full">
+      <div
+        data-agent-mode="free"
+        className="agent-msg-enter min-w-0 w-full"
+      >
         <ReplyHeader />
         <div
           dir="auto"
@@ -368,7 +374,10 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   const isReader = mode === "reader_lens";
 
   return (
-    <div className="agent-msg-enter w-full min-w-0">
+    <div
+      data-agent-mode={mode}
+      className="agent-msg-enter w-full min-w-0"
+    >
       <header className="mb-2.5 flex items-center gap-1.5">
         <ModeIcon className={cn("h-3.5 w-3.5 shrink-0", meta.iconTile)} />
         <span className={cn("truncate text-[11.5px] font-medium", meta.titleClass)}>

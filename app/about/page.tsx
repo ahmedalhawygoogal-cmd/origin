@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight,
   BookOpen,
+  ChevronRight,
   Cpu,
   ImageIcon,
   Layers,
@@ -62,9 +62,9 @@ export default function AboutPage() {
             onClick={back}
             aria-label="رجوع"
             title="رجوع"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink active:bg-surface-3"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft outline-none transition-colors hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none active:bg-surface-3"
           >
-            <ArrowRight className="h-5 w-5" />
+            <ChevronRight strokeWidth={1.75} className="h-[22px] w-[22px] shrink-0" />
           </button>
           <h1 className="truncate font-manga text-[20px] leading-tight text-ink">
             عن Origin

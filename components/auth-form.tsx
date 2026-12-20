@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
+  ChevronRight,
   Loader2,
   Mail,
   Send,
@@ -208,11 +208,11 @@ export function AuthForm({
           </Link>
           <Link
             href="/"
-            aria-label={t("common.back")}
-            title={t("common.back")}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-2 active:bg-paper-2/80"
+            aria-label="رجوع"
+            title="رجوع"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink outline-none transition-colors hover:bg-paper-2 focus:outline-none focus-visible:outline-none active:bg-paper-2/80"
           >
-            <ArrowRight className="h-5 w-5" />
+            <ChevronRight strokeWidth={1.75} className="h-[22px] w-[22px] shrink-0" />
           </Link>
         </div>
       </header>
@@ -280,7 +280,7 @@ export function AuthForm({
                 disabled={busy}
                 className="mt-3 inline-flex items-center gap-1.5 px-1 py-2 text-[12px] font-bold text-muted transition-colors hover:text-ink disabled:opacity-60"
               >
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ChevronRight strokeWidth={1.75} className="h-4 w-4 shrink-0" />
                 {t("auth.linkBack")}
               </button>
             </>
