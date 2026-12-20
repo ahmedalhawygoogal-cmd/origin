@@ -153,13 +153,20 @@ function CopyReplyButton({ text }: { text: string }) {
       onClick={() => void handleCopy()}
       aria-label={copied ? "تم النسخ" : "نسخ الرد"}
       title={copied ? "تم النسخ" : "نسخ الرد"}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper-2 hover:text-ink active:scale-[0.96]"
+      className="relative inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted outline-none transition-all duration-150 hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none active:scale-95"
     >
-      {copied ? (
-        <Check className="h-3.5 w-3.5 shrink-0 text-ok" />
-      ) : (
-        <Copy className="h-3.5 w-3.5 shrink-0" />
-      )}
+      <Copy
+        className={cn(
+          "absolute h-3.5 w-3.5 shrink-0 transition-all duration-200",
+          copied ? "scale-50 opacity-0" : "scale-100 opacity-100",
+        )}
+      />
+      <Check
+        className={cn(
+          "absolute h-3.5 w-3.5 shrink-0 text-ok transition-all duration-200",
+          copied ? "scale-100 opacity-100" : "scale-50 opacity-0",
+        )}
+      />
     </button>
   );
 }

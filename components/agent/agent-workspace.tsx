@@ -483,17 +483,66 @@ export function AgentWorkspace() {
   const draftReadyRef = useRef(false);
   const instantScrollRef = useRef(false);
 
-  const activeProject = useMemo(
+  const [modeWave, setModeWave] = useState<{ key: number; mode: AgentMode } | null>(null);
+  const waveSeqRef = useRef(0);
+  const waveTimerRef = useRef<number | null>(null);
+
+  const activeConversation = useMemo(
     () =>
-      selectedProjectId
-        ? db.projects.find((p) => p.id === selectedProjectId) ?? null
+      conversationId
+        ? conversations.find((c) => c.id === conversationId) ?? null
         : null,
-    [db.projects, selectedProjectId],
+    [conversationId, conversations],
   );
+
+  const activeProject = useMemo(() => {
+    const candidates = [
+      selectedProjectId,
+      activeConversation?.projectId ?? null,
+      urlProjectId,
+    ];
+    for (const id of candidates) {
+      if (!id) continue;
+      const found = db.projects.find((p) => p.id === id);
+      if (found) return found;
+    }
+    if (db.projects.length === 1) return db.projects[0];
+    return null;
+  }, [activeConversation?.projectId, db.projects, selectedProjectId, urlProjectId]);
 
   const activeModeOption = useMemo(
     () => getAgentModeOption(quickMode),
     [quickMode],
+  );
+
+  const triggerModeWave = useCallback((nextMode: AgentMode) => {
+    if (typeof window === "undefined") return;
+    const reduce =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
+    if (waveTimerRef.current !== null) {
+      window.clearTimeout(waveTimerRef.current);
+      waveTimerRef.current = null;
+    }
+    const key = ++waveSeqRef.current;
+    setModeWave({ key, mode: nextMode });
+    waveTimerRef.current = window.setTimeout(() => {
+      waveTimerRef.current = null;
+      setModeWave((prev) => (prev?.key === key ? null : prev));
+    }, 700);
+  }, []);
+
+  const selectModeWithWave = useCallback(
+    (nextMode: AgentMode) => {
+      if (nextMode !== quickMode) {
+        triggerModeWave(nextMode);
+      }
+      setQuickMode(nextMode);
+      const cid = conversationIdRef.current;
+      if (cid) writeStoredMode(cid, nextMode);
+    },
+    [quickMode, triggerModeWave],
   );
 
   const activeSceneInfo = useMemo(() => {
@@ -585,6 +634,10 @@ export function AgentWorkspace() {
       loadAbortRef.current?.abort();
       historyAbortRef.current?.abort();
       lifecycleAbortRef.current?.abort();
+      if (waveTimerRef.current !== null) {
+        window.clearTimeout(waveTimerRef.current);
+        waveTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -684,6 +737,14 @@ export function AgentWorkspace() {
           pickWorldId(db.projects, [readStoredWorldId(), urlProjectId]);
         setSelectedProjectId(boundProjectId);
         writeStoredWorldId(boundProjectId);
+        setConversations((prev) => {
+          if (prev.some((conv) => conv.id === detail.conversation.id)) {
+            return prev.map((conv) =>
+              conv.id === detail.conversation.id ? detail.conversation : conv,
+            );
+          }
+          return [detail.conversation, ...prev];
+        });
         setSceneContextActive(
           Boolean(urlSceneId && boundProjectId && boundProjectId === urlProjectId),
         );
@@ -775,6 +836,11 @@ export function AgentWorkspace() {
       // A valid `?c=` thread wins; otherwise reopen the last thread for the
       // active/last-used world. Only a missing thread leaves a blank welcome.
       if (urlId && (!list || urlConversation)) {
+        const linkedProjectId = validProjectId(db.projects, urlConversation?.projectId);
+        if (linkedProjectId) {
+          setSelectedProjectId(linkedProjectId);
+          writeStoredWorldId(linkedProjectId);
+        }
         void selectConversation(urlId, { fromUrl: true });
         return;
       }
@@ -890,7 +956,10 @@ export function AgentWorkspace() {
     if (!trimmed || streamingRef.current || loadAbortRef.current) return;
 
     const effectiveMode = overrideMode ?? quickMode;
-    if (overrideMode !== undefined) {
+    if (overrideMode !== undefined && overrideMode !== quickMode) {
+      triggerModeWave(overrideMode);
+      setQuickMode(overrideMode);
+    } else if (overrideMode !== undefined) {
       setQuickMode(overrideMode);
     }
     if (conversationId) {
@@ -1209,6 +1278,15 @@ export function AgentWorkspace() {
       >
         <div className="agent-aurora-bottom absolute inset-0" />
       </div>
+      {/* Non-blocking rising Color Wave Pulse on mode switch */}
+      {modeWave ? (
+        <div
+          key={modeWave.key}
+          data-agent-mode={modeWave.mode}
+          aria-hidden="true"
+          className="agent-mode-wave pointer-events-none absolute inset-0 z-[5]"
+        />
+      ) : null}
 
       {/* Integrated Borderless Header over Aurora */}
       <header className="relative z-30 shrink-0">
@@ -1225,7 +1303,7 @@ export function AgentWorkspace() {
 
           {/* Center-right (start-aligned in RTL): Borderless world title + mode subtitle */}
           <div className="relative flex min-w-0 flex-1 items-center">
-            {!hydrated ? (
+            {!hydrated || ((restoringConversation || loadingConversation) && !activeProject) ? (
               <div className="flex flex-col items-start">
                 <span className="agent-header-title-shadow inline-flex items-center gap-1.5 text-[14.5px] font-semibold leading-tight text-white/95">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--mode-accent-bright)]" />
@@ -1235,7 +1313,7 @@ export function AgentWorkspace() {
                   {quickMode === "free" ? "وضع حر" : activeModeOption.label}
                 </span>
               </div>
-            ) : db.projects.length > 0 ? (
+            ) : db.projects.length > 0 || activeProject ? (
               <button
                 type="button"
                 onClick={() => {
@@ -1496,15 +1574,19 @@ export function AgentWorkspace() {
         </main>
 
         {showScrollButton ? (
-          <button
-            type="button"
-            onClick={jumpToLatest}
-            aria-label="العودة للأحدث"
-            title="العودة للأحدث"
-            className="agent-mode-transition absolute bottom-3 left-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--mode-border)] bg-surface/92 text-[var(--mode-text)] shadow-lg backdrop-blur-md hover:bg-surface active:scale-[0.95]"
-          >
-            <ArrowDown strokeWidth={2.1} className="h-4 w-4 shrink-0" />
-          </button>
+          <div className="pointer-events-none absolute inset-x-0 bottom-2.5 z-20 px-3 sm:px-5">
+            <div className="mx-auto flex max-w-2xl justify-end">
+              <button
+                type="button"
+                onClick={jumpToLatest}
+                aria-label="العودة للأحدث"
+                title="العودة للأحدث"
+                className="agent-mode-transition pointer-events-auto inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--mode-border)] bg-surface/78 text-[var(--mode-text)] shadow-md backdrop-blur-md hover:bg-surface/95 active:scale-95"
+              >
+                <ArrowDown strokeWidth={2.1} className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            </div>
+          </div>
         ) : null}
       </div>
 
@@ -1590,9 +1672,7 @@ export function AgentWorkspace() {
                         aria-checked={active}
                         data-agent-mode={opt.value}
                         onClick={() => {
-                          setQuickMode(opt.value);
-                          const cid = conversationIdRef.current;
-                          if (cid) writeStoredMode(cid, opt.value);
+                          selectModeWithWave(opt.value);
                           setModeMenuOpen(false);
                         }}
                         className={cn(
@@ -1656,7 +1736,7 @@ export function AgentWorkspace() {
                 aria-expanded={modeMenuOpen}
                 aria-label="اختيار وضع الوكيل"
                 title={`الوضع الحالي: ${activeModeOption.label}`}
-                className="agent-mode-circle-btn agent-mode-circle-btn-live grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none focus:outline-none focus-visible:outline-none active:scale-[0.95]"
+                className="agent-mode-circle-btn agent-mode-circle-btn-live grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none focus:outline-none focus-visible:outline-none active:scale-95"
               >
                 <ActiveModeIcon strokeWidth={1.9} className="h-[18px] w-[18px] shrink-0 text-white" />
               </button>
@@ -1691,7 +1771,7 @@ export function AgentWorkspace() {
                   onClick={() => abortRef.current?.abort()}
                   aria-label="إيقاف التوليد"
                   title="إيقاف التوليد"
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-danger/15 text-danger outline-none transition-colors hover:bg-danger/25 focus:outline-none focus-visible:outline-none active:scale-[0.95]"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-danger/15 text-danger outline-none transition-colors hover:bg-danger/25 focus:outline-none focus-visible:outline-none active:scale-95"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" />
                 </button>
@@ -1701,7 +1781,7 @@ export function AgentWorkspace() {
                   disabled={!draft.trim() || loadingConversation}
                   aria-label="إرسال"
                   className={cn(
-                    "agent-mode-circle-btn grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none hover:opacity-95 focus:outline-none focus-visible:outline-none active:scale-[0.95]",
+                    "agent-mode-circle-btn grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none hover:opacity-95 focus:outline-none focus-visible:outline-none active:scale-95",
                     draft.trim() && !loadingConversation
                       ? "agent-mode-circle-btn-live"
                       : "agent-send-btn-idle",
