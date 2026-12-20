@@ -1,11 +1,19 @@
 /* Origin PWA service worker — minimal, safe.
-   Caches only /_next/static/* and /icons/*.
-   Everything else (pages, API, auth, Supabase) is network-only. */
-const CACHE = "origin-static-v1";
+   Caches /_next/static/*, /icons/*, and the standalone /offline.html fallback.
+   API, auth, and Supabase requests remain strictly network-only. */
+const CACHE = "origin-static-v2";
+const OFFLINE_URL = "/offline.html";
+const PRECACHE_URLS = [OFFLINE_URL, "/icons/icon-192.png"];
 const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.addAll(PRECACHE_URLS).catch(() => {});
+      self.skipWaiting();
+    })()
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -42,8 +50,23 @@ self.addEventListener("fetch", (event) => {
     return; // network only
   }
 
+  // Navigation requests: network first, standalone offline screen on failure.
+  if (req.mode === "navigate") {
+    event.respondWith(
+      (async () => {
+        try {
+          return await fetch(req);
+        } catch {
+          const cache = await caches.open(CACHE);
+          return (await cache.match(OFFLINE_URL)) || Response.error();
+        }
+      })()
+    );
+    return;
+  }
+
   if (!isStaticAsset(url)) {
-    return; // network only (dynamic pages)
+    return; // network only (dynamic data/assets)
   }
 
   event.respondWith(

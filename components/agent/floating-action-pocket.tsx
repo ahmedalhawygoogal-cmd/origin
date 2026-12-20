@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  * Focused flows where the floating action pocket stays completely hidden so
  * it never distracts or obstructs the experience.
  */
-const HIDDEN_ROUTE_PREFIXES = ["/agent", "/auth", "/onboarding", "/share"];
+const HIDDEN_ROUTE_PREFIXES = ["/agent", "/auth", "/onboarding", "/share", "/offline"];
 
 const SCENE_ROUTE_RE = /^\/p\/[^/]+\/scene\/[^/]+\/?$/;
 
