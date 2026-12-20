@@ -159,9 +159,9 @@ type StarterItem = {
 /** Matches the `max-h-40` class on the composer textarea (160px). */
 const TEXTAREA_MAX_HEIGHT = 160;
 
-/** Tide handoff lands 35% into the 960ms lead sheet; cleanup clears the 1024ms swell. */
-const MODE_WAVE_THEME_DELAY_MS = 336;
-const MODE_WAVE_CLEANUP_MS = 1060;
+/** Tide handoff lands ~39% into the 1400ms lead sheet; cleanup clears the 1650ms glaze. */
+const MODE_WAVE_THEME_DELAY_MS = 548;
+const MODE_WAVE_CLEANUP_MS = 1680;
 
 const PROJECT_STARTERS: StarterItem[] = [
   {
@@ -1364,12 +1364,12 @@ export function AgentWorkspace() {
           aria-hidden="true"
           className="agent-paint-layer pointer-events-none absolute inset-0 z-[5] overflow-hidden"
         >
-          {/* Softer trailing swell, slightly delayed and lower than the lead sheet */}
+          {/* Softer trailing swell: one continuous SVG from crest to below the viewport */}
           <div className="agent-paint-sweep agent-paint-sweep-swell">
             <div className="agent-paint-veil agent-paint-veil-swell">
               <svg
                 className="agent-paint-crest agent-paint-crest-swell"
-                viewBox="0 0 1440 220"
+                viewBox="0 0 1440 1000"
                 preserveAspectRatio="none"
                 aria-hidden="true"
                 focusable="false"
@@ -1377,7 +1377,10 @@ export function AgentWorkspace() {
                 <defs>
                   <linearGradient id="agent-paint-swell-fill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" className="agent-paint-stop-swell-top" />
-                    <stop offset="44%" className="agent-paint-stop-swell-mid" />
+                    <stop offset="12%" className="agent-paint-stop-swell-upper" />
+                    <stop offset="34%" className="agent-paint-stop-swell-mid" />
+                    <stop offset="58%" className="agent-paint-stop-swell-low" />
+                    <stop offset="82%" className="agent-paint-stop-swell-fade" />
                     <stop offset="100%" className="agent-paint-stop-swell-base" />
                   </linearGradient>
                   <linearGradient
@@ -1394,10 +1397,26 @@ export function AgentWorkspace() {
                     <stop offset="84%" className="agent-paint-rim-mid" />
                     <stop offset="100%" className="agent-paint-rim-edge" />
                   </linearGradient>
+                  <radialGradient
+                    id="agent-paint-swell-sheen"
+                    cx="360"
+                    cy="96"
+                    r="640"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" className="agent-paint-sheen-peak" />
+                    <stop offset="46%" className="agent-paint-sheen-mid" />
+                    <stop offset="100%" className="agent-paint-sheen-fade" />
+                  </radialGradient>
                 </defs>
                 <path
                   fill="url(#agent-paint-swell-fill)"
-                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94 L1440,220 L0,220 Z"
+                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94 L1440,1000 L0,1000 Z"
+                />
+                <path
+                  className="agent-paint-sheen agent-paint-sheen-swell"
+                  fill="url(#agent-paint-swell-sheen)"
+                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94 L1440,1000 L0,1000 Z"
                 />
                 <path
                   className="agent-paint-caustic"
@@ -1426,16 +1445,15 @@ export function AgentWorkspace() {
                   <ellipse className="agent-paint-droplet" cx="1362" cy="66" rx="2" ry="4.2" />
                 </g>
               </svg>
-              <div className="agent-paint-body agent-paint-body-swell" />
             </div>
           </div>
 
-          {/* Primary rich translucent crest */}
+          {/* Primary rich translucent crest: one continuous SVG, zero seams */}
           <div className="agent-paint-sweep agent-paint-sweep-primary">
             <div className="agent-paint-veil agent-paint-veil-primary">
               <svg
                 className="agent-paint-crest agent-paint-crest-primary"
-                viewBox="0 0 1440 220"
+                viewBox="0 0 1440 1000"
                 preserveAspectRatio="none"
                 aria-hidden="true"
                 focusable="false"
@@ -1443,8 +1461,10 @@ export function AgentWorkspace() {
                 <defs>
                   <linearGradient id="agent-paint-primary-fill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" className="agent-paint-stop-primary-top" />
-                    <stop offset="34%" className="agent-paint-stop-primary-mid" />
-                    <stop offset="76%" className="agent-paint-stop-primary-low" />
+                    <stop offset="10%" className="agent-paint-stop-primary-upper" />
+                    <stop offset="30%" className="agent-paint-stop-primary-mid" />
+                    <stop offset="55%" className="agent-paint-stop-primary-low" />
+                    <stop offset="78%" className="agent-paint-stop-primary-fade" />
                     <stop offset="100%" className="agent-paint-stop-primary-base" />
                   </linearGradient>
                   <linearGradient
@@ -1461,10 +1481,26 @@ export function AgentWorkspace() {
                     <stop offset="84%" className="agent-paint-rim-mid" />
                     <stop offset="100%" className="agent-paint-rim-edge" />
                   </linearGradient>
+                  <radialGradient
+                    id="agent-paint-primary-sheen"
+                    cx="320"
+                    cy="84"
+                    r="760"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" className="agent-paint-sheen-peak" />
+                    <stop offset="46%" className="agent-paint-sheen-mid" />
+                    <stop offset="100%" className="agent-paint-sheen-fade" />
+                  </radialGradient>
                 </defs>
                 <path
                   fill="url(#agent-paint-primary-fill)"
-                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80 L1440,220 L0,220 Z"
+                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80 L1440,1000 L0,1000 Z"
+                />
+                <path
+                  className="agent-paint-sheen"
+                  fill="url(#agent-paint-primary-sheen)"
+                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80 L1440,1000 L0,1000 Z"
                 />
                 <path
                   className="agent-paint-caustic"
@@ -1495,8 +1531,6 @@ export function AgentWorkspace() {
                   <ellipse className="agent-paint-droplet" cx="1302" cy="46" rx="2" ry="4.4" />
                 </g>
               </svg>
-              <div className="agent-paint-body agent-paint-body-primary" />
-              <div className="agent-paint-sheen" />
             </div>
           </div>
 
