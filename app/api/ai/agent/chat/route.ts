@@ -85,6 +85,14 @@ const REVIEW_INTENT_RE =
 
 class EmptyAgentReplyError extends Error {}
 
+/** True when provider/model columns are not in the database schema yet. */
+function isLegacyMessageMetaError(message: string | null | undefined): boolean {
+  const text = (message ?? "").toLowerCase();
+  if (!text) return false;
+  const mentionsMeta = text.includes("provider") || text.includes("model");
+  return mentionsMeta && (text.includes("column") || text.includes("schema cache"));
+}
+
 function hasVisibleAgentOutput(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
@@ -565,19 +573,36 @@ export async function POST(request: NextRequest) {
     tool_calls?: AgentToolCall[];
     tool_call_id?: string | null;
     tool_name?: string | null;
+    provider?: string | null;
+    model?: string | null;
   }): Promise<string | null> => {
-    const { data, error } = await supabase
+    const base = {
+      conversation_id: agentConversation.id,
+      role: row.role,
+      content: row.content,
+      tool_calls: row.tool_calls ?? [],
+      tool_call_id: row.tool_call_id ?? null,
+      tool_name: row.tool_name ?? null,
+    };
+    const provider = row.provider?.trim() || null;
+    const model = row.model?.trim() || null;
+    let { data, error } = await supabase
       .from("agent_messages")
       .insert({
-        conversation_id: agentConversation.id,
-        role: row.role,
-        content: row.content,
-        tool_calls: row.tool_calls ?? [],
-        tool_call_id: row.tool_call_id ?? null,
-        tool_name: row.tool_name ?? null,
+        ...base,
+        ...(provider ? { provider } : {}),
+        ...(model ? { model } : {}),
       })
       .select("id")
       .maybeSingle();
+    // Before the metadata migration runs, still save the message itself.
+    if (error && (provider || model) && isLegacyMessageMetaError(error.message)) {
+      ({ data, error } = await supabase
+        .from("agent_messages")
+        .insert(base)
+        .select("id")
+        .maybeSingle());
+    }
     if (error) {
       console.warn(`[origin] agent ${row.role} message insert failed: ${error.message}`);
       return null;
@@ -777,6 +802,8 @@ export async function POST(request: NextRequest) {
           role: "assistant",
           content: result.text,
           tool_calls: result.toolCalls,
+          provider: result.provider,
+          model: lastModel || null,
         });
         if (assistantMessageId) finalMessageId = assistantMessageId;
         pendingTurnText = "";
@@ -953,7 +980,12 @@ export async function POST(request: NextRequest) {
       stopKeepalive();
       // Keep a partial reply in the transcript when a provider failed mid-stream.
       if (pendingTurnText.trim() && hasVisibleAgentOutput(pendingTurnText)) {
-        await insertMessage({ role: "assistant", content: pendingTurnText });
+        await insertMessage({
+          role: "assistant",
+          content: pendingTurnText,
+          provider: lastProvider !== "none" ? lastProvider : null,
+          model: lastModel || null,
+        });
         pendingTurnText = "";
       }
 

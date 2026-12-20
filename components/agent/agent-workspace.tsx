@@ -405,6 +405,8 @@ function buildTimelineFromHistory(
             kind: "assistant",
             content: msg.content,
             mode: null,
+            provider: msg.provider ?? null,
+            model: msg.model ?? null,
           },
         });
       }

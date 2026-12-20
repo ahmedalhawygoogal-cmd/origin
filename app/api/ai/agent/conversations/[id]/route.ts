@@ -45,7 +45,28 @@ interface MessageRow {
   tool_calls: unknown;
   tool_call_id: string | null;
   tool_name: string | null;
+  provider?: string | null;
+  model?: string | null;
   created_at: string;
+}
+
+const MESSAGE_COLUMNS =
+  "id, conversation_id, role, content, tool_calls, tool_call_id, tool_name, provider, model, created_at";
+const LEGACY_MESSAGE_COLUMNS =
+  "id, conversation_id, role, content, tool_calls, tool_call_id, tool_name, created_at";
+
+/** True when provider/model columns are not in the database schema yet. */
+function isLegacyMessageMetaError(message: string | null | undefined): boolean {
+  const text = (message ?? "").toLowerCase();
+  if (!text) return false;
+  const mentionsMeta = text.includes("provider") || text.includes("model");
+  return mentionsMeta && (text.includes("column") || text.includes("schema cache"));
+}
+
+function cleanMeta(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, 160) : null;
 }
 
 function toConversation(row: ConversationRow): AgentConversation {
@@ -95,6 +116,8 @@ function toMessage(row: MessageRow): AgentStoredMessage {
     toolCalls: parseToolCalls(row.tool_calls),
     toolCallId: row.tool_call_id,
     toolName: row.tool_name,
+    provider: cleanMeta(row.provider),
+    model: cleanMeta(row.model),
     createdAt: row.created_at,
   };
 }
@@ -112,6 +135,25 @@ export async function GET(
   if (!auth) return jsonError("unauthenticated", 401);
   const { supabase } = auth;
 
+  const loadMessages = async () => {
+    const primary = await supabase
+      .from("agent_messages")
+      .select(MESSAGE_COLUMNS)
+      .eq("conversation_id", id)
+      .order("created_at", { ascending: true })
+      .limit(500);
+    if (primary.error && isLegacyMessageMetaError(primary.error.message)) {
+      // Legacy schema before the provider/model columns exist.
+      return supabase
+        .from("agent_messages")
+        .select(LEGACY_MESSAGE_COLUMNS)
+        .eq("conversation_id", id)
+        .order("created_at", { ascending: true })
+        .limit(500);
+    }
+    return primary;
+  };
+
   const [conversationRes, messagesRes, cardsRes] = await Promise.all([
     supabase
       .from("agent_conversations")
@@ -119,12 +161,7 @@ export async function GET(
       .eq("id", id)
       .eq("user_id", auth.user.id)
       .maybeSingle(),
-    supabase
-      .from("agent_messages")
-      .select("id, conversation_id, role, content, tool_calls, tool_call_id, tool_name, created_at")
-      .eq("conversation_id", id)
-      .order("created_at", { ascending: true })
-      .limit(500),
+    loadMessages(),
     supabase
       .from("agent_cards")
       .select("*")

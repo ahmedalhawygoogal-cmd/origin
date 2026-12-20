@@ -167,7 +167,7 @@ function ReplyFooter({
         <span
           dir="ltr"
           title={`أجاب بواسطة ${modelLabel}`}
-          className="bidi-isolate truncate text-[10.5px] font-medium leading-none text-muted/80"
+          className="bidi-isolate min-w-0 flex-1 truncate text-[10.5px] font-medium leading-none text-muted/80"
         >
           {modelLabel}
         </span>

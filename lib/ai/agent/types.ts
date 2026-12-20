@@ -444,6 +444,10 @@ export interface AgentStoredMessage {
   toolCalls: AgentToolCall[];
   toolCallId: string | null;
   toolName: string | null;
+  /** Assistant messages: provider that produced the reply (legacy rows: null). */
+  provider?: string | null;
+  /** Assistant messages: model that produced the reply (legacy rows: null). */
+  model?: string | null;
   createdAt: string;
 }
 
