@@ -159,6 +159,10 @@ type StarterItem = {
 /** Matches the `max-h-40` class on the composer textarea (160px). */
 const TEXTAREA_MAX_HEIGHT = 160;
 
+/** Tide handoff lands 35% into the 960ms lead sheet; cleanup clears the 1024ms swell. */
+const MODE_WAVE_THEME_DELAY_MS = 336;
+const MODE_WAVE_CLEANUP_MS = 1060;
+
 const PROJECT_STARTERS: StarterItem[] = [
   {
     label: "فحص الثغرات والتسلسل الزمني",
@@ -440,8 +444,8 @@ export function AgentWorkspace() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [quickMode, setQuickMode] = useState<AgentMode>("free");
-  // Visual theme token set: swaps ~32% into the upward paint sweep so the new
-  // colors appear to be painted into place as the wave crosses the page.
+  // Visual theme token set: swaps ~35% into the upward tide so the new colors
+  // appear to wash into place as the leading crest crosses the page.
   const [visualMode, setVisualMode] = useState<AgentMode>("free");
   const [draft, setDraft] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -569,16 +573,17 @@ export function AgentWorkspace() {
       setModeWave({ key, mode: nextMode });
       triggerBtnPulse();
 
-      // Swap the page's mode tokens about 32% into the 720ms upward sweep.
+      // Swap the page's mode tokens during the wet handoff, then let the swell
+      // and wet glaze finish dissolving before the layer is removed.
       waveThemeTimerRef.current = window.setTimeout(() => {
         waveThemeTimerRef.current = null;
         setVisualMode(nextMode);
-      }, 230);
+      }, MODE_WAVE_THEME_DELAY_MS);
 
       waveTimerRef.current = window.setTimeout(() => {
         waveTimerRef.current = null;
         setModeWave((prev) => (prev?.key === key ? null : prev));
-      }, 780);
+      }, MODE_WAVE_CLEANUP_MS);
     },
     [triggerBtnPulse],
   );
@@ -1351,7 +1356,7 @@ export function AgentWorkspace() {
       >
         <div className="agent-aurora-bottom absolute inset-0" />
       </div>
-      {/* Full-width liquid paint sweep rising straight up from the bottom edge */}
+      {/* Full-width two-layer liquid tide rising straight up from the bottom edge */}
       {modeWave ? (
         <div
           key={modeWave.key}
@@ -1359,33 +1364,144 @@ export function AgentWorkspace() {
           aria-hidden="true"
           className="agent-paint-layer pointer-events-none absolute inset-0 z-[5] overflow-hidden"
         >
-          <div className="agent-paint-sweep">
-            <svg
-              className="agent-paint-crest"
-              viewBox="0 0 1440 180"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path
-                className="agent-paint-crest-back"
-                d="M0,118 C120,72 220,150 360,112 C500,74 600,30 760,76 C920,122 1040,60 1180,84 C1300,104 1370,86 1440,64 L1440,180 L0,180 Z"
-              />
-              <path
-                className="agent-paint-crest-front"
-                d="M0,140 C110,104 200,64 340,98 C480,132 560,58 720,86 C880,114 980,150 1120,112 C1250,78 1340,60 1440,92 L1440,180 L0,180 Z"
-                vectorEffect="non-scaling-stroke"
-              />
-              <g className="agent-paint-drops">
-                <ellipse cx="238" cy="46" rx="7" ry="14" />
-                <ellipse cx="606" cy="26" rx="5" ry="10" />
-                <ellipse cx="1012" cy="40" rx="8" ry="15" />
-                <ellipse cx="1320" cy="34" rx="4" ry="8" />
-                <ellipse cx="842" cy="14" rx="3" ry="6" />
-              </g>
-            </svg>
-            <div className="agent-paint-body" />
+          {/* Softer trailing swell, slightly delayed and lower than the lead sheet */}
+          <div className="agent-paint-sweep agent-paint-sweep-swell">
+            <div className="agent-paint-veil agent-paint-veil-swell">
+              <svg
+                className="agent-paint-crest agent-paint-crest-swell"
+                viewBox="0 0 1440 220"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <defs>
+                  <linearGradient id="agent-paint-swell-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" className="agent-paint-stop-swell-top" />
+                    <stop offset="44%" className="agent-paint-stop-swell-mid" />
+                    <stop offset="100%" className="agent-paint-stop-swell-base" />
+                  </linearGradient>
+                  <linearGradient
+                    id="agent-paint-swell-rim"
+                    x1="0"
+                    y1="0"
+                    x2="1440"
+                    y2="0"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" className="agent-paint-rim-edge" />
+                    <stop offset="18%" className="agent-paint-rim-mid" />
+                    <stop offset="52%" className="agent-paint-rim-peak" />
+                    <stop offset="84%" className="agent-paint-rim-mid" />
+                    <stop offset="100%" className="agent-paint-rim-edge" />
+                  </linearGradient>
+                </defs>
+                <path
+                  fill="url(#agent-paint-swell-fill)"
+                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94 L1440,220 L0,220 Z"
+                />
+                <path
+                  className="agent-paint-caustic"
+                  fill="none"
+                  stroke="url(#agent-paint-swell-rim)"
+                  d="M0,118 C88,90 156,58 252,66 C350,74 402,132 512,148 C622,164 684,126 786,102 C888,78 962,52 1070,62 C1178,72 1264,118 1352,122 C1390,124 1418,116 1440,108"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <path
+                  className="agent-paint-rim-soft agent-paint-rim-swell"
+                  fill="none"
+                  stroke="url(#agent-paint-swell-rim)"
+                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <path
+                  className="agent-paint-rim agent-paint-rim-swell"
+                  fill="none"
+                  stroke="url(#agent-paint-swell-rim)"
+                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <g className="agent-paint-spray agent-paint-spray-swell">
+                  <ellipse className="agent-paint-droplet" cx="164" cy="26" rx="2.2" ry="4.6" />
+                  <ellipse className="agent-paint-droplet" cx="986" cy="18" rx="2.8" ry="5.6" />
+                  <ellipse className="agent-paint-droplet" cx="1362" cy="66" rx="2" ry="4.2" />
+                </g>
+              </svg>
+              <div className="agent-paint-body agent-paint-body-swell" />
+            </div>
           </div>
+
+          {/* Primary rich translucent crest */}
+          <div className="agent-paint-sweep agent-paint-sweep-primary">
+            <div className="agent-paint-veil agent-paint-veil-primary">
+              <svg
+                className="agent-paint-crest agent-paint-crest-primary"
+                viewBox="0 0 1440 220"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <defs>
+                  <linearGradient id="agent-paint-primary-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" className="agent-paint-stop-primary-top" />
+                    <stop offset="34%" className="agent-paint-stop-primary-mid" />
+                    <stop offset="76%" className="agent-paint-stop-primary-low" />
+                    <stop offset="100%" className="agent-paint-stop-primary-base" />
+                  </linearGradient>
+                  <linearGradient
+                    id="agent-paint-primary-rim"
+                    x1="0"
+                    y1="0"
+                    x2="1440"
+                    y2="0"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" className="agent-paint-rim-edge" />
+                    <stop offset="18%" className="agent-paint-rim-mid" />
+                    <stop offset="52%" className="agent-paint-rim-peak" />
+                    <stop offset="84%" className="agent-paint-rim-mid" />
+                    <stop offset="100%" className="agent-paint-rim-edge" />
+                  </linearGradient>
+                </defs>
+                <path
+                  fill="url(#agent-paint-primary-fill)"
+                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80 L1440,220 L0,220 Z"
+                />
+                <path
+                  className="agent-paint-caustic"
+                  fill="none"
+                  stroke="url(#agent-paint-primary-rim)"
+                  d="M0,140 C76,112 138,78 220,84 C312,91 356,148 458,156 C566,164 620,92 724,72 C824,53 894,106 974,130 C1054,154 1132,140 1206,112 C1282,83 1364,72 1440,94"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <path
+                  className="agent-paint-rim-soft"
+                  fill="none"
+                  stroke="url(#agent-paint-primary-rim)"
+                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <path
+                  className="agent-paint-rim"
+                  fill="none"
+                  stroke="url(#agent-paint-primary-rim)"
+                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <g className="agent-paint-spray agent-paint-spray-primary">
+                  <ellipse className="agent-paint-droplet" cx="204" cy="32" rx="3" ry="6.2" />
+                  <ellipse className="agent-paint-droplet" cx="652" cy="18" rx="2.2" ry="4.8" />
+                  <ellipse className="agent-paint-droplet" cx="762" cy="30" rx="3.6" ry="7.2" />
+                  <ellipse className="agent-paint-droplet" cx="1180" cy="60" rx="2.8" ry="5.8" />
+                  <ellipse className="agent-paint-droplet" cx="1302" cy="46" rx="2" ry="4.4" />
+                </g>
+              </svg>
+              <div className="agent-paint-body agent-paint-body-primary" />
+              <div className="agent-paint-sheen" />
+            </div>
+          </div>
+
+          {/* Wet glaze lingers briefly after the handoff, then dissolves */}
+          <div className="agent-paint-glaze" />
         </div>
       ) : null}
 

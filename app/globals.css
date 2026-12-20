@@ -1449,109 +1449,452 @@ html[data-theme="dark"] .agent-composer-shell {
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
-/* ── Flagship Full-Width Upward Liquid Paint Mode-Switch Sweep ──────── */
+/* ── Flagship Full-Width Two-Layer Liquid Tide Mode-Switch Sweep ─────── */
 .agent-paint-layer {
   isolation: isolate;
+  --paint-rim-soft: color-mix(in srgb, var(--mode-accent-bright) 68%, transparent);
+  --paint-rim-core: color-mix(in srgb, var(--mode-accent-bright) 54%, #ffffff 46%);
+  --paint-droplet: color-mix(in srgb, var(--mode-accent-bright) 72%, #ffffff 28%);
+  --paint-glaze-top: color-mix(in srgb, var(--mode-accent-bright) 24%, transparent);
+  --paint-glaze-mid: color-mix(in srgb, var(--mode-accent) 12%, transparent);
+  --paint-glaze-low: color-mix(in srgb, var(--mode-accent) 6%, transparent);
 }
 
-/* The whole paint sheet launches from below the bottom edge, straight up. */
+/* Rise sheets: the primary tide leads, the softer swell trails slightly lower. */
 .agent-paint-sweep {
   position: absolute;
   inset: 0;
   width: 100%;
   pointer-events: none;
-  will-change: transform, opacity;
-  animation: agentPaintSweepUp 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform;
 }
 
-@keyframes agentPaintSweepUp {
+.agent-paint-sweep-primary {
+  animation: agentPaintPrimaryRise 960ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.agent-paint-sweep-swell {
+  animation: agentPaintSwellRise 1000ms cubic-bezier(0.22, 1, 0.36, 1) 24ms both;
+}
+
+@keyframes agentPaintPrimaryRise {
   0% {
-    transform: translate3d(0, 102%, 0);
+    transform: translate3d(0, 104%, 0);
+  }
+  100% {
+    transform: translate3d(0, -2.2%, 0);
+  }
+}
+
+@keyframes agentPaintSwellRise {
+  0% {
+    transform: translate3d(0, 108%, 0);
+  }
+  100% {
+    transform: translate3d(0, -4.8%, 0);
+  }
+}
+
+/* Opacity lives on the inner veil so the ascent keeps one uninterrupted easing. */
+.agent-paint-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.agent-paint-veil-primary {
+  animation: agentPaintVeilPrimary 960ms linear both;
+}
+
+.agent-paint-veil-swell {
+  animation: agentPaintVeilSwell 1000ms linear 24ms both;
+}
+
+@keyframes agentPaintVeilPrimary {
+  0% {
     opacity: 0;
+    animation-timing-function: ease-out;
   }
   7% {
     opacity: 1;
+    animation-timing-function: linear;
   }
-  68% {
+  60% {
     opacity: 1;
+    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
   }
   100% {
-    transform: translate3d(0, -1.5%, 0);
     opacity: 0;
   }
 }
 
-/* Organic wavy ink crest that leads the sweep, with detached paint droplets. */
+@keyframes agentPaintVeilSwell {
+  0% {
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  8% {
+    opacity: 1;
+    animation-timing-function: linear;
+  }
+  58% {
+    opacity: 0.95;
+    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Organic SVG crests, liquid gradients, rim light, and detached droplets. */
 .agent-paint-crest {
   position: absolute;
   top: 0;
   left: 0;
   display: block;
   width: 100%;
-  height: 170px;
+  height: 220px;
   overflow: visible;
   pointer-events: none;
-  filter:
-    drop-shadow(0 0 16px var(--mode-glow))
-    drop-shadow(0 8px 26px color-mix(in srgb, var(--mode-accent) 42%, transparent));
 }
 
-.agent-paint-crest-back {
-  fill: color-mix(in srgb, var(--mode-accent) 44%, transparent);
+.agent-paint-crest-primary {
+  filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--mode-accent-deep) 24%, transparent));
 }
 
-.agent-paint-crest-front {
-  fill: color-mix(in srgb, var(--mode-accent-bright) 76%, var(--mode-accent));
-  fill-opacity: 0.72;
-  stroke: color-mix(in srgb, var(--mode-accent-bright) 92%, #ffffff 30%);
-  stroke-width: 2.5;
+.agent-paint-crest-swell {
+  filter: drop-shadow(0 14px 30px color-mix(in srgb, var(--mode-accent) 16%, transparent));
+}
+
+.agent-paint-stop-primary-top {
+  stop-color: color-mix(in srgb, var(--mode-accent-bright) 86%, #ffffff 14%);
+  stop-opacity: 0.72;
+}
+
+.agent-paint-stop-primary-mid {
+  stop-color: color-mix(in srgb, var(--mode-accent-bright) 42%, var(--mode-accent) 58%);
+  stop-opacity: 0.6;
+}
+
+.agent-paint-stop-primary-low {
+  stop-color: var(--mode-accent);
+  stop-opacity: 0.46;
+}
+
+.agent-paint-stop-primary-base {
+  stop-color: var(--mode-accent);
+  stop-opacity: 0.38;
+}
+
+.agent-paint-stop-swell-top {
+  stop-color: color-mix(in srgb, var(--mode-accent-bright) 68%, var(--mode-accent) 32%);
+  stop-opacity: 0.46;
+}
+
+.agent-paint-stop-swell-mid {
+  stop-color: var(--mode-accent);
+  stop-opacity: 0.32;
+}
+
+.agent-paint-stop-swell-base {
+  stop-color: var(--mode-accent);
+  stop-opacity: 0.22;
+}
+
+.agent-paint-rim-edge {
+  stop-color: var(--paint-rim-core);
+  stop-opacity: 0;
+}
+
+.agent-paint-rim-mid {
+  stop-color: var(--paint-rim-core);
+  stop-opacity: 0.4;
+}
+
+.agent-paint-rim-peak {
+  stop-color: color-mix(in srgb, #ffffff 62%, var(--mode-accent-bright) 38%);
+  stop-opacity: 0.82;
+}
+
+/* Wide, low-opacity halo + ultra-thin tinted specular line. */
+.agent-paint-rim-soft {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-opacity: 0.85;
+  opacity: 0.22;
+  pointer-events: none;
 }
 
-.agent-paint-drops {
-  fill: color-mix(in srgb, var(--mode-accent-bright) 86%, #ffffff 18%);
-  fill-opacity: 0.86;
+.agent-paint-rim {
+  fill: none;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.88;
+  pointer-events: none;
 }
 
-/* Soft glowing tail that fades smoothly downward into transparency. */
+.agent-paint-rim-soft.agent-paint-rim-swell {
+  opacity: 0.14;
+}
+
+.agent-paint-rim.agent-paint-rim-swell {
+  opacity: 0.68;
+}
+
+/* Soft inner caustic band that sits just below the leading edge. */
+.agent-paint-caustic {
+  fill: none;
+  stroke-width: 13;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.agent-paint-spray {
+  fill: var(--paint-droplet);
+  pointer-events: none;
+}
+
+.agent-paint-spray-swell {
+  fill-opacity: 0.72;
+}
+
+.agent-paint-droplet {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: agentPaintDropletLift 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(1) {
+  animation-delay: 50ms;
+}
+
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(2) {
+  animation-delay: 110ms;
+}
+
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(3) {
+  animation-delay: 76ms;
+}
+
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(4) {
+  animation-delay: 132ms;
+}
+
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(5) {
+  animation-delay: 90ms;
+}
+
+.agent-paint-spray-swell .agent-paint-droplet {
+  animation-duration: 680ms;
+}
+
+.agent-paint-spray-swell .agent-paint-droplet:nth-child(1) {
+  animation-delay: 104ms;
+}
+
+.agent-paint-spray-swell .agent-paint-droplet:nth-child(2) {
+  animation-delay: 142ms;
+}
+
+.agent-paint-spray-swell .agent-paint-droplet:nth-child(3) {
+  animation-delay: 122ms;
+}
+
+@keyframes agentPaintDropletLift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.72);
+  }
+  18% {
+    opacity: 0.72;
+    transform: translate3d(0, 4px, 0) scale(0.94);
+  }
+  58% {
+    opacity: 0.52;
+    transform: translate3d(0, -10px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -26px, 0) scale(0.84);
+  }
+}
+
+/* Soft tail that continues each crest downward and dissolves into the page. */
 .agent-paint-body {
   position: absolute;
   left: 0;
   right: 0;
-  top: 150px;
+  top: 216px;
   bottom: 0;
   pointer-events: none;
+}
+
+.agent-paint-body-primary {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--mode-accent-bright) 46%, transparent) 0%,
-    color-mix(in srgb, var(--mode-accent) 30%, transparent) 22%,
-    color-mix(in srgb, var(--mode-accent) 13%, transparent) 56%,
+    color-mix(in srgb, var(--mode-accent) 34%, transparent) 0%,
+    color-mix(in srgb, var(--mode-accent) 22%, transparent) 12%,
+    color-mix(in srgb, var(--mode-accent) 12%, transparent) 38%,
+    color-mix(in srgb, var(--mode-accent) 5%, transparent) 68%,
+    transparent 90%
+  );
+}
+
+.agent-paint-body-swell {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mode-accent) 20%, transparent) 0%,
+    color-mix(in srgb, var(--mode-accent) 12%, transparent) 18%,
+    color-mix(in srgb, var(--mode-accent) 5%, transparent) 52%,
     transparent 86%
   );
 }
 
-html[data-theme="dark"] .agent-paint-crest-back {
-  fill: color-mix(in srgb, var(--mode-accent) 38%, transparent);
+/* Wet specular sheen across the leading sheet. */
+.agent-paint-sheen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 56%;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 46% 70% at 24% 0%,
+      color-mix(in srgb, var(--mode-accent-bright) 26%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 38% 62% at 74% 0%,
+      color-mix(in srgb, #ffffff 16%, transparent) 0%,
+      transparent 68%
+    );
+  opacity: 0.75;
 }
 
-html[data-theme="dark"] .agent-paint-crest-front {
-  fill-opacity: 0.82;
-  stroke-opacity: 0.92;
+/* Wet glaze: briefly lingers after the tide passes, then dissolves like water
+   soaking into warm sand. Only opacity and transform are animated. */
+.agent-paint-glaze {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 108% 58% at 50% -8%,
+      var(--paint-glaze-top) 0%,
+      transparent 72%
+    ),
+    linear-gradient(
+      180deg,
+      var(--paint-glaze-mid) 0%,
+      var(--paint-glaze-low) 42%,
+      color-mix(in srgb, var(--mode-accent-bright) 8%, transparent) 70%,
+      transparent 100%
+    );
+  opacity: 0;
+  will-change: opacity, transform;
+  animation: agentPaintGlazeSettle 1000ms linear both;
 }
 
-html[data-theme="dark"] .agent-paint-drops {
-  fill-opacity: 0.94;
+@keyframes agentPaintGlazeSettle {
+  0%,
+  26% {
+    opacity: 0;
+    transform: translate3d(0, 1.2%, 0) scale(1.012);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    animation-timing-function: ease-out;
+  }
+  58% {
+    opacity: 0.8;
+    transform: translate3d(0, 0, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -1.2%, 0) scale(1.008);
+  }
 }
 
-html[data-theme="dark"] .agent-paint-body {
+/* Dark-theme calibration: slightly less fill over light text, brighter rim. */
+html[data-theme="dark"] .agent-paint-layer {
+  --paint-rim-soft: color-mix(in srgb, var(--mode-accent-bright) 56%, transparent);
+  --paint-rim-core: color-mix(in srgb, var(--mode-accent-bright) 42%, #ffffff 58%);
+  --paint-droplet: color-mix(in srgb, var(--mode-accent-bright) 62%, #ffffff 38%);
+  --paint-glaze-top: color-mix(in srgb, var(--mode-accent-bright) 18%, transparent);
+  --paint-glaze-mid: color-mix(in srgb, var(--mode-accent) 10%, transparent);
+  --paint-glaze-low: color-mix(in srgb, var(--mode-accent) 5%, transparent);
+}
+
+html[data-theme="dark"] .agent-paint-stop-primary-top {
+  stop-opacity: 0.64;
+}
+
+html[data-theme="dark"] .agent-paint-stop-primary-mid {
+  stop-opacity: 0.56;
+}
+
+html[data-theme="dark"] .agent-paint-stop-primary-low {
+  stop-opacity: 0.48;
+}
+
+html[data-theme="dark"] .agent-paint-stop-primary-base {
+  stop-opacity: 0.42;
+}
+
+html[data-theme="dark"] .agent-paint-stop-swell-top {
+  stop-opacity: 0.4;
+}
+
+html[data-theme="dark"] .agent-paint-stop-swell-mid {
+  stop-opacity: 0.3;
+}
+
+html[data-theme="dark"] .agent-paint-stop-swell-base {
+  stop-opacity: 0.22;
+}
+
+html[data-theme="dark"] .agent-paint-body-primary {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--mode-accent-bright) 42%, transparent) 0%,
-    color-mix(in srgb, var(--mode-accent) 28%, transparent) 24%,
-    color-mix(in srgb, var(--mode-accent) 12%, transparent) 58%,
-    transparent 88%
+    color-mix(in srgb, var(--mode-accent) 32%, transparent) 0%,
+    color-mix(in srgb, var(--mode-accent) 20%, transparent) 12%,
+    color-mix(in srgb, var(--mode-accent) 10%, transparent) 38%,
+    color-mix(in srgb, var(--mode-accent) 4%, transparent) 68%,
+    transparent 90%
   );
+}
+
+html[data-theme="dark"] .agent-paint-body-swell {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mode-accent) 20%, transparent) 0%,
+    color-mix(in srgb, var(--mode-accent) 11%, transparent) 18%,
+    color-mix(in srgb, var(--mode-accent) 4%, transparent) 52%,
+    transparent 86%
+  );
+}
+
+html[data-theme="dark"] .agent-paint-rim {
+  opacity: 0.94;
+}
+
+html[data-theme="dark"] .agent-paint-rim-soft {
+  opacity: 0.28;
+}
+
+html[data-theme="dark"] .agent-paint-sheen {
+  opacity: 0.85;
 }
 
 /* Origin tactile ripple ring & icon micro-bounce on the circular mode-switcher */
@@ -1740,6 +2083,13 @@ html[data-theme="dark"] .agent-aurora-bloom {
   .agent-mode-pill-btn::after,
   .agent-mode-circle-btn-live,
   .agent-paint-sweep,
+  .agent-paint-sweep-primary,
+  .agent-paint-sweep-swell,
+  .agent-paint-veil,
+  .agent-paint-veil-primary,
+  .agent-paint-veil-swell,
+  .agent-paint-glaze,
+  .agent-paint-droplet,
   .agent-mode-btn-ripple,
   .agent-mode-btn-pop,
   .agent-pill-bloom,
@@ -1752,6 +2102,8 @@ html[data-theme="dark"] .agent-aurora-bloom {
 
   .agent-paint-layer,
   .agent-paint-sweep,
+  .agent-paint-veil,
+  .agent-paint-glaze,
   .agent-mode-btn-ripple,
   .agent-pill-bloom,
   .agent-send-bloom,
