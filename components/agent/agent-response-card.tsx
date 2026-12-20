@@ -199,7 +199,7 @@ function ReplyFooter({
 
 function ReplyHeader() {
   return (
-    <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--mode-text)]">
+    <div className="mb-2.5 flex items-center gap-1.5 px-1 text-[12px] font-semibold tracking-[0.01em] text-[var(--mode-text)] sm:px-1.5">
       <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--mode-text)]" />
       <span>الوكيل الإبداعي</span>
     </div>
@@ -384,9 +384,9 @@ export const AgentResponseCard = memo(function AgentResponseCard({
       data-agent-mode={mode}
       className="agent-msg-enter w-full min-w-0"
     >
-      <header className="mb-2.5 flex items-center gap-1.5">
+      <header className="mb-2.5 flex items-center gap-1.5 px-1 sm:px-1.5">
         <ModeIcon className={cn("h-3.5 w-3.5 shrink-0", meta.iconTile)} />
-        <span className={cn("truncate text-[11.5px] font-medium", meta.titleClass)}>
+        <span className={cn("truncate text-[12px] font-semibold tracking-[0.01em]", meta.titleClass)}>
           {meta.title}
         </span>
       </header>

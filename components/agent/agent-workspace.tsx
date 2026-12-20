@@ -1501,9 +1501,9 @@ export function AgentWorkspace() {
             onClick={jumpToLatest}
             aria-label="العودة للأحدث"
             title="العودة للأحدث"
-            className="absolute bottom-3 left-1/2 z-20 inline-flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-surface text-ink-soft shadow-md transition-colors hover:text-ink active:scale-[0.96]"
+            className="agent-mode-transition absolute bottom-3 left-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--mode-border)] bg-surface/92 text-[var(--mode-text)] shadow-lg backdrop-blur-md hover:bg-surface active:scale-[0.95]"
           >
-            <ArrowDown className="h-4 w-4 shrink-0" />
+            <ArrowDown strokeWidth={2.1} className="h-4 w-4 shrink-0" />
           </button>
         ) : null}
       </div>
@@ -1701,11 +1701,13 @@ export function AgentWorkspace() {
                   disabled={!draft.trim() || loadingConversation}
                   aria-label="إرسال"
                   className={cn(
-                    "agent-mode-circle-btn grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none hover:opacity-95 focus:outline-none focus-visible:outline-none active:scale-[0.95] disabled:opacity-40",
-                    draft.trim() && !loadingConversation && "agent-mode-circle-btn-live",
+                    "agent-mode-circle-btn grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none hover:opacity-95 focus:outline-none focus-visible:outline-none active:scale-[0.95]",
+                    draft.trim() && !loadingConversation
+                      ? "agent-mode-circle-btn-live"
+                      : "agent-send-btn-idle",
                   )}
                 >
-                  <ArrowUp className="h-[18px] w-[18px] stroke-[2.25] text-white" />
+                  <ArrowUp className="h-[18px] w-[18px] stroke-[2.35] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]" />
                 </button>
               )}
             </div>

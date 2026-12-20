@@ -1,11 +1,50 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
+const ARABIC_LEAD_LABEL_RE =
+  /^(الثغرة|الإصلاح|الحل|السبب|الأثر|النتيجة|البديل|الخطوة|الاقتراح|المشكلة|الوصف|ملاحظة|تحذير|المشهد|اللقطة|الكادر|الإضاءة|الحوار|الصوت|التأثير|الفكرة|النقطة|القوة|الضعف|الخطر|الفرصة|الهدف|التكلفة|المدة|الإيقاع|الجذب|النصيحة|التركيز|الحركة|المفاجأة)\s*:\s*(.+)$/u;
+
+const BOLD_LEAD_LABEL_RE = /^\*\*([^*:\n]{1,32})\s*:\*\*\s*(.+)$/u;
+const BOLD_COLON_INSIDE_RE = /^\*\*([^*\n]{1,32}):\s*\*\*\s*(.+)$/u;
+
+interface ListItemNode {
+  marker: string;
+  text: string;
+  subItems: string[];
+}
+
+function renderSubPointLine(text: string): React.ReactNode {
+  const boldMatch = text.match(BOLD_LEAD_LABEL_RE) ?? text.match(BOLD_COLON_INSIDE_RE);
+  if (boldMatch) {
+    return (
+      <>
+        <strong className="me-1.5 font-bold text-[var(--mode-text,var(--ink))]">
+          {renderTextWithBidi(boldMatch[1].trim())}:
+        </strong>
+        <InlineMarkdown text={boldMatch[2].trim()} />
+      </>
+    );
+  }
+  const arabicMatch = text.match(ARABIC_LEAD_LABEL_RE);
+  if (arabicMatch) {
+    return (
+      <>
+        <strong className="me-1.5 font-bold text-[var(--mode-text,var(--ink))]">
+          {arabicMatch[1]}:
+        </strong>
+        <InlineMarkdown text={arabicMatch[2].trim()} />
+      </>
+    );
+  }
+  return <InlineMarkdown text={text} />;
+}
+
 /**
  * Renders assistant Markdown into calm, editorial HTML:
- * - headings (`#` / `##` / `###`) in a subtle gold accent
- * - bullets and numbered lists with warm markers
- * - callouts (`> quote`) with a quiet hairline rule
+ * - clean headings (`#` / `##` / `###`) without stray dots
+ * - top-level bullets and numbered lists with editorial circular badges & glowing vertical bars
+ * - indented sub-points (`الثغرة:`, `الإصلاح:`) cleanly separated with vertical spacing & accent labels
+ * - callouts (`> quote`) with a glowing mode-tinted vertical bar
  * - inline bold, `code`, and ==highlight== with isolated LTR runs
  */
 export function MarkdownRenderer({
@@ -20,55 +59,57 @@ export function MarkdownRenderer({
   const lines = content.split("\n");
   const elements: React.ReactNode[] = [];
 
-  let bulletItems: string[] = [];
-  let orderedItems: { marker: string; text: string }[] = [];
+  let bulletItems: ListItemNode[] = [];
+  let orderedItems: ListItemNode[] = [];
   let quoteLines: string[] = [];
   let elementIndex = 0;
+  let runningListCount = 0;
 
   function nextKey(prefix: string): string {
     elementIndex += 1;
     return `${prefix}-${elementIndex}`;
   }
 
-  function flushBullets() {
-    if (bulletItems.length === 0) return;
-    elements.push(
-      <ul
-        key={nextKey("ul")}
+  function renderEditorialList(items: ListItemNode[], orderedKey: string) {
+    return (
+      <ol
+        key={orderedKey}
         dir="auto"
-        className="my-2.5 space-y-2 pe-5 list-disc marker:text-[var(--mode-accent,var(--accent))]"
+        className="my-3.5 list-none space-y-3.5 px-1.5 sm:px-2"
       >
-        {bulletItems.map((item, idx) => (
-          <li key={idx} className="break-words ps-0.5 leading-8">
-            <InlineMarkdown text={item} />
+        {items.map((item, idx) => (
+          <li key={idx} className="flex items-start gap-3">
+            <span className="agent-editorial-num mt-[0.2rem] grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums">
+              {item.marker}
+            </span>
+            <div className="min-w-0 flex-1 space-y-2 break-words leading-8">
+              <div className="text-ink">{renderSubPointLine(item.text)}</div>
+              {item.subItems.length > 0 ? (
+                <div className="space-y-2 border-s border-[var(--mode-border,var(--line))] ps-3 pt-0.5 text-[13.5px] leading-7 text-ink-soft">
+                  {item.subItems.map((sub, subIdx) => (
+                    <div key={subIdx} className="break-words">
+                      {renderSubPointLine(sub)}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <span aria-hidden="true" className="agent-editorial-bar my-0.5 shrink-0 self-stretch" />
           </li>
         ))}
-      </ul>,
+      </ol>
     );
+  }
+
+  function flushBullets() {
+    if (bulletItems.length === 0) return;
+    elements.push(renderEditorialList(bulletItems, nextKey("ul")));
     bulletItems = [];
   }
 
   function flushOrdered() {
     if (orderedItems.length === 0) return;
-    elements.push(
-      <ol
-        key={nextKey("ol")}
-        dir="auto"
-        className="my-3 list-none space-y-3"
-      >
-        {orderedItems.map((item, idx) => (
-          <li key={idx} className="flex items-start gap-3">
-            <span className="agent-editorial-num mt-[0.2rem] grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums">
-              {item.marker}
-            </span>
-            <span className="min-w-0 flex-1 break-words leading-8">
-              <InlineMarkdown text={item.text} />
-            </span>
-            <span aria-hidden="true" className="agent-editorial-bar my-0.5 shrink-0 self-stretch" />
-          </li>
-        ))}
-      </ol>,
-    );
+    elements.push(renderEditorialList(orderedItems, nextKey("ol")));
     orderedItems = [];
   }
 
@@ -78,13 +119,13 @@ export function MarkdownRenderer({
       <blockquote
         key={nextKey("quote")}
         dir="auto"
-        className="my-3 flex items-stretch gap-3 text-ink-soft"
+        className="my-3.5 flex items-stretch gap-3 px-1.5 text-ink-soft sm:px-2"
       >
         <span aria-hidden="true" className="agent-editorial-bar my-1 shrink-0" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 space-y-1.5">
           {quoteLines.map((line, idx) => (
             <p key={idx} className="break-words leading-8">
-              <InlineMarkdown text={line} />
+              {renderSubPointLine(line)}
             </p>
           ))}
         </div>
@@ -104,8 +145,6 @@ export function MarkdownRenderer({
     const trimmed = rawLine.trim();
 
     if (!trimmed) {
-      // Blank lines separate blocks. Bullets, quotes and numbers stay grouped
-      // only when their lines are adjacent; a blank line closes the block.
       flushAll();
       continue;
     }
@@ -113,6 +152,7 @@ export function MarkdownRenderer({
     const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
     if (headingMatch) {
       flushAll();
+      runningListCount = 0;
       const level = headingMatch[1].length;
       const text = stripUnpairedBold(headingMatch[2]).trim();
       elements.push(
@@ -120,15 +160,11 @@ export function MarkdownRenderer({
           key={nextKey("h")}
           dir="auto"
           className={
-            level <= 1
-              ? "mt-5 mb-2 flex items-start gap-2.5 text-[18px] font-bold leading-snug text-ink first:mt-0 sm:text-[19px]"
-              : "mt-4 mb-1.5 flex items-start gap-2 text-[15.5px] font-bold leading-snug text-ink first:mt-0"
+            level <= 2
+              ? "mt-5 mb-2 px-1 text-[18.5px] font-bold leading-snug tracking-[-0.01em] text-ink first:mt-0 sm:px-1.5 sm:text-[20px]"
+              : "mt-4 mb-1.5 px-1 text-[15.5px] font-bold leading-snug text-ink first:mt-0 sm:px-1.5"
           }
         >
-          <span
-            aria-hidden="true"
-            className="mt-[0.62em] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--mode-accent,var(--accent))]"
-          />
           <span className="min-w-0 break-words">
             <InlineMarkdown text={text} />
           </span>
@@ -139,6 +175,7 @@ export function MarkdownRenderer({
 
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
       flushAll();
+      runningListCount = 0;
       elements.push(
         <hr
           key={nextKey("hr")}
@@ -155,11 +192,38 @@ export function MarkdownRenderer({
       continue;
     }
 
+    // Indented nested sub-bullets attach cleanly under the active parent insight item.
+    const nestedBulletMatch = rawLine.match(/^(?:\t|\s{2,})[-*•]\s+(.+)$/);
+    if (nestedBulletMatch) {
+      const subText = nestedBulletMatch[1].trim();
+      if (bulletItems.length > 0) {
+        bulletItems[bulletItems.length - 1].subItems.push(subText);
+        continue;
+      }
+      if (orderedItems.length > 0) {
+        orderedItems[orderedItems.length - 1].subItems.push(subText);
+        continue;
+      }
+    }
+
     const bulletMatch = trimmed.match(/^[-*•]\s+(.+)$/);
     if (bulletMatch) {
       flushOrdered();
       flushQuote();
-      bulletItems.push(bulletMatch[1].trim());
+      const itemText = bulletMatch[1].trim();
+      // If a plain bullet starts with a paired Arabic follow-up label (like "الإصلاح:"),
+      // nest it cleanly under the previous insight item for scannable pairing.
+      const startsWithFollowUp =
+        bulletItems.length > 0 &&
+        /^(?:\*\*)?(الإصلاح|الحل|السبب|الأثر|النتيجة|البديل|ملاحظة|التأثير|اللقطة|الكادر|الإضاءة|الحوار|الصوت)(?:\*\*)?\s*:/.test(
+          itemText,
+        );
+      if (startsWithFollowUp) {
+        bulletItems[bulletItems.length - 1].subItems.push(itemText);
+      } else {
+        runningListCount += 1;
+        bulletItems.push({ marker: String(runningListCount), text: itemText, subItems: [] });
+      }
       continue;
     }
 
@@ -168,7 +232,24 @@ export function MarkdownRenderer({
       flushBullets();
       flushQuote();
       const marker = orderedMatch[1];
-      orderedItems.push({ marker, text: orderedMatch[2].trim() });
+      const numeric = /^\d+$/.test(marker) ? Number(marker) : NaN;
+      if (!Number.isNaN(numeric)) runningListCount = numeric;
+      orderedItems.push({ marker, text: orderedMatch[2].trim(), subItems: [] });
+      continue;
+    }
+
+    // If a follow-up labeled line (e.g. `الإصلاح: ...`) immediately follows a list item,
+    // nest it cleanly beneath that item instead of breaking the numbered flow.
+    const isSubLabelLine =
+      ARABIC_LEAD_LABEL_RE.test(trimmed) ||
+      BOLD_LEAD_LABEL_RE.test(trimmed) ||
+      BOLD_COLON_INSIDE_RE.test(trimmed);
+    if (isSubLabelLine && (bulletItems.length > 0 || orderedItems.length > 0)) {
+      if (bulletItems.length > 0) {
+        bulletItems[bulletItems.length - 1].subItems.push(trimmed);
+      } else {
+        orderedItems[orderedItems.length - 1].subItems.push(trimmed);
+      }
       continue;
     }
 
@@ -177,9 +258,9 @@ export function MarkdownRenderer({
       <p
         key={nextKey("p")}
         dir="auto"
-        className="break-words leading-8 first:mt-0 last:mb-0"
+        className="break-words px-1 leading-8 first:mt-0 last:mb-0 sm:px-1.5"
       >
-        <InlineMarkdown text={rawLine.trim()} />
+        {renderSubPointLine(trimmed)}
       </p>,
     );
   }

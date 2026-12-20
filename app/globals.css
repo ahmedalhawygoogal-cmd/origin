@@ -1032,14 +1032,14 @@ html[data-motion-type="spring"] .animate-fade-up {
 
 [data-agent-mode="free"] {
   --mode-accent: #c9a063;
-  --mode-accent-deep: #9e7438;
+  --mode-accent-deep: #8b6025;
   --mode-accent-bright: #e8cb95;
   --mode-text: #8c652a;
-  --mode-glow: rgba(201, 160, 99, 0.48);
-  --mode-aurora-top: #9e7438;
-  --mode-aurora-mid: rgba(201, 160, 99, 0.54);
-  --mode-aurora-bottom: rgba(201, 160, 99, 0.36);
-  --mode-aurora-bottom-soft: rgba(232, 203, 149, 0.18);
+  --mode-glow: rgba(201, 160, 99, 0.5);
+  --mode-aurora-top: #8b6025;
+  --mode-aurora-mid: rgba(201, 160, 99, 0.56);
+  --mode-aurora-bottom: rgba(201, 160, 99, 0.38);
+  --mode-aurora-bottom-soft: rgba(232, 203, 149, 0.22);
 }
 
 [data-agent-mode="gap_detector"] {
@@ -1092,14 +1092,14 @@ html[data-motion-type="spring"] .animate-fade-up {
 
 [data-agent-mode="manga_director"] {
   --mode-accent: #c87a3e;
-  --mode-accent-deep: #874719;
+  --mode-accent-deep: #7a3e13;
   --mode-accent-bright: #e7a46c;
   --mode-text: #9d5622;
-  --mode-glow: rgba(200, 122, 62, 0.46);
-  --mode-aurora-top: #874719;
-  --mode-aurora-mid: rgba(200, 122, 62, 0.52);
-  --mode-aurora-bottom: rgba(200, 122, 62, 0.32);
-  --mode-aurora-bottom-soft: rgba(231, 164, 108, 0.16);
+  --mode-glow: rgba(200, 122, 62, 0.48);
+  --mode-aurora-top: #7a3e13;
+  --mode-aurora-mid: rgba(200, 122, 62, 0.56);
+  --mode-aurora-bottom: rgba(200, 122, 62, 0.34);
+  --mode-aurora-bottom-soft: rgba(231, 164, 108, 0.2);
 }
 
 html[data-theme="dark"] .agent-shell,
@@ -1145,25 +1145,37 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
     box-shadow 450ms ease;
 }
 
-/* Silky layered aurora washes radiating softly behind header & composer,
-   fading rapidly so the center reading area stays crisp and calm. */
+/* Luminous asymmetric layered radial-gradient Aurora mesh behind header &
+   composer, fading swiftly to a crystal-clean neutral reading canvas. */
 .agent-aurora-top {
-  background: linear-gradient(
-    180deg,
-    var(--mode-aurora-top) 0%,
-    var(--mode-aurora-mid) 28%,
-    color-mix(in srgb, var(--mode-accent) 16%, transparent) 62%,
-    transparent 100%
-  );
+  background:
+    radial-gradient(
+      ellipse 78% 68% at 14% -6%,
+      color-mix(in srgb, var(--mode-aurora-top) 96%, #000 14%) 0%,
+      color-mix(in srgb, var(--mode-accent) 48%, transparent) 44%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 68% 64% at 86% 6%,
+      color-mix(in srgb, var(--mode-accent-bright) 68%, var(--mode-accent)) 0%,
+      color-mix(in srgb, var(--mode-accent) 34%, transparent) 40%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 94% 58% at 48% -16%,
+      var(--mode-aurora-top) 0%,
+      color-mix(in srgb, var(--mode-aurora-top) 64%, transparent) 40%,
+      transparent 80%
+    );
   transition: background 450ms ease;
 }
 
 .agent-aurora-plume-a {
   background: radial-gradient(
-    ellipse 62% 74% at 22% 16%,
-    color-mix(in srgb, var(--mode-accent-bright) 68%, transparent) 0%,
-    color-mix(in srgb, var(--mode-accent) 26%, transparent) 44%,
-    transparent 76%
+    ellipse 58% 64% at 24% 20%,
+    color-mix(in srgb, var(--mode-accent-bright) 72%, rgba(255, 255, 255, 0.25)) 0%,
+    color-mix(in srgb, var(--mode-accent) 28%, transparent) 42%,
+    transparent 74%
   );
   will-change: transform, opacity;
   animation: agentAuroraDriftA 8.5s ease-in-out infinite;
@@ -1171,10 +1183,10 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
 
 .agent-aurora-plume-b {
   background: radial-gradient(
-    ellipse 58% 68% at 82% 10%,
-    color-mix(in srgb, var(--mode-accent-deep) 72%, transparent) 0%,
-    color-mix(in srgb, var(--mode-accent) 28%, transparent) 46%,
-    transparent 78%
+    ellipse 56% 60% at 80% 14%,
+    color-mix(in srgb, var(--mode-accent-deep) 80%, #000 10%) 0%,
+    color-mix(in srgb, var(--mode-accent) 26%, transparent) 44%,
+    transparent 74%
   );
   will-change: transform, opacity;
   animation: agentAuroraDriftB 10.5s ease-in-out infinite;
@@ -1183,36 +1195,48 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
 .agent-aurora-bottom {
   background:
     radial-gradient(
-      ellipse 88% 92% at 50% 100%,
-      var(--mode-aurora-bottom) 0%,
-      var(--mode-aurora-bottom-soft) 46%,
-      transparent 78%
+      ellipse 68% 82% at 20% 106%,
+      color-mix(in srgb, var(--mode-accent-bright) 34%, var(--mode-aurora-bottom)) 0%,
+      transparent 72%
     ),
-    linear-gradient(
-      0deg,
-      color-mix(in srgb, var(--mode-accent) 18%, transparent) 0%,
-      transparent 68%
+    radial-gradient(
+      ellipse 72% 86% at 82% 108%,
+      var(--mode-aurora-bottom) 0%,
+      var(--mode-aurora-bottom-soft) 44%,
+      transparent 76%
     );
   will-change: opacity;
   animation: agentAuroraBreath 7.5s ease-in-out infinite;
 }
 
 html[data-theme="dark"] .agent-aurora-top {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--mode-aurora-top) 88%, #000) 0%,
-    color-mix(in srgb, var(--mode-accent) 34%, transparent) 30%,
-    color-mix(in srgb, var(--mode-accent) 10%, transparent) 64%,
-    transparent 100%
-  );
+  background:
+    radial-gradient(
+      ellipse 80% 72% at 14% -8%,
+      color-mix(in srgb, var(--mode-aurora-top) 92%, #000 18%) 0%,
+      color-mix(in srgb, var(--mode-accent) 34%, transparent) 44%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 68% 64% at 86% 6%,
+      color-mix(in srgb, var(--mode-accent) 44%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent-deep) 24%, transparent) 42%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 94% 58% at 50% -18%,
+      color-mix(in srgb, var(--mode-aurora-top) 86%, #000 14%) 0%,
+      color-mix(in srgb, var(--mode-aurora-top) 42%, transparent) 40%,
+      transparent 80%
+    );
 }
 
 html[data-theme="dark"] .agent-aurora-plume-a {
-  opacity: 0.55;
+  opacity: 0.48;
 }
 
 html[data-theme="dark"] .agent-aurora-plume-b {
-  opacity: 0.5;
+  opacity: 0.56;
 }
 
 @keyframes agentAuroraDriftA {
@@ -1263,15 +1287,16 @@ html[data-theme="dark"] .agent-aurora-plume-b {
 }
 
 .agent-header-title-shadow {
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.18);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.28);
 }
 
 /* Editorial frameless reply structured item: vertical mode accent bar + circular badge */
 .agent-editorial-num {
   background: var(--mode-soft);
   color: var(--mode-text);
-  border: 1px solid color-mix(in srgb, var(--mode-accent) 28%, transparent);
-  transition: background-color 450ms ease, border-color 450ms ease, color 450ms ease;
+  border: 1px solid color-mix(in srgb, var(--mode-accent) 32%, transparent);
+  box-shadow: 0 1px 6px -2px var(--mode-glow);
+  transition: background-color 450ms ease, border-color 450ms ease, color 450ms ease, box-shadow 450ms ease;
 }
 
 .agent-editorial-bar {
@@ -1280,9 +1305,10 @@ html[data-theme="dark"] .agent-aurora-plume-b {
   background: linear-gradient(
     180deg,
     var(--mode-accent-bright),
-    var(--mode-accent)
+    var(--mode-accent) 55%,
+    var(--mode-accent-deep)
   );
-  box-shadow: 0 0 8px -1px var(--mode-glow);
+  box-shadow: 0 0 10px -1px var(--mode-glow);
   transition: background 450ms ease, box-shadow 450ms ease;
 }
 
@@ -1371,6 +1397,14 @@ html[data-theme="dark"] .agent-mode-pill-btn {
 
 .agent-mode-circle-btn-live {
   animation: agentCirclePulse 3.6s ease-in-out infinite;
+}
+
+/* Keep the circular send button rich and crisp even before the user types */
+.agent-send-btn-idle {
+  opacity: 0.8;
+  filter: saturate(0.92);
+  box-shadow: 0 2px 10px -3px var(--mode-glow);
+  cursor: default;
 }
 
 @keyframes agentCirclePulse {
