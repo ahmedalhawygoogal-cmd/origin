@@ -3,7 +3,6 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Sparkles } from "lucide-react";
 import type { AgentMode } from "@/lib/ai/agent/types";
-import { getAgentModeOption } from "@/components/agent/agent-labels";
 import { MarkdownRenderer } from "@/components/agent/markdown-renderer";
 import {
   AgentLayoutBlocks,
@@ -33,39 +32,12 @@ const SECTION_PATTERNS: Partial<Record<AgentMode, RegExp>> = {
   manga_director: /^(?:Panel|اللوحة|الپانل|بانل)\s*\d+/iu,
 };
 
-const TEMPLATE_HEADER: Record<
-  TemplateMode,
-  {
-    title: string;
-    iconTile: string;
-    titleClass: string;
-  }
-> = {
-  gap_detector: {
-    title: "تقرير كشف الثغرات",
-    iconTile: "text-[var(--mode-text)]",
-    titleClass: "text-[var(--mode-text)]",
-  },
-  opponent_move: {
-    title: "تحليل خطوة الخصم",
-    iconTile: "text-[var(--mode-text)]",
-    titleClass: "text-[var(--mode-text)]",
-  },
-  what_if: {
-    title: "مسارات ماذا لو؟",
-    iconTile: "text-[var(--mode-text)]",
-    titleClass: "text-[var(--mode-text)]",
-  },
-  reader_lens: {
-    title: "عين القارئ",
-    iconTile: "text-[var(--mode-text)]",
-    titleClass: "text-[var(--mode-text)]",
-  },
-  manga_director: {
-    title: "تقطيع بانلز المانجا",
-    iconTile: "text-[var(--mode-text)]",
-    titleClass: "text-[var(--mode-text)]",
-  },
+const TEMPLATE_HEADER: Record<TemplateMode, { title: string }> = {
+  gap_detector: { title: "تقرير كشف الثغرات" },
+  opponent_move: { title: "تحليل خطوة الخصم" },
+  what_if: { title: "مسارات ماذا لو؟" },
+  reader_lens: { title: "عين القارئ" },
+  manga_director: { title: "تقطيع بانلز المانجا" },
 };
 
 function cleanHeadingLine(line: string): string {
@@ -204,12 +176,22 @@ function ReplyFooter({
   );
 }
 
-function ReplyHeader() {
+function ReplyHeader({ title }: { title?: string }) {
   return (
-    <div className="mb-2.5 flex items-center gap-1.5 px-1 text-[12px] font-semibold tracking-[0.01em] text-[var(--mode-text)] sm:px-1.5">
-      <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--mode-text)]" />
-      <span>الوكيل الإبداعي</span>
-    </div>
+    <header className={cn("px-2 sm:px-2.5", title ? "mb-4" : "mb-2.5")}>
+      <div className="flex items-center gap-1.5 text-[12.5px] font-semibold tracking-[0.01em] text-[var(--mode-text)]">
+        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--mode-text)]" />
+        <span>الوكيل الإبداعي</span>
+      </div>
+      {title ? (
+        <h2
+          dir="auto"
+          className="mt-2 break-words text-[24px] font-bold leading-[1.3] tracking-[-0.015em] text-ink sm:text-[27px]"
+        >
+          {title}
+        </h2>
+      ) : null}
+    </header>
   );
 }
 
@@ -239,8 +221,8 @@ function renderSection(
   switch (mode) {
     case "gap_detector":
       return (
-        <div key={key} className="border-b border-line/50 pb-3.5 last:border-b-0 last:pb-0">
-          <p dir="auto" className="bidi text-[14.5px] font-bold leading-snug text-ink">
+        <div key={key} className="agent-block-enter px-2 sm:px-2.5">
+          <p dir="auto" className="bidi text-[15px] font-semibold leading-7 text-ink">
             {section.heading}
           </p>
           <SectionBody body={section.body} trailing={trailing} />
@@ -249,8 +231,8 @@ function renderSection(
 
     case "opponent_move":
       return (
-        <div key={key} className="border-b border-line/50 pb-3.5 last:border-b-0 last:pb-0">
-          <p dir="auto" className="bidi min-w-0 text-[14.5px] font-bold leading-snug text-ink">
+        <div key={key} className="agent-block-enter px-2 sm:px-2.5">
+          <p dir="auto" className="bidi min-w-0 text-[15px] font-semibold leading-7 text-ink">
             {section.heading}
           </p>
           <SectionBody body={section.body} trailing={trailing} />
@@ -262,17 +244,17 @@ function renderSection(
       return (
         <div
           key={key}
-          className="flex items-start gap-3 border-b border-line/50 pb-3.5 last:border-b-0 last:pb-0"
+          className="agent-block-enter flex items-start gap-3 px-2 sm:px-2.5"
         >
-          <span className="agent-editorial-num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none">
-            {letter}
-          </span>
           <div className="min-w-0 flex-1">
-            <p dir="auto" className="bidi text-[14.5px] font-bold leading-snug text-ink">
+            <p dir="auto" className="bidi text-[15px] font-semibold leading-7 text-ink">
               {section.heading}
             </p>
             <SectionBody body={section.body} trailing={trailing} />
           </div>
+          <span className="agent-editorial-num mt-1 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none">
+            {letter}
+          </span>
           <span aria-hidden="true" className="agent-editorial-bar my-0.5 shrink-0 self-stretch" />
         </div>
       );
@@ -280,8 +262,8 @@ function renderSection(
 
     case "reader_lens":
       return (
-        <div key={key} className="border-b border-line/50 pb-3.5 last:border-b-0 md:border-b-0 md:pb-0 md:border-s md:border-line/60 md:ps-4">
-          <p dir="auto" className="bidi text-[14.5px] font-bold leading-snug text-ink">
+        <div key={key} className="agent-block-enter px-2 sm:px-2.5 md:border-s md:border-line/50 md:ps-4">
+          <p dir="auto" className="bidi text-[15px] font-semibold leading-7 text-ink">
             {section.heading}
           </p>
           <SectionBody body={section.body} trailing={trailing} />
@@ -290,10 +272,10 @@ function renderSection(
 
     case "manga_director":
       return (
-        <div key={key} className="border-b border-line/50 pb-3.5 last:border-b-0 last:pb-0">
+        <div key={key} className="agent-block-enter px-2 sm:px-2.5">
           <p
             dir="auto"
-            className="bidi mb-1 break-words font-manga text-[14px] font-bold tracking-wide text-ink"
+            className="bidi mb-1 break-words font-manga text-[15px] font-bold tracking-wide text-ink"
           >
             {section.heading}
           </p>
@@ -382,7 +364,6 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   }
 
   const meta = TEMPLATE_HEADER[mode];
-  const ModeIcon = getAgentModeOption(mode).icon;
   const parsed = parseSections(mode, content);
   const isReader = mode === "reader_lens";
 
@@ -391,18 +372,13 @@ export const AgentResponseCard = memo(function AgentResponseCard({
       data-agent-mode={mode}
       className="agent-msg-enter w-full min-w-0"
     >
-      <header className="mb-2.5 flex items-center gap-1.5 px-1 sm:px-1.5">
-        <ModeIcon className={cn("h-3.5 w-3.5 shrink-0", meta.iconTile)} />
-        <span className={cn("truncate text-[12px] font-semibold tracking-[0.01em]", meta.titleClass)}>
-          {meta.title}
-        </span>
-      </header>
+      <ReplyHeader title={meta.title} />
 
       <div
         dir="auto"
         className={cn(
           "bidi min-w-0 break-words",
-          isReader ? "grid gap-4 md:grid-cols-2" : "space-y-3.5",
+          isReader ? "grid gap-5 md:grid-cols-2" : "space-y-5",
         )}
       >
         {parsed.sections.length === 0 ? (
@@ -419,7 +395,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
             {parsed.intro ? (
               <div
                 className={cn(
-                  "text-[14.5px] leading-8 text-ink-soft",
+                  "agent-block-enter px-2 text-[14.5px] leading-8 text-ink-soft sm:px-2.5",
                   isReader && "md:col-span-2",
                 )}
               >

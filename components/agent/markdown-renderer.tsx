@@ -18,7 +18,7 @@ function renderSubPointLine(text: string): React.ReactNode {
   if (boldMatch) {
     return (
       <>
-        <strong className="me-1.5 font-bold text-[var(--mode-text,var(--ink))]">
+        <strong className="me-1.5 font-bold tracking-[-0.005em] text-[var(--mode-text,var(--ink))]">
           {renderTextWithBidi(boldMatch[1].trim())}:
         </strong>
         <InlineMarkdown text={boldMatch[2].trim()} />
@@ -29,7 +29,7 @@ function renderSubPointLine(text: string): React.ReactNode {
   if (arabicMatch) {
     return (
       <>
-        <strong className="me-1.5 font-bold text-[var(--mode-text,var(--ink))]">
+        <strong className="me-1.5 font-bold tracking-[-0.005em] text-[var(--mode-text,var(--ink))]">
           {arabicMatch[1]}:
         </strong>
         <InlineMarkdown text={arabicMatch[2].trim()} />
@@ -75,17 +75,14 @@ export function MarkdownRenderer({
       <ol
         key={orderedKey}
         dir="auto"
-        className="my-3.5 list-none space-y-3.5 px-1.5 sm:px-2"
+        className="my-3.5 list-none space-y-4 px-2.5 first:mt-0 sm:px-3"
       >
         {items.map((item, idx) => (
-          <li key={idx} className="flex items-start gap-3">
-            <span className="agent-editorial-num mt-[0.2rem] grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums">
-              {item.marker}
-            </span>
+          <li key={idx} className="agent-block-enter flex items-start gap-3">
             <div className="min-w-0 flex-1 space-y-2 break-words leading-8">
               <div className="text-ink">{renderSubPointLine(item.text)}</div>
               {item.subItems.length > 0 ? (
-                <div className="space-y-2 border-s border-[var(--mode-border,var(--line))] ps-3 pt-0.5 text-[13.5px] leading-7 text-ink-soft">
+                <div className="space-y-2 border-s border-[var(--mode-border,var(--line))] ps-3.5 pt-1 text-[14px] leading-7 text-ink-soft">
                   {item.subItems.map((sub, subIdx) => (
                     <div key={subIdx} className="break-words">
                       {renderSubPointLine(sub)}
@@ -94,6 +91,9 @@ export function MarkdownRenderer({
                 </div>
               ) : null}
             </div>
+            <span className="agent-editorial-num mt-1 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums">
+              {item.marker}
+            </span>
             <span aria-hidden="true" className="agent-editorial-bar my-0.5 shrink-0 self-stretch" />
           </li>
         ))}
@@ -119,7 +119,7 @@ export function MarkdownRenderer({
       <blockquote
         key={nextKey("quote")}
         dir="auto"
-        className="my-3.5 flex items-stretch gap-3 px-1.5 text-ink-soft sm:px-2"
+        className="agent-block-enter my-3.5 flex items-stretch gap-3 px-2.5 text-ink-soft sm:px-3"
       >
         <span aria-hidden="true" className="agent-editorial-bar my-1 shrink-0" />
         <div className="min-w-0 flex-1 space-y-1.5">
@@ -161,8 +161,8 @@ export function MarkdownRenderer({
           dir="auto"
           className={
             level <= 2
-              ? "mt-5 mb-2 px-1 text-[18.5px] font-bold leading-snug tracking-[-0.01em] text-ink first:mt-0 sm:px-1.5 sm:text-[20px]"
-              : "mt-4 mb-1.5 px-1 text-[15.5px] font-bold leading-snug text-ink first:mt-0 sm:px-1.5"
+              ? "agent-block-enter mt-6 mb-2.5 px-2 text-[22px] font-bold leading-snug tracking-[-0.015em] text-ink first:mt-0 sm:px-2.5 sm:text-[25px]"
+              : "agent-block-enter mt-4 mb-1.5 px-2 text-[17px] font-bold leading-snug text-ink first:mt-0 sm:px-2.5"
           }
         >
           <span className="min-w-0 break-words">
@@ -179,7 +179,7 @@ export function MarkdownRenderer({
       elements.push(
         <hr
           key={nextKey("hr")}
-          className="my-4 border-line"
+          className="mx-2.5 my-4 border-line sm:mx-3"
         />,
       );
       continue;
@@ -258,7 +258,7 @@ export function MarkdownRenderer({
       <p
         key={nextKey("p")}
         dir="auto"
-        className="break-words px-1 leading-8 first:mt-0 last:mb-0 sm:px-1.5"
+        className="agent-block-enter break-words px-2.5 leading-8 first:mt-0 last:mb-0 sm:px-3"
       >
         {renderSubPointLine(trimmed)}
       </p>,
