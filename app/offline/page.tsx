@@ -91,7 +91,7 @@ export default function OfflinePage() {
     <div
       dir="rtl"
       onPointerDown={handleBackgroundPointerDown}
-      className="relative flex min-h-dvh w-full cursor-pointer select-none flex-col items-center justify-center overflow-hidden bg-[#070605] px-6 py-[max(2rem,env(safe-area-inset-top))] text-[#f6efe2] [-webkit-tap-highlight-color:transparent]"
+      className="relative flex min-h-dvh w-full cursor-pointer select-none flex-col items-center justify-center overflow-hidden bg-[#070605] px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.75rem,env(safe-area-inset-top))] text-[#f6efe2] [-webkit-tap-highlight-color:transparent]"
       style={{
         backgroundImage:
           "radial-gradient(ellipse 70% 56% at 50% 38%, rgba(217, 178, 119, 0.14) 0%, rgba(184, 140, 74, 0.045) 42%, transparent 75%)",
@@ -150,10 +150,23 @@ export default function OfflinePage() {
           will-change: transform;
           animation: offlineIconFloat 4.4s ease-in-out infinite;
         }
-        .offline-emblem {
-          mix-blend-mode: lighten;
-          -webkit-mask-image: radial-gradient(circle, #000 56%, transparent 98%);
-          mask-image: radial-gradient(circle, #000 56%, transparent 98%);
+        .offline-emblem-frame {
+          box-shadow:
+            0 0 0 1px rgba(10, 8, 6, 0.72),
+            0 18px 44px -14px rgba(0, 0, 0, 0.88),
+            0 0 38px -8px rgba(217, 178, 119, 0.36);
+        }
+        .offline-emblem-frame::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          border-radius: 9999px;
+          border: 1px solid rgba(255, 244, 214, 0.42);
+          box-shadow:
+            inset 0 0 0 3px rgba(24, 17, 10, 0.14),
+            inset 0 10px 22px -12px rgba(255, 248, 228, 0.45),
+            inset 0 -10px 20px -12px rgba(32, 22, 10, 0.35);
+          pointer-events: none;
         }
         .offline-retry-btn::before {
           content: "";
@@ -299,7 +312,7 @@ export default function OfflinePage() {
         {/* Origin emblem framed by dual opposite-rotating gold orbital rings */}
         <div
           aria-hidden="true"
-          className="offline-fade-up relative mb-7 grid h-[176px] w-[176px] place-items-center"
+          className="offline-fade-up relative mb-6 grid h-[184px] w-[184px] place-items-center"
         >
           <div
             className="offline-logo-breath pointer-events-none absolute -inset-6 rounded-full"
@@ -311,59 +324,61 @@ export default function OfflinePage() {
 
           <svg
             className="offline-orbit-cw pointer-events-none absolute inset-0 h-full w-full"
-            viewBox="0 0 176 176"
+            viewBox="0 0 184 184"
             fill="none"
           >
             <circle
-              cx="88"
-              cy="88"
-              r="84"
+              cx="92"
+              cy="92"
+              r="88"
               stroke="rgba(226, 194, 139, 0.28)"
               strokeWidth="1"
-              strokeDasharray="44 20 8 22 68 24"
+              strokeDasharray="46 20 8 22 72 24"
               strokeLinecap="round"
             />
-            <circle cx="88" cy="4" r="1.8" fill="rgba(248, 224, 174, 0.72)" />
+            <circle cx="92" cy="4" r="1.8" fill="rgba(248, 224, 174, 0.72)" />
           </svg>
 
           <svg
             className="offline-orbit-ccw pointer-events-none absolute inset-[14px] h-[calc(100%-28px)] w-[calc(100%-28px)]"
-            viewBox="0 0 148 148"
+            viewBox="0 0 156 156"
             fill="none"
           >
             <circle
-              cx="74"
-              cy="74"
-              r="71"
+              cx="78"
+              cy="78"
+              r="75"
               stroke="rgba(217, 178, 119, 0.16)"
               strokeWidth="1"
             />
             <circle
-              cx="74"
-              cy="74"
-              r="71"
+              cx="78"
+              cy="78"
+              r="75"
               stroke="rgba(245, 223, 178, 0.52)"
               strokeWidth="1.2"
-              strokeDasharray="28 195"
+              strokeDasharray="30 205"
               strokeLinecap="round"
             />
           </svg>
 
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/icons/icon-192.png"
-            alt="Origin"
-            width={120}
-            height={120}
-            draggable={false}
-            className="offline-emblem relative h-[120px] w-[120px] select-none rounded-full object-contain"
-          />
+          <div className="offline-emblem-frame relative h-[128px] w-[128px] overflow-hidden rounded-full border border-[#ebc88a]/60 bg-[#f6e7c9]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/aistudio/file_000000006fa881f48f1db627508025b3_74a52b22.png"
+              alt="Origin"
+              width={128}
+              height={128}
+              draggable={false}
+              className="block h-full w-full select-none rounded-full object-cover object-center"
+            />
+          </div>
         </div>
 
         {/* Offline icon with expanding calm radar pulse rings */}
         <div
           aria-hidden="true"
-          className="offline-fade-up offline-delay-1 relative mb-4 grid h-[52px] w-[52px] place-items-center"
+          className="offline-fade-up offline-delay-1 relative mb-4 grid h-[50px] w-[50px] place-items-center"
         >
           <span className="offline-radar pointer-events-none absolute inset-1 rounded-full border border-[#e2c28b]/40" />
           <span className="offline-radar offline-radar-delay pointer-events-none absolute inset-1 rounded-full border border-[#e2c28b]/40" />
@@ -382,13 +397,13 @@ export default function OfflinePage() {
           لا يوجد اتصال بالإنترنت
         </h1>
 
-        <p className="offline-fade-up offline-delay-3 mt-2.5 max-w-[280px] text-[0.94rem] leading-[1.75] text-[#e8dcc6]/65">
+        <p className="offline-fade-up offline-delay-3 mt-2 max-w-[280px] text-[0.94rem] leading-[1.72] text-[#e8dcc6]/65">
           تحقق من الشبكة ثم أعد المحاولة
         </p>
 
         <div
           aria-hidden="true"
-          className="offline-fade-up offline-delay-4 mb-7 mt-3.5 flex w-[120px] items-center justify-center gap-2.5"
+          className="offline-fade-up offline-delay-4 mb-6 mt-4 flex w-[124px] items-center justify-center gap-2.5"
         >
           <span
             className="h-px flex-1"

@@ -56,8 +56,8 @@
         align-items: center;
         justify-content: center;
         padding:
-          max(2rem, env(safe-area-inset-top))
-          1.5rem
+          max(1.75rem, env(safe-area-inset-top))
+          1.25rem
           max(2rem, env(safe-area-inset-bottom));
         background:
           radial-gradient(
@@ -137,17 +137,17 @@
       /* ── Emblem + dual opposite orbital rings ── */
       .emblem-wrap {
         position: relative;
-        width: 176px;
-        height: 176px;
+        width: 184px;
+        height: 184px;
         display: grid;
         place-items: center;
-        margin-bottom: 1.75rem;
+        margin-bottom: 1.5rem;
         animation: offlineFadeUp 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
       }
 
       .emblem-glow {
         position: absolute;
-        inset: -24px;
+        inset: -26px;
         border-radius: 999px;
         background: radial-gradient(
           circle,
@@ -180,15 +180,40 @@
         animation: orbitSpinCCW 19s linear infinite;
       }
 
-      .emblem {
+      .emblem-frame {
         position: relative;
-        width: 120px;
-        height: 120px;
-        object-fit: contain;
-        border-radius: 999px;
-        mix-blend-mode: lighten;
-        -webkit-mask-image: radial-gradient(circle, #000 56%, transparent 98%);
-        mask-image: radial-gradient(circle, #000 56%, transparent 98%);
+        width: 128px;
+        height: 128px;
+        border-radius: 50%;
+        overflow: hidden;
+        background: #f6e7c9;
+        border: 1px solid rgba(235, 200, 138, 0.6);
+        box-shadow:
+          0 0 0 1px rgba(10, 8, 6, 0.72),
+          0 18px 44px -14px rgba(0, 0, 0, 0.88),
+          0 0 38px -8px rgba(217, 178, 119, 0.36);
+      }
+
+      .emblem-frame::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 244, 214, 0.42);
+        box-shadow:
+          inset 0 0 0 3px rgba(24, 17, 10, 0.14),
+          inset 0 10px 22px -12px rgba(255, 248, 228, 0.45),
+          inset 0 -10px 20px -12px rgba(32, 22, 10, 0.35);
+        pointer-events: none;
+      }
+
+      .emblem {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+        border-radius: 50%;
         user-select: none;
         -webkit-user-drag: none;
       }
@@ -196,11 +221,11 @@
       /* ── Wifi-off icon + expanding radar signal rings ── */
       .signal-wrap {
         position: relative;
-        width: 52px;
-        height: 52px;
+        width: 50px;
+        height: 50px;
         display: grid;
         place-items: center;
-        margin-bottom: 1.15rem;
+        margin-bottom: 1rem;
         animation: offlineFadeUp 650ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
       }
 
@@ -247,10 +272,10 @@
       }
 
       p {
-        margin: 0.65rem 0 0;
+        margin: 0.5rem 0 0;
         max-width: 280px;
         font-size: 0.94rem;
-        line-height: 1.75;
+        line-height: 1.72;
         color: var(--muted);
         animation: offlineFadeUp 650ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
       }
@@ -260,8 +285,8 @@
         align-items: center;
         justify-content: center;
         gap: 10px;
-        margin: 0.9rem 0 1.8rem;
-        width: 120px;
+        margin: 1.1rem 0 1.55rem;
+        width: 124px;
         animation: offlineFadeUp 650ms cubic-bezier(0.22, 1, 0.36, 1) 210ms both;
       }
 
@@ -599,13 +624,15 @@
           />
         </svg>
 
-        <img
-          src="/icons/icon-192.png"
-          alt="Origin"
-          width="120"
-          height="120"
-          class="emblem"
-        />
+        <div class="emblem-frame">
+          <img
+            src="/assets/aistudio/file_000000006fa881f48f1db627508025b3_74a52b22.png"
+            alt="Origin"
+            width="128"
+            height="128"
+            class="emblem"
+          />
+        </div>
       </div>
 
       <div class="signal-wrap" aria-hidden="true">
