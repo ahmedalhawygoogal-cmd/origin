@@ -1193,37 +1193,48 @@ export function AgentWorkspace() {
       data-agent-mode={quickMode}
       className="agent-shell relative flex h-dvh flex-col overflow-hidden bg-paper text-ink"
     >
-      {/* Soft top ambient mode atmosphere wash */}
+      {/* Silky layered top Aurora washes */}
       <div
         aria-hidden="true"
-        className="agent-top-wash agent-wash-live pointer-events-none absolute inset-x-0 top-0 z-0 h-60"
-      />
-      {/* Soft bottom ambient mode atmosphere wash */}
+        className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[min(42dvh,310px)] overflow-hidden"
+      >
+        <div className="agent-aurora-top absolute inset-0" />
+        <div className="agent-aurora-plume-a absolute inset-0" />
+        <div className="agent-aurora-plume-b absolute inset-0" />
+      </div>
+      {/* Soft bottom ambient Aurora wash */}
       <div
         aria-hidden="true"
-        className="agent-bottom-wash agent-wash-live pointer-events-none absolute inset-x-0 bottom-0 z-0 h-60"
-      />
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[min(30dvh,220px)] overflow-hidden"
+      >
+        <div className="agent-aurora-bottom absolute inset-0" />
+      </div>
 
-      {/* Single-Row Minimal Header */}
-      <header className="agent-header-surface relative z-30 shrink-0 bg-paper/78 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-2 sm:px-4">
+      {/* Integrated Borderless Header over Aurora */}
+      <header className="relative z-30 shrink-0">
+        <div className="mx-auto flex h-[60px] max-w-4xl items-center justify-between gap-2 px-2 sm:px-4">
           {/* Right (start in RTL): Minimal thin chevron back button */}
           <Link
             href={backHref}
             aria-label="رجوع"
             title="رجوع"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink outline-none transition-colors hover:bg-paper-2/80 focus:outline-none focus-visible:outline-none active:bg-paper-2"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white outline-none transition-colors hover:bg-white/15 focus:outline-none focus-visible:outline-none active:bg-white/20"
           >
             <ChevronRight strokeWidth={1.75} className="h-[22px] w-[22px] shrink-0" />
           </Link>
 
-          {/* Center: Compact rounded locked World Pill */}
-          <div className="relative flex min-w-0 flex-1 justify-center">
+          {/* Center-right (start-aligned in RTL): Borderless world title + mode subtitle */}
+          <div className="relative flex min-w-0 flex-1 items-center">
             {!hydrated ? (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-muted">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--mode-text)]" />
-                <span className="truncate">جارٍ التحميل…</span>
-              </span>
+              <div className="flex flex-col items-start">
+                <span className="agent-header-title-shadow inline-flex items-center gap-1.5 text-[14.5px] font-semibold leading-tight text-white/95">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--mode-accent-bright)]" />
+                  <span className="truncate">جارٍ التحميل…</span>
+                </span>
+                <span className="mt-0.5 text-[11px] font-medium leading-tight text-white/75">
+                  {quickMode === "free" ? "وضع حر" : activeModeOption.label}
+                </span>
+              </div>
             ) : db.projects.length > 0 ? (
               <button
                 type="button"
@@ -1233,32 +1244,42 @@ export function AgentWorkspace() {
                 }}
                 aria-expanded={scopeOpen}
                 aria-haspopup="listbox"
-                className="agent-mode-transition inline-flex h-8 max-w-[min(56vw,240px)] items-center gap-1.5 rounded-full border border-line bg-surface/90 px-3 text-[12.5px] font-semibold text-ink outline-none hover:bg-paper-2 focus:outline-none focus-visible:outline-none"
+                className="group flex max-w-full flex-col items-start rounded-xl px-1.5 py-1 text-right outline-none transition-colors hover:bg-white/10 focus:outline-none focus-visible:outline-none active:bg-white/15"
               >
-                {conversationId ? (
-                  <Lock className="agent-mode-transition h-3 w-3 shrink-0 text-[var(--mode-text)]" aria-label="عالم مرتبط" />
-                ) : (
-                  <BookOpen className="h-3 w-3 shrink-0 text-muted" />
-                )}
-                <span dir="auto" className="truncate">
-                  {activeProject ? activeProject.title : "اختر عالماً"}
+                <span className="agent-header-title-shadow flex max-w-full items-center gap-1.5 text-[15px] font-semibold leading-tight text-white">
+                  <span dir="auto" className="truncate">
+                    {activeProject ? activeProject.title : "اختر عالماً"}
+                  </span>
+                  {conversationId ? (
+                    <Lock
+                      className="agent-mode-transition h-3.5 w-3.5 shrink-0 text-[var(--mode-accent-bright)]"
+                      aria-label="عالم مرتبط"
+                    />
+                  ) : db.projects.length > 1 ? (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/80" />
+                  ) : null}
                 </span>
-                {db.projects.length > 1 ? (
-                  <ChevronDown className="h-3 w-3 shrink-0 text-muted" />
-                ) : null}
+                <span className="mt-0.5 text-[11px] font-medium leading-tight text-white/80">
+                  {quickMode === "free" ? "وضع حر" : activeModeOption.label}
+                </span>
               </button>
             ) : (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface/90 px-3 text-[12px] font-medium text-muted">
-                <Globe2 className="agent-mode-transition h-3.5 w-3.5 shrink-0 text-[var(--mode-text)]" />
-                <span>الوكيل الإبداعي</span>
-              </span>
+              <div className="flex flex-col items-start px-1">
+                <span className="agent-header-title-shadow inline-flex items-center gap-1.5 text-[15px] font-semibold leading-tight text-white">
+                  <Globe2 className="agent-mode-transition h-3.5 w-3.5 shrink-0 text-[var(--mode-accent-bright)]" />
+                  <span>الوكيل الإبداعي</span>
+                </span>
+                <span className="mt-0.5 text-[11px] font-medium leading-tight text-white/80">
+                  {quickMode === "free" ? "وضع حر" : activeModeOption.label}
+                </span>
+              </div>
             )}
 
             {scopeOpen && db.projects.length > 0 ? (
               <div
                 role="listbox"
                 aria-label="اختر العالم"
-                className="animate-fade-in absolute left-1/2 top-10 z-40 w-[min(280px,84vw)] -translate-x-1/2 rounded-2xl border border-line bg-surface p-1.5 shadow-xl"
+                className="animate-fade-in absolute start-0 top-full z-40 mt-1.5 w-[min(280px,84vw)] rounded-2xl border border-line bg-surface p-1.5 shadow-xl"
               >
                 <p className="px-2.5 py-1.5 text-[11px] font-medium text-muted">
                   عالم المحادثة
@@ -1302,7 +1323,7 @@ export function AgentWorkspace() {
               onClick={openHistory}
               aria-label="سجل المحادثات"
               title="سجل المحادثات"
-              className="grid h-10 w-10 place-items-center rounded-full text-ink-soft outline-none transition-colors hover:bg-paper-2/80 hover:text-ink focus:outline-none focus-visible:outline-none"
+              className="grid h-10 w-10 place-items-center rounded-full text-white/95 outline-none transition-colors hover:bg-white/15 focus:outline-none focus-visible:outline-none active:bg-white/20"
             >
               <History strokeWidth={1.75} className="h-[19px] w-[19px]" />
             </button>
@@ -1311,37 +1332,14 @@ export function AgentWorkspace() {
               onClick={() => startNewConversation()}
               aria-label="محادثة جديدة"
               title="محادثة جديدة"
-              className="grid h-10 w-10 place-items-center rounded-full text-ink-soft outline-none transition-colors hover:bg-paper-2/80 hover:text-ink focus:outline-none focus-visible:outline-none"
+              className="grid h-10 w-10 place-items-center rounded-full text-white/95 outline-none transition-colors hover:bg-white/15 focus:outline-none focus-visible:outline-none active:bg-white/20"
             >
               <Plus strokeWidth={1.75} className="h-5 w-5" />
             </button>
           </div>
         </div>
+        <div aria-hidden="true" className="agent-header-glow-rule w-full" />
       </header>
-
-      {/* Centered Ultra-Slim Animated Mode Badge below header */}
-      <div className="relative z-20 flex shrink-0 justify-center px-3 pt-2.5 pb-1">
-        <button
-          type="button"
-          onClick={() => {
-            setModeMenuOpen((open) => !open);
-            setScopeOpen(false);
-          }}
-          data-mode-anim={quickMode}
-          aria-expanded={modeMenuOpen}
-          aria-label={`وضع ${activeModeOption.label} — اضغط للتبديل`}
-          className="agent-mode-badge whitespace-nowrap text-[11.5px] font-semibold outline-none focus:outline-none focus-visible:outline-none"
-        >
-          {quickMode === "gap_detector" ? (
-            <span aria-hidden="true" className="agent-radar-dot" />
-          ) : null}
-          <ActiveModeIcon
-            strokeWidth={1.9}
-            className="agent-mode-badge-icon h-3.5 w-3.5 shrink-0"
-          />
-          <span>وضع {activeModeOption.label}</span>
-        </button>
-      </div>
 
       {/* Stream & Timeline Area */}
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
@@ -1380,9 +1378,9 @@ export function AgentWorkspace() {
                 <span>جارٍ استعادة المحادثة…</span>
               </div>
             ) : timeline.length === 0 ? (
-              <section className="animate-fade-up mx-auto flex w-full max-w-lg flex-col items-center pt-6 text-center sm:pt-10">
-                <span className="agent-mode-transition grid h-11 w-11 place-items-center rounded-2xl border border-[var(--mode-border)] bg-[var(--mode-soft)] text-[var(--mode-text)]">
-                  <ActiveModeIcon className="h-5 w-5" />
+              <section className="animate-fade-up mx-auto flex w-full max-w-lg flex-col items-center pt-10 text-center sm:pt-14">
+                <span className="agent-mode-circle-btn grid h-12 w-12 place-items-center rounded-2xl">
+                  <ActiveModeIcon strokeWidth={1.85} className="h-5 w-5 text-white" />
                 </span>
 
                 <h1 className="mt-4 font-manga text-[22px] font-bold leading-tight text-ink sm:text-[24px]">
@@ -1647,8 +1645,8 @@ export function AgentWorkspace() {
               </div>
             ) : null}
 
-            {/* Single sleek floating pill with full-width input */}
-            <div className="agent-composer-shell flex items-end gap-1.5 rounded-[26px] border bg-surface/95 p-1.5 shadow-sm backdrop-blur-md">
+            {/* Frosted-glass bottom composer capsule */}
+            <div className="agent-composer-shell flex items-end gap-1.5 rounded-[28px] border p-1.5">
               <button
                 type="button"
                 onClick={() => {
@@ -1658,9 +1656,9 @@ export function AgentWorkspace() {
                 aria-expanded={modeMenuOpen}
                 aria-label="اختيار وضع الوكيل"
                 title={`الوضع الحالي: ${activeModeOption.label}`}
-                className="agent-mode-switch-btn grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full outline-none focus:outline-none focus-visible:outline-none active:scale-[0.96]"
+                className="agent-mode-circle-btn agent-mode-circle-btn-live grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none focus:outline-none focus-visible:outline-none active:scale-[0.95]"
               >
-                <ActiveModeIcon strokeWidth={1.9} className="h-[18px] w-[18px] shrink-0" />
+                <ActiveModeIcon strokeWidth={1.9} className="h-[18px] w-[18px] shrink-0 text-white" />
               </button>
 
               <textarea
@@ -1684,7 +1682,7 @@ export function AgentWorkspace() {
                 }}
                 placeholder={activeModeOption.placeholder}
                 aria-label="رسالتك للوكيل الإبداعي"
-                className="bidi max-h-40 min-h-[38px] min-w-0 flex-1 resize-none overflow-y-hidden border-0 bg-transparent px-2 py-[7px] text-[14px] leading-[1.6] text-ink outline-none [scrollbar-width:none] placeholder:whitespace-nowrap placeholder:text-muted/85 focus:outline-none focus-visible:outline-none [&::-webkit-scrollbar]:hidden"
+                className="bidi max-h-40 min-h-[40px] min-w-0 flex-1 resize-none overflow-y-hidden border-0 bg-transparent px-2.5 py-[8px] text-[14px] leading-[1.6] text-ink outline-none [scrollbar-width:none] placeholder:whitespace-nowrap placeholder:text-muted/85 focus:outline-none focus-visible:outline-none [&::-webkit-scrollbar]:hidden"
               />
 
               {streaming ? (
@@ -1693,7 +1691,7 @@ export function AgentWorkspace() {
                   onClick={() => abortRef.current?.abort()}
                   aria-label="إيقاف التوليد"
                   title="إيقاف التوليد"
-                  className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-danger/15 text-danger outline-none transition-colors hover:bg-danger/25 focus:outline-none focus-visible:outline-none active:scale-[0.96]"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-danger/15 text-danger outline-none transition-colors hover:bg-danger/25 focus:outline-none focus-visible:outline-none active:scale-[0.95]"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" />
                 </button>
@@ -1702,9 +1700,12 @@ export function AgentWorkspace() {
                   type="submit"
                   disabled={!draft.trim() || loadingConversation}
                   aria-label="إرسال"
-                  className="agent-mode-send-btn grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full outline-none hover:opacity-90 focus:outline-none focus-visible:outline-none active:scale-[0.96] disabled:opacity-35"
+                  className={cn(
+                    "agent-mode-circle-btn grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none hover:opacity-95 focus:outline-none focus-visible:outline-none active:scale-[0.95] disabled:opacity-40",
+                    draft.trim() && !loadingConversation && "agent-mode-circle-btn-live",
+                  )}
                 >
-                  <ArrowUp className="h-4 w-4 stroke-[2.25]" />
+                  <ArrowUp className="h-[18px] w-[18px] stroke-[2.25] text-white" />
                 </button>
               )}
             </div>

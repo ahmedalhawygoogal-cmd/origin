@@ -159,8 +159,8 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     iconTile: "bg-[var(--mode-soft)] text-[var(--mode-text)]",
     welcomeTitle: "مختبر المسارات البديلة",
     welcomeSubtitle: "فرضية واحدة و3 مسارات بديلة متباينة.",
-    placeholder: "ماذا لو تغيّر حدث...",
-    quickActionLabel: "توليد 3 مسارات",
+    placeholder: "اطرح سؤال ماذا لو...",
+    quickActionLabel: "جرّب احتمالاً الآن",
     quickActionPrompt:
       "خذ الفرضية الحالية للقصة وقسّمها إلى 3 مسارات بديلة متباينة: تصعيد مباشر، انقلاب أو مفاجأة، وثمن غير متوقع، مع أثر كل مسار على الشخصيات والأسرار.",
     starters: [
@@ -199,8 +199,8 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     iconTile: "bg-[var(--mode-soft)] text-[var(--mode-text)]",
     welcomeTitle: "غرفة القراءة النقدية",
     welcomeSubtitle: "تقييم الجذب والإيقاع والحوار.",
-    placeholder: "ألصق مشهداً للتقييم...",
-    quickActionLabel: "قيّم المشهد الآن",
+    placeholder: "كيف سيراها القارئ...",
+    quickActionLabel: "قيّم كقارئ الآن",
     quickActionPrompt:
       "قيّم المشهد الحالي بعين قارئ نقدي ومحرّر: قوة الجذب، الإيقاع والتوتر، طبيعية الحوار، وتعديلات فورية مقترحة.",
     starters: [
@@ -238,7 +238,7 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
     welcomeTitle: "استوديو إخراج المانجا",
     welcomeSubtitle: "مشهدك إلى بانلات مرقمة بزوايا وإضاءة.",
     placeholder: "صف المشهد لتحويله...",
-    quickActionLabel: "تقطيع المشهد لبانلز",
+    quickActionLabel: "أخرج المشهد الآن",
     quickActionPrompt:
       "حوّل المشهد الحالي إلى بانلات مانجا مرقمة مع زاوية الكاميرا والتكوين والإضاءة والحركة والتعبير والحوار والمؤثرات الصوتية لكل بانل.",
     starters: [

@@ -381,13 +381,16 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
         switch (block.type) {
           case "summary":
             return (
-              <div key={key} className="border-s-2 border-s-accent/50 ps-3.5 py-0.5">
-                {block.title ? <BlockTitle>{block.title}</BlockTitle> : null}
-                {block.body ? (
-                  <div className="text-[14.5px] leading-8 text-ink">
-                    <MarkdownRenderer content={block.body} />
-                  </div>
-                ) : null}
+              <div key={key} className="flex items-stretch gap-3 py-0.5">
+                <span aria-hidden="true" className="agent-editorial-bar my-1 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  {block.title ? <BlockTitle>{block.title}</BlockTitle> : null}
+                  {block.body ? (
+                    <div className="text-[14.5px] leading-8 text-ink">
+                      <MarkdownRenderer content={block.body} />
+                    </div>
+                  ) : null}
+                </div>
               </div>
             );
           case "section":
@@ -428,17 +431,17 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
             );
           case "steps":
             return (
-              <div key={key} className="space-y-2.5 border-t border-line/60 pt-3 first:border-t-0 first:pt-0">
+              <div key={key} className="space-y-3 border-t border-line/60 pt-3 first:border-t-0 first:pt-0">
                 {block.title ? <BlockTitle>{block.title}</BlockTitle> : null}
-                <ol className="space-y-3">
+                <ol className="space-y-3.5">
                   {(block.items ?? []).map((step, i) => (
-                    <li key={i} className="flex gap-3">
-                      <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-line text-[10.5px] font-semibold text-muted tabular-nums">
+                    <li key={i} className="flex items-start gap-3">
+                      <span className="agent-editorial-num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums">
                         {i + 1}
                       </span>
                       <div className="min-w-0 flex-1">
                         {step.title ? (
-                          <p className="text-[14px] font-bold leading-7 text-ink">{step.title}</p>
+                          <p className="text-[14.5px] font-bold leading-7 text-ink">{step.title}</p>
                         ) : null}
                         {step.body ? (
                           <div className="mt-0.5 text-[13.5px] leading-8 text-ink-soft">
@@ -446,6 +449,7 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
                           </div>
                         ) : null}
                       </div>
+                      <span aria-hidden="true" className="agent-editorial-bar my-0.5 shrink-0 self-stretch" />
                     </li>
                   ))}
                 </ol>
@@ -475,14 +479,17 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
             return (
               <blockquote
                 key={key}
-                className="border-s-2 border-s-accent/45 ps-3.5 text-ink"
+                className="flex items-stretch gap-3 text-ink"
               >
-                {block.text ? (
-                  <p className="text-[14.5px] italic leading-8 text-ink">“{block.text}”</p>
-                ) : null}
-                {block.speaker ? (
-                  <footer className="mt-1 text-[11.5px] font-medium text-muted">— {block.speaker}</footer>
-                ) : null}
+                <span aria-hidden="true" className="agent-editorial-bar my-1 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  {block.text ? (
+                    <p className="text-[14.5px] italic leading-8 text-ink">“{block.text}”</p>
+                  ) : null}
+                  {block.speaker ? (
+                    <footer className="mt-1 text-[11.5px] font-medium text-muted">— {block.speaker}</footer>
+                  ) : null}
+                </div>
               </blockquote>
             );
           case "panels":
@@ -527,7 +534,7 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
                           className={cn(
                             "mt-1.5 grid h-4.5 w-4.5 shrink-0 place-items-center rounded border",
                             done
-                              ? "border-accent bg-accent text-accent-fg"
+                              ? "border-[var(--mode-accent,var(--accent))] bg-[var(--mode-accent,var(--accent))] text-white"
                               : "border-line bg-transparent text-transparent",
                           )}
                         >

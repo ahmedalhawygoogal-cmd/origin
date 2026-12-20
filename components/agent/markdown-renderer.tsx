@@ -36,7 +36,7 @@ export function MarkdownRenderer({
       <ul
         key={nextKey("ul")}
         dir="auto"
-        className="my-2 space-y-2 pe-5 list-disc marker:text-accent/80"
+        className="my-2.5 space-y-2 pe-5 list-disc marker:text-[var(--mode-accent,var(--accent))]"
       >
         {bulletItems.map((item, idx) => (
           <li key={idx} className="break-words ps-0.5 leading-8">
@@ -50,18 +50,21 @@ export function MarkdownRenderer({
 
   function flushOrdered() {
     if (orderedItems.length === 0) return;
-    const firstMarker = orderedItems[0].marker;
-    const start = /^\d+$/.test(firstMarker) ? Number(firstMarker) : undefined;
     elements.push(
       <ol
         key={nextKey("ol")}
         dir="auto"
-        start={start}
-        className="my-2 space-y-2 pe-5 list-decimal marker:font-semibold marker:text-accent/80"
+        className="my-3 list-none space-y-3"
       >
         {orderedItems.map((item, idx) => (
-          <li key={idx} className="break-words ps-0.5 leading-8">
-            <InlineMarkdown text={item.text} />
+          <li key={idx} className="flex items-start gap-3">
+            <span className="agent-editorial-num mt-[0.2rem] grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums">
+              {item.marker}
+            </span>
+            <span className="min-w-0 flex-1 break-words leading-8">
+              <InlineMarkdown text={item.text} />
+            </span>
+            <span aria-hidden="true" className="agent-editorial-bar my-0.5 shrink-0 self-stretch" />
           </li>
         ))}
       </ol>,
@@ -75,13 +78,16 @@ export function MarkdownRenderer({
       <blockquote
         key={nextKey("quote")}
         dir="auto"
-        className="my-3 border-s-2 border-s-accent/40 ps-3.5 text-ink-soft"
+        className="my-3 flex items-stretch gap-3 text-ink-soft"
       >
-        {quoteLines.map((line, idx) => (
-          <p key={idx} className="break-words leading-8">
-            <InlineMarkdown text={line} />
-          </p>
-        ))}
+        <span aria-hidden="true" className="agent-editorial-bar my-1 shrink-0" />
+        <div className="min-w-0 flex-1">
+          {quoteLines.map((line, idx) => (
+            <p key={idx} className="break-words leading-8">
+              <InlineMarkdown text={line} />
+            </p>
+          ))}
+        </div>
       </blockquote>,
     );
     quoteLines = [];
@@ -115,13 +121,13 @@ export function MarkdownRenderer({
           dir="auto"
           className={
             level <= 1
-              ? "mt-5 mb-2 flex items-start gap-2 text-[15.5px] font-bold leading-snug text-ink first:mt-0"
-              : "mt-4 mb-1.5 flex items-start gap-2 text-[14.5px] font-bold leading-snug text-ink first:mt-0"
+              ? "mt-5 mb-2 flex items-start gap-2.5 text-[18px] font-bold leading-snug text-ink first:mt-0 sm:text-[19px]"
+              : "mt-4 mb-1.5 flex items-start gap-2 text-[15.5px] font-bold leading-snug text-ink first:mt-0"
           }
         >
           <span
             aria-hidden="true"
-            className="mt-[0.58em] h-1.5 w-1.5 shrink-0 rounded-full bg-accent/70"
+            className="mt-[0.62em] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--mode-accent,var(--accent))]"
           />
           <span className="min-w-0 break-words">
             <InlineMarkdown text={text} />
@@ -282,7 +288,7 @@ function InlineMarkdown({ text }: { text: string }) {
           return (
             <mark
               key={index}
-              className="break-words rounded-[4px] bg-accent/15 px-1 py-0.5 text-ink"
+              className="break-words rounded-[4px] bg-[var(--mode-soft,color-mix(in_srgb,var(--accent)_15%,transparent))] px-1 py-0.5 text-ink"
             >
               {renderTextWithBidi(inner)}
             </mark>

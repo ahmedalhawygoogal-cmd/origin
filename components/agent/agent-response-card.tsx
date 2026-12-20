@@ -253,14 +253,20 @@ function renderSection(
     case "what_if": {
       const letter = section.heading.match(/[أبج]/u)?.[0] ?? `${index + 1}`;
       return (
-        <div key={key} className="relative border-b border-line/50 pb-3.5 ps-8 last:border-b-0 last:pb-0">
-          <span className="absolute start-0 top-0.5 grid h-5.5 w-5.5 place-items-center rounded-full border border-line text-[11px] font-semibold text-muted">
+        <div
+          key={key}
+          className="flex items-start gap-3 border-b border-line/50 pb-3.5 last:border-b-0 last:pb-0"
+        >
+          <span className="agent-editorial-num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none">
             {letter}
           </span>
-          <p dir="auto" className="bidi text-[14.5px] font-bold leading-snug text-ink">
-            {section.heading}
-          </p>
-          <SectionBody body={section.body} trailing={trailing} />
+          <div className="min-w-0 flex-1">
+            <p dir="auto" className="bidi text-[14.5px] font-bold leading-snug text-ink">
+              {section.heading}
+            </p>
+            <SectionBody body={section.body} trailing={trailing} />
+          </div>
+          <span aria-hidden="true" className="agent-editorial-bar my-0.5 shrink-0 self-stretch" />
         </div>
       );
     }

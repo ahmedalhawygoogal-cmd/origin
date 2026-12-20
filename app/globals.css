@@ -1011,156 +1011,292 @@ html[data-motion-type="spring"] .animate-fade-up {
   animation: agentCursorPulse 1s ease-in-out infinite;
 }
 
-/* ── Agent per-mode atmosphere palettes ─────────────────────────────── */
+/* ── Agent 6-Mode Aurora Design System ──────────────────────────────── */
 .agent-shell,
 [data-agent-mode] {
-  --mode-accent: #b8924a;
-  --mode-accent-fg: #1c160c;
-  --mode-text: #8c6a27;
+  --mode-accent: #c9a063;
+  --mode-accent-deep: #9c7236;
+  --mode-accent-bright: #e4c38a;
+  --mode-accent-fg: #ffffff;
+  --mode-text: #8e682c;
+  --mode-glow: rgba(201, 160, 99, 0.42);
   --mode-soft: color-mix(in srgb, var(--mode-accent) 16%, transparent);
-  --mode-soft-hover: color-mix(in srgb, var(--mode-accent) 25%, transparent);
+  --mode-soft-hover: color-mix(in srgb, var(--mode-accent) 24%, transparent);
   --mode-border: color-mix(in srgb, var(--mode-accent) 44%, var(--line));
-  --mode-hairline: color-mix(in srgb, var(--mode-accent) 62%, var(--line));
-  --mode-wash-top: color-mix(in srgb, var(--mode-accent) 26%, transparent);
-  --mode-wash-bottom: color-mix(in srgb, var(--mode-accent) 22%, transparent);
+  --mode-hairline: color-mix(in srgb, var(--mode-accent) 60%, var(--line));
+  --mode-aurora-top: #9e7438;
+  --mode-aurora-mid: rgba(201, 160, 99, 0.52);
+  --mode-aurora-bottom: rgba(201, 160, 99, 0.34);
+  --mode-aurora-bottom-soft: rgba(228, 195, 138, 0.16);
 }
 
 [data-agent-mode="free"] {
-  --mode-accent: #b8924a;
-  --mode-accent-fg: #1c160c;
-  --mode-text: #8c6a27;
+  --mode-accent: #c9a063;
+  --mode-accent-deep: #9e7438;
+  --mode-accent-bright: #e8cb95;
+  --mode-text: #8c652a;
+  --mode-glow: rgba(201, 160, 99, 0.48);
+  --mode-aurora-top: #9e7438;
+  --mode-aurora-mid: rgba(201, 160, 99, 0.54);
+  --mode-aurora-bottom: rgba(201, 160, 99, 0.36);
+  --mode-aurora-bottom-soft: rgba(232, 203, 149, 0.18);
 }
 
 [data-agent-mode="gap_detector"] {
-  --mode-accent: #8f2438;
-  --mode-accent-fg: #ffffff;
-  --mode-text: #8f2438;
+  --mode-accent: #b82942;
+  --mode-accent-deep: #781224;
+  --mode-accent-bright: #e2647b;
+  --mode-text: #a51e36;
+  --mode-glow: rgba(184, 41, 66, 0.46);
+  --mode-aurora-top: #781224;
+  --mode-aurora-mid: rgba(184, 41, 66, 0.52);
+  --mode-aurora-bottom: rgba(184, 41, 66, 0.32);
+  --mode-aurora-bottom-soft: rgba(226, 100, 123, 0.16);
 }
 
 [data-agent-mode="opponent_move"] {
-  --mode-accent: #6d3b6e;
-  --mode-accent-fg: #ffffff;
-  --mode-text: #6d3b6e;
+  --mode-accent: #8e44ad;
+  --mode-accent-deep: #541f6d;
+  --mode-accent-bright: #be7ddb;
+  --mode-text: #7b3299;
+  --mode-glow: rgba(142, 68, 173, 0.48);
+  --mode-aurora-top: #541f6d;
+  --mode-aurora-mid: rgba(142, 68, 173, 0.54);
+  --mode-aurora-bottom: rgba(142, 68, 173, 0.34);
+  --mode-aurora-bottom-soft: rgba(190, 125, 219, 0.17);
 }
 
 [data-agent-mode="what_if"] {
-  --mode-accent: #1f6e6c;
-  --mode-accent-fg: #ffffff;
-  --mode-text: #1f6e6c;
+  --mode-accent: #1b9aaa;
+  --mode-accent-deep: #0b6470;
+  --mode-accent-bright: #55cad8;
+  --mode-text: #117582;
+  --mode-glow: rgba(27, 154, 170, 0.46);
+  --mode-aurora-top: #0b6470;
+  --mode-aurora-mid: rgba(27, 154, 170, 0.52);
+  --mode-aurora-bottom: rgba(27, 154, 170, 0.32);
+  --mode-aurora-bottom-soft: rgba(85, 202, 216, 0.16);
 }
 
 [data-agent-mode="reader_lens"] {
-  --mode-accent: #3a5a78;
-  --mode-accent-fg: #ffffff;
-  --mode-text: #3a5a78;
+  --mode-accent: #3b82c4;
+  --mode-accent-deep: #1e4d7d;
+  --mode-accent-bright: #78b1e6;
+  --mode-text: #27629a;
+  --mode-glow: rgba(59, 130, 196, 0.46);
+  --mode-aurora-top: #1e4d7d;
+  --mode-aurora-mid: rgba(59, 130, 196, 0.52);
+  --mode-aurora-bottom: rgba(59, 130, 196, 0.32);
+  --mode-aurora-bottom-soft: rgba(120, 177, 230, 0.17);
 }
 
 [data-agent-mode="manga_director"] {
-  --mode-accent: #8c5a32;
-  --mode-accent-fg: #ffffff;
-  --mode-text: #7d4f29;
+  --mode-accent: #c87a3e;
+  --mode-accent-deep: #874719;
+  --mode-accent-bright: #e7a46c;
+  --mode-text: #9d5622;
+  --mode-glow: rgba(200, 122, 62, 0.46);
+  --mode-aurora-top: #874719;
+  --mode-aurora-mid: rgba(200, 122, 62, 0.52);
+  --mode-aurora-bottom: rgba(200, 122, 62, 0.32);
+  --mode-aurora-bottom-soft: rgba(231, 164, 108, 0.16);
 }
 
 html[data-theme="dark"] .agent-shell,
 html[data-theme="dark"] [data-agent-mode] {
-  --mode-soft: color-mix(in srgb, var(--mode-accent) 25%, transparent);
-  --mode-soft-hover: color-mix(in srgb, var(--mode-accent) 36%, transparent);
-  --mode-border: color-mix(in srgb, var(--mode-accent) 56%, var(--line));
-  --mode-hairline: color-mix(in srgb, var(--mode-accent) 72%, var(--line));
-  --mode-wash-top: color-mix(in srgb, var(--mode-accent) 36%, transparent);
-  --mode-wash-bottom: color-mix(in srgb, var(--mode-accent) 30%, transparent);
+  --mode-soft: color-mix(in srgb, var(--mode-accent) 24%, transparent);
+  --mode-soft-hover: color-mix(in srgb, var(--mode-accent) 34%, transparent);
+  --mode-border: color-mix(in srgb, var(--mode-accent) 52%, var(--line));
+  --mode-hairline: color-mix(in srgb, var(--mode-accent) 68%, var(--line));
+  --mode-aurora-mid: color-mix(in srgb, var(--mode-accent) 42%, transparent);
+  --mode-aurora-bottom: color-mix(in srgb, var(--mode-accent) 28%, transparent);
+  --mode-aurora-bottom-soft: color-mix(in srgb, var(--mode-accent-bright) 14%, transparent);
 }
 
 html[data-theme="dark"] [data-agent-mode="free"] {
-  --mode-text: #e6c98c;
+  --mode-text: #ead09f;
 }
 
 html[data-theme="dark"] [data-agent-mode="gap_detector"] {
-  --mode-text: #ed99aa;
+  --mode-text: #f296a7;
 }
 
 html[data-theme="dark"] [data-agent-mode="opponent_move"] {
-  --mode-text: #d7add9;
+  --mode-text: #d7a6ed;
 }
 
 html[data-theme="dark"] [data-agent-mode="what_if"] {
-  --mode-text: #82cecb;
+  --mode-text: #7cdce7;
 }
 
 html[data-theme="dark"] [data-agent-mode="reader_lens"] {
-  --mode-text: #9bc0e2;
+  --mode-text: #94c3ee;
 }
 
 html[data-theme="dark"] [data-agent-mode="manga_director"] {
-  --mode-text: #dfa97f;
+  --mode-text: #ecb588;
 }
 
 .agent-mode-transition {
   transition:
     background-color 450ms ease,
     border-color 450ms ease,
-    color 450ms ease;
-}
-
-.agent-top-wash {
-  background: radial-gradient(
-    ellipse 95% 130% at 50% 0%,
-    var(--mode-wash-top) 0%,
-    color-mix(in srgb, var(--mode-wash-top) 50%, transparent) 44%,
-    transparent 80%
-  );
-  transition: opacity 450ms ease;
-}
-
-.agent-bottom-wash {
-  background: radial-gradient(
-    ellipse 98% 135% at 50% 100%,
-    var(--mode-wash-bottom) 0%,
-    color-mix(in srgb, var(--mode-wash-bottom) 48%, transparent) 46%,
-    transparent 82%
-  );
-  transition: opacity 450ms ease;
-}
-
-.agent-header-surface {
-  border-bottom: 1px solid var(--mode-hairline);
-  box-shadow: 0 8px 26px -14px color-mix(in srgb, var(--mode-accent) 34%, transparent);
-  transition:
-    background-color 450ms ease,
-    border-color 450ms ease,
     color 450ms ease,
     box-shadow 450ms ease;
 }
 
-/* Centered ultra-slim animated mode badge below the header */
-.agent-mode-badge {
-  position: relative;
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.44rem;
-  height: 1.9rem;
-  padding-inline: 0.9rem;
-  border-radius: 9999px;
-  border: 1px solid var(--mode-hairline);
-  background-color: color-mix(in srgb, var(--surface) 68%, var(--mode-soft));
+/* Silky layered aurora washes radiating softly behind header & composer,
+   fading rapidly so the center reading area stays crisp and calm. */
+.agent-aurora-top {
+  background: linear-gradient(
+    180deg,
+    var(--mode-aurora-top) 0%,
+    var(--mode-aurora-mid) 28%,
+    color-mix(in srgb, var(--mode-accent) 16%, transparent) 62%,
+    transparent 100%
+  );
+  transition: background 450ms ease;
+}
+
+.agent-aurora-plume-a {
+  background: radial-gradient(
+    ellipse 62% 74% at 22% 16%,
+    color-mix(in srgb, var(--mode-accent-bright) 68%, transparent) 0%,
+    color-mix(in srgb, var(--mode-accent) 26%, transparent) 44%,
+    transparent 76%
+  );
+  will-change: transform, opacity;
+  animation: agentAuroraDriftA 8.5s ease-in-out infinite;
+}
+
+.agent-aurora-plume-b {
+  background: radial-gradient(
+    ellipse 58% 68% at 82% 10%,
+    color-mix(in srgb, var(--mode-accent-deep) 72%, transparent) 0%,
+    color-mix(in srgb, var(--mode-accent) 28%, transparent) 46%,
+    transparent 78%
+  );
+  will-change: transform, opacity;
+  animation: agentAuroraDriftB 10.5s ease-in-out infinite;
+}
+
+.agent-aurora-bottom {
+  background:
+    radial-gradient(
+      ellipse 88% 92% at 50% 100%,
+      var(--mode-aurora-bottom) 0%,
+      var(--mode-aurora-bottom-soft) 46%,
+      transparent 78%
+    ),
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--mode-accent) 18%, transparent) 0%,
+      transparent 68%
+    );
+  will-change: opacity;
+  animation: agentAuroraBreath 7.5s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .agent-aurora-top {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mode-aurora-top) 88%, #000) 0%,
+    color-mix(in srgb, var(--mode-accent) 34%, transparent) 30%,
+    color-mix(in srgb, var(--mode-accent) 10%, transparent) 64%,
+    transparent 100%
+  );
+}
+
+html[data-theme="dark"] .agent-aurora-plume-a {
+  opacity: 0.55;
+}
+
+html[data-theme="dark"] .agent-aurora-plume-b {
+  opacity: 0.5;
+}
+
+@keyframes agentAuroraDriftA {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.96;
+    transform: translate3d(4%, -4%, 0) scale(1.06);
+  }
+}
+
+@keyframes agentAuroraDriftB {
+  0%,
+  100% {
+    opacity: 0.68;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate3d(-4%, 3%, 0) scale(1.05);
+  }
+}
+
+@keyframes agentAuroraBreath {
+  0%,
+  100% {
+    opacity: 0.76;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Razor-thin header hairline with glowing mode-accent center fading to edges */
+.agent-header-glow-rule {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 4%,
+    color-mix(in srgb, var(--mode-accent-bright) 72%, rgba(255, 255, 255, 0.5)) 50%,
+    transparent 96%
+  );
+  box-shadow: 0 0 12px 1px var(--mode-glow);
+  transition: background 450ms ease, box-shadow 450ms ease;
+}
+
+.agent-header-title-shadow {
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.18);
+}
+
+/* Editorial frameless reply structured item: vertical mode accent bar + circular badge */
+.agent-editorial-num {
+  background: var(--mode-soft);
   color: var(--mode-text);
-  box-shadow: 0 2px 14px -4px color-mix(in srgb, var(--mode-accent) 38%, transparent);
-  backdrop-filter: blur(10px);
-  transition:
-    background-color 450ms ease,
-    border-color 450ms ease,
-    color 450ms ease,
-    box-shadow 450ms ease;
+  border: 1px solid color-mix(in srgb, var(--mode-accent) 28%, transparent);
+  transition: background-color 450ms ease, border-color 450ms ease, color 450ms ease;
 }
 
+.agent-editorial-bar {
+  width: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    180deg,
+    var(--mode-accent-bright),
+    var(--mode-accent)
+  );
+  box-shadow: 0 0 8px -1px var(--mode-glow);
+  transition: background 450ms ease, box-shadow 450ms ease;
+}
+
+/* Quick-launch floating pill above composer */
 .agent-mode-pill-btn {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--mode-border);
-  background-color: color-mix(in srgb, var(--surface) 66%, var(--mode-soft));
+  border: 1px solid color-mix(in srgb, var(--mode-accent) 62%, transparent);
+  background-color: color-mix(in srgb, var(--surface) 74%, transparent);
   color: var(--mode-text);
-  box-shadow: 0 2px 12px -6px color-mix(in srgb, var(--mode-accent) 32%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 2px 14px -6px var(--mode-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
   transition:
     background-color 450ms ease,
     border-color 450ms ease,
@@ -1169,258 +1305,114 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
     transform 180ms ease;
 }
 
+html[data-theme="dark"] .agent-mode-pill-btn {
+  background-color: color-mix(in srgb, var(--surface) 72%, var(--mode-soft));
+  box-shadow:
+    0 2px 16px -6px var(--mode-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.agent-mode-pill-btn::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset-block: -20%;
+  inset-inline-start: 0;
+  width: 38%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--mode-accent-bright) 28%, transparent),
+    transparent
+  );
+  animation: agentPillSheen 5.2s ease-in-out infinite;
+}
+
+@keyframes agentPillSheen {
+  0%,
+  35% {
+    transform: translateX(-140%) skewX(-24deg);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  82% {
+    transform: translateX(280%) skewX(-24deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(280%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
 .agent-mode-pill-btn:hover:not(:disabled) {
-  background-color: var(--mode-soft-hover);
-  border-color: var(--mode-hairline);
+  background-color: color-mix(in srgb, var(--surface) 60%, var(--mode-soft-hover));
+  border-color: var(--mode-accent);
 }
 
-.agent-mode-switch-btn {
-  border: 1px solid var(--mode-border);
-  background-color: var(--mode-soft);
-  color: var(--mode-text);
+/* Vivid gradient circular mode-switcher & send buttons */
+.agent-mode-circle-btn {
+  background: linear-gradient(
+    145deg,
+    var(--mode-accent-bright) 0%,
+    var(--mode-accent) 52%,
+    var(--mode-accent-deep) 100%
+  );
+  color: #ffffff;
+  box-shadow: 0 3px 14px -3px var(--mode-glow);
   transition:
-    background-color 450ms ease,
-    border-color 450ms ease,
-    color 450ms ease,
-    transform 180ms ease;
-}
-
-.agent-mode-switch-btn:hover {
-  background-color: var(--mode-soft-hover);
-  border-color: var(--mode-hairline);
-}
-
-.agent-mode-send-btn {
-  background-color: var(--mode-accent);
-  color: var(--mode-accent-fg);
-  box-shadow: 0 3px 12px -4px color-mix(in srgb, var(--mode-accent) 55%, transparent);
-  transition:
-    background-color 450ms ease,
-    color 450ms ease,
+    background 450ms ease,
     box-shadow 450ms ease,
     opacity 180ms ease,
     transform 180ms ease;
 }
 
+.agent-mode-circle-btn-live {
+  animation: agentCirclePulse 3.6s ease-in-out infinite;
+}
+
+@keyframes agentCirclePulse {
+  0%,
+  100% {
+    box-shadow: 0 2px 12px -3px var(--mode-glow);
+  }
+  50% {
+    box-shadow: 0 3px 18px 0 var(--mode-glow);
+  }
+}
+
+/* Frosted-glass bottom composer capsule */
 .agent-composer-shell {
-  border-color: color-mix(in srgb, var(--mode-border) 60%, var(--line));
+  border-color: color-mix(in srgb, var(--mode-accent) 26%, rgba(255, 255, 255, 0.55));
+  background-color: color-mix(in srgb, var(--surface) 76%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    0 8px 32px -14px rgba(18, 16, 14, 0.18),
+    0 2px 14px -8px var(--mode-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
   transition:
     background-color 450ms ease,
     border-color 450ms ease,
     box-shadow 450ms ease;
 }
 
+html[data-theme="dark"] .agent-composer-shell {
+  border-color: color-mix(in srgb, var(--mode-accent) 34%, var(--line));
+  background-color: color-mix(in srgb, var(--surface) 72%, transparent);
+  box-shadow:
+    0 10px 32px -12px rgba(0, 0, 0, 0.5),
+    0 2px 16px -8px var(--mode-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
 .agent-composer-shell:focus-within {
-  border-color: var(--mode-hairline);
-  box-shadow: 0 4px 20px -10px color-mix(in srgb, var(--mode-accent) 42%, transparent);
-}
-
-/* Mode 1: free — gentle breathing glow */
-@keyframes agentFreeBreath {
-  0%,
-  100% {
-    opacity: 0.9;
-    box-shadow: 0 0 8px -4px color-mix(in srgb, var(--mode-accent) 30%, transparent);
-  }
-  50% {
-    opacity: 1;
-    box-shadow: 0 0 20px -2px color-mix(in srgb, var(--mode-accent) 62%, transparent);
-  }
-}
-
-.agent-mode-badge[data-mode-anim="free"] {
-  animation: agentFreeBreath 3s ease-in-out infinite;
-}
-
-/* Mode 2: gap_detector — subtle pulsing radar dot */
-@keyframes agentRadarRing {
-  0% {
-    transform: scale(0.85);
-    opacity: 0.88;
-  }
-  75%,
-  100% {
-    transform: scale(3.15);
-    opacity: 0;
-  }
-}
-
-@keyframes agentRadarCore {
-  0%,
-  100% {
-    transform: scale(0.92);
-    opacity: 0.88;
-  }
-  50% {
-    transform: scale(1.16);
-    opacity: 1;
-  }
-}
-
-@keyframes agentGapGlow {
-  0%,
-  100% {
-    box-shadow: 0 2px 12px -4px color-mix(in srgb, var(--mode-accent) 34%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 20px -2px color-mix(in srgb, var(--mode-accent) 60%, transparent);
-  }
-}
-
-.agent-mode-badge[data-mode-anim="gap_detector"] {
-  animation: agentGapGlow 2.4s ease-in-out infinite;
-}
-
-.agent-radar-dot {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 8px;
-  height: 8px;
-  flex-shrink: 0;
-}
-
-.agent-radar-dot::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background-color: var(--mode-text);
-  animation: agentRadarRing 1.85s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-}
-
-.agent-radar-dot::after {
-  content: "";
-  position: relative;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background-color: var(--mode-text);
-  animation: agentRadarCore 1.85s ease-in-out infinite;
-}
-
-/* Mode 3: opponent_move — slow subtle shimmer sweep */
-@keyframes agentShimmerSweep {
-  0%,
-  14% {
-    transform: translateX(-140%) skewX(-22deg);
-    opacity: 0;
-  }
-  28% {
-    opacity: 1;
-  }
-  70% {
-    transform: translateX(270%) skewX(-22deg);
-    opacity: 0.95;
-  }
-  100% {
-    transform: translateX(270%) skewX(-22deg);
-    opacity: 0;
-  }
-}
-
-.agent-mode-badge[data-mode-anim="opponent_move"]::after {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset-block: -20%;
-  inset-inline-start: 0;
-  width: 46%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--mode-text) 38%, transparent),
-    transparent
-  );
-  animation: agentShimmerSweep 3.6s ease-in-out infinite;
-}
-
-/* Mode 4: what_if — gentle floating / pulsing icon glow */
-@keyframes agentIconFloat {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--mode-text) 20%, transparent));
-  }
-  50% {
-    transform: translateY(-2.5px) scale(1.1);
-    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--mode-text) 74%, transparent));
-  }
-}
-
-.agent-mode-badge[data-mode-anim="what_if"] .agent-mode-badge-icon {
-  animation: agentIconFloat 2.4s ease-in-out infinite;
-}
-
-/* Mode 5: reader_lens — soft calm lens glow */
-@keyframes agentLensGlow {
-  0%,
-  100% {
-    opacity: 0.78;
-    transform: scale(0.95);
-    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--mode-text) 20%, transparent));
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.12);
-    filter: drop-shadow(0 0 9px color-mix(in srgb, var(--mode-text) 76%, transparent));
-  }
-}
-
-.agent-mode-badge[data-mode-anim="reader_lens"] .agent-mode-badge-icon {
-  animation: agentLensGlow 2.7s ease-in-out infinite;
-}
-
-/* Mode 6: manga_director — subtle cinematic sheen sweep */
-@keyframes agentCinematicSheen {
-  0%,
-  18% {
-    transform: translateX(190%) skewX(-28deg);
-    opacity: 0;
-  }
-  34% {
-    opacity: 1;
-  }
-  76% {
-    transform: translateX(-230%) skewX(-28deg);
-    opacity: 0.92;
-  }
-  100% {
-    transform: translateX(-230%) skewX(-28deg);
-    opacity: 0;
-  }
-}
-
-.agent-mode-badge[data-mode-anim="manga_director"]::after {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset-block: -20%;
-  inset-inline-start: 0;
-  width: 42%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--mode-text) 42%, transparent),
-    transparent
-  );
-  animation: agentCinematicSheen 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-/* Subtle top/bottom ambient wash pulse synced gently without clutter */
-@keyframes agentWashBreath {
-  0%,
-  100% {
-    opacity: 0.72;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.agent-wash-live {
-  animation: agentWashBreath 4.2s ease-in-out infinite;
+  border-color: color-mix(in srgb, var(--mode-accent) 68%, transparent);
+  box-shadow:
+    0 8px 32px -14px rgba(18, 16, 14, 0.2),
+    0 4px 22px -8px var(--mode-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1430,15 +1422,11 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   .agent-thinking-dot,
   .agent-check-in,
   .agent-stream-cursor,
-  .agent-wash-live,
-  .agent-mode-badge[data-mode-anim="free"],
-  .agent-mode-badge[data-mode-anim="gap_detector"],
-  .agent-mode-badge[data-mode-anim="opponent_move"]::after,
-  .agent-mode-badge[data-mode-anim="what_if"] .agent-mode-badge-icon,
-  .agent-mode-badge[data-mode-anim="reader_lens"] .agent-mode-badge-icon,
-  .agent-mode-badge[data-mode-anim="manga_director"]::after,
-  .agent-radar-dot::before,
-  .agent-radar-dot::after {
+  .agent-aurora-plume-a,
+  .agent-aurora-plume-b,
+  .agent-aurora-bottom,
+  .agent-mode-pill-btn::after,
+  .agent-mode-circle-btn-live {
     animation: none !important;
   }
 
@@ -1447,14 +1435,13 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
   }
 
   .agent-mode-transition,
-  .agent-header-surface,
-  .agent-mode-badge,
+  .agent-aurora-top,
+  .agent-header-glow-rule,
+  .agent-editorial-num,
+  .agent-editorial-bar,
   .agent-mode-pill-btn,
-  .agent-mode-switch-btn,
-  .agent-mode-send-btn,
+  .agent-mode-circle-btn,
   .agent-composer-shell,
-  .agent-top-wash,
-  .agent-bottom-wash,
   .collapsible-grid,
   .agent-steps-collapse {
     transition: none !important;
