@@ -1449,120 +1449,109 @@ html[data-theme="dark"] .agent-composer-shell {
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
-/* ── Flagship Two-Layer Liquid Light Mode-Switch Wave ───────────────── */
-.agent-wave-layer {
-  --wave-x: calc(100% - 36px);
-  --wave-y: calc(100% - 36px);
-  --wave-size: 160vmax;
-  --wave-wash-peak: 0.28;
-  --wave-crest-peak: 0.32;
+/* ── Flagship Full-Width Upward Liquid Paint Mode-Switch Sweep ──────── */
+.agent-paint-layer {
+  isolation: isolate;
 }
 
-html[data-theme="dark"] .agent-wave-layer {
-  --wave-wash-peak: 0.38;
-  --wave-crest-peak: 0.42;
-}
-
-/* Layer A: Broad, silky, heavily feathered atmospheric wash */
-.agent-wave-wash {
+/* The whole paint sheet launches from below the bottom edge, straight up. */
+.agent-paint-sweep {
   position: absolute;
-  left: var(--wave-x);
-  top: var(--wave-y);
-  width: var(--wave-size);
-  height: var(--wave-size);
-  border-radius: 9999px;
+  inset: 0;
+  width: 100%;
   pointer-events: none;
-  background: radial-gradient(
-    circle at 50% 50%,
-    color-mix(in srgb, var(--mode-accent-bright) 92%, #ffffff 18%) 0%,
-    color-mix(in srgb, var(--mode-accent) 76%, transparent) 24%,
-    color-mix(in srgb, var(--mode-aurora-top) 48%, transparent) 46%,
-    color-mix(in srgb, var(--mode-accent) 16%, transparent) 64%,
-    transparent 76%
-  );
   will-change: transform, opacity;
-  animation: agentWaveWashRise 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: agentPaintSweepUp 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-html[data-theme="dark"] .agent-wave-wash {
-  mix-blend-mode: screen;
-}
-
-@keyframes agentWaveWashRise {
+@keyframes agentPaintSweepUp {
   0% {
-    opacity: 0.04;
-    transform: translate3d(-50%, -50%, 0) scale(0.04);
+    transform: translate3d(0, 102%, 0);
+    opacity: 0;
   }
-  18% {
-    opacity: var(--wave-wash-peak);
+  7% {
+    opacity: 1;
   }
-  52% {
-    opacity: calc(var(--wave-wash-peak) * 0.72);
-    transform: translate3d(-50%, -52%, 0) scale(0.68);
+  68% {
+    opacity: 1;
   }
   100% {
+    transform: translate3d(0, -1.5%, 0);
     opacity: 0;
-    transform: translate3d(-50%, -55%, 0) scale(1.1);
   }
 }
 
-/* Layer B: Delicate luminous leading crescent/ring riding ahead of the wash */
-.agent-wave-crest {
+/* Organic wavy ink crest that leads the sweep, with detached paint droplets. */
+.agent-paint-crest {
   position: absolute;
-  left: var(--wave-x);
-  top: var(--wave-y);
-  width: var(--wave-size);
-  height: var(--wave-size);
-  border-radius: 9999px;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 170px;
+  overflow: visible;
   pointer-events: none;
-  background: radial-gradient(
-    circle at 50% 50%,
-    transparent 0%,
-    transparent 55%,
-    color-mix(in srgb, var(--mode-accent) 28%, transparent) 60%,
-    color-mix(in srgb, var(--mode-accent-bright) 96%, #ffffff 36%) 64.5%,
-    color-mix(in srgb, var(--mode-accent) 44%, transparent) 68.5%,
-    transparent 75%
-  );
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    #000 0%,
-    rgba(0, 0, 0, 0.88) 48%,
-    rgba(0, 0, 0, 0.24) 100%
-  );
-  mask-image: linear-gradient(
-    180deg,
-    #000 0%,
-    rgba(0, 0, 0, 0.88) 48%,
-    rgba(0, 0, 0, 0.24) 100%
-  );
-  will-change: transform, opacity;
-  animation: agentWaveCrestRise 740ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  filter:
+    drop-shadow(0 0 16px var(--mode-glow))
+    drop-shadow(0 8px 26px color-mix(in srgb, var(--mode-accent) 42%, transparent));
 }
 
-html[data-theme="dark"] .agent-wave-crest {
-  mix-blend-mode: screen;
+.agent-paint-crest-back {
+  fill: color-mix(in srgb, var(--mode-accent) 44%, transparent);
 }
 
-@keyframes agentWaveCrestRise {
-  0% {
-    opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale(0.08);
-  }
-  14% {
-    opacity: var(--wave-crest-peak);
-  }
-  56% {
-    opacity: calc(var(--wave-crest-peak) * 0.78);
-    transform: translate3d(-50%, -52.5%, 0) scale(0.76);
-  }
-  86% {
-    opacity: calc(var(--wave-crest-peak) * 0.24);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(-50%, -55%, 0) scale(1.16);
-  }
+.agent-paint-crest-front {
+  fill: color-mix(in srgb, var(--mode-accent-bright) 76%, var(--mode-accent));
+  fill-opacity: 0.72;
+  stroke: color-mix(in srgb, var(--mode-accent-bright) 92%, #ffffff 30%);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-opacity: 0.85;
+}
+
+.agent-paint-drops {
+  fill: color-mix(in srgb, var(--mode-accent-bright) 86%, #ffffff 18%);
+  fill-opacity: 0.86;
+}
+
+/* Soft glowing tail that fades smoothly downward into transparency. */
+.agent-paint-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 150px;
+  bottom: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mode-accent-bright) 46%, transparent) 0%,
+    color-mix(in srgb, var(--mode-accent) 30%, transparent) 22%,
+    color-mix(in srgb, var(--mode-accent) 13%, transparent) 56%,
+    transparent 86%
+  );
+}
+
+html[data-theme="dark"] .agent-paint-crest-back {
+  fill: color-mix(in srgb, var(--mode-accent) 38%, transparent);
+}
+
+html[data-theme="dark"] .agent-paint-crest-front {
+  fill-opacity: 0.82;
+  stroke-opacity: 0.92;
+}
+
+html[data-theme="dark"] .agent-paint-drops {
+  fill-opacity: 0.94;
+}
+
+html[data-theme="dark"] .agent-paint-body {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mode-accent-bright) 42%, transparent) 0%,
+    color-mix(in srgb, var(--mode-accent) 28%, transparent) 24%,
+    color-mix(in srgb, var(--mode-accent) 12%, transparent) 58%,
+    transparent 88%
+  );
 }
 
 /* Origin tactile ripple ring & icon micro-bounce on the circular mode-switcher */
@@ -1750,8 +1739,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
   .agent-aurora-bottom,
   .agent-mode-pill-btn::after,
   .agent-mode-circle-btn-live,
-  .agent-wave-wash,
-  .agent-wave-crest,
+  .agent-paint-sweep,
   .agent-mode-btn-ripple,
   .agent-mode-btn-pop,
   .agent-pill-bloom,
@@ -1762,9 +1750,8 @@ html[data-theme="dark"] .agent-aurora-bloom {
     animation: none !important;
   }
 
-  .agent-wave-layer,
-  .agent-wave-wash,
-  .agent-wave-crest,
+  .agent-paint-layer,
+  .agent-paint-sweep,
   .agent-mode-btn-ripple,
   .agent-pill-bloom,
   .agent-send-bloom,

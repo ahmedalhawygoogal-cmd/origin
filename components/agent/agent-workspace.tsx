@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -441,6 +440,9 @@ export function AgentWorkspace() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [quickMode, setQuickMode] = useState<AgentMode>("free");
+  // Visual theme token set: swaps ~32% into the upward paint sweep so the new
+  // colors appear to be painted into place as the wave crosses the page.
+  const [visualMode, setVisualMode] = useState<AgentMode>("free");
   const [draft, setDraft] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [loadingConversation, setLoadingConversation] = useState(false);
@@ -485,18 +487,15 @@ export function AgentWorkspace() {
   const instantScrollRef = useRef(false);
 
   const shellRef = useRef<HTMLDivElement>(null);
-  const modeBtnRef = useRef<HTMLButtonElement>(null);
   const [modeWave, setModeWave] = useState<{
     key: number;
     mode: AgentMode;
-    ox: number;
-    oy: number;
-    size: number;
   } | null>(null);
   const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
   const btnPulseSeqRef = useRef(0);
   const waveTimerRef = useRef<number | null>(null);
+  const waveThemeTimerRef = useRef<number | null>(null);
   const btnPulseTimerRef = useRef<number | null>(null);
 
   const activeConversation = useMemo(
@@ -551,48 +550,45 @@ export function AgentWorkspace() {
       const reduce =
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce) return;
+      if (reduce) {
+        setVisualMode(nextMode);
+        return;
+      }
 
       // Cancel and replace any in-flight wave cleanly so rapid switches never stack.
       if (waveTimerRef.current !== null) {
         window.clearTimeout(waveTimerRef.current);
         waveTimerRef.current = null;
       }
-
-      const shellRect = shellRef.current?.getBoundingClientRect();
-      const btnRect = modeBtnRef.current?.getBoundingClientRect();
-      const w = shellRect?.width || window.innerWidth || 390;
-      const h = shellRect?.height || window.innerHeight || 844;
-      const ox =
-        btnRect && shellRect
-          ? btnRect.left + btnRect.width / 2 - shellRect.left
-          : w - 36;
-      const oy =
-        btnRect && shellRect
-          ? btnRect.top + btnRect.height / 2 - shellRect.top
-          : h - 36;
-      const maxRadius = Math.ceil(
-        Math.max(
-          Math.hypot(ox, oy),
-          Math.hypot(w - ox, oy),
-          Math.hypot(ox, h - oy),
-          Math.hypot(w - ox, h - oy),
-        ),
-      );
-      // Base circle large enough that 72% gradient falloff reaches past the farthest corner.
-      const size = Math.max(Math.ceil(maxRadius * 2.95), 640);
+      if (waveThemeTimerRef.current !== null) {
+        window.clearTimeout(waveThemeTimerRef.current);
+        waveThemeTimerRef.current = null;
+      }
 
       const key = ++waveSeqRef.current;
-      setModeWave({ key, mode: nextMode, ox, oy, size });
+      setModeWave({ key, mode: nextMode });
       triggerBtnPulse();
+
+      // Swap the page's mode tokens about 32% into the 720ms upward sweep.
+      waveThemeTimerRef.current = window.setTimeout(() => {
+        waveThemeTimerRef.current = null;
+        setVisualMode(nextMode);
+      }, 230);
 
       waveTimerRef.current = window.setTimeout(() => {
         waveTimerRef.current = null;
         setModeWave((prev) => (prev?.key === key ? null : prev));
-      }, 860);
+      }, 780);
     },
     [triggerBtnPulse],
   );
+
+  // Keep the visual tokens in sync when the mode changes without a wave.
+  useEffect(() => {
+    if (waveTimerRef.current === null && waveThemeTimerRef.current === null) {
+      setVisualMode(quickMode);
+    }
+  }, [quickMode]);
 
   const selectModeWithWave = useCallback(
     (nextMode: AgentMode) => {
@@ -698,6 +694,10 @@ export function AgentWorkspace() {
       if (waveTimerRef.current !== null) {
         window.clearTimeout(waveTimerRef.current);
         waveTimerRef.current = null;
+      }
+      if (waveThemeTimerRef.current !== null) {
+        window.clearTimeout(waveThemeTimerRef.current);
+        waveThemeTimerRef.current = null;
       }
       if (btnPulseTimerRef.current !== null) {
         window.clearTimeout(btnPulseTimerRef.current);
@@ -1325,7 +1325,7 @@ export function AgentWorkspace() {
     <div
       ref={shellRef}
       dir="rtl"
-      data-agent-mode={quickMode}
+      data-agent-mode={visualMode}
       className="agent-shell relative flex h-dvh flex-col overflow-hidden bg-paper text-ink"
     >
       {/* Silky layered top Aurora washes */}
@@ -1351,23 +1351,41 @@ export function AgentWorkspace() {
       >
         <div className="agent-aurora-bottom absolute inset-0" />
       </div>
-      {/* Two-layer GPU-composited liquid light wave anchored to the mode-switcher button */}
+      {/* Full-width liquid paint sweep rising straight up from the bottom edge */}
       {modeWave ? (
         <div
           key={modeWave.key}
           data-agent-mode={modeWave.mode}
           aria-hidden="true"
-          style={
-            {
-              "--wave-x": `${modeWave.ox}px`,
-              "--wave-y": `${modeWave.oy}px`,
-              "--wave-size": `${modeWave.size}px`,
-            } as CSSProperties
-          }
-          className="agent-wave-layer pointer-events-none absolute inset-0 z-[5] overflow-hidden"
+          className="agent-paint-layer pointer-events-none absolute inset-0 z-[5] overflow-hidden"
         >
-          <div className="agent-wave-wash" />
-          <div className="agent-wave-crest" />
+          <div className="agent-paint-sweep">
+            <svg
+              className="agent-paint-crest"
+              viewBox="0 0 1440 180"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                className="agent-paint-crest-back"
+                d="M0,118 C120,72 220,150 360,112 C500,74 600,30 760,76 C920,122 1040,60 1180,84 C1300,104 1370,86 1440,64 L1440,180 L0,180 Z"
+              />
+              <path
+                className="agent-paint-crest-front"
+                d="M0,140 C110,104 200,64 340,98 C480,132 560,58 720,86 C880,114 980,150 1120,112 C1250,78 1340,60 1440,92 L1440,180 L0,180 Z"
+                vectorEffect="non-scaling-stroke"
+              />
+              <g className="agent-paint-drops">
+                <ellipse cx="238" cy="46" rx="7" ry="14" />
+                <ellipse cx="606" cy="26" rx="5" ry="10" />
+                <ellipse cx="1012" cy="40" rx="8" ry="15" />
+                <ellipse cx="1320" cy="34" rx="4" ry="8" />
+                <ellipse cx="842" cy="14" rx="3" ry="6" />
+              </g>
+            </svg>
+            <div className="agent-paint-body" />
+          </div>
         </div>
       ) : null}
 
@@ -1845,7 +1863,6 @@ export function AgentWorkspace() {
                   />
                 ) : null}
                 <button
-                  ref={modeBtnRef}
                   type="button"
                   onClick={() => {
                     triggerBtnPulse();
