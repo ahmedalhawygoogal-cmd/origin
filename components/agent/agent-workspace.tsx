@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -483,9 +484,20 @@ export function AgentWorkspace() {
   const draftReadyRef = useRef(false);
   const instantScrollRef = useRef(false);
 
-  const [modeWave, setModeWave] = useState<{ key: number; mode: AgentMode } | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const modeBtnRef = useRef<HTMLButtonElement>(null);
+  const [modeWave, setModeWave] = useState<{
+    key: number;
+    mode: AgentMode;
+    ox: number;
+    oy: number;
+    size: number;
+  } | null>(null);
+  const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
+  const btnPulseSeqRef = useRef(0);
   const waveTimerRef = useRef<number | null>(null);
+  const btnPulseTimerRef = useRef<number | null>(null);
 
   const activeConversation = useMemo(
     () =>
@@ -515,23 +527,72 @@ export function AgentWorkspace() {
     [quickMode],
   );
 
-  const triggerModeWave = useCallback((nextMode: AgentMode) => {
+  const triggerBtnPulse = useCallback(() => {
     if (typeof window === "undefined") return;
     const reduce =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) return;
-    if (waveTimerRef.current !== null) {
-      window.clearTimeout(waveTimerRef.current);
-      waveTimerRef.current = null;
+    if (btnPulseTimerRef.current !== null) {
+      window.clearTimeout(btnPulseTimerRef.current);
+      btnPulseTimerRef.current = null;
     }
-    const key = ++waveSeqRef.current;
-    setModeWave({ key, mode: nextMode });
-    waveTimerRef.current = window.setTimeout(() => {
-      waveTimerRef.current = null;
-      setModeWave((prev) => (prev?.key === key ? null : prev));
-    }, 700);
+    const nextKey = ++btnPulseSeqRef.current;
+    setBtnPulseKey(nextKey);
+    btnPulseTimerRef.current = window.setTimeout(() => {
+      btnPulseTimerRef.current = null;
+      setBtnPulseKey((prev) => (prev === nextKey ? 0 : prev));
+    }, 580);
   }, []);
+
+  const triggerModeWave = useCallback(
+    (nextMode: AgentMode) => {
+      if (typeof window === "undefined") return;
+      const reduce =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduce) return;
+
+      // Cancel and replace any in-flight wave cleanly so rapid switches never stack.
+      if (waveTimerRef.current !== null) {
+        window.clearTimeout(waveTimerRef.current);
+        waveTimerRef.current = null;
+      }
+
+      const shellRect = shellRef.current?.getBoundingClientRect();
+      const btnRect = modeBtnRef.current?.getBoundingClientRect();
+      const w = shellRect?.width || window.innerWidth || 390;
+      const h = shellRect?.height || window.innerHeight || 844;
+      const ox =
+        btnRect && shellRect
+          ? btnRect.left + btnRect.width / 2 - shellRect.left
+          : w - 36;
+      const oy =
+        btnRect && shellRect
+          ? btnRect.top + btnRect.height / 2 - shellRect.top
+          : h - 36;
+      const maxRadius = Math.ceil(
+        Math.max(
+          Math.hypot(ox, oy),
+          Math.hypot(w - ox, oy),
+          Math.hypot(ox, h - oy),
+          Math.hypot(w - ox, h - oy),
+        ),
+      );
+      // Base circle large enough that 72% gradient falloff reaches past the farthest corner.
+      const size = Math.max(Math.ceil(maxRadius * 2.95), 640);
+
+      const key = ++waveSeqRef.current;
+      setModeWave({ key, mode: nextMode, ox, oy, size });
+      triggerBtnPulse();
+
+      waveTimerRef.current = window.setTimeout(() => {
+        waveTimerRef.current = null;
+        setModeWave((prev) => (prev?.key === key ? null : prev));
+      }, 860);
+    },
+    [triggerBtnPulse],
+  );
 
   const selectModeWithWave = useCallback(
     (nextMode: AgentMode) => {
@@ -637,6 +698,10 @@ export function AgentWorkspace() {
       if (waveTimerRef.current !== null) {
         window.clearTimeout(waveTimerRef.current);
         waveTimerRef.current = null;
+      }
+      if (btnPulseTimerRef.current !== null) {
+        window.clearTimeout(btnPulseTimerRef.current);
+        btnPulseTimerRef.current = null;
       }
     };
   }, []);
@@ -1258,6 +1323,7 @@ export function AgentWorkspace() {
 
   return (
     <div
+      ref={shellRef}
       dir="rtl"
       data-agent-mode={quickMode}
       className="agent-shell relative flex h-dvh flex-col overflow-hidden bg-paper text-ink"
@@ -1270,6 +1336,13 @@ export function AgentWorkspace() {
         <div className="agent-aurora-top absolute inset-0" />
         <div className="agent-aurora-plume-a absolute inset-0" />
         <div className="agent-aurora-plume-b absolute inset-0" />
+        {modeWave ? (
+          <div
+            key={`aurora-bloom-${modeWave.key}`}
+            data-agent-mode={modeWave.mode}
+            className="agent-aurora-bloom pointer-events-none absolute inset-0"
+          />
+        ) : null}
       </div>
       {/* Soft bottom ambient Aurora wash */}
       <div
@@ -1278,14 +1351,24 @@ export function AgentWorkspace() {
       >
         <div className="agent-aurora-bottom absolute inset-0" />
       </div>
-      {/* Non-blocking rising Color Wave Pulse on mode switch */}
+      {/* Two-layer GPU-composited liquid light wave anchored to the mode-switcher button */}
       {modeWave ? (
         <div
           key={modeWave.key}
           data-agent-mode={modeWave.mode}
           aria-hidden="true"
-          className="agent-mode-wave pointer-events-none absolute inset-0 z-[5]"
-        />
+          style={
+            {
+              "--wave-x": `${modeWave.ox}px`,
+              "--wave-y": `${modeWave.oy}px`,
+              "--wave-size": `${modeWave.size}px`,
+            } as CSSProperties
+          }
+          className="agent-wave-layer pointer-events-none absolute inset-0 z-[5] overflow-hidden"
+        >
+          <div className="agent-wave-wash" />
+          <div className="agent-wave-crest" />
+        </div>
       ) : null}
 
       {/* Integrated Borderless Header over Aurora */}
@@ -1329,10 +1412,18 @@ export function AgentWorkspace() {
                     {activeProject ? activeProject.title : "اختر عالماً"}
                   </span>
                   {conversationId ? (
-                    <Lock
-                      className="agent-mode-transition h-3.5 w-3.5 shrink-0 text-[var(--mode-accent-bright)]"
-                      aria-label="عالم مرتبط"
-                    />
+                    <span
+                      key={modeWave ? `lock-${modeWave.key}` : "lock-rest"}
+                      className={cn(
+                        "inline-flex shrink-0 items-center",
+                        modeWave && "agent-lock-bloom",
+                      )}
+                    >
+                      <Lock
+                        className="agent-mode-transition h-3.5 w-3.5 shrink-0 text-[var(--mode-accent-bright)]"
+                        aria-label="عالم مرتبط"
+                      />
+                    </span>
                   ) : db.projects.length > 1 ? (
                     <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/80" />
                   ) : null}
@@ -1416,7 +1507,17 @@ export function AgentWorkspace() {
             </button>
           </div>
         </div>
-        <div aria-hidden="true" className="agent-header-glow-rule w-full" />
+        <div className="relative h-px w-full">
+          <div aria-hidden="true" className="agent-header-glow-rule absolute inset-0" />
+          {modeWave ? (
+            <div
+              key={`rule-bloom-${modeWave.key}`}
+              data-agent-mode={modeWave.mode}
+              aria-hidden="true"
+              className="agent-header-rule-bloom pointer-events-none absolute inset-0"
+            />
+          ) : null}
+        </div>
       </header>
 
       {/* Stream & Timeline Area */}
@@ -1640,8 +1741,16 @@ export function AgentWorkspace() {
               onClick={handleQuickLaunch}
               className="agent-mode-pill-btn inline-flex h-8 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold whitespace-nowrap outline-none focus:outline-none focus-visible:outline-none active:scale-[0.97] disabled:opacity-45"
             >
-              <Zap className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{activeModeOption.quickActionLabel}</span>
+              {modeWave ? (
+                <span
+                  key={`pill-bloom-${modeWave.key}`}
+                  data-agent-mode={modeWave.mode}
+                  aria-hidden="true"
+                  className="agent-pill-bloom pointer-events-none absolute inset-0 rounded-full"
+                />
+              ) : null}
+              <Zap className="relative z-10 h-3.5 w-3.5 shrink-0" />
+              <span className="relative z-10 truncate">{activeModeOption.quickActionLabel}</span>
             </button>
           </div>
 
@@ -1727,19 +1836,38 @@ export function AgentWorkspace() {
 
             {/* Frosted-glass bottom composer capsule */}
             <div className="agent-composer-shell flex items-end gap-1.5 rounded-[28px] border p-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setModeMenuOpen((open) => !open);
-                  setScopeOpen(false);
-                }}
-                aria-expanded={modeMenuOpen}
-                aria-label="اختيار وضع الوكيل"
-                title={`الوضع الحالي: ${activeModeOption.label}`}
-                className="agent-mode-circle-btn agent-mode-circle-btn-live grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none focus:outline-none focus-visible:outline-none active:scale-95"
-              >
-                <ActiveModeIcon strokeWidth={1.9} className="h-[18px] w-[18px] shrink-0 text-white" />
-              </button>
+              <div className="relative h-10 w-10 shrink-0">
+                {btnPulseKey ? (
+                  <span
+                    key={`btn-ripple-${btnPulseKey}`}
+                    aria-hidden="true"
+                    className="agent-mode-btn-ripple pointer-events-none absolute inset-0 rounded-full"
+                  />
+                ) : null}
+                <button
+                  ref={modeBtnRef}
+                  type="button"
+                  onClick={() => {
+                    triggerBtnPulse();
+                    setModeMenuOpen((open) => !open);
+                    setScopeOpen(false);
+                  }}
+                  aria-expanded={modeMenuOpen}
+                  aria-label="اختيار وضع الوكيل"
+                  title={`الوضع الحالي: ${activeModeOption.label}`}
+                  className="agent-mode-circle-btn agent-mode-circle-btn-live relative z-10 grid h-10 w-10 place-items-center rounded-full outline-none focus:outline-none focus-visible:outline-none active:scale-95"
+                >
+                  <span
+                    key={btnPulseKey ? `icon-pop-${btnPulseKey}` : "icon-rest"}
+                    className={cn(
+                      "inline-flex items-center justify-center",
+                      btnPulseKey > 0 && "agent-mode-btn-pop",
+                    )}
+                  >
+                    <ActiveModeIcon strokeWidth={1.9} className="h-[18px] w-[18px] shrink-0 text-white" />
+                  </span>
+                </button>
+              </div>
 
               <textarea
                 ref={textareaRef}
@@ -1776,19 +1904,29 @@ export function AgentWorkspace() {
                   <Square className="h-3.5 w-3.5 fill-current" />
                 </button>
               ) : (
-                <button
-                  type="submit"
-                  disabled={!draft.trim() || loadingConversation}
-                  aria-label="إرسال"
-                  className={cn(
-                    "agent-mode-circle-btn grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none hover:opacity-95 focus:outline-none focus-visible:outline-none active:scale-95",
-                    draft.trim() && !loadingConversation
-                      ? "agent-mode-circle-btn-live"
-                      : "agent-send-btn-idle",
-                  )}
-                >
-                  <ArrowUp className="h-[18px] w-[18px] stroke-[2.35] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]" />
-                </button>
+                <div className="relative h-10 w-10 shrink-0">
+                  {modeWave ? (
+                    <span
+                      key={`send-bloom-${modeWave.key}`}
+                      data-agent-mode={modeWave.mode}
+                      aria-hidden="true"
+                      className="agent-send-bloom pointer-events-none absolute inset-0 rounded-full"
+                    />
+                  ) : null}
+                  <button
+                    type="submit"
+                    disabled={!draft.trim() || loadingConversation}
+                    aria-label="إرسال"
+                    className={cn(
+                      "agent-mode-circle-btn relative z-10 grid h-10 w-10 place-items-center rounded-full outline-none hover:opacity-95 focus:outline-none focus-visible:outline-none active:scale-95",
+                      draft.trim() && !loadingConversation
+                        ? "agent-mode-circle-btn-live"
+                        : "agent-send-btn-idle",
+                    )}
+                  >
+                    <ArrowUp className="h-[18px] w-[18px] stroke-[2.35] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]" />
+                  </button>
+                </div>
               )}
             </div>
           </form>

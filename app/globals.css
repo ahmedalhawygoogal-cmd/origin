@@ -1449,42 +1449,292 @@ html[data-theme="dark"] .agent-composer-shell {
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
-/* Cinematic bottom-to-top Color Wave Pulse when switching agent modes */
-.agent-mode-wave {
-  pointer-events: none;
-  background:
-    radial-gradient(
-      ellipse 120% 80% at 50% 96%,
-      color-mix(in srgb, var(--mode-accent-bright) 64%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent) 44%, transparent) 38%,
-      color-mix(in srgb, var(--mode-aurora-top) 24%, transparent) 68%,
-      transparent 100%
-    ),
-    linear-gradient(
-      0deg,
-      color-mix(in srgb, var(--mode-accent) 36%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent-bright) 18%, transparent) 42%,
-      transparent 78%
-    );
-  will-change: transform, clip-path, opacity;
-  animation: agentModeWaveRise 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+/* ── Flagship Two-Layer Liquid Light Mode-Switch Wave ───────────────── */
+.agent-wave-layer {
+  --wave-x: calc(100% - 36px);
+  --wave-y: calc(100% - 36px);
+  --wave-size: 160vmax;
+  --wave-wash-peak: 0.28;
+  --wave-crest-peak: 0.32;
 }
 
-@keyframes agentModeWaveRise {
+html[data-theme="dark"] .agent-wave-layer {
+  --wave-wash-peak: 0.38;
+  --wave-crest-peak: 0.42;
+}
+
+/* Layer A: Broad, silky, heavily feathered atmospheric wash */
+.agent-wave-wash {
+  position: absolute;
+  left: var(--wave-x);
+  top: var(--wave-y);
+  width: var(--wave-size);
+  height: var(--wave-size);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--mode-accent-bright) 92%, #ffffff 18%) 0%,
+    color-mix(in srgb, var(--mode-accent) 76%, transparent) 24%,
+    color-mix(in srgb, var(--mode-aurora-top) 48%, transparent) 46%,
+    color-mix(in srgb, var(--mode-accent) 16%, transparent) 64%,
+    transparent 76%
+  );
+  will-change: transform, opacity;
+  animation: agentWaveWashRise 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html[data-theme="dark"] .agent-wave-wash {
+  mix-blend-mode: screen;
+}
+
+@keyframes agentWaveWashRise {
   0% {
-    opacity: 0.72;
-    transform: translate3d(0, 10%, 0) scale(0.96);
-    clip-path: circle(8% at 78% 93%);
+    opacity: 0.04;
+    transform: translate3d(-50%, -50%, 0) scale(0.04);
   }
-  38% {
-    opacity: 0.54;
-    transform: translate3d(0, 0, 0) scale(1);
-    clip-path: circle(80% at 62% 72%);
+  18% {
+    opacity: var(--wave-wash-peak);
+  }
+  52% {
+    opacity: calc(var(--wave-wash-peak) * 0.72);
+    transform: translate3d(-50%, -52%, 0) scale(0.68);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -5%, 0) scale(1.04);
-    clip-path: circle(155% at 50% 42%);
+    transform: translate3d(-50%, -55%, 0) scale(1.1);
+  }
+}
+
+/* Layer B: Delicate luminous leading crescent/ring riding ahead of the wash */
+.agent-wave-crest {
+  position: absolute;
+  left: var(--wave-x);
+  top: var(--wave-y);
+  width: var(--wave-size);
+  height: var(--wave-size);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 0%,
+    transparent 55%,
+    color-mix(in srgb, var(--mode-accent) 28%, transparent) 60%,
+    color-mix(in srgb, var(--mode-accent-bright) 96%, #ffffff 36%) 64.5%,
+    color-mix(in srgb, var(--mode-accent) 44%, transparent) 68.5%,
+    transparent 75%
+  );
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    rgba(0, 0, 0, 0.88) 48%,
+    rgba(0, 0, 0, 0.24) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    rgba(0, 0, 0, 0.88) 48%,
+    rgba(0, 0, 0, 0.24) 100%
+  );
+  will-change: transform, opacity;
+  animation: agentWaveCrestRise 740ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html[data-theme="dark"] .agent-wave-crest {
+  mix-blend-mode: screen;
+}
+
+@keyframes agentWaveCrestRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(0.08);
+  }
+  14% {
+    opacity: var(--wave-crest-peak);
+  }
+  56% {
+    opacity: calc(var(--wave-crest-peak) * 0.78);
+    transform: translate3d(-50%, -52.5%, 0) scale(0.76);
+  }
+  86% {
+    opacity: calc(var(--wave-crest-peak) * 0.24);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -55%, 0) scale(1.16);
+  }
+}
+
+/* Origin tactile ripple ring & icon micro-bounce on the circular mode-switcher */
+.agent-mode-btn-ripple {
+  border: 1.5px solid color-mix(in srgb, var(--mode-accent-bright) 90%, #ffffff 20%);
+  box-shadow: 0 0 14px 1px var(--mode-glow);
+  will-change: transform, opacity;
+  animation: agentModeBtnRipple 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes agentModeBtnRipple {
+  0% {
+    opacity: 0.68;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.25);
+  }
+}
+
+.agent-mode-btn-pop {
+  will-change: transform;
+  animation: agentModeBtnPop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes agentModeBtnPop {
+  0% {
+    transform: scale(0.86);
+  }
+  42% {
+    transform: scale(1.12);
+  }
+  72% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Choreographed bottom-to-top color handoff blooms (GPU transform/opacity only) */
+.agent-pill-bloom {
+  background: radial-gradient(
+    ellipse 90% 130% at 50% 50%,
+    color-mix(in srgb, var(--mode-accent-bright) 58%, transparent) 0%,
+    color-mix(in srgb, var(--mode-accent) 26%, transparent) 55%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+  animation: agentPillBloom 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes agentPillBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+.agent-send-bloom {
+  border: 1.5px solid var(--mode-accent-bright);
+  box-shadow: 0 0 16px 2px var(--mode-glow);
+  will-change: transform, opacity;
+  animation: agentSendBloom 520ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+@keyframes agentSendBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  30% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+.agent-aurora-bloom {
+  background:
+    radial-gradient(
+      ellipse 78% 72% at 62% 10%,
+      color-mix(in srgb, var(--mode-accent-bright) 68%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent) 36%, transparent) 44%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 64% 62% at 24% 18%,
+      color-mix(in srgb, var(--mode-accent) 52%, transparent) 0%,
+      transparent 74%
+    );
+  will-change: transform, opacity;
+  animation: agentAuroraBloom 600ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+}
+
+html[data-theme="dark"] .agent-aurora-bloom {
+  mix-blend-mode: screen;
+}
+
+@keyframes agentAuroraBloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6%, 0) scale(0.96);
+  }
+  36% {
+    opacity: 0.62;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -2%, 0) scale(1.04);
+  }
+}
+
+.agent-header-rule-bloom {
+  background: linear-gradient(
+    90deg,
+    transparent 2%,
+    color-mix(in srgb, var(--mode-accent-bright) 92%, #ffffff 42%) 50%,
+    transparent 98%
+  );
+  box-shadow:
+    0 0 18px 2px var(--mode-glow),
+    0 0 6px 0 color-mix(in srgb, var(--mode-accent-bright) 90%, #ffffff 30%);
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: agentHeaderRuleBloom 580ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+@keyframes agentHeaderRuleBloom {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.18);
+  }
+  34% {
+    opacity: 1;
+    transform: scaleX(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.04);
+  }
+}
+
+.agent-lock-bloom {
+  will-change: transform, opacity;
+  animation: agentLockBloom 560ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+@keyframes agentLockBloom {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  35% {
+    transform: scale(1.24);
+    opacity: 1;
+    filter: drop-shadow(0 0 8px var(--mode-accent-bright));
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+    filter: none;
   }
 }
 
@@ -1500,11 +1750,26 @@ html[data-theme="dark"] .agent-composer-shell {
   .agent-aurora-bottom,
   .agent-mode-pill-btn::after,
   .agent-mode-circle-btn-live,
-  .agent-mode-wave {
+  .agent-wave-wash,
+  .agent-wave-crest,
+  .agent-mode-btn-ripple,
+  .agent-mode-btn-pop,
+  .agent-pill-bloom,
+  .agent-send-bloom,
+  .agent-aurora-bloom,
+  .agent-header-rule-bloom,
+  .agent-lock-bloom {
     animation: none !important;
   }
 
-  .agent-mode-wave {
+  .agent-wave-layer,
+  .agent-wave-wash,
+  .agent-wave-crest,
+  .agent-mode-btn-ripple,
+  .agent-pill-bloom,
+  .agent-send-bloom,
+  .agent-aurora-bloom,
+  .agent-header-rule-bloom {
     display: none !important;
   }
 
