@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { GripVertical, Sparkles } from "lucide-react";
+import { Gamepad2, GripVertical, Sparkles } from "lucide-react";
 import { useAppSettings, type AiPocketPosition } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
@@ -117,9 +117,9 @@ export function FloatingActionPocket() {
   const search = query.toString();
   const agentHref = search ? `/agent?${search}` : "/agent";
 
-  // On scene editing screens, clear the sticky bottom notebook/roleplay bar
-  // and tuck softly to the edge so the writing area stays unobstructed.
+  // On scene editing screens and /mafia, clear the sticky bottom bar so controls stay unobstructed.
   const isSceneEditor = SCENE_ROUTE_RE.test(pathname);
+  const isMafiaRoute = pathname === "/mafia" || pathname.startsWith("/mafia/");
   const canDrag = settings.movableAiPocket;
   const activePos = dragPos ?? settings.aiPocketPosition;
   const useCustomPosition = activePos !== null;
@@ -236,7 +236,7 @@ export function FloatingActionPocket() {
           ? "inset-0 items-start justify-start"
           : cn(
               "inset-x-0 px-3.5 transition-all duration-200",
-              isSceneEditor
+              isSceneEditor || isMafiaRoute
                 ? "bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] justify-end"
                 : "bottom-[max(1rem,env(safe-area-inset-bottom))] justify-center",
             ),
@@ -286,6 +286,32 @@ export function FloatingActionPocket() {
           <span className="brand-latin text-[12px] font-bold tracking-tight">
             AI
           </span>
+        </Link>
+        <Link
+          href="/mafia"
+          prefetch
+          draggable={false}
+          onClick={handleLinkClick}
+          aria-label="مافيا"
+          aria-current={isMafiaRoute ? "page" : undefined}
+          title="مافيا"
+          className={cn(
+            "group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold whitespace-nowrap outline-none transition-colors [-webkit-tap-highlight-color:transparent] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus-visible:ring-offset-1 focus-visible:ring-offset-surface active:scale-[0.97]",
+            isMafiaRoute
+              ? "bg-accent/15 text-ink ring-1 ring-accent/40"
+              : "bg-paper-2/70 text-ink hover:bg-accent hover:text-accent-fg",
+          )}
+        >
+          <Gamepad2
+            strokeWidth={1.75}
+            className={cn(
+              "h-4 w-4 shrink-0 transition-colors",
+              isMafiaRoute
+                ? "text-accent"
+                : "text-accent group-hover:text-accent-fg",
+            )}
+          />
+          <span>مافيا</span>
         </Link>
       </nav>
     </div>
