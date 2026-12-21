@@ -175,12 +175,11 @@ function updateViewportMeta(effectiveViewport: "mobile" | "desktop", nativeDevic
     meta.setAttribute("name", "viewport");
     document.head.appendChild(meta);
   }
-  if (effectiveViewport === "desktop" && nativeDevice === "mobile") {
-    const scale = Math.min(1, window.screen.width / 1024).toFixed(3);
-    meta.setAttribute("content", `width=1024, initial-scale=${scale}`);
-  } else {
-    meta.setAttribute("content", "width=device-width, initial-scale=1");
-  }
+  const next =
+    effectiveViewport === "desktop" && nativeDevice === "mobile"
+      ? `width=1024, initial-scale=${Math.min(1, window.screen.width / 1024).toFixed(3)}`
+      : "width=device-width, initial-scale=1";
+  if (meta.getAttribute("content") !== next) meta.setAttribute("content", next);
 }
 
 export function normalizeMangaReaderMode(value: unknown): MangaReaderMode {
@@ -275,35 +274,42 @@ export function writeSettings(next: AppSettings) {
 export function applySettings(settings: AppSettings) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.setAttribute("data-theme", normalizeTheme(settings.theme));
-  root.setAttribute("data-style", normalizeUiStyle(settings.uiStyle));
-  root.setAttribute("data-motion", normalizeMotionStrength(settings.motionStrength));
-  root.setAttribute("data-motion-type", normalizeMotionType(settings.motionType));
-  root.setAttribute("data-wide-landscape", settings.wideLandscape ? "true" : "false");
+  // Skip redundant DOM writes so mobile URL-bar resize events stay cheap.
+  const setAttr = (name: string, value: string) => {
+    if (root.getAttribute(name) !== value) root.setAttribute(name, value);
+  };
+  const setVar = (name: string, value: string) => {
+    if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
+  };
+  setAttr("data-theme", normalizeTheme(settings.theme));
+  setAttr("data-style", normalizeUiStyle(settings.uiStyle));
+  setAttr("data-motion", normalizeMotionStrength(settings.motionStrength));
+  setAttr("data-motion-type", normalizeMotionType(settings.motionType));
+  setAttr("data-wide-landscape", settings.wideLandscape ? "true" : "false");
 
   const nativeDevice = detectNativeDeviceViewport();
   const effectiveViewport = resolveViewportMode(normalizeViewportMode(settings.viewportMode));
-  root.setAttribute("data-viewport-mode", effectiveViewport);
-  root.setAttribute(
+  setAttr("data-viewport-mode", effectiveViewport);
+  setAttr(
     "data-viewport-forced",
     effectiveViewport !== nativeDevice ? "true" : "false",
   );
   updateViewportMeta(effectiveViewport, nativeDevice);
 
-  root.removeAttribute("data-reduce-motion");
-  root.style.setProperty(
+  if (root.hasAttribute("data-reduce-motion")) root.removeAttribute("data-reduce-motion");
+  setVar(
     "--notebook-font",
     NOTEBOOK_FONT_FAMILY[settings.notebookFont] ?? NOTEBOOK_FONT_FAMILY.modern,
   );
-  root.style.setProperty(
+  setVar(
     "--notebook-font-size",
     NOTEBOOK_FONT_SIZE[settings.notebookFontSize] ?? NOTEBOOK_FONT_SIZE.normal,
   );
-  root.style.setProperty(
+  setVar(
     "--notebook-line-height",
     NOTEBOOK_LINE_HEIGHT[settings.notebookLineSpacing] ?? NOTEBOOK_LINE_HEIGHT.comfortable,
   );
-  root.style.setProperty("--notebook-ruled", settings.notebookRuledLines ? "1" : "0");
+  setVar("--notebook-ruled", settings.notebookRuledLines ? "1" : "0");
 }
 
 function subscribeSettings(onChange: () => void) {

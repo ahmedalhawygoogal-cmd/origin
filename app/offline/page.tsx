@@ -26,11 +26,22 @@ interface RippleItem {
 
 export default function OfflinePage() {
   const [checking, setChecking] = useState(false);
+  const [ambientPaused, setAmbientPaused] = useState(false);
   const [bgRipples, setBgRipples] = useState<RippleItem[]>([]);
   const [btnRipples, setBtnRipples] = useState<RippleItem[]>([]);
   const btnRef = useRef<HTMLButtonElement>(null);
   const rippleIdRef = useRef(0);
   const timersRef = useRef<number[]>([]);
+
+  // Freeze the looping gold atoms/orbits/radar while the tab is hidden.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const syncVisibility = () =>
+      setAmbientPaused(document.visibilityState === "hidden");
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => document.removeEventListener("visibilitychange", syncVisibility);
+  }, []);
 
   const schedule = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms);
@@ -90,6 +101,7 @@ export default function OfflinePage() {
   return (
     <div
       dir="rtl"
+      data-ambient-paused={ambientPaused ? "true" : undefined}
       onPointerDown={handleBackgroundPointerDown}
       className="relative flex min-h-dvh w-full cursor-pointer select-none flex-col items-center justify-center overflow-hidden bg-[#070605] px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.75rem,env(safe-area-inset-top))] text-[#f6efe2] [-webkit-tap-highlight-color:transparent]"
       style={{
@@ -244,6 +256,41 @@ export default function OfflinePage() {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
         }
+        [data-ambient-paused="true"] .offline-particle,
+        [data-ambient-paused="true"] .offline-logo-breath,
+        [data-ambient-paused="true"] .offline-orbit-cw,
+        [data-ambient-paused="true"] .offline-orbit-ccw,
+        [data-ambient-paused="true"] .offline-radar,
+        [data-ambient-paused="true"] .offline-icon-float,
+        [data-ambient-paused="true"] .offline-retry-btn::before {
+          animation-play-state: paused !important;
+        }
+        /* Phones keep the exact same static scene (gold glow, static orbits)
+           without continuous full-screen loops, so the screen stays cool. */
+        @media (pointer: coarse), (max-width: 767px) {
+          .offline-particles-layer {
+            display: none;
+          }
+          .offline-logo-breath,
+          .offline-orbit-cw,
+          .offline-orbit-ccw,
+          .offline-radar,
+          .offline-icon-float,
+          .offline-retry-btn::before {
+            animation: none !important;
+            will-change: auto;
+          }
+          .offline-logo-breath {
+            opacity: 0.82;
+            transform: none;
+          }
+          .offline-radar {
+            display: none;
+          }
+          .offline-retry-btn::before {
+            opacity: 0;
+          }
+        }
         @media (prefers-reduced-motion: reduce) {
           .offline-particle,
           .offline-touch-ripple,
@@ -365,10 +412,11 @@ export default function OfflinePage() {
           <div className="offline-emblem-frame relative h-[128px] w-[128px] overflow-hidden rounded-full border border-[#ebc88a]/60 bg-[#f6e7c9]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/assets/aistudio/file_000000006fa881f48f1db627508025b3_74a52b22.png"
+              src="/assets/aistudio/origin-emblem-256.webp"
               alt="Origin"
               width={128}
               height={128}
+              decoding="async"
               draggable={false}
               className="block h-full w-full select-none rounded-full object-cover object-center"
             />

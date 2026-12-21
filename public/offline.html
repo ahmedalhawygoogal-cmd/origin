@@ -541,6 +541,41 @@
         }
       }
 
+      /* Pause ambient loops while the tab is hidden. */
+      html.ambient-paused .particle,
+      html.ambient-paused .emblem-glow,
+      html.ambient-paused .orbit-outer,
+      html.ambient-paused .orbit-inner,
+      html.ambient-paused .radar-ring,
+      html.ambient-paused .status-icon,
+      html.ambient-paused .retry-btn::before {
+        animation-play-state: paused !important;
+      }
+
+      /* Phones keep the exact same static scene (gold glow, static orbits)
+         without continuous full-screen loops, so the screen stays cool. */
+      @media (pointer: coarse), (max-width: 767px) {
+        .particles,
+        .radar-ring {
+          display: none;
+        }
+        .emblem-glow,
+        .orbit-outer,
+        .orbit-inner,
+        .status-icon,
+        .retry-btn::before {
+          animation: none !important;
+          will-change: auto;
+        }
+        .emblem-glow {
+          opacity: 0.82;
+          transform: none;
+        }
+        .retry-btn::before {
+          opacity: 0;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .particle,
         .touch-ripple,
@@ -626,7 +661,7 @@
 
         <div class="emblem-frame">
           <img
-            src="/assets/aistudio/file_000000006fa881f48f1db627508025b3_74a52b22.png"
+            src="/assets/aistudio/origin-emblem-256.webp"
             alt="Origin"
             width="128"
             height="128"
@@ -738,6 +773,12 @@
           btn.setAttribute("aria-busy", "false");
           label.textContent = "إعادة المحاولة";
         }
+
+        function syncAmbient() {
+          document.documentElement.classList.toggle("ambient-paused", document.hidden);
+        }
+        document.addEventListener("visibilitychange", syncAmbient);
+        syncAmbient();
 
         document.addEventListener("pointerdown", function (e) {
           if (btn && btn.contains(e.target)) return;

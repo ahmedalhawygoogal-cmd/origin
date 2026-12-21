@@ -1450,13 +1450,15 @@ html[data-theme="dark"] .agent-aurora-bottom {
   width: 42%;
   height: 18px;
   transform: translate(-50%, -50%);
+  /* Pre-feathered stops replace a live blur filter: same soft bloom, no blur pass. */
   background: radial-gradient(
     ellipse 50% 50% at 50% 50%,
     color-mix(in srgb, #ffffff 82%, var(--mode-accent-bright) 18%) 0%,
-    color-mix(in srgb, var(--mode-accent-bright) 28%, transparent) 38%,
-    transparent 74%
+    color-mix(in srgb, var(--mode-accent-bright) 58%, #ffffff 12%) 16%,
+    color-mix(in srgb, var(--mode-accent-bright) 28%, transparent) 40%,
+    color-mix(in srgb, var(--mode-accent-bright) 10%, transparent) 60%,
+    transparent 78%
   );
-  filter: blur(2px);
   opacity: 0.9;
   pointer-events: none;
   transition: background 450ms ease;
@@ -1611,8 +1613,22 @@ html[data-theme="dark"] .agent-mode-pill-btn {
     transform 180ms ease;
 }
 
+/* Compositor-only halo: the glow is rasterized once and only its opacity
+   pulses, replacing an infinite animated box-shadow repaint. */
 .agent-mode-circle-btn-live {
-  animation: agentCirclePulse 3.6s ease-in-out infinite;
+  position: relative;
+}
+
+.agent-mode-circle-btn-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 4px 20px 0 var(--mode-glow);
+  opacity: 0.45;
+  pointer-events: none;
+  will-change: opacity;
+  animation: agentCircleHalo 3.6s ease-in-out infinite;
 }
 
 /* Keep the circular send button rich and glowing even before the user types */
@@ -1626,19 +1642,13 @@ html[data-theme="dark"] .agent-mode-pill-btn {
   cursor: default;
 }
 
-@keyframes agentCirclePulse {
+@keyframes agentCircleHalo {
   0%,
   100% {
-    box-shadow:
-      0 3px 12px -3px var(--mode-glow),
-      inset 0 1px 0 rgba(255, 255, 255, 0.34),
-      inset 0 -2px 5px rgba(0, 0, 0, 0.14);
+    opacity: 0.45;
   }
   50% {
-    box-shadow:
-      0 4px 20px 0 var(--mode-glow),
-      inset 0 1px 0 rgba(255, 255, 255, 0.4),
-      inset 0 -2px 5px rgba(0, 0, 0, 0.14);
+    opacity: 1;
   }
 }
 
@@ -2118,7 +2128,7 @@ html[data-theme="dark"] .agent-paint-rim-soft {
 .agent-shell[data-agent-ambient="paused"] .agent-aurora-plume-c,
 .agent-shell[data-agent-ambient="paused"] .agent-aurora-bottom,
 .agent-shell[data-agent-ambient="paused"] .agent-mode-pill-btn::after,
-.agent-shell[data-agent-ambient="paused"] .agent-mode-circle-btn-live {
+.agent-shell[data-agent-ambient="paused"] .agent-mode-circle-btn-live::after {
   animation-play-state: paused !important;
 }
 
@@ -2286,12 +2296,10 @@ html[data-theme="dark"] .agent-aurora-bloom {
   35% {
     transform: scale(1.24);
     opacity: 1;
-    filter: drop-shadow(0 0 8px var(--mode-accent-bright));
   }
   100% {
     transform: scale(1);
     opacity: 1;
-    filter: none;
   }
 }
 
@@ -2308,7 +2316,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
   .agent-aurora-plume-c,
   .agent-aurora-bottom,
   .agent-mode-pill-btn::after,
-  .agent-mode-circle-btn-live,
+  .agent-mode-circle-btn-live::after,
   .agent-paint-sweep,
   .agent-paint-sweep-primary,
   .agent-paint-sweep-swell,
@@ -2354,5 +2362,80 @@ html[data-theme="dark"] .agent-aurora-bloom {
   .collapsible-grid,
   .agent-steps-collapse {
     transition: none !important;
+  }
+}
+
+/* ── Mobile / touch GPU & battery budget ────────────────────────────────
+   Large real-time blur and infinite full-screen drift are the main heat
+   sources on phones. On touch/narrow screens the Aurora stays in its exact
+   resting pose (same look, zero continuous compositing), the glass blurs
+   shrink to 7–8px, and looping decoration stops. Interactive motion still
+   runs: mode-switch tide, tap ripple, streaming indicators and press states. */
+.ai-pocket-surface {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .agent-aurora-plume-a,
+  .agent-aurora-plume-b,
+  .agent-aurora-plume-c,
+  .agent-aurora-bottom,
+  .agent-mode-pill-btn::after,
+  .agent-mode-circle-btn-live::after {
+    animation: none !important;
+    will-change: auto;
+  }
+
+  .agent-aurora-plume-a {
+    opacity: 0.7;
+  }
+
+  .agent-aurora-plume-b {
+    opacity: 0.66;
+  }
+
+  .agent-aurora-plume-c {
+    opacity: 0.5;
+  }
+
+  .agent-aurora-bottom {
+    opacity: 0.78;
+  }
+
+  html[data-theme="dark"] .agent-aurora-plume-a {
+    opacity: 0.42;
+  }
+
+  html[data-theme="dark"] .agent-aurora-plume-b {
+    opacity: 0.5;
+  }
+
+  html[data-theme="dark"] .agent-aurora-plume-c {
+    opacity: 0.34;
+  }
+
+  .agent-mode-pill-btn::after {
+    opacity: 0;
+  }
+
+  .agent-mode-pill-btn {
+    -webkit-backdrop-filter: blur(7px) saturate(1.15);
+    backdrop-filter: blur(7px) saturate(1.15);
+  }
+
+  .agent-composer-shell {
+    -webkit-backdrop-filter: blur(8px) saturate(1.2);
+    backdrop-filter: blur(8px) saturate(1.2);
+  }
+
+  .agent-mode-circle-btn-live::after {
+    opacity: 0.75;
+  }
+
+  .ai-pocket-surface {
+    background-color: color-mix(in srgb, var(--surface) 96%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }

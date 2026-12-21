@@ -52,6 +52,8 @@ export function FloatingActionPocket() {
   } | null>(null);
   const suppressClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
+  const dragRafRef = useRef<number | null>(null);
+  const pendingDragPosRef = useRef<AiPocketPosition | null>(null);
 
   const [dragPos, setDragPos] = useState<AiPocketPosition | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -79,6 +81,10 @@ export function FloatingActionPocket() {
       if (suppressTimerRef.current !== null) {
         window.clearTimeout(suppressTimerRef.current);
         suppressTimerRef.current = null;
+      }
+      if (dragRafRef.current !== null) {
+        window.cancelAnimationFrame(dragRafRef.current);
+        dragRafRef.current = null;
       }
     };
   }, []);
@@ -159,13 +165,27 @@ export function FloatingActionPocket() {
       state.width,
       state.height,
     );
-    setDragPos(clamped);
+    // Coalesce pointermove bursts into one position update per frame.
+    pendingDragPosRef.current = clamped;
+    if (dragRafRef.current === null) {
+      dragRafRef.current = window.requestAnimationFrame(() => {
+        dragRafRef.current = null;
+        const next = pendingDragPosRef.current;
+        pendingDragPosRef.current = null;
+        if (next) setDragPos(next);
+      });
+    }
   }
 
   function finishDrag(event: React.PointerEvent<HTMLElement>) {
     const state = dragStateRef.current;
     if (!state || state.pointerId !== event.pointerId) return;
     dragStateRef.current = null;
+    if (dragRafRef.current !== null) {
+      window.cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
+    pendingDragPosRef.current = null;
     try {
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
@@ -240,7 +260,7 @@ export function FloatingActionPocket() {
             : undefined
         }
         className={cn(
-          "pointer-events-auto flex select-none items-center gap-1 rounded-full border border-line bg-surface/92 p-1 shadow-[0_8px_28px_-10px_rgba(20,18,15,0.28)] backdrop-blur-md",
+          "ai-pocket-surface pointer-events-auto flex select-none items-center gap-1 rounded-full border border-line bg-surface/92 p-1 shadow-[0_8px_28px_-10px_rgba(20,18,15,0.28)]",
           canDrag && "touch-none cursor-grab active:cursor-grabbing",
           dragging && "scale-[1.03] shadow-[0_14px_34px_-10px_rgba(20,18,15,0.38)]",
         )}

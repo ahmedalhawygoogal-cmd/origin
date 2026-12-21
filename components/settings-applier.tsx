@@ -15,8 +15,15 @@ export function SettingsApplier() {
       applySettings(next);
     };
 
+    // Mobile URL-bar show/hide fires many resize events while scrolling;
+    // coalesce them into one rAF-aligned pass so no DOM work hits scroll frames.
+    let viewportRaf: number | null = null;
     const syncViewport = () => {
-      applySettings(readSettings());
+      if (viewportRaf !== null) return;
+      viewportRaf = window.requestAnimationFrame(() => {
+        viewportRaf = null;
+        applySettings(readSettings());
+      });
     };
 
     window.addEventListener("origin:app-settings-changed", sync);
@@ -28,6 +35,10 @@ export function SettingsApplier() {
       window.removeEventListener("storage", sync);
       window.removeEventListener("resize", syncViewport);
       window.removeEventListener("orientationchange", syncViewport);
+      if (viewportRaf !== null) {
+        window.cancelAnimationFrame(viewportRaf);
+        viewportRaf = null;
+      }
     };
   }, []);
   return null;

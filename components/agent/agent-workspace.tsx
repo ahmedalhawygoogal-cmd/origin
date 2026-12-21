@@ -1937,7 +1937,7 @@ export function AgentWorkspace() {
                 onClick={jumpToLatest}
                 aria-label="العودة للأحدث"
                 title="العودة للأحدث"
-                className="agent-mode-transition inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--mode-border)] bg-surface/80 text-[var(--mode-text)] shadow-md backdrop-blur-md hover:bg-surface/95 active:scale-95"
+                className="agent-mode-transition inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--mode-border)] bg-surface/80 text-[var(--mode-text)] shadow-md backdrop-blur-sm hover:bg-surface/95 active:scale-95"
               >
                 <ArrowDown strokeWidth={2} className="h-3.5 w-3.5 shrink-0" />
               </button>
@@ -2085,7 +2085,7 @@ export function AgentWorkspace() {
             ) : null}
 
             {/* Frosted-glass bottom composer capsule */}
-            <div className="agent-composer-shell flex items-end gap-1.5 rounded-[32px] border p-2 backdrop-blur-lg">
+            <div className="agent-composer-shell flex items-end gap-1.5 rounded-[32px] border p-2">
               <div className="relative h-11 w-11 shrink-0">
                 {btnPulseKey ? (
                   <span

@@ -1,10 +1,9 @@
 /* Origin PWA service worker — minimal, safe.
    Caches /_next/static/*, /icons/*, and the standalone /offline.html fallback.
    API, auth, and Supabase requests remain strictly network-only. */
-const CACHE = "origin-static-v5";
+const CACHE = "origin-static-v6";
 const OFFLINE_URL = "/offline.html";
-const OFFLINE_EMBLEM_URL =
-  "/assets/aistudio/file_000000006fa881f48f1db627508025b3_74a52b22.png";
+const OFFLINE_EMBLEM_URL = "/assets/aistudio/origin-emblem-256.webp";
 const PRECACHE_URLS = [OFFLINE_URL, OFFLINE_EMBLEM_URL];
 const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
 
