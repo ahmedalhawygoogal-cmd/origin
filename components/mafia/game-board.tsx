@@ -30,6 +30,7 @@ import {
 import {
   CharacterAvatar,
   getCharacterAccentDot,
+  getCharacterCoat,
 } from "@/components/mafia/character-avatar";
 import type {
   MafiaEvent,
@@ -54,62 +55,29 @@ interface GameBoardProps {
 }
 
 const FOCUS_RING =
-  "[-webkit-tap-highlight-color:transparent] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A063]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F19]";
+  "[-webkit-tap-highlight-color:transparent] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A063]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B12]";
 
-function getRoomBackdropStyle(phase: MafiaPhase): React.CSSProperties {
-  if (phase === "morning" || phase === "discussion") {
-    return {
-      backgroundColor: "#0B0F19",
-      backgroundImage:
-        "radial-gradient(ellipse 84% 52% at 50% 30%, rgba(201, 160, 99, 0.14) 0%, rgba(120, 86, 52, 0.08) 42%, transparent 74%), radial-gradient(ellipse 90% 42% at 50% 100%, rgba(26, 33, 50, 0.58) 0%, transparent 70%), linear-gradient(180deg, #0B0F19 0%, #111622 52%, #141926 100%)",
-    };
-  }
-  if (phase === "last_words") {
-    return {
-      backgroundColor: "#0B0F19",
-      backgroundImage:
-        "radial-gradient(ellipse 76% 48% at 50% 32%, rgba(153, 72, 72, 0.14) 0%, rgba(30, 22, 34, 0.1) 45%, transparent 75%), linear-gradient(180deg, #0B0F19 0%, #0F1420 55%, #141926 100%)",
-    };
-  }
-  if (phase === "game_over") {
-    return {
-      backgroundColor: "#0B0F19",
-      backgroundImage:
-        "radial-gradient(ellipse 82% 50% at 50% 26%, rgba(201, 160, 99, 0.16) 0%, rgba(34, 42, 62, 0.1) 46%, transparent 75%), linear-gradient(180deg, #0B0F19 0%, #101522 54%, #141926 100%)",
-    };
-  }
-  // Cooler midnight tone during Night / Voting
-  return {
-    backgroundColor: "#0B0F19",
-    backgroundImage:
-      "radial-gradient(ellipse 80% 50% at 50% 30%, rgba(56, 86, 138, 0.17) 0%, rgba(20, 30, 54, 0.12) 45%, transparent 75%), radial-gradient(ellipse 92% 44% at 50% 100%, rgba(8, 12, 22, 0.72) 0%, transparent 72%), linear-gradient(180deg, #0B0F19 0%, #0E1320 54%, #141926 100%)",
-  };
-}
-
-const WOOD_TABLE_OUTER_STYLE: React.CSSProperties = {
-  backgroundImage:
-    "radial-gradient(ellipse 78% 68% at 50% 22%, #6D462C 0%, #5A3924 44%, #3A2316 100%)",
-  boxShadow:
-    "0 24px 48px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(122, 78, 50, 0.6), inset 0 2px 3px rgba(255, 221, 184, 0.14), inset 0 -6px 14px rgba(18, 9, 4, 0.65)",
+const ROOM_BACKDROP_STYLE: React.CSSProperties = {
+  backgroundColor: "#070B12",
+  backgroundImage: "linear-gradient(180deg, #070B12 0%, #0E131D 100%)",
 };
 
-const WOOD_TABLE_INNER_STYLE: React.CSSProperties = {
-  borderColor: "#7A4E32",
-  backgroundImage:
-    "repeating-linear-gradient(96deg, rgba(255, 214, 170, 0.02) 0px, rgba(255, 214, 170, 0.02) 2px, transparent 2px, transparent 14px), radial-gradient(ellipse 82% 72% at 50% 28%, #573722 0%, #442A1A 54%, #311D12 100%)",
-  boxShadow:
-    "inset 0 8px 22px rgba(12, 6, 3, 0.6), inset 0 0 0 1px rgba(201, 160, 99, 0.14)",
+const WOOD_TABLE_RIM_STYLE: React.CSSProperties = {
+  backgroundColor: "#2D1B10",
+};
+
+const WOOD_TABLE_TOP_STYLE: React.CSSProperties = {
+  backgroundColor: "#5A3924",
+  backgroundImage: "linear-gradient(180deg, #6B452D 0%, #462C1C 100%)",
 };
 
 const NARRATOR_CARD_STYLE: React.CSSProperties = {
-  backgroundColor: "#121621",
-  boxShadow: "0 12px 28px -10px rgba(0, 0, 0, 0.78)",
+  backgroundColor: "#0D1119",
 };
 
 interface CenterCardContent {
   isSpeech: boolean;
   label: string;
-  sublabel?: string;
   accentDot?: string;
   text: string;
 }
@@ -130,7 +98,6 @@ function getCenterCardContent(state: MafiaGameState): CenterCardContent {
       return {
         isSpeech: true,
         label: latestSpeech.speakerName ?? "متحدث",
-        sublabel: latestSpeech.speakerMeta?.split(" · ")[0],
         accentDot: speakerId
           ? getCharacterAccentDot(speakerId)
           : latestSpeech.speakerColor ?? "#E0A94E",
@@ -150,7 +117,6 @@ function getCenterCardContent(state: MafiaGameState): CenterCardContent {
   return {
     isSpeech: false,
     label: "الراوي",
-    sublabel: PHASE_META[state.phase].label,
     text: latestPublic?.text ?? PHASE_META[state.phase].shortHint,
   };
 }
@@ -164,30 +130,30 @@ interface SeatCoord {
 
 // Clockwise starting at bottom-center (Seat 0 = human player in Play mode)
 const SEATS_6: SeatCoord[] = [
-  { mx: "50%", my: "90%", dx: "50%", dy: "89%" },
-  { mx: "15%", my: "75%", dx: "13.5%", dy: "69.5%" },
-  { mx: "15%", my: "25%", dx: "13.5%", dy: "30.5%" },
-  { mx: "50%", my: "10%", dx: "50%", dy: "11%" },
-  { mx: "85%", my: "25%", dx: "86.5%", dy: "30.5%" },
-  { mx: "85%", my: "75%", dx: "86.5%", dy: "69.5%" },
+  { mx: "50%", my: "90%", dx: "50%", dy: "87%" },
+  { mx: "14%", my: "74%", dx: "14%", dy: "69%" },
+  { mx: "14%", my: "27%", dx: "14%", dy: "31%" },
+  { mx: "50%", my: "12%", dx: "50%", dy: "14%" },
+  { mx: "86%", my: "27%", dx: "86%", dy: "31%" },
+  { mx: "86%", my: "74%", dx: "86%", dy: "69%" },
 ];
 
 // Clockwise starting at bottom-center with balanced 2-top / 2-upper / 2-lower mobile ring
 const SEATS_7: SeatCoord[] = [
-  { mx: "50%", my: "91%", dx: "50%", dy: "89%" },
-  { mx: "15%", my: "74%", dx: "16.5%", dy: "74%" },
-  { mx: "15%", my: "31%", dx: "8.5%", dy: "41%" },
-  { mx: "30%", my: "9%", dx: "31.5%", dy: "14.5%" },
-  { mx: "70%", my: "9%", dx: "68.5%", dy: "14.5%" },
-  { mx: "85%", my: "31%", dx: "91.5%", dy: "41%" },
-  { mx: "85%", my: "74%", dx: "83.5%", dy: "74%" },
+  { mx: "50%", my: "90%", dx: "50%", dy: "87%" },
+  { mx: "14%", my: "74%", dx: "15%", dy: "72%" },
+  { mx: "14%", my: "33%", dx: "9%", dy: "37%" },
+  { mx: "31%", my: "10%", dx: "32%", dy: "14%" },
+  { mx: "69%", my: "10%", dx: "68%", dy: "14%" },
+  { mx: "86%", my: "33%", dx: "91%", dy: "37%" },
+  { mx: "86%", my: "74%", dx: "85%", dy: "72%" },
 ];
 
 const ROLE_PILL_STYLES: Record<MafiaRole, string> = {
-  mafia: "border-rose-400/45 bg-rose-500/20 text-rose-200",
-  doctor: "border-emerald-400/45 bg-emerald-500/20 text-emerald-200",
-  detective: "border-cyan-400/45 bg-cyan-500/20 text-cyan-200",
-  villager: "border-slate-400/35 bg-slate-500/20 text-slate-200",
+  mafia: "border-[#EF4444] bg-[#B91C1C] text-white",
+  doctor: "border-[#22C55E] bg-[#15803D] text-white",
+  detective: "border-[#22D3EE] bg-[#0E7490] text-white",
+  villager: "border-[#64748B] bg-[#334155] text-[#E2E8F0]",
 };
 
 function PhaseIcon({ phase, className }: { phase: MafiaPhase; className?: string }) {
@@ -330,11 +296,11 @@ export function GameBoard({
   return (
     <div
       dir="rtl"
-      style={getRoomBackdropStyle(state.phase)}
+      style={ROOM_BACKDROP_STYLE}
       className="flex min-h-dvh w-full flex-col overflow-x-hidden text-[#F3EFE6]"
     >
       {/* Minimal dark top bar */}
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0E1320]">
+      <header className="sticky top-0 z-20 border-b border-[#1C2635] bg-[#0A0F17] pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-13 w-full max-w-4xl items-center justify-between gap-2 px-2 sm:px-5">
           <Link
             href="/"
@@ -407,7 +373,7 @@ export function GameBoard({
               <div
                 role="dialog"
                 aria-label="تأكيد العودة للإعدادات"
-                className="absolute end-0 top-11 z-30 w-52 rounded-2xl border border-white/12 bg-[#121621] p-2.5 shadow-xl"
+                className="absolute end-0 top-11 z-30 w-52 rounded-xl border border-[#2A3648] bg-[#0D121B] p-2.5"
               >
                 <p className="px-1 text-[12.5px] font-medium leading-snug text-[#F3EFE6]">
                   إنهاء الجولة الحالية والعودة للإعدادات؟
@@ -469,10 +435,10 @@ export function GameBoard({
           <section
             aria-label="نتيجة اللعبة"
             className={cn(
-              "rounded-2xl border p-4 text-center sm:p-5",
+              "rounded-xl border-2 p-4 text-center sm:p-4",
               state.winner === "town"
-                ? "border-emerald-400/35 bg-emerald-500/12"
-                : "border-rose-400/35 bg-rose-500/12",
+                ? "border-emerald-400/70 bg-[#0F2A20]"
+                : "border-rose-400/70 bg-[#2A1218]",
             )}
           >
             <div className="inline-flex items-center gap-2 text-[18px] font-bold text-[#F3EFE6] sm:text-[20px]">
@@ -500,24 +466,24 @@ export function GameBoard({
           <div
             className={cn(
               "relative mx-auto w-full max-w-[360px] sm:max-w-[740px]",
-              state.players.length === 7
-                ? "h-[580px] sm:h-[452px] md:h-[490px]"
-                : "h-[520px] sm:h-[440px] md:h-[476px]",
-            )}
-          >
+                            state.players.length === 7
+                ? "h-[596px] sm:h-[500px] md:h-[524px]"
+                : "h-[536px] sm:h-[464px] md:h-[484px]",
+          )}
+        >
             {/* 2D Oval Wooden Roundtable centered behind the seats */}
             <div
-              style={WOOD_TABLE_OUTER_STYLE}
+              style={WOOD_TABLE_RIM_STYLE}
               className={cn(
-                "absolute inset-x-[34px] rounded-[50%] p-2.5 sm:inset-x-[66px] sm:inset-y-[58px] sm:p-3.5 md:inset-x-[76px] md:inset-y-[66px]",
+                "absolute inset-x-[32px] rounded-[50%] p-[6px] sm:inset-x-[66px] sm:inset-y-[58px] sm:p-[8px] md:inset-x-[76px] md:inset-y-[66px]",
                 state.players.length === 7
-                  ? "top-[64px] bottom-[62px]"
+                  ? "top-[68px] bottom-[64px]"
                   : "inset-y-[58px]",
               )}
             >
               <div
-                style={WOOD_TABLE_INNER_STYLE}
-                className="h-full w-full rounded-[50%] border"
+                style={WOOD_TABLE_TOP_STYLE}
+                className="h-full w-full rounded-[50%]"
               />
             </div>
 
@@ -527,16 +493,13 @@ export function GameBoard({
               role="status"
               aria-live="polite"
               className={cn(
-                "absolute left-1/2 z-10 w-[min(212px,74%)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border px-3 py-2.5 text-center transition-colors duration-200 motion-reduce:transition-none sm:w-[286px] sm:px-5 sm:py-3.5 md:w-[324px]",
-                centerCard.isSpeech
-                  ? "border-[#E0A94E]/85 shadow-[0_0_0_1px_rgba(224,169,78,0.22),0_12px_28px_-10px_rgba(0,0,0,0.82)]"
-                  : "border-[#C9A063]/80",
+                "absolute left-1/2 z-10 w-[min(208px,70%)] -translate-x-1/2 -translate-y-1/2 rounded-xl border-[1.5px] border-[#C9A063] px-3 py-2.5 text-center transition-colors duration-200 motion-reduce:transition-none sm:w-[288px] sm:px-4 sm:py-3 md:w-[320px]",
                 state.players.length === 7
                   ? "top-[52.5%] sm:top-1/2"
                   : "top-1/2",
               )}
             >
-              <p className="inline-flex max-w-full items-center justify-center gap-1.5 text-[11px] font-bold tracking-wide sm:text-[11.5px]">
+              <p className="flex max-w-full items-center justify-center gap-1.5 text-[11px] font-bold text-[#C9A063] sm:text-[11.5px]">
                 {centerCard.isSpeech && centerCard.accentDot ? (
                   <span
                     aria-hidden="true"
@@ -544,33 +507,9 @@ export function GameBoard({
                     className="h-2 w-2 shrink-0 rounded-full"
                   />
                 ) : null}
-                <span
-                  className={cn(
-                    "truncate",
-                    centerCard.isSpeech ? "text-[#F3EFE6]" : "text-[#C9A063]",
-                  )}
-                >
-                  {centerCard.label}
-                </span>
-                {centerCard.sublabel ? (
-                  <>
-                    <span aria-hidden="true" className="text-[#C9A063]/50">
-                      ·
-                    </span>
-                    <span className="truncate font-medium text-[#94A3B8]">
-                      {centerCard.sublabel}
-                    </span>
-                  </>
-                ) : null}
+                <span className="truncate">{centerCard.label}</span>
               </p>
-              <div
-                aria-hidden="true"
-                className={cn(
-                  "mx-auto my-1.5 h-px w-10 sm:my-2",
-                  centerCard.isSpeech ? "bg-[#E0A94E]/45" : "bg-[#C9A063]/35",
-                )}
-              />
-              <p className="line-clamp-4 break-words text-[11.5px] font-medium leading-relaxed text-[#F3EFE6] sm:text-[13px]">
+              <p className="mt-1 line-clamp-4 break-words text-[11.5px] font-bold leading-relaxed text-[#F3EFE6] sm:text-[13px]">
                 {centerCard.text}
               </p>
             </div>
@@ -595,7 +534,7 @@ export function GameBoard({
               } as React.CSSProperties;
 
               const seatClasses = cn(
-                "group absolute z-20 flex w-[84px] -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-2xl p-0.5 transition-transform duration-150 motion-reduce:transition-none motion-reduce:transform-none sm:w-[104px] md:w-[114px]",
+                "group absolute z-20 flex w-[86px] -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-2xl p-0 transition-transform duration-150 motion-reduce:transition-none motion-reduce:transform-none sm:w-[104px] md:w-[112px]",
                 "left-[var(--mx)] top-[var(--my)] sm:left-[var(--dx)] sm:top-[var(--dy)]",
                 isSpeaking && !isSelected && "z-30 scale-[1.04]",
                 isSelected && "z-30 scale-[1.04]",
@@ -603,41 +542,55 @@ export function GameBoard({
                 FOCUS_RING,
               );
 
+              const nameplateBorder = !player.alive
+                ? "#334155"
+                : seatSelectedTone === "crimson"
+                  ? "#F43F5E"
+                  : seatSelectedTone === "gold"
+                    ? "#E0A94E"
+                    : isSpeaking
+                      ? "#F2C94C"
+                      : getCharacterCoat(player.id);
+
               const nameplateClasses = cn(
-                "relative z-10 -mt-2 w-full rounded-xl border bg-[#10141F] px-1.5 py-1 text-center transition-colors motion-reduce:transition-none sm:px-2 sm:py-1.5",
-                !player.alive
-                  ? "border-white/10 opacity-75"
-                  : seatSelectedTone === "crimson"
-                    ? "border-rose-400 ring-1 ring-rose-400/50"
-                    : seatSelectedTone === "gold"
-                      ? "border-[#C9A063] ring-1 ring-[#C9A063]/50"
-                      : isSpeaking
-                        ? "border-[#E0A94E] shadow-[0_0_0_2px_rgba(224,169,78,0.28),0_0_14px_rgba(224,169,78,0.26)]"
-                        : isSelectable
-                          ? "border-white/16 group-hover:border-[#C9A063]/65"
-                          : "border-white/12",
+                "relative z-10 -mt-1.5 w-full rounded-xl border bg-[#0D121B] px-1.5 py-1 text-center transition-colors motion-reduce:transition-none sm:px-2 sm:py-1.5",
+                !player.alive && "opacity-70",
+                seatSelectedTone && "border-2",
               );
 
               const seatContent = (
                 <>
                   {/* Character SVG + corner status badges */}
                   <div className="relative flex items-center justify-center">
-                    <CharacterAvatar
-                      characterId={player.id}
-                      name={player.name}
-                      showChair
-                      dimmed={!player.alive}
-                      speaking={isSpeaking && player.alive}
-                      selectedTone={seatSelectedTone}
-                      className="h-[62px] w-[58px] sm:h-[74px] sm:w-[68px] md:h-[82px] md:w-[76px]"
-                    />
+                    <div
+                      className={cn(
+                        "rounded-[20px] border-2 p-0.5 transition-colors motion-reduce:transition-none",
+                        seatSelectedTone === "crimson"
+                          ? "border-[#F43F5E]"
+                          : seatSelectedTone === "gold"
+                            ? "border-[#E0A94E]"
+                            : isSpeaking && player.alive
+                              ? "border-[#F2C94C]"
+                              : isSelectable
+                                ? "border-transparent group-hover:border-[#C9A063]/70"
+                                : "border-transparent",
+                      )}
+                    >
+                      <CharacterAvatar
+                        characterId={player.id}
+                        name={player.name}
+                        showChair
+                        dimmed={!player.alive}
+                        className="h-[65px] w-[60px] sm:h-[76px] sm:w-[70px] md:h-[84px] md:w-[78px]"
+                      />
+                    </div>
 
                     {/* Selection check marker */}
                     {isSelected ? (
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "absolute -end-0.5 top-0 grid h-5 w-5 place-items-center rounded-full border border-[#0B0F19] shadow-sm",
+                          "absolute -end-0.5 top-0 grid h-5 w-5 place-items-center rounded-full border-2 border-[#070B12]",
                           selectionTone === "crimson"
                             ? "bg-rose-500 text-white"
                             : "bg-[#C9A063] text-[#0B0F19]",
@@ -657,7 +610,13 @@ export function GameBoard({
                   </div>
 
                   {/* Compact Dark Nameplate Badge */}
-                  <div className={nameplateClasses}>
+                  <div
+                    className={nameplateClasses}
+                    style={{
+                      backgroundColor: "#0D121B",
+                      borderColor: nameplateBorder,
+                    }}
+                  >
                     <div className="flex items-center justify-center gap-1">
                       <span
                         aria-hidden="true"
@@ -703,8 +662,8 @@ export function GameBoard({
                           className={cn(
                             "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[1px] text-[9px] font-bold leading-tight whitespace-nowrap sm:text-[9.5px]",
                             detectiveMark
-                              ? "border-rose-400/45 bg-rose-500/20 text-rose-200"
-                              : "border-emerald-400/45 bg-emerald-500/20 text-emerald-200",
+                              ? "border-rose-400 bg-[#7F1D1D] text-rose-50"
+                              : "border-emerald-400 bg-[#14532D] text-emerald-50",
                           )}
                         >
                           <Search className="h-2.5 w-2.5 shrink-0" />
@@ -755,9 +714,9 @@ export function GameBoard({
             aria-modal="true"
             aria-label="سجل الجولة"
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[72dvh] w-full flex-col rounded-t-3xl border-t border-white/12 bg-[#0E1320] shadow-2xl sm:h-dvh sm:max-h-none sm:w-[380px] sm:rounded-none sm:rounded-e-3xl sm:border-e sm:border-t-0"
+            className="flex max-h-[72dvh] w-full flex-col rounded-t-3xl border-t border-[#243044] bg-[#0A0F17] sm:h-dvh sm:max-h-none sm:w-[380px] sm:rounded-none sm:rounded-e-3xl sm:border-e sm:border-t-0"
           >
-            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5">
+            <div className="flex shrink-0 items-center justify-between border-b border-[#1C2635] px-4 py-3 sm:px-5">
               <div className="flex min-w-0 items-center gap-2">
                 <ScrollText strokeWidth={1.8} className="h-4 w-4 shrink-0 text-[#C9A063]" />
                 <h2 className="text-[14px] font-bold text-[#F3EFE6]">
@@ -795,7 +754,7 @@ export function GameBoard({
                             ? "border-sky-400/30 bg-sky-500/10 text-[#F3EFE6]"
                             : event.kind === "verdict"
                               ? "border-[#C9A063]/40 bg-[#C9A063]/12 font-medium text-[#F3EFE6]"
-                              : "border-white/10 bg-[#121621] text-[#CBD5E1]",
+                              : "border-[#1E293B] bg-[#0E131D] text-[#CBD5E1]",
                       )}
                     >
                       <span className="mt-0.5">
@@ -813,7 +772,7 @@ export function GameBoard({
                 return (
                   <article
                     key={event.id}
-                    className="flex items-start gap-2.5 rounded-2xl border border-white/10 bg-[#121621] px-3.5 py-2.5"
+                    className="flex items-start gap-2.5 rounded-2xl border border-[#1E293B] bg-[#0E131D] px-3.5 py-2.5"
                   >
                     <span
                       aria-hidden="true"
@@ -849,7 +808,7 @@ export function GameBoard({
       ) : null}
 
       {/* Sticky Safe-Area Adaptive Bottom Action Bar */}
-      <footer className="sticky bottom-0 z-20 border-t border-white/10 bg-[#0E1320] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_-14px_rgba(0,0,0,0.75)] sm:px-5">
+      <footer className="sticky bottom-0 z-20 border-t border-[#1C2635] bg-[#0A0F17] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
         <div className="mx-auto w-full max-w-4xl">
           {state.phase === "night" ? (
             humanHasNightAction && human ? (
@@ -926,7 +885,7 @@ export function GameBoard({
                   placeholder="اكتب رأيك أو اتهامك…"
                   aria-label="رسالتك في النقاش"
                   className={cn(
-                    "h-10 min-w-0 flex-1 rounded-full border border-white/12 bg-[#141A29] px-4 text-[13.5px] text-[#F3EFE6] placeholder:text-[#94A3B8] focus:border-[#C9A063]/65",
+                    "h-10 min-w-0 flex-1 rounded-full border border-[#2A3648] bg-[#0F1521] px-4 text-[13.5px] text-[#F3EFE6] placeholder:text-[#94A3B8] focus:border-[#C9A063]",
                     FOCUS_RING,
                   )}
                 />

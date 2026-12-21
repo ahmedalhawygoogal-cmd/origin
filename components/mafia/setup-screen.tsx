@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { Check, ChevronRight, Eye, Gamepad2, Users } from "lucide-react";
 import { ROLE_SUMMARY_TEXT, getCastPreview } from "@/components/mafia/mock-data";
-import { CharacterAvatar } from "@/components/mafia/character-avatar";
+import {
+  CharacterAvatar,
+  getCharacterCoat,
+} from "@/components/mafia/character-avatar";
 import type { MafiaMode, MafiaPlayerCount } from "@/components/mafia/types";
 import { cn } from "@/lib/utils";
 
@@ -16,12 +19,11 @@ interface SetupScreenProps {
 }
 
 const FOCUS_RING =
-  "[-webkit-tap-highlight-color:transparent] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A063]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F19]";
+  "[-webkit-tap-highlight-color:transparent] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A063]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B12]";
 
 const SETUP_BACKDROP_STYLE = {
-  backgroundColor: "#0B0F19",
-  backgroundImage:
-    "radial-gradient(ellipse 68% 36% at 50% 6%, rgba(201, 160, 99, 0.14) 0%, transparent 72%), radial-gradient(ellipse 60% 34% at 12% 24%, rgba(126, 41, 45, 0.16) 0%, transparent 70%), radial-gradient(ellipse 58% 38% at 88% 82%, rgba(126, 41, 45, 0.1) 0%, transparent 72%), linear-gradient(180deg, #0B0F19 0%, #101522 54%, #141926 100%)",
+  backgroundColor: "#070B12",
+  backgroundImage: "linear-gradient(180deg, #070B12 0%, #0E131D 100%)",
 };
 
 export function SetupScreen({
@@ -85,8 +87,8 @@ export function SetupScreen({
                 className={cn(
                   "flex items-start justify-between gap-3 rounded-2xl border p-4 text-right transition-colors motion-reduce:transition-none",
                   mode === "play"
-                    ? "border-[#C9A063]/75 bg-[#C9A063]/12 text-[#F3EFE6]"
-                    : "border-white/10 bg-[#121621] text-[#CBD5E1] hover:border-white/20 hover:bg-[#171D2C]",
+                    ? "border-[#C9A063] bg-[#1A1812] text-[#F3EFE6]"
+                    : "border-[#1E293B] bg-[#0E131D] text-[#CBD5E1] hover:border-[#334155] hover:bg-[#111825]",
                   FOCUS_RING,
                 )}
               >
@@ -95,8 +97,8 @@ export function SetupScreen({
                     className={cn(
                       "mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl border",
                       mode === "play"
-                        ? "border-[#C9A063]/40 bg-[#C9A063]/15 text-[#C9A063]"
-                        : "border-white/10 bg-white/5 text-[#94A3B8]",
+                        ? "border-[#C9A063] bg-[#C9A063] text-[#0B0F12]"
+                        : "border-[#2A3648] bg-white/5 text-[#94A3B8]",
                     )}
                   >
                     <Gamepad2 strokeWidth={1.8} className="h-5 w-5" />
@@ -130,8 +132,8 @@ export function SetupScreen({
                 className={cn(
                   "flex items-start justify-between gap-3 rounded-2xl border p-4 text-right transition-colors motion-reduce:transition-none",
                   mode === "watch"
-                    ? "border-[#C9A063]/75 bg-[#C9A063]/12 text-[#F3EFE6]"
-                    : "border-white/10 bg-[#121621] text-[#CBD5E1] hover:border-white/20 hover:bg-[#171D2C]",
+                    ? "border-[#C9A063] bg-[#1A1812] text-[#F3EFE6]"
+                    : "border-[#1E293B] bg-[#0E131D] text-[#CBD5E1] hover:border-[#334155] hover:bg-[#111825]",
                   FOCUS_RING,
                 )}
               >
@@ -140,8 +142,8 @@ export function SetupScreen({
                     className={cn(
                       "mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl border",
                       mode === "watch"
-                        ? "border-[#C9A063]/40 bg-[#C9A063]/15 text-[#C9A063]"
-                        : "border-white/10 bg-white/5 text-[#94A3B8]",
+                        ? "border-[#C9A063] bg-[#C9A063] text-[#0B0F12]"
+                        : "border-[#2A3648] bg-white/5 text-[#94A3B8]",
                     )}
                   >
                     <Eye strokeWidth={1.8} className="h-5 w-5" />
@@ -182,7 +184,7 @@ export function SetupScreen({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-[#121621] p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-2xl border border-[#1E293B] bg-[#0E131D] p-1">
               {([6, 7] as MafiaPlayerCount[]).map((count) => {
                 const active = playerCount === count;
                 return (
@@ -194,7 +196,7 @@ export function SetupScreen({
                     className={cn(
                       "flex h-11 items-center justify-center rounded-xl text-[14px] font-bold whitespace-nowrap transition-colors motion-reduce:transition-none tabular-nums",
                       active
-                        ? "bg-[#1E2538] text-[#F3EFE6] shadow-xs"
+                        ? "bg-[#243044] text-[#F3EFE6]"
                         : "text-[#94A3B8] hover:text-[#F3EFE6]",
                       FOCUS_RING,
                     )}
@@ -218,16 +220,19 @@ export function SetupScreen({
                   <div
                     key={persona.id}
                     className={cn(
-                      "flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-[#121621] px-3 py-2.5",
+                      "flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#1E293B] bg-[#0E131D] px-3 py-2.5",
                       isLastOdd &&
                         "col-span-2 mx-auto w-full max-w-[calc(50%-0.3125rem)] md:col-span-1 md:col-start-2 md:max-w-none",
                     )}
                   >
-                    <div className="grid h-12 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-[#0B0F19]/80">
+                    <div
+                      className="grid h-14 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border-2 bg-[#0B0F12]"
+                      style={{ borderColor: getCharacterCoat(persona.id) }}
+                    >
                       <CharacterAvatar
                         characterId={persona.id}
                         showChair={false}
-                        className="h-11 w-10"
+                        className="h-[52px] w-[46px]"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -254,7 +259,7 @@ export function SetupScreen({
               type="button"
               onClick={onStart}
               className={cn(
-                "flex h-12 w-full items-center justify-center rounded-2xl bg-[#C9A063] px-6 text-[15px] font-bold text-[#0B0F19] transition-transform duration-150 hover:bg-[#D4AD72] active:scale-[0.98] motion-reduce:transition-none sm:h-[52px]",
+                "flex h-12 w-full items-center justify-center rounded-2xl bg-[#C9A063] px-6 text-[15px] font-bold text-[#0B0F12] transition-colors duration-150 hover:bg-[#D4AD72] active:scale-[0.98] motion-reduce:transition-none sm:h-[52px]",
                 FOCUS_RING,
               )}
             >

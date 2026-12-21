@@ -1,186 +1,208 @@
 import { cn } from "@/lib/utils";
 
 export interface CharacterVisualConfig {
-  suit: string;
-  suitDark: string;
-  suitHighlight: string;
+  /** Flat coat fill colour for this seat. */
+  coat: string;
+  coatDark: string;
   band: string;
   tie: string;
   skin: string;
-  skinShadow: string;
   hair: string;
   hat: string;
   hatDark: string;
   accentDot: string;
+  persona: "male" | "female" | "neutral";
+  hairStyle: "short" | "wavy" | "bob" | "long";
   glasses?: "round" | "rect" | "shades";
   facialHair?: "mustache" | "beard" | "goatee" | "pencil";
-  hairStyle?: "wavy" | "bob" | "long" | "short";
+  brows?: "calm" | "raised" | "stern" | "soft";
+  mouth?: "smile" | "smirk" | "line";
   hatTilt?: number;
   earrings?: boolean;
   pocketSquare?: string;
 }
 
+const INK = "#141414";
+
 const DEFAULT_CONFIG: CharacterVisualConfig = {
-  suit: "#445063",
-  suitDark: "#2E3847",
-  suitHighlight: "#5A677D",
+  coat: "#4B5B73",
+  coatDark: "#35435A",
   band: "#C9A063",
-  tie: "#171B26",
-  skin: "#D9AE88",
-  skinShadow: "#C2926A",
-  hair: "#231B18",
-  hat: "#20242E",
-  hatDark: "#14171F",
+  tie: "#171717",
+  skin: "#DDA982",
+  hair: "#1F1917",
+  hat: "#222936",
+  hatDark: "#151A23",
   accentDot: "#C9A063",
+  persona: "neutral",
   hairStyle: "short",
+  brows: "calm",
+  mouth: "smile",
   pocketSquare: "#C9A063",
 };
 
 export const CHARACTER_VISUALS: Record<string, CharacterVisualConfig> = {
-  // Human player (slate suit + gold trim) — distinct from all AI seats in Play 6 & Play 7
+  // Human player — slate coat + gold trim.
   you: {
-    suit: "#445063",
-    suitDark: "#2D3645",
-    suitHighlight: "#59677E",
+    coat: "#4B5B73",
+    coatDark: "#35435A",
     band: "#C9A063",
-    tie: "#151924",
+    tie: "#171717",
     skin: "#DDA982",
-    skinShadow: "#C38D66",
     hair: "#1F1917",
-    hat: "#1B202C",
-    hatDark: "#11151E",
+    hat: "#222936",
+    hatDark: "#151A23",
     accentDot: "#C9A063",
+    persona: "neutral",
     hairStyle: "short",
+    brows: "calm",
+    mouth: "smile",
     pocketSquare: "#C9A063",
   },
-  // Egyptian · Analytical (amber)
+  // Egyptian · Analytical — amber coat, round glasses, goatee.
   youssef: {
-    suit: "#8F5E1E",
-    suitDark: "#694312",
-    suitHighlight: "#A8722B",
-    band: "#E3B86D",
-    tie: "#261B12",
-    skin: "#CFA078",
-    skinShadow: "#B6855E",
-    hair: "#1E1714",
-    hat: "#251E19",
-    hatDark: "#17120F",
-    accentDot: "#E0A44D",
+    coat: "#D19A2E",
+    coatDark: "#9E6F1B",
+    band: "#F7E3B5",
+    tie: "#2A1D10",
+    skin: "#D9A57C",
+    hair: "#1B1410",
+    hat: "#7A5218",
+    hatDark: "#4B3110",
+    accentDot: "#D19A2E",
+    persona: "male",
+    hairStyle: "short",
     glasses: "round",
     facialHair: "goatee",
-    hairStyle: "short",
-    pocketSquare: "#E8D7B7",
+    brows: "raised",
+    mouth: "line",
+    pocketSquare: "#F7E3B5",
   },
-  // Gulf · Calm (teal)
+  // Gulf · Calm — teal coat, long wavy hair, earrings.
   noura: {
-    suit: "#1B646F",
-    suitDark: "#124851",
-    suitHighlight: "#267B88",
-    band: "#D4C6AA",
-    tie: "#14262B",
-    skin: "#E2BA95",
-    skinShadow: "#C99D77",
-    hair: "#1E1615",
-    hat: "#1C2428",
-    hatDark: "#12171A",
-    accentDot: "#38A8B8",
+    coat: "#1F8A96",
+    coatDark: "#14636D",
+    band: "#F3C97B",
+    tie: "#123037",
+    skin: "#E6BC96",
+    hair: "#2A1B15",
+    hat: "#124C54",
+    hatDark: "#0B3036",
+    accentDot: "#2BB3C2",
+    persona: "female",
     hairStyle: "wavy",
+    brows: "soft",
+    mouth: "smile",
     earrings: true,
-    pocketSquare: "#D4C6AA",
+    pocketSquare: "#F3E6D0",
   },
-  // Jordanian · Direct (crimson)
+  // Jordanian · Direct — crimson coat, thick moustache, tilted hat.
   tariq: {
-    suit: "#7E292D",
-    suitDark: "#5A1B1E",
-    suitHighlight: "#99363B",
-    band: "#D7B48A",
-    tie: "#1A1112",
-    skin: "#CFA27B",
-    skinShadow: "#B58761",
-    hair: "#1B1615",
-    hat: "#22191A",
-    hatDark: "#150F10",
-    accentDot: "#E05D64",
+    coat: "#C0392B",
+    coatDark: "#8A2620",
+    band: "#F3E3C3",
+    tie: "#1B1211",
+    skin: "#D5A077",
+    hair: "#17110F",
+    hat: "#7C241D",
+    hatDark: "#4D1511",
+    accentDot: "#E05D52",
+    persona: "male",
+    hairStyle: "short",
     facialHair: "mustache",
-    hairStyle: "short",
-    hatTilt: -3,
-    pocketSquare: "#E5D5BC",
+    brows: "stern",
+    mouth: "line",
+    hatTilt: -5,
+    pocketSquare: "#F3E3C3",
   },
-  // Lebanese · Sarcastic (plum)
+  // Lebanese · Sarcastic — plum coat, bob hair, sunglasses, smirk.
   maya: {
-    suit: "#60376D",
-    suitDark: "#452650",
-    suitHighlight: "#794889",
-    band: "#DCA7BB",
-    tie: "#1E1424",
-    skin: "#E6C1A0",
-    skinShadow: "#CE9E7B",
-    hair: "#2A1817",
-    hat: "#221A26",
-    hatDark: "#151018",
-    accentDot: "#B878CC",
-    glasses: "shades",
+    coat: "#8E44AD",
+    coatDark: "#68317F",
+    band: "#F4A6C0",
+    tie: "#1F1424",
+    skin: "#EFC8A6",
+    hair: "#2B171B",
+    hat: "#592C6C",
+    hatDark: "#3A1B47",
+    accentDot: "#C36BDB",
+    persona: "female",
     hairStyle: "bob",
-    hatTilt: 4,
+    glasses: "shades",
+    brows: "soft",
+    mouth: "smirk",
+    hatTilt: 6,
     earrings: true,
-    pocketSquare: "#DCA7BB",
+    pocketSquare: "#F4A6C0",
   },
-  // Iraqi · Defensive (emerald)
+  // Iraqi · Defensive — emerald coat, full beard, heavy brows.
   omar: {
-    suit: "#225A43",
-    suitDark: "#163D2E",
-    suitHighlight: "#2F7256",
-    band: "#C9A063",
-    tie: "#111F19",
+    coat: "#2E8B57",
+    coatDark: "#1F6440",
+    band: "#E6C27A",
+    tie: "#12211A",
     skin: "#C9966E",
-    skinShadow: "#AD7B55",
-    hair: "#171412",
-    hat: "#1B211E",
-    hatDark: "#111513",
+    hair: "#14110F",
+    hat: "#1F5C3B",
+    hatDark: "#123B25",
     accentDot: "#44B883",
-    facialHair: "beard",
+    persona: "male",
     hairStyle: "short",
-    pocketSquare: "#C9A063",
+    facialHair: "beard",
+    brows: "stern",
+    mouth: "line",
+    pocketSquare: "#E6C27A",
   },
-  // Palestinian · Cautious (cobalt)
+  // Palestinian · Cautious — cobalt coat, long hair, rectangular glasses.
   salma: {
-    suit: "#284A80",
-    suitDark: "#1B335B",
-    suitHighlight: "#375F9E",
-    band: "#C8A878",
-    tie: "#141D2E",
-    skin: "#E4BC99",
-    skinShadow: "#CA9E7A",
-    hair: "#221816",
-    hat: "#191E2A",
-    hatDark: "#10141C",
+    coat: "#2F6BB0",
+    coatDark: "#214F87",
+    band: "#E8D9B8",
+    tie: "#142033",
+    skin: "#E8BF9C",
+    hair: "#221715",
+    hat: "#214B82",
+    hatDark: "#14305A",
     accentDot: "#5B91E6",
-    glasses: "rect",
+    persona: "female",
     hairStyle: "long",
+    glasses: "rect",
+    brows: "soft",
+    mouth: "smile",
+    earrings: true,
     pocketSquare: "#DCE4F2",
   },
-  // Moroccan · Elusive (slate — used in Watch 7 when human is absent)
+  // Moroccan · Elusive — burnt sienna coat, pencil moustache, tilted hat.
   karim: {
-    suit: "#445063",
-    suitDark: "#2E3847",
-    suitHighlight: "#5A677E",
-    band: "#C98552",
-    tie: "#191D26",
+    coat: "#A65B2E",
+    coatDark: "#7C4120",
+    band: "#F0C36A",
+    tie: "#1B1510",
     skin: "#C48F68",
-    skinShadow: "#A97550",
     hair: "#191513",
-    hat: "#1E2129",
-    hatDark: "#13151B",
-    accentDot: "#C98552",
-    facialHair: "pencil",
+    hat: "#6E3D1D",
+    hatDark: "#44240F",
+    accentDot: "#D08B4C",
+    persona: "male",
     hairStyle: "short",
-    hatTilt: 5,
-    pocketSquare: "#C98552",
+    facialHair: "pencil",
+    brows: "raised",
+    mouth: "smirk",
+    hatTilt: 4,
+    pocketSquare: "#F0C36A",
   },
 };
 
+export function getCharacterVisual(characterId: string): CharacterVisualConfig {
+  return CHARACTER_VISUALS[characterId] ?? DEFAULT_CONFIG;
+}
+
 export function getCharacterAccentDot(characterId: string): string {
-  return (CHARACTER_VISUALS[characterId] ?? DEFAULT_CONFIG).accentDot;
+  return getCharacterVisual(characterId).accentDot;
+}
+
+export function getCharacterCoat(characterId: string): string {
+  return getCharacterVisual(characterId).coat;
 }
 
 interface CharacterAvatarProps {
@@ -188,8 +210,6 @@ interface CharacterAvatarProps {
   name?: string;
   showChair?: boolean;
   dimmed?: boolean;
-  speaking?: boolean;
-  selectedTone?: "gold" | "crimson" | null;
   className?: string;
 }
 
@@ -198,19 +218,18 @@ export function CharacterAvatar({
   name,
   showChair = true,
   dimmed = false,
-  speaking = false,
-  selectedTone = null,
   className,
 }: CharacterAvatarProps) {
-  const c = CHARACTER_VISUALS[characterId] ?? DEFAULT_CONFIG;
-  const chairStroke =
-    selectedTone === "crimson"
-      ? "#F43F5E"
-      : selectedTone === "gold"
-        ? "#C9A063"
-        : speaking
-          ? "#E0A94E"
-          : "#5A3924";
+  const c = getCharacterVisual(characterId);
+  const hatTilt = c.hatTilt ?? 0;
+
+  const browPaths: Record<NonNullable<CharacterVisualConfig["brows"]>, [string, string]> = {
+    calm: ["M35.5 42 Q41 39.5 46 42", "M54 42 Q59 39.5 64.5 42"],
+    raised: ["M35.5 40.5 Q41 37 46 41", "M54 43.5 Q59 41.5 64.5 43.5"],
+    stern: ["M35.5 41 L46 44.5", "M64.5 41 L54 44.5"],
+    soft: ["M36 42 Q41 38.5 46 41.5", "M54 41.5 Q59 38.5 64 42"],
+  };
+  const [leftBrow, rightBrow] = browPaths[c.brows ?? "calm"];
 
   return (
     <span
@@ -222,255 +241,523 @@ export function CharacterAvatar({
       aria-hidden={name ? undefined : true}
     >
       <svg
-        viewBox="0 0 80 86"
+        viewBox="0 0 100 108"
         className="block h-full w-full overflow-visible"
         role={name ? "img" : undefined}
         aria-label={name}
       >
-        {/* Dark wooden chair back behind character */}
+        {/* Dark wooden chair back */}
         {showChair ? (
           <g>
             <rect
-              x="12"
-              y="18"
-              width="56"
-              height="64"
-              rx="18"
-              fill="#352014"
-              stroke={chairStroke}
-              strokeWidth={speaking || selectedTone ? "2.4" : "1.8"}
+              x="17"
+              y="10"
+              width="66"
+              height="98"
+              rx="16"
+              fill="#5A3825"
+              stroke={INK}
+              strokeWidth="3.2"
             />
             <rect
-              x="18"
-              y="24"
-              width="44"
-              height="52"
-              rx="13"
-              fill="#26160D"
-              stroke="#4B2F1D"
-              strokeWidth="1"
+              x="24"
+              y="18"
+              width="52"
+              height="84"
+              rx="11"
+              fill="#6B452D"
+              stroke={INK}
+              strokeWidth="2"
             />
-            {/* Top subtle wood rim highlight */}
             <path
-              d="M24 21.5h32"
-              stroke="#7A4E32"
-              strokeWidth="1.2"
+              d="M30 24h40"
+              stroke="#8A5C3C"
+              strokeWidth="2.4"
               strokeLinecap="round"
-              opacity="0.55"
             />
           </g>
         ) : null}
 
-        {/* Back hair silhouettes for long/wavy/bob characters */}
-        {c.hairStyle === "wavy" ? (
-          <path
-            d="M21 38c-2.5 8-3 18 1 25h36c4-7 3.5-17 1-25z"
-            fill={c.hair}
-          />
-        ) : null}
-        {c.hairStyle === "long" ? (
-          <path
-            d="M23 36c-2 9-2 20-0.5 27h35c1.5-7 1.5-18-0.5-27z"
-            fill={c.hair}
-          />
-        ) : null}
-        {c.hairStyle === "bob" ? (
-          <path
-            d="M22 36c-1.5 7-1 14 2.5 18h31c3.5-4 4-11 2.5-18z"
-            fill={c.hair}
-          />
-        ) : null}
-
-        {/* Suit shoulders & coat */}
+        {/* Seated coat / shoulders */}
         <path
-          d="M11 86c0-15.5 9.5-25 29-25s29 9.5 29 25z"
-          fill={c.suit}
+          d="M13 108 C13 94.5 20.5 84.5 35 79.5 L65 79.5 C79.5 84.5 87 94.5 87 108 Z"
+          fill={c.coat}
+          stroke={INK}
+          strokeWidth="3.2"
+          strokeLinejoin="round"
         />
-        {/* Subtle shoulder highlight */}
+
+        {/* Sleeve creases */}
         <path
-          d="M14 82c1.5-11.5 9.5-18.5 26-18.5 16.5 0 24.5 7 26 18.5"
+          d="M23 86 C20.5 92 20.5 97.5 22 101"
           fill="none"
-          stroke={c.suitHighlight}
-          strokeWidth="1.4"
-          opacity="0.45"
+          stroke={INK}
+          strokeWidth="2.4"
+          strokeLinecap="round"
         />
-
-        {/* White shirt V-front */}
-        <polygon points="31,61 49,61 40,83" fill="#F0EBE1" />
-        {/* Dark knotted tie */}
-        <polygon points="38,63 42,63 40.9,66.5 39.1,66.5" fill={c.tie} />
-        <polygon points="39.1,66.5 40.9,66.5 42.5,80.5 40,84 37.5,80.5" fill={c.tie} />
+        <path
+          d="M77 86 C79.5 92 79.5 97.5 78 101"
+          fill="none"
+          stroke={INK}
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
 
         {/* Suit lapels */}
-        <path d="M31 61l-7 8 12.5 15 3.5-1-9-22z" fill={c.suitDark} />
-        <path d="M49 61l7 8-12.5 15-3.5-1 9-22z" fill={c.suitDark} />
+        <path
+          d="M38 80 L31 91 L44 107 L47.5 103.5 L40.5 91 Z"
+          fill={c.coatDark}
+          stroke={INK}
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M62 80 L69 91 L56 107 L52.5 103.5 L59.5 91 Z"
+          fill={c.coatDark}
+          stroke={INK}
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
 
         {/* Pocket square */}
         {c.pocketSquare ? (
-          <polygon points="51.5,73 57.5,73 56.5,70.2 53,71.2" fill={c.pocketSquare} />
+          <path
+            d="M64 97 L73.5 97 L71.5 93 L66.5 94 Z"
+            fill={c.pocketSquare}
+            stroke={INK}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+        ) : null}
+
+        {/* White shirt V + collar + dark tie */}
+        <polygon
+          points="39,79.5 61,79.5 50,103"
+          fill="#F6F3EC"
+          stroke={INK}
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M39 79.5 L50 86.5 L42 94 Z"
+          fill="#FFFFFF"
+          stroke={INK}
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M61 79.5 L50 86.5 L58 94 Z"
+          fill="#FFFFFF"
+          stroke={INK}
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <polygon
+          points="46.5,86 53.5,86 52,91 48,91"
+          fill={c.tie}
+          stroke={INK}
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <polygon
+          points="48,91 52,91 54.5,102 50,106.5 45.5,102"
+          fill={c.tie}
+          stroke={INK}
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+
+        {/* Small hands resting toward the table edge */}
+        <ellipse
+          cx="24"
+          cy="101"
+          rx="8"
+          ry="6.8"
+          fill={c.coat}
+          stroke={INK}
+          strokeWidth="2.8"
+        />
+        <ellipse
+          cx="30.5"
+          cy="103"
+          rx="6.6"
+          ry="5.3"
+          fill={c.skin}
+          stroke={INK}
+          strokeWidth="2.6"
+        />
+        <path
+          d="M29 100.5 Q31.5 101.5 32 104"
+          fill="none"
+          stroke={INK}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        <ellipse
+          cx="76"
+          cy="101"
+          rx="8"
+          ry="6.8"
+          fill={c.coat}
+          stroke={INK}
+          strokeWidth="2.8"
+        />
+        <ellipse
+          cx="69.5"
+          cy="103"
+          rx="6.6"
+          ry="5.3"
+          fill={c.skin}
+          stroke={INK}
+          strokeWidth="2.6"
+        />
+        <path
+          d="M71 100.5 Q68.5 101.5 68 104"
+          fill="none"
+          stroke={INK}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+
+        {/* Back hair for long / wavy / bob styles */}
+        {c.hairStyle === "wavy" ? (
+          <>
+            <path
+              d="M28 36 C19 48 19 66 25 81 C29 85 35 83 37 77 L34 46 Z"
+              fill={c.hair}
+              stroke={INK}
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M72 36 C81 48 81 66 75 81 C71 85 65 83 63 77 L66 46 Z"
+              fill={c.hair}
+              stroke={INK}
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+          </>
+        ) : null}
+        {c.hairStyle === "long" ? (
+          <>
+            <path
+              d="M28 38 C24 54 24 70 27 82 L37 80 L35 46 Z"
+              fill={c.hair}
+              stroke={INK}
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M72 38 C76 54 76 70 73 82 L63 80 L65 46 Z"
+              fill={c.hair}
+              stroke={INK}
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+          </>
+        ) : null}
+        {c.hairStyle === "bob" ? (
+          <>
+            <path
+              d="M25 38 C22 49 23 61 28 67 C32 71 37.5 70 38.5 64 L36 42 Z"
+              fill={c.hair}
+              stroke={INK}
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M75 38 C78 49 77 61 72 67 C68 71 62.5 70 61.5 64 L64 42 Z"
+              fill={c.hair}
+              stroke={INK}
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+          </>
         ) : null}
 
         {/* Neck */}
-        <rect x="35" y="53" width="10" height="10" rx="4" fill={c.skinShadow} />
+        <rect
+          x="42"
+          y="64"
+          width="16"
+          height="13"
+          rx="4"
+          fill={c.skin}
+          stroke={INK}
+          strokeWidth="3"
+        />
 
-        {/* Ears */}
-        <circle cx="23.5" cy="40" r="3.4" fill={c.skinShadow} />
-        <circle cx="56.5" cy="40" r="3.4" fill={c.skinShadow} />
+        {/* Ears + earrings */}
+        <circle cx="27" cy="49" r="5.5" fill={c.skin} stroke={INK} strokeWidth="3" />
+        <circle cx="73" cy="49" r="5.5" fill={c.skin} stroke={INK} strokeWidth="3" />
         {c.earrings ? (
           <>
-            <circle cx="23.3" cy="44.2" r="1.4" fill="#E6D5B8" />
-            <circle cx="56.7" cy="44.2" r="1.4" fill="#E6D5B8" />
+            <circle cx="26" cy="57" r="2.4" fill="#F5C451" stroke={INK} strokeWidth="1.6" />
+            <circle cx="74" cy="57" r="2.4" fill="#F5C451" stroke={INK} strokeWidth="1.6" />
           </>
         ) : null}
 
         {/* Head */}
-        <rect x="24" y="25" width="32" height="31" rx="14.5" fill={c.skin} />
-        {/* Subtle under-brim shadow */}
-        <path
-          d="M25.5 33.5h29c0-2-2-3.5-4.5-3.5H30c-2.5 0-4.5 1.5-4.5 3.5z"
-          fill={c.skinShadow}
-          opacity="0.5"
+        <rect
+          x="27.5"
+          y="24"
+          width="45"
+          height="47"
+          rx="21.5"
+          fill={c.skin}
+          stroke={INK}
+          strokeWidth="3.2"
         />
 
-        {/* Hair peek at temples */}
+        {/* Hair fringe / temple hair */}
         {c.hairStyle === "short" ? (
           <>
-            <rect x="24.2" y="32" width="3" height="6" rx="1.5" fill={c.hair} />
-            <rect x="52.8" y="32" width="3" height="6" rx="1.5" fill={c.hair} />
+            <rect
+              x="27.5"
+              y="37"
+              width="4.5"
+              height="9"
+              rx="2"
+              fill={c.hair}
+              stroke={INK}
+              strokeWidth="1.8"
+            />
+            <rect
+              x="68"
+              y="37"
+              width="4.5"
+              height="9"
+              rx="2"
+              fill={c.hair}
+              stroke={INK}
+              strokeWidth="1.8"
+            />
           </>
-        ) : null}
+        ) : (
+          <path
+            d="M29 39 C30 31 40 28 50 29 C60 28 70 31 71 39 C66.5 35.5 61.5 35.5 57.5 37.5 C52.5 34.5 45.5 34.5 40.5 37.5 C36.5 35.5 32.5 35.5 29 39 Z"
+            fill={c.hair}
+            stroke={INK}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+        )}
 
         {/* Eyebrows */}
         <path
-          d="M30 35.8c2-1.1 4.2-1.1 6 0"
-          stroke={c.hair}
-          strokeWidth="1.6"
-          strokeLinecap="round"
+          d={leftBrow}
           fill="none"
+          stroke={INK}
+          strokeWidth={c.persona === "female" ? 2.2 : 2.8}
+          strokeLinecap="round"
         />
         <path
-          d="M44 35.8c1.8-1.1 4-1.1 6 0"
-          stroke={c.hair}
-          strokeWidth="1.6"
-          strokeLinecap="round"
+          d={rightBrow}
           fill="none"
+          stroke={INK}
+          strokeWidth={c.persona === "female" ? 2.2 : 2.8}
+          strokeLinecap="round"
         />
 
         {/* Eyes */}
         {c.glasses === "shades" ? (
           <g>
-            <rect x="28.5" y="37.2" width="9.8" height="6.4" rx="2.5" fill="#14161F" />
-            <rect x="41.7" y="37.2" width="9.8" height="6.4" rx="2.5" fill="#14161F" />
-            <path d="M38.3 39.4h3.4" stroke="#C9A063" strokeWidth="1.4" />
-            <path d="M30.5 38.8l3.5 3" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.28" />
-            <path d="M43.7 38.8l3.5 3" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.28" />
+            <rect
+              x="32"
+              y="43.5"
+              width="15.5"
+              height="10.5"
+              rx="3.2"
+              fill={INK}
+              stroke={INK}
+              strokeWidth="2"
+            />
+            <rect
+              x="52.5"
+              y="43.5"
+              width="15.5"
+              height="10.5"
+              rx="3.2"
+              fill={INK}
+              stroke={INK}
+              strokeWidth="2"
+            />
+            <path d="M47.5 47.5 H52.5" stroke={INK} strokeWidth="2.8" />
+            <path d="M35.5 46.5 L39.5 49.5" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" opacity="0.45" />
+            <path d="M56 46.5 L60 49.5" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" opacity="0.45" />
           </g>
         ) : (
           <g>
-            <circle cx="33.5" cy="40.2" r="1.9" fill="#18151A" />
-            <circle cx="46.5" cy="40.2" r="1.9" fill="#18151A" />
-            <circle cx="34.1" cy="39.6" r="0.6" fill="#FFFFFF" opacity="0.7" />
-            <circle cx="47.1" cy="39.6" r="0.6" fill="#FFFFFF" opacity="0.7" />
+            <circle cx="41" cy="49.5" r="2.8" fill={INK} />
+            <circle cx="59" cy="49.5" r="2.8" fill={INK} />
+            <circle cx="42" cy="48.5" r="0.9" fill="#FFFFFF" />
+            <circle cx="60" cy="48.5" r="0.9" fill="#FFFFFF" />
+            {c.persona === "female" ? (
+              <>
+                <path d="M38 47.5 L35.8 46" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+                <path d="M62 47.5 L64.2 46" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+              </>
+            ) : null}
           </g>
         )}
 
-        {/* Glasses frames */}
+        {/* Frames */}
         {c.glasses === "round" ? (
-          <g fill="none" stroke="#D9B878" strokeWidth="1.35">
-            <circle cx="33.5" cy="40.2" r="4.6" />
-            <circle cx="46.5" cy="40.2" r="4.6" />
-            <path d="M38.1 40.2h3.8" />
+          <g fill="none" stroke={INK} strokeWidth="2.3">
+            <circle cx="41" cy="49.5" r="6.4" />
+            <circle cx="59" cy="49.5" r="6.4" />
+            <path d="M47.4 49.5 H52.6" />
+            <path d="M34.6 49 L29.5 47.5" />
+            <path d="M65.4 49 L70.5 47.5" />
           </g>
         ) : null}
         {c.glasses === "rect" ? (
-          <g fill="none" stroke="#CBD5E1" strokeWidth="1.25">
-            <rect x="28.6" y="37" width="9.4" height="6.2" rx="1.6" />
-            <rect x="42" y="37" width="9.4" height="6.2" rx="1.6" />
-            <path d="M38 39.6h4" />
+          <g>
+            <rect
+              x="33"
+              y="44.5"
+              width="14.5"
+              height="9.5"
+              rx="2.6"
+              fill="#FFFFFF"
+              fillOpacity="0.18"
+              stroke={INK}
+              strokeWidth="2.2"
+            />
+            <rect
+              x="52.5"
+              y="44.5"
+              width="14.5"
+              height="9.5"
+              rx="2.6"
+              fill="#FFFFFF"
+              fillOpacity="0.18"
+              stroke={INK}
+              strokeWidth="2.2"
+            />
+            <path d="M47.5 49 H52.5" stroke={INK} strokeWidth="2.2" />
+            <path d="M33 48.5 L29.5 47.5" stroke={INK} strokeWidth="2.2" />
+            <path d="M67 48.5 L70.5 47.5" stroke={INK} strokeWidth="2.2" />
           </g>
         ) : null}
 
-        {/* Subtle nose line */}
+        {/* Simple nose */}
         <path
-          d="M40 41.2v3.6c0 .8.6 1.2 1.3 1.2"
-          stroke={c.skinShadow}
-          strokeWidth="1.3"
-          strokeLinecap="round"
+          d="M50 51 C51 53.5 51.5 55.5 49.5 56.2"
           fill="none"
+          stroke={INK}
+          strokeWidth="1.9"
+          strokeLinecap="round"
         />
 
-        {/* Facial hair variations */}
+        {/* Facial hair behind mouth */}
         {c.facialHair === "beard" ? (
-          <path
-            d="M25.2 44.5c0 8.5 6 12.6 14.8 12.6s14.8-4.1 14.8-12.6h-3.4c-.5 4.2-4.6 5.6-11.4 5.6s-10.9-1.4-11.4-5.6h-3.4z"
-            fill={c.hair}
-          />
+          <g fill={c.hair} stroke={INK} strokeWidth="2" strokeLinejoin="round">
+            <path d="M29.5 52 C29 62 33.5 70 41 73.5 L42.5 66 L35 60 Z" />
+            <path d="M70.5 52 C71 62 66.5 70 59 73.5 L57.5 66 L65 60 Z" />
+            <path d="M42.5 69.5 C45 67.5 55 67.5 57.5 69.5 C56.5 73.5 53.5 75.5 50 75.5 C46.5 75.5 43.5 73.5 42.5 69.5 Z" />
+            <path d="M42 58.5 C45 56 48 56.5 50 58 C52 56.5 55 56 58 58.5 C55 61 52 60.5 50 60.5 C48 60.5 45 61 42 58.5 Z" />
+          </g>
         ) : null}
+
+        {/* Mouth */}
+        {c.persona === "female" ? (
+          <path
+            d={
+              c.mouth === "smirk"
+                ? "M45 62.5 Q51 64 56 60.5 Q51 67 45 62.5 Z"
+                : "M45.5 62 Q50 60 54.5 62 Q50 66.5 45.5 62 Z"
+            }
+            fill="#C0564E"
+            stroke={INK}
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <path
+            d={
+              c.mouth === "smirk"
+                ? "M45 62.5 Q51 65.5 56 60.5"
+                : c.mouth === "line"
+                  ? "M46 62.5 H54"
+                  : "M45 61.5 Q50 65 55 61.5"
+            }
+            fill="none"
+            stroke={INK}
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+        )}
+
+        {/* Facial hair above/around mouth */}
         {c.facialHair === "mustache" ? (
           <path
-            d="M32.5 48.2c2.2-1.8 5.2-1.8 7.5-.4 2.3-1.4 5.3-1.4 7.5.4-1.5 2.4-4.7 2.2-7.5.9-2.8 1.3-6 1.5-7.5-.9z"
+            d="M42 59 C45 56.5 48 57 50 58.5 C52 57 55 56.5 58 59 C55.5 61.5 52.5 61.5 50 60.5 C47.5 61.5 44.5 61.5 42 59 Z"
             fill={c.hair}
+            stroke={INK}
+            strokeWidth="2"
+            strokeLinejoin="round"
           />
         ) : null}
         {c.facialHair === "pencil" ? (
           <path
-            d="M33.8 48.6c2.1-1 4.2-1 6.2 0 2-1 4.1-1 6.2 0"
-            stroke={c.hair}
-            strokeWidth="1.7"
-            strokeLinecap="round"
+            d="M43.5 60 H56.5"
             fill="none"
+            stroke={c.hair}
+            strokeWidth="2.8"
+            strokeLinecap="round"
           />
         ) : null}
         {c.facialHair === "goatee" ? (
           <>
             <path
-              d="M34.8 48c1.8-1 3.6-1 5.2 0 1.6-1 3.4-1 5.2 0"
-              stroke={c.hair}
-              strokeWidth="1.5"
-              strokeLinecap="round"
+              d="M44.5 60 Q50 62.5 55.5 60"
               fill="none"
+              stroke={c.hair}
+              strokeWidth="2.2"
+              strokeLinecap="round"
             />
-            <path d="M36 51.8h8c-.4 3.2-1.8 4.8-4 4.8s-3.6-1.6-4-4.8z" fill={c.hair} />
+            <path
+              d="M45 66.5 C47 65 53 65 55 66.5 C54.5 70.5 52.5 72.5 50 72.5 C47.5 72.5 45.5 70.5 45 66.5 Z"
+              fill={c.hair}
+              stroke={INK}
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
           </>
         ) : null}
 
-        {/* Calm mouth */}
-        {!c.facialHair ? (
-          <path
-            d="M36.5 49.4c2.1 1.1 4.9 1.1 7 0"
-            stroke="#8C5947"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            fill="none"
+        {/* Classic fedora with bold outline and coloured band */}
+        <g transform={`rotate(${hatTilt} 50 30)`}>
+          <ellipse
+            cx="50"
+            cy="32.5"
+            rx="31"
+            ry="7"
+            fill={c.hatDark}
+            stroke={INK}
+            strokeWidth="3.2"
           />
-        ) : null}
-
-        {/* Classic Mafia Fedora hat with band */}
-        <g transform={`rotate(${c.hatTilt ?? 0} 40 24)`}>
-          {/* Crown */}
           <path
-            d="M23.5 28.5l2.2-13.8c.5-3.2 3.2-5 6.4-4.4l7.9 1.3 7.9-1.3c3.2-.6 5.9 1.2 6.4 4.4l2.2 13.8z"
+            d="M31 31 L33.5 15 C34.5 9.5 39 7.5 44 9 L50 10.8 L56 9 C61 7.5 65.5 9.5 66.5 15 L69 31 Z"
             fill={c.hat}
+            stroke={INK}
+            strokeWidth="3.2"
+            strokeLinejoin="round"
           />
-          {/* Subtle crown crease shadow */}
           <path
-            d="M33.5 11.4c3.8 1.5 9.2 1.5 13 0"
-            stroke={c.hatDark}
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            fill="none"
+            d="M32.2 25.5 C40 28 60 28 67.8 25.5 L68.6 30.5 C60 33 40 33 31.4 30.5 Z"
+            fill={c.band}
+            stroke={INK}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
           />
-          {/* Hat band */}
-          <rect x="23.5" y="24.2" width="33" height="4.4" rx="1" fill={c.band} />
-          {/* Brim */}
-          <ellipse cx="40" cy="29.4" rx="23.5" ry="4.4" fill={c.hatDark} />
           <path
-            d="M17.5 29c4.8 2.4 13.1 3.6 22.5 3.6S57.7 31.4 62.5 29"
-            stroke="#464E60"
-            strokeWidth="1"
-            strokeLinecap="round"
+            d="M42 11 Q50 13.5 58 11"
             fill="none"
-            opacity="0.45"
+            stroke={INK}
+            strokeWidth="2.2"
+            strokeLinecap="round"
           />
         </g>
       </svg>
