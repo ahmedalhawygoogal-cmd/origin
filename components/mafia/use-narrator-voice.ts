@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+export type NarratorVoiceStatus = "ready" | "no_arabic_voice" | "unsupported";
 
 export interface NarratorVoiceProfile {
   pitch: number;
@@ -28,6 +30,9 @@ const VOICE_PROFILES: Record<string, NarratorVoiceProfile> = {
 };
 
 const DEFAULT_PROFILE: NarratorVoiceProfile = { pitch: 1, rate: 1 };
+
+/** Android Chrome drops utterances queued too soon after cancel(). */
+const CANCEL_SETTLE_MS = 70;
 
 function getProfile(speakerId?: string | null): NarratorVoiceProfile {
   if (!speakerId) return DEFAULT_PROFILE;
@@ -57,28 +62,55 @@ function getVoices(synth: SpeechSynthesis): SpeechSynthesisVoice[] {
   }
 }
 
+function normalizeLang(lang: string | undefined): string {
+  return (lang || "").replace("_", "-").toLowerCase();
+}
+
+function isArabicVoice(voice: SpeechSynthesisVoice): boolean {
+  return normalizeLang(voice.lang).startsWith("ar");
+}
+
+/**
+ * Pick the best Arabic voice: prefer ar-EG, then ar-SA, then any ar-* voice.
+ * Case-insensitive and tolerant of underscore locales such as ar_SA.
+ */
 function pickArabicVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | null {
-  const arabic = getVoices(synth).filter((voice) =>
-    (voice.lang || "").toLowerCase().startsWith("ar"),
-  );
+  const arabic = getVoices(synth).filter(isArabicVoice);
   if (arabic.length === 0) return null;
-  // Prefer an offline Arabic voice when one exists, otherwise use the first ar-* voice.
+
+  const preferred = ["ar-eg", "ar-sa"];
+  for (const code of preferred) {
+    const match = arabic.find((voice) => {
+      const lang = normalizeLang(voice.lang);
+      return lang === code || lang.startsWith(`${code}-`);
+    });
+    if (match) return match;
+  }
+
   return arabic.find((voice) => voice.localService) ?? arabic[0];
 }
 
+function computeVoiceStatus(synth: SpeechSynthesis | null): NarratorVoiceStatus {
+  if (!synth) return "unsupported";
+  return pickArabicVoice(synth) ? "ready" : "no_arabic_voice";
+}
+
+interface PendingLine {
+  finish: () => void;
+  timers: ReturnType<typeof setTimeout>[];
+}
+
 export function useNarratorVoice() {
-  const pendingRef = useRef<{
-    finish: () => void;
-    timer: ReturnType<typeof setTimeout>;
-  } | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<NarratorVoiceStatus>("ready");
+  const pendingRef = useRef<PendingLine | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
-  /** Resolve the active line immediately and clear its safety timer. */
+  /** Resolve the active line immediately and clear its timers. */
   const settle = useCallback(() => {
     const pending = pendingRef.current;
     if (!pending) return;
     pendingRef.current = null;
-    clearTimeout(pending.timer);
+    for (const timer of pending.timers) clearTimeout(timer);
     pending.finish();
   }, []);
 
@@ -95,20 +127,37 @@ export function useNarratorVoice() {
     utteranceRef.current = null;
   }, [settle]);
 
-  /** Call inside a user gesture (ابدأ الجيم / play again) to unlock mobile speech. */
-  const unlock = useCallback(() => {
+  /**
+   * Call inside a user gesture (ابدأ الجيم / speaker toggle / play again) to
+   * unlock mobile speech. Returns the current voice availability status.
+   */
+  const unlock = useCallback((): NarratorVoiceStatus => {
     const synth = getSynth();
-    if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
+    if (!synth || typeof SpeechSynthesisUtterance === "undefined") {
+      setVoiceStatus("unsupported");
+      return "unsupported";
+    }
     try {
-      // Reading voices warms them up on browsers that load them lazily.
+      const arabicVoice = pickArabicVoice(synth);
+      const status: NarratorVoiceStatus = arabicVoice
+        ? "ready"
+        : "no_arabic_voice";
+      setVoiceStatus(status);
       getVoices(synth);
       if (synth.paused) synth.resume();
-      const primer = new SpeechSynthesisUtterance(" ");
+      // Tiny, silent primer utterance spoken inside the user gesture.
+      const primer = new SpeechSynthesisUtterance("أهلاً");
       primer.volume = 0;
-      primer.lang = "ar-SA";
+      primer.rate = 1.5;
+      primer.lang = arabicVoice?.lang || "ar-SA";
+      if (arabicVoice) primer.voice = arabicVoice;
+      utteranceRef.current = primer;
       synth.speak(primer);
+      return status;
     } catch {
-      // Audio is blocked; the silent timer fallback keeps the game moving.
+      const status = computeVoiceStatus(synth);
+      setVoiceStatus(status);
+      return status;
     }
   }, []);
 
@@ -132,18 +181,22 @@ export function useNarratorVoice() {
           const pending = pendingRef.current;
           if (pending && pending.finish === finish) {
             pendingRef.current = null;
-            clearTimeout(pending.timer);
+            for (const timer of pending.timers) clearTimeout(timer);
           }
           resolve();
         };
 
         const waitSilently = (ms: number) => {
           const timer = setTimeout(finish, ms);
-          pendingRef.current = { finish, timer };
+          pendingRef.current = { finish, timers: [timer] };
         };
 
         const synth = getSynth();
-        if (options.muted || !synth || typeof SpeechSynthesisUtterance === "undefined") {
+        if (
+          options.muted ||
+          !synth ||
+          typeof SpeechSynthesisUtterance === "undefined"
+        ) {
           waitSilently(
             options.muted ? estimateSilentMs(text) : estimateLineMs(text),
           );
@@ -161,50 +214,67 @@ export function useNarratorVoice() {
         const voices = getVoices(synth);
         const arabicVoice = pickArabicVoice(synth);
 
-        // No Arabic voice installed: keep progression silent instead of mangling Arabic.
+        // Voices are loaded but none is Arabic: stay silent instead of mangling the text.
         if (!arabicVoice && voices.length > 0) {
           waitSilently(estimateSilentMs(text));
           return;
         }
 
         const profile = getProfile(options.speakerId);
-        utterance.lang = arabicVoice?.lang ?? "ar-SA";
+        utterance.lang = arabicVoice?.lang || "ar-SA";
         if (arabicVoice) utterance.voice = arabicVoice;
         utterance.pitch = profile.pitch;
         utterance.rate = profile.rate;
         utterance.volume = 1;
         utterance.onend = finish;
         utterance.onerror = finish;
-
         utteranceRef.current = utterance;
-        const timer = setTimeout(finish, estimateLineMs(text));
-        pendingRef.current = { finish, timer };
 
-        try {
-          if (synth.paused) synth.resume();
-          synth.speak(utterance);
-        } catch {
-          finish();
-        }
+        // Wait briefly after cancel() so Android Chrome keeps the new utterance.
+        const startTimer = setTimeout(() => {
+          if (settled) return;
+          try {
+            if (synth.paused) synth.resume();
+            synth.speak(utterance);
+          } catch {
+            finish();
+          }
+        }, CANCEL_SETTLE_MS);
+
+        const safetyMs = arabicVoice
+          ? estimateLineMs(text)
+          : Math.min(estimateLineMs(text), estimateSilentMs(text) + 1500);
+        const safetyTimer = setTimeout(finish, safetyMs);
+
+        pendingRef.current = { finish, timers: [startTimer, safetyTimer] };
       });
     },
     [cancel],
   );
 
-  // Warm up voices and always cancel speech when the hook unmounts.
+  // Warm up voices, watch async voice loading (Android Chrome), and cancel on unmount.
   useEffect(() => {
     const synth = getSynth();
-    if (!synth) return;
+    const refreshStatus = () => {
+      setVoiceStatus(computeVoiceStatus(getSynth()));
+    };
+    if (!synth) {
+      const timer = setTimeout(refreshStatus, 0);
+      return () => clearTimeout(timer);
+    }
+    getVoices(synth);
     const loadVoices = () => {
       getVoices(synth);
+      refreshStatus();
     };
-    loadVoices();
+    const initialTimer = setTimeout(loadVoices, 0);
     try {
       synth.addEventListener("voiceschanged", loadVoices);
     } catch {
       // Older browsers do not support the event target API here.
     }
     return () => {
+      clearTimeout(initialTimer);
       try {
         synth.removeEventListener("voiceschanged", loadVoices);
       } catch {
@@ -215,7 +285,7 @@ export function useNarratorVoice() {
   }, [cancel]);
 
   return useMemo(
-    () => ({ speak, cancel, unlock }),
-    [speak, cancel, unlock],
+    () => ({ speak, cancel, unlock, voiceStatus }),
+    [speak, cancel, unlock, voiceStatus],
   );
 }

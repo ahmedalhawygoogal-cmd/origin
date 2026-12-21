@@ -6,6 +6,7 @@ import type {
   MafiaPhase,
   MafiaPlayer,
   MafiaPlayerCount,
+  MafiaPreferredRole,
   MafiaRole,
   MafiaWinner,
 } from "@/components/mafia/types";
@@ -302,9 +303,25 @@ function makeSpeechEvent(
   };
 }
 
-export function createMatch(mode: MafiaMode, playerCount: MafiaPlayerCount): MafiaGameState {
+export function createInitialGameState(
+  mode: MafiaMode,
+  playerCount: MafiaPlayerCount,
+  preferredRole: MafiaPreferredRole = "random",
+): MafiaGameState {
   const cast = getCastPreview(mode, playerCount);
   const roles = shuffle(ROLE_DISTRIBUTION[playerCount]);
+
+  // In Play mode, swap the chosen role into the human seat. The remaining
+  // roles keep the exact same balanced distribution for the AI players.
+  if (mode === "play" && preferredRole !== "random") {
+    const humanIndex = cast.findIndex(
+      (persona) => persona.id === HUMAN_PERSONA.id,
+    );
+    const roleIndex = roles.indexOf(preferredRole);
+    if (humanIndex >= 0 && roleIndex >= 0) {
+      [roles[humanIndex], roles[roleIndex]] = [roles[roleIndex], roles[humanIndex]];
+    }
+  }
 
   const players: MafiaPlayer[] = cast.map((persona, idx) => ({
     ...persona,

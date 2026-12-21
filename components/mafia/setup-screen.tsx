@@ -7,16 +7,30 @@ import {
   CharacterAvatar,
   getCharacterCoat,
 } from "@/components/mafia/character-avatar";
-import type { MafiaMode, MafiaPlayerCount } from "@/components/mafia/types";
+import type {
+  MafiaMode,
+  MafiaPlayerCount,
+  MafiaPreferredRole,
+} from "@/components/mafia/types";
 import { cn } from "@/lib/utils";
 
 interface SetupScreenProps {
   mode: MafiaMode;
   playerCount: MafiaPlayerCount;
+  preferredRole: MafiaPreferredRole;
   onModeChange: (mode: MafiaMode) => void;
   onPlayerCountChange: (count: MafiaPlayerCount) => void;
+  onPreferredRoleChange: (role: MafiaPreferredRole) => void;
   onStart: () => void;
 }
+
+const ROLE_PREFERENCE_OPTIONS: { value: MafiaPreferredRole; label: string }[] = [
+  { value: "random", label: "عشوائي" },
+  { value: "mafia", label: "مافيا" },
+  { value: "detective", label: "محقق" },
+  { value: "doctor", label: "طبيب" },
+  { value: "villager", label: "قروي" },
+];
 
 const FOCUS_RING =
   "[-webkit-tap-highlight-color:transparent] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A063]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B12]";
@@ -29,8 +43,10 @@ const SETUP_BACKDROP_STYLE = {
 export function SetupScreen({
   mode,
   playerCount,
+  preferredRole,
   onModeChange,
   onPlayerCountChange,
+  onPreferredRoleChange,
   onStart,
 }: SetupScreenProps) {
   const cast = getCastPreview(mode, playerCount);
@@ -171,6 +187,41 @@ export function SetupScreen({
               </button>
             </div>
           </section>
+
+          {/* Preferred role chips (Play mode only) */}
+          {mode === "play" ? (
+            <section aria-label="دورك في الجيم" className="space-y-2.5">
+              <p className="px-0.5 text-[12.5px] font-semibold text-[#CBD5E1]">
+                دورك في الجيم
+              </p>
+              <div
+                role="group"
+                aria-label="دورك في الجيم"
+                className="flex flex-wrap gap-2"
+              >
+                {ROLE_PREFERENCE_OPTIONS.map((option) => {
+                  const active = preferredRole === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onPreferredRoleChange(option.value)}
+                      className={cn(
+                        "inline-flex h-9 items-center justify-center rounded-full border px-4 text-[12.5px] font-bold whitespace-nowrap transition-colors motion-reduce:transition-none",
+                        active
+                          ? "border-[#C9A063] bg-[#C9A063] text-[#0B0F12]"
+                          : "border-[#1E293B] bg-[#0E131D] text-[#CBD5E1] hover:border-[#334155] hover:bg-[#111825] hover:text-[#F3EFE6]",
+                        FOCUS_RING,
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
 
           {/* Player count segmented control */}
           <section aria-label="عدد اللاعبين" className="space-y-2.5">

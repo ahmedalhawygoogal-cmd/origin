@@ -36,6 +36,7 @@ import {
   getCharacterAccentDot,
   getCharacterCoat,
 } from "@/components/mafia/character-avatar";
+import type { NarratorVoiceStatus } from "@/components/mafia/use-narrator-voice";
 import type {
   MafiaEvent,
   MafiaGameState,
@@ -56,6 +57,8 @@ interface GameBoardProps {
   onBackToSetup: () => void;
   muted: boolean;
   onToggleMuted: () => void;
+  voiceStatus: NarratorVoiceStatus;
+  voiceNotice: string | null;
   autoPaused: boolean;
   onToggleAutoPaused: () => void;
   autoControlled: boolean;
@@ -242,6 +245,8 @@ export function GameBoard({
   onBackToSetup,
   muted,
   onToggleMuted,
+  voiceStatus,
+  voiceNotice,
   autoPaused,
   onToggleAutoPaused,
   autoControlled,
@@ -315,6 +320,9 @@ export function GameBoard({
   }
 
   const centerCard = getCenterCardContent(state);
+  // Compact phase name for narrow screens so the label never clips with ellipsis.
+  const mobilePhaseLabel =
+    state.phase === "game_over" ? "النهاية" : PHASE_META[state.phase].label;
   const seatCoords = state.players.length === 7 ? SEATS_7 : SEATS_6;
   const selectionTone: "gold" | "crimson" =
     state.phase === "voting" || (state.phase === "night" && human?.role === "mafia")
@@ -343,14 +351,25 @@ export function GameBoard({
           </Link>
 
           <div className="flex min-w-0 items-center gap-1.5 text-[13px] sm:gap-2 sm:text-[13.5px]">
-            <span className="inline-flex shrink-0 items-center gap-1.5 font-bold text-[#F3EFE6] whitespace-nowrap">
-              <PhaseIcon phase={state.phase} className="h-4 w-4 text-[#C9A063]" />
-              <span>{PHASE_META[state.phase].label}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-[#F3EFE6] sm:shrink-0">
+              <PhaseIcon
+                phase={state.phase}
+                className="h-4 w-4 shrink-0 text-[#C9A063]"
+              />
+              <span className="truncate whitespace-nowrap sm:hidden">
+                {mobilePhaseLabel} · ج{state.round}
+              </span>
+              <span className="hidden whitespace-nowrap sm:inline">
+                {PHASE_META[state.phase].label}
+              </span>
             </span>
-            <span aria-hidden="true" className="text-[#94A3B8]/55">
+            <span
+              aria-hidden="true"
+              className="hidden text-[#94A3B8]/55 sm:inline"
+            >
               ·
             </span>
-            <span className="truncate text-[12px] font-medium text-[#94A3B8] tabular-nums whitespace-nowrap sm:text-[12.5px]">
+            <span className="hidden truncate text-[12px] font-medium text-[#94A3B8] tabular-nums whitespace-nowrap sm:inline sm:text-[12.5px]">
               الجولة {state.round}
             </span>
           </div>
@@ -374,7 +393,7 @@ export function GameBoard({
               )}
             >
               <ScrollText strokeWidth={1.75} className="h-4 w-4 shrink-0 text-[#C9A063]" aria-hidden="true" />
-              <span className="hidden min-[380px]:inline">السجل</span>
+              <span className="hidden min-[420px]:inline">السجل</span>
               <span className="text-[11px] font-medium text-[#94A3B8] tabular-nums">
                 {state.events.length}
               </span>
@@ -385,7 +404,15 @@ export function GameBoard({
               onClick={onToggleMuted}
               aria-pressed={muted}
               aria-label="كتم صوت الراوي"
-              title={muted ? "تشغيل الصوت" : "كتم الصوت"}
+              title={
+                muted
+                  ? "تشغيل الصوت"
+                  : voiceStatus === "no_arabic_voice"
+                    ? "صوت عربي غير متاح"
+                    : voiceStatus === "unsupported"
+                      ? "الصوت غير مدعوم"
+                      : "كتم الصوت"
+              }
               className={cn(
                 "grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/8 motion-reduce:transition-none",
                 muted ? "text-[#94A3B8]" : "text-[#C9A063]",
@@ -875,6 +902,19 @@ export function GameBoard({
       ) : null}
 
       {/* Sticky Safe-Area Adaptive Bottom Action Bar */}
+      {/* Brief caption when speech is turned on but the browser lacks Arabic audio */}
+      {voiceNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4"
+        >
+          <p className="rounded-full border border-[#C9A063]/60 bg-[#141B27] px-3.5 py-2 text-[12px] font-medium text-[#F3EFE6]">
+            {voiceNotice}
+          </p>
+        </div>
+      ) : null}
+
       <footer className="sticky bottom-0 z-20 mt-auto border-t border-[#1C2635] bg-[#0B0F18] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
         <div className="mx-auto w-full max-w-4xl">
           {state.phase === "game_over" ? (

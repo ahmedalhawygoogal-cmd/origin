@@ -4,6 +4,8 @@ export type MafiaPlayerCount = 6 | 7;
 
 export type MafiaRole = "mafia" | "detective" | "doctor" | "villager";
 
+export type MafiaPreferredRole = "random" | MafiaRole;
+
 export type MafiaPhase =
   | "setup"
   | "night"

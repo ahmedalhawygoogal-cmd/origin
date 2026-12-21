@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   advanceDiscussionStep,
-  createMatch,
+  createInitialGameState,
   finishLastWords,
   getValidNightTargets,
   getValidVoteTargets,
@@ -13,12 +13,14 @@ import {
   submitHumanSpeech,
 } from "@/components/mafia/mock-data";
 import { GameBoard, getCenterCardContent } from "@/components/mafia/game-board";
+import { getCharacterVisual } from "@/components/mafia/character-avatar";
 import { SetupScreen } from "@/components/mafia/setup-screen";
 import { useNarratorVoice } from "@/components/mafia/use-narrator-voice";
 import type {
   MafiaGameState,
   MafiaMode,
   MafiaPlayerCount,
+  MafiaPreferredRole,
 } from "@/components/mafia/types";
 
 const DRAMATIC_PAUSE_MS = 800;
@@ -102,6 +104,10 @@ function buildAutoPlan(
     const speaker = card.speakerId
       ? state.players.find((p) => p.id === card.speakerId) ?? null
       : null;
+    const speakerVerb =
+      card.speakerId && getCharacterVisual(card.speakerId).persona === "female"
+        ? "تتحدث"
+        : "يتحدث";
     return {
       key: `${baseKey}:discussion:${humanControl ? "human" : "auto"}`,
       text: card.text,
@@ -113,7 +119,7 @@ function buildAutoPlan(
         : card.isSpeech
           ? speaker?.isHuman
             ? "تتحدث الآن…"
-            : `يتحدث ${card.label}…`
+            : `${speakerVerb} ${card.label}…`
           : "الراوي يبدأ النقاش…",
     };
   }
@@ -146,9 +152,12 @@ function buildAutoPlan(
 export function MafiaGame() {
   const [setupMode, setSetupMode] = useState<MafiaMode>("play");
   const [setupCount, setSetupCount] = useState<MafiaPlayerCount>(6);
+  const [preferredRole, setPreferredRole] =
+    useState<MafiaPreferredRole>("random");
   const [match, setMatch] = useState<MafiaGameState | null>(null);
   const [muted, setMuted] = useState(false);
   const [autoPaused, setAutoPaused] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
 
   const voice = useNarratorVoice();
 
@@ -192,6 +201,7 @@ export function MafiaGame() {
   const runTokenRef = useRef(0);
   const pauseTimerRef = useRef<number | null>(null);
   const nextActionRef = useRef<(() => void) | null>(null);
+  const voiceNoticeTimerRef = useRef<number | null>(null);
 
   const clearPauseTimer = useCallback(() => {
     if (pauseTimerRef.current !== null) {
@@ -269,6 +279,10 @@ export function MafiaGame() {
         window.clearTimeout(pauseTimerRef.current);
         pauseTimerRef.current = null;
       }
+      if (voiceNoticeTimerRef.current !== null) {
+        window.clearTimeout(voiceNoticeTimerRef.current);
+        voiceNoticeTimerRef.current = null;
+      }
       voice.cancel();
     };
   }, [voice]);
@@ -277,13 +291,13 @@ export function MafiaGame() {
     // Unlock speech inside the click gesture so mobile browsers allow narration.
     voice.unlock();
     setAutoPaused(false);
-    setMatch(createMatch(setupMode, setupCount));
+    setMatch(createInitialGameState(setupMode, setupCount, preferredRole));
   }
 
   function handlePlayAgain() {
     voice.unlock();
     setAutoPaused(false);
-    setMatch(createMatch(setupMode, setupCount));
+    setMatch(createInitialGameState(setupMode, setupCount, preferredRole));
   }
 
   function handleBackToSetup() {
@@ -299,6 +313,27 @@ export function MafiaGame() {
     clearPauseTimer();
     voice.cancel();
     next();
+  }
+
+  function handleToggleMuted() {
+    const turningOn = muted;
+    setMuted(!turningOn);
+    if (!turningOn) return;
+    // Unlock speech inside this click gesture and explain missing Arabic voices.
+    const status = voice.unlock();
+    if (status === "ready") return;
+    setVoiceNotice(
+      status === "unsupported"
+        ? "الصوت غير مدعوم في هذا المتصفح"
+        : "صوت عربي غير متاح في المتصفح",
+    );
+    if (voiceNoticeTimerRef.current !== null) {
+      window.clearTimeout(voiceNoticeTimerRef.current);
+    }
+    voiceNoticeTimerRef.current = window.setTimeout(() => {
+      voiceNoticeTimerRef.current = null;
+      setVoiceNotice(null);
+    }, 4000);
   }
 
   function handleSelectTarget(playerId: string) {
@@ -332,8 +367,10 @@ export function MafiaGame() {
       <SetupScreen
         mode={setupMode}
         playerCount={setupCount}
+        preferredRole={preferredRole}
         onModeChange={setSetupMode}
         onPlayerCountChange={setSetupCount}
+        onPreferredRoleChange={setPreferredRole}
         onStart={handleStart}
       />
     );
@@ -359,7 +396,9 @@ export function MafiaGame() {
       onPlayAgain={handlePlayAgain}
       onBackToSetup={handleBackToSetup}
       muted={muted}
-      onToggleMuted={() => setMuted((prev) => !prev)}
+      onToggleMuted={handleToggleMuted}
+      voiceStatus={voice.voiceStatus}
+      voiceNotice={voiceNotice}
       autoPaused={autoPaused}
       onToggleAutoPaused={() => setAutoPaused((prev) => !prev)}
       autoControlled={plan.autoControlled}
