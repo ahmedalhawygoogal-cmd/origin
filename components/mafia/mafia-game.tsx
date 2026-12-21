@@ -108,18 +108,22 @@ function buildAutoPlan(
         ? "تتحدث"
         : "يتحدث";
     return {
-      key: `${baseKey}:discussion:${humanControl ? "human" : "auto"}`,
+      key: `${baseKey}:discussion:${humanControl ? "human" : "auto"}${card.isThinking ? ":thinking" : ""}`,
       text: card.text,
       speakerId: card.speakerId,
       next: humanControl ? null : actions.advanceDiscussion,
       autoControlled: !humanControl,
       statusText: humanControl
         ? ""
-        : card.isSpeech
-          ? speaker?.isHuman
-            ? "تتحدث الآن…"
-            : `${speakerVerb} ${card.label}…`
-          : "الراوي يبدأ النقاش…",
+        : card.isThinking
+          ? card.speakerId && getCharacterVisual(card.speakerId).persona === "female"
+            ? `تفكر ${card.label}…`
+            : `يفكر ${card.label}…`
+          : card.isSpeech
+            ? speaker?.isHuman
+              ? "تتحدث الآن…"
+              : `${speakerVerb} ${card.label}…`
+            : "الراوي يبدأ النقاش…",
     };
   }
 
@@ -152,7 +156,7 @@ export function MafiaGame() {
   const [setupConfig, setSetupConfig] =
     useState<MafiaGameConfig>(DEFAULT_GAME_CONFIG);
   const [match, setMatch] = useState<MafiaGameState | null>(null);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [autoPaused, setAutoPaused] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
 
@@ -289,14 +293,14 @@ export function MafiaGame() {
   }
 
   function handleStart() {
-    // Unlock speech inside the click gesture so mobile browsers allow narration.
-    voice.unlock();
+    // Only unlock browser speech when audio is turned on.
+    if (!muted) voice.unlock();
     setAutoPaused(false);
     setMatch(createInitialGameState(setupConfig));
   }
 
   function handlePlayAgain() {
-    voice.unlock();
+    if (!muted) voice.unlock();
     setAutoPaused(false);
     setMatch(createInitialGameState(setupConfig));
   }

@@ -100,6 +100,12 @@ export interface MafiaNightSummary {
   detectiveFoundMafia: boolean | null;
 }
 
+export interface MafiaDetectiveClue {
+  targetName: string;
+  isMafia: boolean;
+  round: number;
+}
+
 export interface MafiaGameState {
   config: MafiaGameConfig;
   mode: MafiaMode;
@@ -110,16 +116,19 @@ export interface MafiaGameState {
   events: MafiaEvent[];
   selectedTargetId: string | null;
   speakingPlayerId: string | null;
+  thinkingPlayerId?: string | null;
   discussionQueue: string[];
   discussionCursor: number;
   humanSpokeThisRound: boolean;
   votes: Record<string, string>;
+  voteCounts?: Record<string, number>;
   lastNightSummary: MafiaNightSummary | null;
   lastWordsPlayerId: string | null;
   lastWordsReason: "night" | "vote" | null;
   winner: MafiaWinner;
   /** Detective's private discoveries during Play mode */
   detectiveNotes: Record<string, boolean>;
+  detectiveClue?: MafiaDetectiveClue | null;
 }
 
 /**

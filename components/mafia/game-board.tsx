@@ -36,6 +36,11 @@ import {
   getCharacterAccentDot,
   getCharacterCoat,
 } from "@/components/mafia/character-avatar";
+import {
+  TableGoldInlay,
+  TableWoodGrain,
+  TabletopProps,
+} from "@/components/mafia/tabletop-props";
 import type { NarratorVoiceStatus } from "@/components/mafia/use-narrator-voice";
 import type {
   MafiaEvent,
@@ -70,26 +75,87 @@ interface GameBoardProps {
 const FOCUS_RING =
   "[-webkit-tap-highlight-color:transparent] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A063]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B12]";
 
-const ROOM_BACKDROP_STYLE: React.CSSProperties = {
+const ROOM_BASE_STYLE: React.CSSProperties = {
   backgroundColor: "#070B12",
-  backgroundImage: "linear-gradient(180deg, #070B12 0%, #0E131D 100%)",
+  backgroundImage: "linear-gradient(180deg, #070B12 0%, #0C111B 100%)",
+};
+
+const MOOD_LAYER_STYLES: Record<
+  "night" | "day" | "tension" | "town_win" | "mafia_win",
+  React.CSSProperties
+> = {
+  night: {
+    backgroundImage:
+      "radial-gradient(ellipse 68% 58% at 50% 50%, rgba(28, 52, 92, 0.34) 0%, rgba(6, 12, 24, 0.58) 62%, rgba(4, 7, 14, 0.82) 100%)",
+  },
+  day: {
+    backgroundImage:
+      "radial-gradient(ellipse 66% 56% at 50% 48%, rgba(201, 160, 99, 0.2) 0%, rgba(46, 38, 30, 0.22) 48%, rgba(7, 11, 18, 0.72) 100%)",
+  },
+  tension: {
+    backgroundImage:
+      "radial-gradient(ellipse 52% 46% at 50% 50%, rgba(186, 128, 72, 0.16) 0%, rgba(24, 16, 22, 0.42) 55%, rgba(4, 5, 10, 0.88) 100%)",
+  },
+  town_win: {
+    backgroundImage:
+      "radial-gradient(ellipse 66% 56% at 50% 48%, rgba(34, 197, 94, 0.15) 0%, rgba(12, 28, 22, 0.36) 58%, rgba(5, 8, 13, 0.8) 100%)",
+  },
+  mafia_win: {
+    backgroundImage:
+      "radial-gradient(ellipse 66% 56% at 50% 48%, rgba(225, 29, 72, 0.16) 0%, rgba(32, 12, 18, 0.4) 58%, rgba(5, 7, 12, 0.84) 100%)",
+  },
+};
+
+function getRoomMood(state: MafiaGameState): keyof typeof MOOD_LAYER_STYLES {
+  if (state.phase === "game_over") {
+    return state.winner === "town" ? "town_win" : "mafia_win";
+  }
+  if (state.phase === "night") return "night";
+  if (state.phase === "voting" || state.phase === "last_words") return "tension";
+  return "day";
+}
+
+const FLOOR_SHADOW_STYLE: React.CSSProperties = {
+  backgroundImage:
+    "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.4) 52%, rgba(0, 0, 0, 0) 78%)",
+};
+
+const WOOD_TABLE_WALL_STYLE: React.CSSProperties = {
+  backgroundColor: "#24130B",
+  backgroundImage:
+    "linear-gradient(180deg, #3D2416 0%, #2A180E 58%, #1A0E08 100%)",
 };
 
 const WOOD_TABLE_RIM_STYLE: React.CSSProperties = {
-  backgroundColor: "#2D1B10",
+  backgroundColor: "#3D2416",
+  backgroundImage:
+    "linear-gradient(180deg, #7C5133 0%, #4E2F1D 34%, #2B180E 100%)",
 };
 
 const WOOD_TABLE_TOP_STYLE: React.CSSProperties = {
-  backgroundColor: "#5A3924",
-  backgroundImage: "linear-gradient(180deg, #6B452D 0%, #462C1C 100%)",
+  backgroundColor: "#543420",
+  backgroundImage:
+    "radial-gradient(ellipse 72% 62% at 50% 44%, #7A4F32 0%, #5B3822 50%, #3A2215 100%)",
+};
+
+const TABLE_LAMP_POOL_STYLE: React.CSSProperties = {
+  backgroundImage:
+    "radial-gradient(ellipse 64% 58% at 50% 46%, rgba(255, 224, 172, 0.22) 0%, rgba(220, 170, 102, 0.08) 48%, rgba(0, 0, 0, 0) 76%)",
+};
+
+const TABLE_NIGHT_LAMP_STYLE: React.CSSProperties = {
+  backgroundImage:
+    "radial-gradient(ellipse 60% 54% at 50% 46%, rgba(125, 172, 232, 0.14) 0%, rgba(22, 40, 74, 0.1) 50%, rgba(0, 0, 0, 0) 78%)",
 };
 
 const NARRATOR_CARD_STYLE: React.CSSProperties = {
-  backgroundColor: "#0D1119",
+  backgroundColor: "#0C1018",
+  backgroundImage: "linear-gradient(180deg, #111622 0%, #0B0F17 100%)",
 };
 
 export interface CenterCardContent {
   isSpeech: boolean;
+  isThinking?: boolean;
   label: string;
   accentDot?: string;
   speakerId?: string;
@@ -97,6 +163,21 @@ export interface CenterCardContent {
 }
 
 export function getCenterCardContent(state: MafiaGameState): CenterCardContent {
+  if (state.thinkingPlayerId) {
+    const thinker =
+      state.players.find((p) => p.id === state.thinkingPlayerId) ?? null;
+    if (thinker) {
+      return {
+        isSpeech: true,
+        isThinking: true,
+        label: thinker.name,
+        accentDot: getCharacterAccentDot(thinker.id),
+        speakerId: thinker.id,
+        text: "همم… لحظة",
+      };
+    }
+  }
+
   if (state.phase === "discussion") {
     const latestSpeech = [...state.events]
       .reverse()
@@ -149,6 +230,17 @@ export function getCenterCardContent(state: MafiaGameState): CenterCardContent {
     label: "الراوي",
     text: latestPublic?.text ?? PHASE_META[state.phase].shortHint,
   };
+}
+
+function getEffectiveVoteCounts(state: MafiaGameState): Record<string, number> {
+  if (state.voteCounts) return state.voteCounts;
+  const counts: Record<string, number> = {};
+  for (const targetId of Object.values(state.votes)) {
+    if (targetId) {
+      counts[targetId] = (counts[targetId] ?? 0) + 1;
+    }
+  }
+  return counts;
 }
 
 interface SeatCoord {
@@ -229,7 +321,11 @@ function visibleRoleForPlayer(
   player: MafiaPlayer,
 ): MafiaRole | null {
   if (state.phase === "game_over" || state.mode === "watch") return player.role;
-  if (!player.alive && player.revealedRole) return player.revealedRole;
+  if (!player.alive) {
+    return state.config.revealRoleOnDeath
+      ? (player.revealedRole ?? player.role)
+      : null;
+  }
   if (player.isHuman) return player.role;
   return null;
 }
@@ -257,7 +353,61 @@ export function GameBoard({
   const [speechDraft, setSpeechDraft] = useState("");
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const [isLogOpen, setIsLogOpen] = useState(false);
+  const [eliminationFlash, setEliminationFlash] = useState(false);
+  const [saveGleam, setSaveGleam] = useState(false);
   const feedEndRef = useRef<HTMLDivElement>(null);
+
+  const aliveCount = state.players.filter((p) => p.alive).length;
+  const prevAliveCountRef = useRef(aliveCount);
+  const lastSaveRoundRef = useRef<number | null>(null);
+
+  // Brief one-shot crimson edge flash when a player is eliminated.
+  useEffect(() => {
+    const prevAlive = prevAliveCountRef.current;
+    prevAliveCountRef.current = aliveCount;
+    if (aliveCount >= prevAlive || state.round < 1) return;
+
+    const reduce =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
+
+    let clearTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      setEliminationFlash(true);
+      clearTimer = window.setTimeout(() => setEliminationFlash(false), 680);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (clearTimer !== null) window.clearTimeout(clearTimer);
+    };
+  }, [aliveCount, state.round]);
+
+  // Brief one-shot emerald shield gleam when the Doctor saves someone.
+  useEffect(() => {
+    const savedNow =
+      state.phase === "morning" && Boolean(state.lastNightSummary?.saved);
+    if (!savedNow) return;
+    if (lastSaveRoundRef.current === state.round) return;
+    lastSaveRoundRef.current = state.round;
+
+    const reduce =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
+
+    let clearTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      setSaveGleam(true);
+      clearTimer = window.setTimeout(() => setSaveGleam(false), 900);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (clearTimer !== null) window.clearTimeout(clearTimer);
+    };
+  }, [state.phase, state.round, state.lastNightSummary?.saved]);
 
   const human = state.players.find((p) => p.isHuman) ?? null;
   const humanAlive = Boolean(human?.alive);
@@ -320,6 +470,11 @@ export function GameBoard({
   }
 
   const centerCard = getCenterCardContent(state);
+  const voteCounts =
+    state.phase === "voting" ? getEffectiveVoteCounts(state) : {};
+  const canSeeDetectiveClue =
+    Boolean(state.detectiveClue) &&
+    (state.mode === "watch" || human?.role === "detective");
   // Compact phase name for narrow screens so the label never clips with ellipsis.
   const mobilePhaseLabel =
     state.phase === "game_over" ? "النهاية" : PHASE_META[state.phase].label;
@@ -329,12 +484,48 @@ export function GameBoard({
       ? "crimson"
       : "gold";
 
+  const roomMood = getRoomMood(state);
+  const hasActiveSpeakerFocus =
+    state.phase !== "game_over" &&
+    Boolean(state.speakingPlayerId || state.thinkingPlayerId);
+  const isSavedMorning =
+    state.phase === "morning" && Boolean(state.lastNightSummary?.saved);
+
   return (
     <div
       dir="rtl"
-      style={ROOM_BACKDROP_STYLE}
-      className="flex min-h-dvh w-full flex-col overflow-x-hidden bg-[#070B12] text-[#F3EFE6]"
+      style={ROOM_BASE_STYLE}
+      className="relative flex min-h-dvh w-full flex-col overflow-x-hidden bg-[#070B12] text-[#F3EFE6]"
     >
+      {/* Subtle CSS-only room lighting mood shift (compositor-only opacity) */}
+      {(Object.keys(MOOD_LAYER_STYLES) as Array<keyof typeof MOOD_LAYER_STYLES>).map(
+        (moodKey) => (
+          <div
+            key={moodKey}
+            aria-hidden="true"
+            style={MOOD_LAYER_STYLES[moodKey]}
+            className={cn(
+              "pointer-events-none fixed inset-0 z-0 transition-opacity duration-500 ease-out motion-reduce:transition-none",
+              roomMood === moodKey ? "opacity-100" : "opacity-0",
+            )}
+          />
+        ),
+      )}
+
+      {/* Brief one-shot crimson edge flash when a player is eliminated */}
+      <div
+        aria-hidden="true"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse 64% 58% at 50% 50%, rgba(225, 29, 72, 0) 42%, rgba(190, 24, 58, 0.38) 100%)",
+        }}
+        className={cn(
+          "pointer-events-none fixed inset-0 z-30 transition-opacity ease-out motion-reduce:hidden",
+          eliminationFlash
+            ? "opacity-100 duration-100"
+            : "opacity-0 duration-500",
+        )}
+      />
       {/* Minimal dark top bar */}
       <header className="sticky top-0 z-20 border-b border-[#1C2635] bg-[#0A0F17] pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-13 w-full max-w-4xl items-center justify-between gap-2 px-2 sm:px-5">
@@ -403,7 +594,7 @@ export function GameBoard({
               type="button"
               onClick={onToggleMuted}
               aria-pressed={muted}
-              aria-label="كتم صوت الراوي"
+              aria-label={muted ? "تشغيل صوت الراوي" : "كتم صوت الراوي"}
               title={
                 muted
                   ? "تشغيل الصوت"
@@ -504,7 +695,7 @@ export function GameBoard({
       </header>
 
       {/* Main focused roundtable stage */}
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-3 px-2.5 pt-2.5 pb-4 sm:gap-4 sm:px-5 sm:pt-4 sm:pb-6">
+      <main className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-3 px-2.5 pt-2.5 pb-4 sm:gap-4 sm:px-5 sm:pt-4 sm:pb-6">
         {/* Quiet 1-line phase guidance */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[12.5px]">
           <p className="min-w-0 text-[#94A3B8]">
@@ -523,6 +714,41 @@ export function GameBoard({
             </span>
           )}
         </div>
+
+        {/* Detective Inspection Result Card (Detective in Play mode or Watch mode only) */}
+        {canSeeDetectiveClue && state.detectiveClue ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className={cn(
+              "mx-auto flex w-full max-w-md items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold sm:text-[12.5px]",
+              state.detectiveClue.isMafia
+                ? "border-rose-400/60 bg-[#2A1218] text-rose-100"
+                : "border-emerald-400/60 bg-[#0F2A20] text-emerald-100",
+            )}
+          >
+            <Search
+              strokeWidth={2}
+              aria-hidden="true"
+              className={cn(
+                "h-3.5 w-3.5 shrink-0",
+                state.detectiveClue.isMafia
+                  ? "text-rose-300"
+                  : "text-emerald-300",
+              )}
+            />
+            <span className="truncate">
+              نتيجة الفحص: {state.detectiveClue.targetName} —{" "}
+              {state.detectiveClue.isMafia ? "مافيا" : "بريء"}
+            </span>
+            <span
+              aria-hidden="true"
+              className="shrink-0 text-[11px] font-medium opacity-70 tabular-nums"
+            >
+              ج{state.detectiveClue.round}
+            </span>
+          </div>
+        ) : null}
 
         {/* Game Over Winner Banner */}
         {state.phase === "game_over" && state.winner ? (
@@ -555,30 +781,82 @@ export function GameBoard({
           </section>
         ) : null}
 
-        {/* Oval Wooden Roundtable with Seated 2D Characters & Centered Narrator Card */}
+        {/* 2.5D Oval Mahogany Roundtable with Seated Characters & Centered Narrator Card */}
         <section aria-label="طاولة اللعبة واللاعبون" className="w-full py-1 sm:py-2">
           <div
             className={cn(
               "relative mx-auto w-full max-w-[360px] sm:max-w-[740px]",
-                            state.players.length === 7
+              state.players.length === 7
                 ? "h-[596px] sm:h-[500px] md:h-[524px]"
                 : "h-[536px] sm:h-[464px] md:h-[484px]",
-          )}
-        >
-            {/* 2D Oval Wooden Roundtable centered behind the seats */}
+            )}
+          >
+            {/* Soft dark floor shadow underneath so the table floats physically */}
+            <div
+              aria-hidden="true"
+              style={FLOOR_SHADOW_STYLE}
+              className={cn(
+                "pointer-events-none absolute inset-x-[6px] rounded-[50%] sm:inset-x-[30px] md:inset-x-[36px]",
+                state.players.length === 7
+                  ? "top-[92px] bottom-[28px] sm:top-[82px] sm:bottom-[26px] md:top-[88px] md:bottom-[30px]"
+                  : "top-[82px] bottom-[24px] sm:top-[78px] sm:bottom-[26px] md:top-[84px] md:bottom-[30px]",
+              )}
+            />
+
+            {/* Thick beveled outer mahogany side wall (2.5D stacked slab depth) */}
+            <div
+              aria-hidden="true"
+              style={WOOD_TABLE_WALL_STYLE}
+              className={cn(
+                "pointer-events-none absolute inset-x-[26px] rounded-[50%] border border-[#140B06] shadow-[0_18px_34px_rgba(0,0,0,0.62)] sm:inset-x-[58px] md:inset-x-[66px]",
+                state.players.length === 7
+                  ? "top-[74px] bottom-[44px] sm:top-[70px] sm:bottom-[42px] md:top-[78px] md:bottom-[48px]"
+                  : "top-[66px] bottom-[42px] sm:top-[68px] sm:bottom-[42px] md:top-[76px] md:bottom-[48px]",
+              )}
+            />
+
+            {/* Top beveled mahogany rim with raised warm upper highlight */}
             <div
               style={WOOD_TABLE_RIM_STYLE}
               className={cn(
-                "absolute inset-x-[32px] rounded-[50%] p-[6px] sm:inset-x-[66px] sm:inset-y-[58px] sm:p-[8px] md:inset-x-[76px] md:inset-y-[66px]",
+                "absolute inset-x-[26px] rounded-[50%] border-x border-b border-t border-x-[#1D0F08] border-b-[#190C06] border-t-[#A4724B]/60 p-[8px] shadow-[inset_0_2px_0_rgba(255,214,168,0.18),inset_0_-3px_0_rgba(18,9,5,0.6)] sm:inset-x-[58px] sm:p-[10px] md:inset-x-[66px] md:p-[11px]",
                 state.players.length === 7
-                  ? "top-[68px] bottom-[64px]"
-                  : "inset-y-[58px]",
+                  ? "top-[62px] bottom-[56px] sm:top-[56px] sm:bottom-[58px] md:top-[64px] md:bottom-[64px]"
+                  : "top-[54px] bottom-[54px] sm:top-[54px] sm:bottom-[58px] md:top-[62px] md:bottom-[64px]",
               )}
             >
+              {/* Recessed wood tabletop surface */}
               <div
                 style={WOOD_TABLE_TOP_STYLE}
-                className="h-full w-full rounded-[50%]"
-              />
+                className="relative h-full w-full overflow-hidden rounded-[50%] border border-[#24130A] shadow-[inset_0_4px_14px_rgba(14,7,3,0.62)]"
+              >
+                {/* Brushed mahogany wood-grain SVG lines */}
+                <TableWoodGrain />
+
+                {/* Static overhead lamp light pool warming center of table (cool shift at Night) */}
+                <div
+                  aria-hidden="true"
+                  style={TABLE_LAMP_POOL_STYLE}
+                  className={cn(
+                    "pointer-events-none absolute inset-0 rounded-[50%] transition-opacity duration-500 motion-reduce:transition-none",
+                    state.phase === "night" ? "opacity-25" : "opacity-100",
+                  )}
+                />
+                <div
+                  aria-hidden="true"
+                  style={TABLE_NIGHT_LAMP_STYLE}
+                  className={cn(
+                    "pointer-events-none absolute inset-0 rounded-[50%] transition-opacity duration-500 motion-reduce:transition-none",
+                    state.phase === "night" ? "opacity-100" : "opacity-0",
+                  )}
+                />
+
+                {/* Understated inlaid antique-gold ring framing the center zone */}
+                <TableGoldInlay />
+
+                {/* Tiny flat-SVG noir tabletop props tucked quietly near the inner edge */}
+                <TabletopProps playerCount={state.players.length} />
+              </div>
             </div>
 
             {/* Centered Live Speech / Narrator (الراوي) Card inside the wooden table */}
@@ -587,23 +865,54 @@ export function GameBoard({
               role="status"
               aria-live="polite"
               className={cn(
-                "absolute left-1/2 z-10 w-[min(208px,70%)] -translate-x-1/2 -translate-y-1/2 rounded-xl border-[1.5px] border-[#C9A063] px-3 py-2.5 text-center transition-colors duration-200 motion-reduce:transition-none sm:w-[288px] sm:px-4 sm:py-3 md:w-[320px]",
+                "absolute left-1/2 z-10 w-[min(208px,68%)] -translate-x-1/2 -translate-y-1/2 rounded-xl border-[1.5px] px-3 py-2.5 text-center shadow-[0_10px_24px_rgba(0,0,0,0.52)] transition-[border-color,transform,opacity] duration-200 motion-reduce:transition-none sm:w-[288px] sm:px-4 sm:py-3 md:w-[320px]",
+                saveGleam
+                  ? "border-emerald-400"
+                  : centerCard.isThinking
+                    ? "border-[#C9A063]/75"
+                    : "border-[#C9A063]/95",
                 state.players.length === 7
                   ? "top-[52.5%] sm:top-1/2"
                   : "top-1/2",
               )}
             >
-              <p className="flex max-w-full items-center justify-center gap-1.5 text-[11px] font-bold text-[#C9A063] sm:text-[11.5px]">
-                {centerCard.isSpeech && centerCard.accentDot ? (
+              {/* Brief one-shot emerald shield gleam on Doctor save */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute -inset-[3px] rounded-[14px] border-2 border-emerald-400/75 shadow-[0_0_24px_rgba(16,185,129,0.42)] transition-[opacity,transform] ease-out motion-reduce:hidden",
+                  saveGleam
+                    ? "scale-[1.03] opacity-100 duration-200"
+                    : "scale-100 opacity-0 duration-700",
+                )}
+              />
+
+              <p className="relative flex max-w-full items-center justify-center gap-1.5 text-[11px] font-bold text-[#C9A063] sm:text-[11.5px]">
+                {isSavedMorning && !centerCard.isSpeech ? (
+                  <Shield
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0 text-emerald-400"
+                  />
+                ) : centerCard.isSpeech && centerCard.accentDot ? (
                   <span
                     aria-hidden="true"
                     style={{ backgroundColor: centerCard.accentDot }}
                     className="h-2 w-2 shrink-0 rounded-full"
                   />
                 ) : null}
-                <span className="truncate">{centerCard.label}</span>
+                <span className={cn("truncate", isSavedMorning && !centerCard.isSpeech && "text-emerald-300")}>
+                  {centerCard.label}
+                </span>
               </p>
-              <p className="mt-1 line-clamp-4 break-words text-[11.5px] font-bold leading-relaxed text-[#F3EFE6] sm:text-[13px]">
+              <p
+                className={cn(
+                  "relative mt-1 line-clamp-4 break-words text-[11.5px] leading-relaxed sm:text-[13px]",
+                  centerCard.isThinking
+                    ? "font-medium text-[#CBD5E1]"
+                    : "font-bold text-[#F3EFE6]",
+                )}
+              >
                 {centerCard.text}
               </p>
             </div>
@@ -611,14 +920,21 @@ export function GameBoard({
             {/* Seated 2D Mafia Characters around the table perimeter */}
             {state.players.map((player, index) => {
               const coord = seatCoords[index] ?? SEATS_6[index % SEATS_6.length];
+              const isThinking =
+                state.thinkingPlayerId === player.id &&
+                state.phase !== "game_over";
               const isSpeaking =
-                state.speakingPlayerId === player.id && state.phase !== "game_over";
+                !isThinking &&
+                state.speakingPlayerId === player.id &&
+                state.phase !== "game_over";
               const isSelected = state.selectedTargetId === player.id;
               const isSelectable = selectableSet.has(player.id);
               const visibleRole = visibleRoleForPlayer(state, player);
               const detectiveMark = state.detectiveNotes[player.id];
               const accentDot = getCharacterAccentDot(player.id);
               const seatSelectedTone = isSelected ? selectionTone : null;
+              const receivedVotes =
+                state.phase === "voting" ? (voteCounts[player.id] ?? 0) : 0;
 
               const seatPositionStyle = {
                 "--mx": coord.mx,
@@ -627,11 +943,20 @@ export function GameBoard({
                 "--dy": coord.dy,
               } as React.CSSProperties;
 
+              const isSilentDuringFocus =
+                hasActiveSpeakerFocus &&
+                player.alive &&
+                !isSpeaking &&
+                !isThinking &&
+                !isSelected &&
+                !isSelectable;
+
               const seatClasses = cn(
-                "group absolute z-20 flex w-[86px] -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-2xl p-0 transition-transform duration-150 motion-reduce:transition-none motion-reduce:transform-none sm:w-[104px] md:w-[112px]",
+                "group absolute z-20 flex w-[86px] -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-2xl p-0 transition-[transform,opacity] duration-200 motion-reduce:transition-none motion-reduce:transform-none sm:w-[104px] md:w-[112px]",
                 "left-[var(--mx)] top-[var(--my)] sm:left-[var(--dx)] sm:top-[var(--dy)]",
-                isSpeaking && !isSelected && "z-30 scale-[1.04]",
-                isSelected && "z-30 scale-[1.04]",
+                (isSpeaking || isSelected || isThinking) && "z-30",
+                (isSpeaking || isSelected) && "scale-[1.04]",
+                isSilentDuringFocus && "opacity-[0.76]",
                 isSelectable && "cursor-pointer hover:scale-[1.03]",
                 FOCUS_RING,
               );
@@ -642,32 +967,52 @@ export function GameBoard({
                   ? "#F43F5E"
                   : seatSelectedTone === "gold"
                     ? "#E0A94E"
-                    : isSpeaking
-                      ? "#F2C94C"
-                      : getCharacterCoat(player.id);
+                    : isThinking
+                      ? "#C9A063"
+                      : isSpeaking
+                        ? "#F2C94C"
+                        : getCharacterCoat(player.id);
 
               const nameplateClasses = cn(
-                "relative z-10 -mt-1.5 w-full rounded-xl border bg-[#0D121B] px-1.5 py-1 text-center transition-colors motion-reduce:transition-none sm:px-2 sm:py-1.5",
+                "relative z-10 -mt-1.5 w-full rounded-xl border bg-[#0D121B] px-1.5 py-1 text-center shadow-[0_6px_14px_rgba(0,0,0,0.42)] transition-colors motion-reduce:transition-none sm:px-2 sm:py-1.5",
                 !player.alive && "opacity-70",
                 seatSelectedTone && "border-2",
+                isSpeaking &&
+                  player.alive &&
+                  "shadow-[0_0_0_3px_rgba(242,201,76,0.22),0_8px_18px_rgba(0,0,0,0.52)]",
+                isThinking &&
+                  player.alive &&
+                  "shadow-[0_0_0_2px_rgba(201,160,99,0.24),0_6px_14px_rgba(0,0,0,0.44)]",
               );
 
               const seatContent = (
                 <>
-                  {/* Character SVG + corner status badges */}
+                  {/* Character SVG + warm speaker spotlight halo + corner status badges */}
                   <div className="relative flex items-center justify-center">
+                    {isSpeaking && player.alive ? (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          backgroundImage:
+                            "radial-gradient(circle, rgba(242,201,76,0.26) 0%, rgba(242,201,76,0.08) 46%, rgba(242,201,76,0) 72%)",
+                        }}
+                        className="pointer-events-none absolute -inset-3 rounded-full"
+                      />
+                    ) : null}
                     <div
                       className={cn(
-                        "rounded-[20px] border-2 p-0.5 transition-colors motion-reduce:transition-none",
+                        "relative rounded-[20px] border-2 p-0.5 transition-colors motion-reduce:transition-none",
                         seatSelectedTone === "crimson"
                           ? "border-[#F43F5E]"
                           : seatSelectedTone === "gold"
                             ? "border-[#E0A94E]"
-                            : isSpeaking && player.alive
-                              ? "border-[#F2C94C]"
-                              : isSelectable
-                                ? "border-transparent group-hover:border-[#C9A063]/70"
-                                : "border-transparent",
+                            : isThinking && player.alive
+                              ? "border-[#C9A063]/75"
+                              : isSpeaking && player.alive
+                                ? "border-[#F2C94C] shadow-[0_0_0_3px_rgba(242,201,76,0.16)]"
+                                : isSelectable
+                                  ? "border-transparent group-hover:border-[#C9A063]/70"
+                                  : "border-transparent",
                       )}
                     >
                       <CharacterAvatar
@@ -711,6 +1056,17 @@ export function GameBoard({
                       borderColor: nameplateBorder,
                     }}
                   >
+                    {/* Live Vote Count Badge (Voting phase only, when count > 0) */}
+                    {receivedVotes > 0 ? (
+                      <span
+                        dir="ltr"
+                        aria-label={`${receivedVotes} أصوات`}
+                        className="absolute -start-1.5 -top-2.5 z-20 inline-flex items-center rounded-full border border-rose-400/75 bg-[#7F1D1D] px-1.5 py-[1px] text-[9.5px] font-bold leading-tight text-rose-50 tabular-nums"
+                      >
+                        ×{receivedVotes}
+                      </span>
+                    ) : null}
+
                     <div className="flex items-center justify-center gap-1">
                       <span
                         aria-hidden="true"

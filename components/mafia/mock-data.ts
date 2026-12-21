@@ -406,15 +406,18 @@ export function createInitialGameState(
     events,
     selectedTargetId: null,
     speakingPlayerId: null,
+    thinkingPlayerId: null,
     discussionQueue: [],
     discussionCursor: 0,
     humanSpokeThisRound: false,
     votes: {},
+    voteCounts: {},
     lastNightSummary: null,
     lastWordsPlayerId: null,
     lastWordsReason: null,
     winner: null,
     detectiveNotes: {},
+    detectiveClue: null,
   };
 }
 
@@ -474,6 +477,7 @@ export function resolveNight(
   let detectiveTargetId: string | null = null;
   let detectiveFoundMafia: boolean | null = null;
   const nextDetectiveNotes = { ...state.detectiveNotes };
+  let nextDetectiveClue = state.detectiveClue ?? null;
   if (aliveDetective) {
     if (aliveDetective.isHuman && humanTargetId) {
       detectiveTargetId = humanTargetId;
@@ -488,12 +492,20 @@ export function resolveNight(
       detectiveFoundMafia = found?.role === "mafia";
       if (aliveDetective.isHuman || state.mode === "watch") {
         nextDetectiveNotes[detectiveTargetId] = detectiveFoundMafia;
+        if (found) {
+          nextDetectiveClue = {
+            targetName: found.name,
+            isMafia: detectiveFoundMafia,
+            round: state.round,
+          };
+        }
       }
     }
   }
 
   const saved = Boolean(mafiaTargetId && doctorTargetId && mafiaTargetId === doctorTargetId);
   const eliminatedId = saved ? null : mafiaTargetId;
+  const revealOnDeath = state.config.revealRoleOnDeath;
 
   const nextPlayers = state.players.map((p) => {
     if (eliminatedId && p.id === eliminatedId) {
@@ -502,7 +514,7 @@ export function resolveNight(
         alive: false,
         eliminatedRound: state.round,
         eliminatedCause: "night" as const,
-        revealedRole: p.role,
+        revealedRole: revealOnDeath ? p.role : undefined,
       };
     }
     return p;
@@ -528,13 +540,15 @@ export function resolveNight(
 
   if (eliminatedId) {
     const victim = nextPlayers.find((p) => p.id === eliminatedId);
+    const victimRoleText =
+      victim && revealOnDeath ? ` (${ROLE_META[victim.role].label})` : "";
     nextEvents.push(
       makeSystemEvent(
         state.round,
         "morning",
         "morning",
         victim
-          ? `أشرق صباح الجولة ${state.round}… تعرّض ${victim.name} لهجوم في الليل وخرج من اللعبة (${ROLE_META[victim.role].label}).`
+          ? `أشرق صباح الجولة ${state.round}… تعرّض ${victim.name} لهجوم في الليل وخرج من اللعبة${victimRoleText}.`
           : `أشرق صباح الجولة ${state.round} بخبر مؤسف.`,
       ),
     );
@@ -572,6 +586,7 @@ export function resolveNight(
     events: nextEvents,
     selectedTargetId: null,
     speakingPlayerId: null,
+    thinkingPlayerId: null,
     lastNightSummary: {
       targetedId: mafiaTargetId,
       saved,
@@ -580,6 +595,7 @@ export function resolveNight(
       detectiveFoundMafia,
     },
     detectiveNotes: nextDetectiveNotes,
+    detectiveClue: nextDetectiveClue,
     winner,
   };
 }
@@ -621,6 +637,7 @@ export function advanceDiscussionStep(state: MafiaGameState): MafiaGameState {
       speakingPlayerId: null,
       selectedTargetId: null,
       votes: {},
+      voteCounts: {},
       events: [
         ...state.events,
         makeSystemEvent(
@@ -740,6 +757,7 @@ export function resolveVotes(
     return {
       ...state,
       votes,
+      voteCounts: tally,
       selectedTargetId: null,
       phase: "night",
       round: state.round + 1,
@@ -755,6 +773,7 @@ export function resolveVotes(
     };
   }
 
+  const revealOnDeath = state.config.revealRoleOnDeath;
   const nextPlayers = state.players.map((p) =>
     p.id === eliminated.id
       ? {
@@ -762,7 +781,7 @@ export function resolveVotes(
           alive: false,
           eliminatedRound: state.round,
           eliminatedCause: "vote" as const,
-          revealedRole: p.role,
+          revealedRole: revealOnDeath ? p.role : undefined,
         }
       : p,
   );
@@ -772,7 +791,9 @@ export function resolveVotes(
       state.round,
       "last_words",
       "elimination",
-      `تم إقصاء ${eliminated.name} بتصويت القرية — دوره كان: ${ROLE_META[eliminated.role].label}.`,
+      revealOnDeath
+        ? `تم إقصاء ${eliminated.name} بتصويت القرية — دوره كان: ${ROLE_META[eliminated.role].label}.`
+        : `تم إقصاء ${eliminated.name} بتصويت القرية.`,
     ),
   );
 
@@ -780,8 +801,10 @@ export function resolveVotes(
     ...state,
     players: nextPlayers,
     votes,
+    voteCounts: tally,
     selectedTargetId: null,
     speakingPlayerId: eliminated.id,
+    thinkingPlayerId: null,
     lastWordsPlayerId: eliminated.id,
     lastWordsReason: "vote",
     phase: "last_words",
@@ -843,6 +866,7 @@ export function finishLastWords(state: MafiaGameState): MafiaGameState {
     lastWordsReason: null,
     selectedTargetId: null,
     votes: {},
+    voteCounts: {},
     events: nextEvents,
   };
 }

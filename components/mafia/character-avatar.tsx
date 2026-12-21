@@ -246,34 +246,55 @@ export function CharacterAvatar({
         role={name ? "img" : undefined}
         aria-label={name}
       >
-        {/* Dark wooden chair back */}
+        {/* Rounded dark wooden chair back with inner rim highlight */}
         {showChair ? (
           <g>
-            <rect
-              x="17"
-              y="10"
-              width="66"
-              height="98"
-              rx="16"
-              fill="#5A3825"
+            {/* Outer rounded mahogany backrest */}
+            <path
+              d="M17 30 C17 15.5 28 9 50 9 C72 9 83 15.5 83 30 L83 102 C83 106 80 108 76 108 L24 108 C20 108 17 106 17 102 Z"
+              fill="#4E301F"
               stroke={INK}
               strokeWidth="3.2"
+              strokeLinejoin="round"
             />
-            <rect
-              x="24"
-              y="18"
-              width="52"
-              height="84"
-              rx="11"
-              fill="#6B452D"
+            {/* Right-side cel shadow on chair frame */}
+            <path
+              d="M72 13 C79 16.5 81.5 23 81.5 31 L81.5 102 C81.5 105.2 79 106.6 76 106.6 L66 106.6 L66 13 Z"
+              fill="#3A2215"
+              opacity="0.55"
+            />
+            {/* Recessed inner backrest panel */}
+            <path
+              d="M24 33 C24 21.5 33 17 50 17 C67 17 76 21.5 76 33 L76 98 L24 98 Z"
+              fill="#633F29"
               stroke={INK}
               strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            {/* Inner curved wood shadow band */}
+            <path
+              d="M25.5 34 C25.5 23.5 33.5 18.8 50 18.8 C66.5 18.8 74.5 23.5 74.5 34"
+              fill="none"
+              stroke="#3B2214"
+              strokeWidth="2.8"
+              opacity="0.5"
+            />
+            {/* Warm upper rim highlight along chair arch */}
+            <path
+              d="M27 17.5 C34 12.8 42 11.4 50 11.4 C58 11.4 66 12.8 73 17.5"
+              fill="none"
+              stroke="#9D6C47"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              opacity="0.72"
             />
             <path
-              d="M30 24h40"
+              d="M32 23.5 Q50 19.5 68 23.5"
+              fill="none"
               stroke="#8A5C3C"
-              strokeWidth="2.4"
+              strokeWidth="1.6"
               strokeLinecap="round"
+              opacity="0.65"
             />
           </g>
         ) : null}
@@ -285,6 +306,26 @@ export function CharacterAvatar({
           stroke={INK}
           strokeWidth="3.2"
           strokeLinejoin="round"
+        />
+
+        {/* Cel-shaded shoulder volume: warm lit upper-left rim + cool shadowed right side */}
+        <path
+          d="M15.5 106 C15.8 94.8 22.8 86 35.4 81.6 L39.2 82 C28 86.2 21.8 94 21 106 Z"
+          fill="#FFFFFF"
+          opacity="0.16"
+        />
+        <path
+          d="M64.8 81.2 C77.6 86 84.8 95 85.2 106 L74 106 C74.5 96.5 71 88.5 61 81.6 Z"
+          fill={c.coatDark}
+          opacity="0.58"
+        />
+        <path
+          d="M21 88 C24.5 84.6 29.5 82.2 35.5 80.8"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          opacity="0.22"
         />
 
         {/* Sleeve creases */}
@@ -303,7 +344,7 @@ export function CharacterAvatar({
           strokeLinecap="round"
         />
 
-        {/* Suit lapels */}
+        {/* Suit lapels with cel-shaded under-shadow */}
         <path
           d="M38 80 L31 91 L44 107 L47.5 103.5 L40.5 91 Z"
           fill={c.coatDark}
@@ -312,17 +353,33 @@ export function CharacterAvatar({
           strokeLinejoin="round"
         />
         <path
+          d="M38 81.5 L33.2 90.8 L36.6 95.5"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          opacity="0.18"
+        />
+        <path
           d="M62 80 L69 91 L56 107 L52.5 103.5 L59.5 91 Z"
           fill={c.coatDark}
           stroke={INK}
           strokeWidth="2.2"
           strokeLinejoin="round"
         />
+        <path
+          d="M62 81.5 L66.8 90.8 L63.4 95.5"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          opacity="0.2"
+        />
 
         {/* Pocket square */}
         {c.pocketSquare ? (
           <path
-            d="M64 97 L73.5 97 L71.5 93 L66.5 94 Z"
+            d="M64 96.5 L73.5 96.5 L71.5 92.5 L66.5 93.5 Z"
             fill={c.pocketSquare}
             stroke={INK}
             strokeWidth="1.8"
@@ -330,14 +387,16 @@ export function CharacterAvatar({
           />
         ) : null}
 
-        {/* White shirt V + collar + dark tie */}
+        {/* White shirt V + shaded collar + dark tie */}
         <polygon
           points="39,79.5 61,79.5 50,103"
-          fill="#F6F3EC"
+          fill="#EDE7DC"
           stroke={INK}
           strokeWidth="2.4"
           strokeLinejoin="round"
         />
+        {/* Subtle cel-shadow on right side of shirt front */}
+        <polygon points="50,82 59.5,80.5 50,101.5" fill="#D5CCB9" opacity="0.6" />
         <path
           d="M39 79.5 L50 86.5 L42 94 Z"
           fill="#FFFFFF"
@@ -347,7 +406,7 @@ export function CharacterAvatar({
         />
         <path
           d="M61 79.5 L50 86.5 L58 94 Z"
-          fill="#FFFFFF"
+          fill="#F4F0E8"
           stroke={INK}
           strokeWidth="2.2"
           strokeLinejoin="round"
@@ -366,57 +425,12 @@ export function CharacterAvatar({
           strokeWidth="2.2"
           strokeLinejoin="round"
         />
-
-        {/* Small hands resting toward the table edge */}
-        <ellipse
-          cx="24"
-          cy="101"
-          rx="8"
-          ry="6.8"
-          fill={c.coat}
-          stroke={INK}
-          strokeWidth="2.8"
-        />
-        <ellipse
-          cx="30.5"
-          cy="103"
-          rx="6.6"
-          ry="5.3"
-          fill={c.skin}
-          stroke={INK}
-          strokeWidth="2.6"
-        />
         <path
-          d="M29 100.5 Q31.5 101.5 32 104"
-          fill="none"
-          stroke={INK}
-          strokeWidth="1.8"
+          d="M49.2 92 L50 104.2"
+          stroke="#FFFFFF"
+          strokeWidth="1"
           strokeLinecap="round"
-        />
-        <ellipse
-          cx="76"
-          cy="101"
-          rx="8"
-          ry="6.8"
-          fill={c.coat}
-          stroke={INK}
-          strokeWidth="2.8"
-        />
-        <ellipse
-          cx="69.5"
-          cy="103"
-          rx="6.6"
-          ry="5.3"
-          fill={c.skin}
-          stroke={INK}
-          strokeWidth="2.6"
-        />
-        <path
-          d="M71 100.5 Q68.5 101.5 68 104"
-          fill="none"
-          stroke={INK}
-          strokeWidth="1.8"
-          strokeLinecap="round"
+          opacity="0.22"
         />
 
         {/* Back hair for long / wavy / bob styles */}
@@ -436,6 +450,14 @@ export function CharacterAvatar({
               strokeWidth="2.6"
               strokeLinejoin="round"
             />
+            <path
+              d="M26 44 C22 52 22 61 24.5 68"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              opacity="0.16"
+            />
           </>
         ) : null}
         {c.hairStyle === "long" ? (
@@ -453,6 +475,14 @@ export function CharacterAvatar({
               stroke={INK}
               strokeWidth="2.6"
               strokeLinejoin="round"
+            />
+            <path
+              d="M29 45 C27 56 27 66 28.5 73"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              opacity="0.16"
             />
           </>
         ) : null}
@@ -472,10 +502,18 @@ export function CharacterAvatar({
               strokeWidth="2.6"
               strokeLinejoin="round"
             />
+            <path
+              d="M27 44 C25 51 25.5 57 28 62"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              opacity="0.16"
+            />
           </>
         ) : null}
 
-        {/* Neck */}
+        {/* Neck with soft cast shadow under chin */}
         <rect
           x="42"
           y="64"
@@ -486,10 +524,16 @@ export function CharacterAvatar({
           stroke={INK}
           strokeWidth="3"
         />
+        <path
+          d="M42.5 66 Q50 74.2 57.5 66 L57.5 71 Q50 76.5 42.5 71 Z"
+          fill="#26130B"
+          opacity="0.28"
+        />
 
         {/* Ears + earrings */}
         <circle cx="27" cy="49" r="5.5" fill={c.skin} stroke={INK} strokeWidth="3" />
         <circle cx="73" cy="49" r="5.5" fill={c.skin} stroke={INK} strokeWidth="3" />
+        <path d="M25.5 47.5 Q24.8 49 25.8 50.8" fill="none" stroke="#FFFFFF" strokeWidth="1" opacity="0.24" strokeLinecap="round" />
         {c.earrings ? (
           <>
             <circle cx="26" cy="57" r="2.4" fill="#F5C451" stroke={INK} strokeWidth="1.6" />
@@ -507,6 +551,28 @@ export function CharacterAvatar({
           fill={c.skin}
           stroke={INK}
           strokeWidth="3.2"
+        />
+
+        {/* 2.5D Cel-shading on face: cool right-cheek/jaw shadow + subtle upper-left highlight */}
+        <path
+          d="M54 27 C65 28 70.8 36 70.8 48 C70.8 60 63.5 68.5 51 69.2 C58.5 66.5 64 59 64 47.5 C64 38 60.5 31 54 27 Z"
+          fill="#3E2012"
+          opacity="0.16"
+        />
+        {/* Soft cast shadow directly beneath the fedora brim */}
+        <path
+          d="M29 36 C38 40.5 62 40.5 71 36 L70.2 31.5 L29.8 31.5 Z"
+          fill="#26130B"
+          opacity="0.26"
+        />
+        {/* Subtle lit cheek crescent */}
+        <path
+          d="M32 51 Q33.2 58 37.5 62.5"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          opacity="0.2"
         />
 
         {/* Hair fringe / temple hair */}
@@ -727,17 +793,28 @@ export function CharacterAvatar({
           </>
         ) : null}
 
-        {/* Classic fedora with bold outline and coloured band */}
+        {/* Classic fedora with 2.5D cel-shading: crown highlight crescent & brim highlight */}
         <g transform={`rotate(${hatTilt} 50 30)`}>
+          {/* Brim underside & base */}
           <ellipse
             cx="50"
             cy="32.5"
-            rx="31"
-            ry="7"
+            rx="31.5"
+            ry="7.2"
             fill={c.hatDark}
             stroke={INK}
             strokeWidth="3.2"
           />
+          {/* Subtle upper brim highlight crescent */}
+          <path
+            d="M23.5 31.2 Q50 25.4 76.5 31.2"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            opacity="0.22"
+          />
+          {/* Crown body */}
           <path
             d="M31 31 L33.5 15 C34.5 9.5 39 7.5 44 9 L50 10.8 L56 9 C61 7.5 65.5 9.5 66.5 15 L69 31 Z"
             fill={c.hat}
@@ -745,6 +822,22 @@ export function CharacterAvatar({
             strokeWidth="3.2"
             strokeLinejoin="round"
           />
+          {/* Right-side crown cel-shadow */}
+          <path
+            d="M54.5 10.5 L57 10.2 C61.2 9.4 64.5 11.4 65.2 15.8 L67 28.5 L57 28.5 Z"
+            fill={INK}
+            opacity="0.26"
+          />
+          {/* Crisp crown highlight crescent on left side */}
+          <path
+            d="M35.2 24.5 L36.6 15.8 C37.2 12.6 39.2 11.2 42.2 11.6"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            opacity="0.3"
+          />
+          {/* Coloured hat band + glint */}
           <path
             d="M32.2 25.5 C40 28 60 28 67.8 25.5 L68.6 30.5 C60 33 40 33 31.4 30.5 Z"
             fill={c.band}
@@ -753,10 +846,111 @@ export function CharacterAvatar({
             strokeLinejoin="round"
           />
           <path
+            d="M34.5 27.6 Q43 29.4 49 29.4"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            opacity="0.35"
+          />
+          <path
             d="M42 11 Q50 13.5 58 11"
             fill="none"
             stroke={INK}
             strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+        </g>
+
+        {/* Forearms / cuffs & small hands resting neatly on the wooden table rim */}
+        <g>
+          {/* Contact shadow beneath both hands resting on the rim */}
+          <ellipse cx="29" cy="107.2" rx="11" ry="2.6" fill="#0B0705" opacity="0.45" />
+          <ellipse cx="71" cy="107.2" rx="11" ry="2.6" fill="#0B0705" opacity="0.45" />
+
+          {/* Left cuff + hand */}
+          <ellipse
+            cx="21.5"
+            cy="101.2"
+            rx="8.4"
+            ry="6.6"
+            fill={c.coat}
+            stroke={INK}
+            strokeWidth="2.8"
+          />
+          <path
+            d="M16.5 99 Q20.5 95.8 25.5 98"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            opacity="0.22"
+          />
+          <ellipse
+            cx="29.5"
+            cy="103.5"
+            rx="7.2"
+            ry="5.1"
+            fill={c.skin}
+            stroke={INK}
+            strokeWidth="2.6"
+          />
+          <path
+            d="M25.5 101 Q29.5 99.6 33.2 101.3"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            opacity="0.32"
+          />
+          <path
+            d="M28.5 102.2 Q30.4 103.6 30.8 106.2 M32 102.4 Q33.4 103.8 33.5 105.8"
+            fill="none"
+            stroke={INK}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+
+          {/* Right cuff + hand */}
+          <ellipse
+            cx="78.5"
+            cy="101.2"
+            rx="8.4"
+            ry="6.6"
+            fill={c.coat}
+            stroke={INK}
+            strokeWidth="2.8"
+          />
+          <path
+            d="M74.5 98 Q79.5 95.8 83.5 99"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            opacity="0.2"
+          />
+          <ellipse
+            cx="70.5"
+            cy="103.5"
+            rx="7.2"
+            ry="5.1"
+            fill={c.skin}
+            stroke={INK}
+            strokeWidth="2.6"
+          />
+          <path
+            d="M66.8 101.3 Q70.5 99.6 74.5 101"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            opacity="0.28"
+          />
+          <path
+            d="M71.5 102.2 Q69.6 103.6 69.2 106.2 M68 102.4 Q66.6 103.8 66.5 105.8"
+            fill="none"
+            stroke={INK}
+            strokeWidth="1.5"
             strokeLinecap="round"
           />
         </g>
