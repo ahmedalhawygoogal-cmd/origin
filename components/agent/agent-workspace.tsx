@@ -1335,14 +1335,15 @@ export function AgentWorkspace() {
       data-agent-mode={visualMode}
       className="agent-shell relative flex h-dvh flex-col overflow-hidden bg-paper text-ink"
     >
-      {/* Silky layered top Aurora washes */}
+      {/* Silky layered top Aurora mesh with soft canvas dissolve */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[min(36dvh,288px)] overflow-hidden"
+        className="agent-aurora-mask-top pointer-events-none absolute inset-x-0 top-0 z-0 h-[min(42dvh,340px)] overflow-hidden"
       >
         <div className="agent-aurora-top absolute inset-0" />
         <div className="agent-aurora-plume-a absolute inset-0" />
         <div className="agent-aurora-plume-b absolute inset-0" />
+        <div className="agent-aurora-plume-c absolute inset-0" />
         {modeWave ? (
           <div
             key={`aurora-bloom-${modeWave.key}`}
@@ -1351,10 +1352,10 @@ export function AgentWorkspace() {
           />
         ) : null}
       </div>
-      {/* Soft bottom ambient Aurora wash */}
+      {/* Soft bottom ambient Aurora rising behind the composer */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[min(32dvh,250px)] overflow-hidden"
+        className="agent-aurora-mask-bottom pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[min(34dvh,270px)] overflow-hidden"
       >
         <div className="agent-aurora-bottom absolute inset-0" />
       </div>
@@ -2004,7 +2005,7 @@ export function AgentWorkspace() {
             ) : null}
 
             {/* Frosted-glass bottom composer capsule */}
-            <div className="agent-composer-shell flex items-end gap-1.5 rounded-[30px] border p-1.5 backdrop-blur-md">
+            <div className="agent-composer-shell flex items-end gap-1.5 rounded-[32px] border p-2 backdrop-blur-lg">
               <div className="relative h-11 w-11 shrink-0">
                 {btnPulseKey ? (
                   <span
@@ -2058,7 +2059,7 @@ export function AgentWorkspace() {
                 }}
                 placeholder={activeModeOption.placeholder}
                 aria-label="رسالتك للوكيل الإبداعي"
-                className="bidi max-h-40 min-h-[44px] min-w-0 flex-1 resize-none overflow-y-hidden border-0 bg-transparent px-2 py-[10px] text-[13.5px] leading-[1.6] text-ink outline-none [scrollbar-width:none] placeholder:whitespace-nowrap placeholder:text-ellipsis placeholder:text-muted/85 focus:outline-none focus-visible:outline-none sm:px-2.5 sm:text-[14px] [&::-webkit-scrollbar]:hidden"
+                className="agent-composer-input bidi max-h-40 min-h-[44px] min-w-0 flex-1 resize-none overflow-x-hidden overflow-y-hidden border-0 bg-transparent px-1.5 py-[11px] text-[13.5px] leading-[1.6] text-ink outline-none [scrollbar-width:none] placeholder:whitespace-nowrap placeholder:text-ellipsis placeholder:text-muted/80 focus:outline-none focus-visible:outline-none sm:px-2 sm:text-[14px] [&::-webkit-scrollbar]:hidden"
               />
 
               {streaming ? (
@@ -2092,7 +2093,7 @@ export function AgentWorkspace() {
                         : "agent-send-btn-idle",
                     )}
                   >
-                    <ArrowUp className="h-[19px] w-[19px] stroke-[2.35] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]" />
+                    <ArrowUp className="h-[19px] w-[19px] stroke-[2.4] text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.5)]" />
                   </button>
                 </div>
               )}

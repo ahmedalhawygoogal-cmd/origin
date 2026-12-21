@@ -2,7 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 const ARABIC_LEAD_LABEL_RE =
-  /^(الثغرة|الإصلاح|الحل|السبب|الأثر|النتيجة|البديل|الخطوة|الاقتراح|المشكلة|الوصف|ملاحظة|تحذير|المشهد|اللقطة|الكادر|الإضاءة|الحوار|الصوت|التأثير|الفكرة|النقطة|القوة|الضعف|الخطر|الفرصة|الهدف|التكلفة|المدة|الإيقاع|الجذب|النصيحة|التركيز|الحركة|المفاجأة)\s*:\s*(.+)$/u;
+  /^(الشخصيات|الأسرار|العناصر|العالم|القصة|الزمان|المكان|الحدث|الخطة|التناقض|التبرير|التعديل|التفاصيل|الرابط|الفخ|الخطورة|التسلسل|الثغرة|الإصلاح|الحل|السبب|الأثر|النتيجة|البديل|الخطوة|الاقتراح|المشكلة|الوصف|ملاحظة|تحذير|المشهد|اللقطة|الكادر|الإضاءة|الحوار|الصوت|التأثير|الفكرة|النقطة|القوة|الضعف|الخطر|الفرصة|الهدف|التكلفة|المدة|الإيقاع|الجذب|النصيحة|التركيز|الحركة|المفاجأة)\s*:\s*(.+)$/u;
 
 const BOLD_LEAD_LABEL_RE = /^\*\*([^*:\n]{1,32})\s*:\*\*\s*(.+)$/u;
 const BOLD_COLON_INSIDE_RE = /^\*\*([^*\n]{1,32}):\s*\*\*\s*(.+)$/u;
@@ -42,7 +42,8 @@ function renderSubPointLine(text: string): React.ReactNode {
 /**
  * Renders assistant Markdown into calm, editorial HTML:
  * - clean headings (`#` / `##` / `###`) without stray dots
- * - top-level bullets and numbered lists with editorial circular badges & glowing vertical bars
+ * - top-level bullets and numbered lists with editorial circular badges on the
+ *   inline-start (right) side beside the text
  * - indented sub-points (`الثغرة:`, `الإصلاح:`) cleanly separated with vertical spacing & accent labels
  * - callouts (`> quote`) with a glowing mode-tinted vertical bar
  * - inline bold, `code`, and ==highlight== with isolated LTR runs
@@ -75,14 +76,18 @@ export function MarkdownRenderer({
       <ol
         key={orderedKey}
         dir="auto"
-        className="my-3.5 list-none space-y-4 px-2.5 first:mt-0 sm:px-3"
+        className="my-4 list-none space-y-4 px-0.5 first:mt-0 sm:px-1"
       >
         {items.map((item, idx) => (
-          <li key={idx} className="agent-block-enter flex items-start gap-3">
-            <div className="min-w-0 flex-1 space-y-2 break-words leading-8">
+          <li key={idx} className="agent-block-enter flex items-start gap-2.5">
+            {/* Inline-start (right in RTL): circular badge beside the item start */}
+            <span className="agent-editorial-num mt-1 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums">
+              {item.marker}
+            </span>
+            <div className="min-w-0 flex-1 space-y-3 break-words leading-8">
               <div className="text-ink">{renderSubPointLine(item.text)}</div>
               {item.subItems.length > 0 ? (
-                <div className="space-y-2 border-s border-[var(--mode-border,var(--line))] ps-3.5 pt-1 text-[14px] leading-7 text-ink-soft">
+                <div className="space-y-4 text-[14px] leading-8 text-ink-soft">
                   {item.subItems.map((sub, subIdx) => (
                     <div key={subIdx} className="break-words">
                       {renderSubPointLine(sub)}
@@ -91,10 +96,6 @@ export function MarkdownRenderer({
                 </div>
               ) : null}
             </div>
-            <span className="agent-editorial-num mt-1 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums">
-              {item.marker}
-            </span>
-            <span aria-hidden="true" className="agent-editorial-bar my-0.5 shrink-0 self-stretch" />
           </li>
         ))}
       </ol>
@@ -119,7 +120,7 @@ export function MarkdownRenderer({
       <blockquote
         key={nextKey("quote")}
         dir="auto"
-        className="agent-block-enter my-3.5 flex items-stretch gap-3 px-2.5 text-ink-soft sm:px-3"
+        className="agent-block-enter my-4 flex items-stretch gap-2.5 px-0.5 text-ink-soft sm:px-1"
       >
         <span aria-hidden="true" className="agent-editorial-bar my-1 shrink-0" />
         <div className="min-w-0 flex-1 space-y-1.5">
@@ -161,8 +162,8 @@ export function MarkdownRenderer({
           dir="auto"
           className={
             level <= 2
-              ? "agent-block-enter mt-6 mb-2.5 px-2 text-[22px] font-bold leading-snug tracking-[-0.015em] text-ink first:mt-0 sm:px-2.5 sm:text-[25px]"
-              : "agent-block-enter mt-4 mb-1.5 px-2 text-[17px] font-bold leading-snug text-ink first:mt-0 sm:px-2.5"
+              ? "agent-block-enter mt-6 mb-2.5 px-1 text-[22px] font-bold leading-snug tracking-[-0.015em] text-ink first:mt-0 sm:px-1.5 sm:text-[25px]"
+              : "agent-block-enter mt-4 mb-1.5 px-1 text-[17px] font-bold leading-snug text-ink first:mt-0 sm:px-1.5"
           }
         >
           <span className="min-w-0 break-words">
@@ -179,7 +180,7 @@ export function MarkdownRenderer({
       elements.push(
         <hr
           key={nextKey("hr")}
-          className="mx-2.5 my-4 border-line sm:mx-3"
+          className="mx-1 my-4 border-line sm:mx-1.5"
         />,
       );
       continue;
@@ -258,7 +259,7 @@ export function MarkdownRenderer({
       <p
         key={nextKey("p")}
         dir="auto"
-        className="agent-block-enter break-words px-2.5 leading-8 first:mt-0 last:mb-0 sm:px-3"
+        className="agent-block-enter break-words px-1 leading-8 first:mt-0 last:mb-0 sm:px-1.5"
       >
         {renderSubPointLine(trimmed)}
       </p>,
@@ -282,7 +283,7 @@ export function MarkdownRenderer({
   }
 
   return (
-    <div dir="auto" className={cn("bidi break-words", className ?? "space-y-3")}>
+    <div dir="auto" className={cn("bidi break-words", className ?? "space-y-4")}>
       {elements}
     </div>
   );

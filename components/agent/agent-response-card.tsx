@@ -221,7 +221,7 @@ function renderSection(
   switch (mode) {
     case "gap_detector":
       return (
-        <div key={key} className="agent-block-enter px-2 sm:px-2.5">
+        <div key={key} className="agent-block-enter px-1 sm:px-1.5">
           <p dir="auto" className="bidi text-[15px] font-semibold leading-7 text-ink">
             {section.heading}
           </p>
@@ -231,7 +231,7 @@ function renderSection(
 
     case "opponent_move":
       return (
-        <div key={key} className="agent-block-enter px-2 sm:px-2.5">
+        <div key={key} className="agent-block-enter px-1 sm:px-1.5">
           <p dir="auto" className="bidi min-w-0 text-[15px] font-semibold leading-7 text-ink">
             {section.heading}
           </p>
@@ -244,25 +244,25 @@ function renderSection(
       return (
         <div
           key={key}
-          className="agent-block-enter flex items-start gap-3 px-2 sm:px-2.5"
+          className="agent-block-enter flex items-start gap-2.5 px-1 sm:px-1.5"
         >
+          {/* Inline-start (right in RTL): circular badge beside the heading start */}
+          <span className="agent-editorial-num mt-1 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none">
+            {letter}
+          </span>
           <div className="min-w-0 flex-1">
             <p dir="auto" className="bidi text-[15px] font-semibold leading-7 text-ink">
               {section.heading}
             </p>
             <SectionBody body={section.body} trailing={trailing} />
           </div>
-          <span className="agent-editorial-num mt-1 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none">
-            {letter}
-          </span>
-          <span aria-hidden="true" className="agent-editorial-bar my-0.5 shrink-0 self-stretch" />
         </div>
       );
     }
 
     case "reader_lens":
       return (
-        <div key={key} className="agent-block-enter px-2 sm:px-2.5 md:border-s md:border-line/50 md:ps-4">
+        <div key={key} className="agent-block-enter px-1 sm:px-1.5">
           <p dir="auto" className="bidi text-[15px] font-semibold leading-7 text-ink">
             {section.heading}
           </p>
@@ -272,7 +272,7 @@ function renderSection(
 
     case "manga_director":
       return (
-        <div key={key} className="agent-block-enter px-2 sm:px-2.5">
+        <div key={key} className="agent-block-enter px-1 sm:px-1.5">
           <p
             dir="auto"
             className="bidi mb-1 break-words font-manga text-[15px] font-bold tracking-wide text-ink"
@@ -313,7 +313,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
         <ReplyHeader />
         <div
           dir="auto"
-          className="bidi break-words space-y-3 text-[14.5px] leading-8 text-ink"
+          className="bidi break-words space-y-4 text-[14.5px] leading-8 text-ink"
         >
           {segments.map((seg, idx) =>
             seg.type === "text" ? (
@@ -351,7 +351,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
           dir="auto"
           className="bidi break-words text-[14.5px] leading-8 text-ink"
         >
-          <MarkdownRenderer content={content} trailing={cursor} className="space-y-3" />
+          <MarkdownRenderer content={content} trailing={cursor} className="space-y-4" />
         </div>
         <ReplyFooter
           text={content}
@@ -378,7 +378,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
         dir="auto"
         className={cn(
           "bidi min-w-0 break-words",
-          isReader ? "grid gap-5 md:grid-cols-2" : "space-y-5",
+          isReader ? "grid gap-5 md:grid-cols-2" : "space-y-4",
         )}
       >
         {parsed.sections.length === 0 ? (
@@ -395,7 +395,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
             {parsed.intro ? (
               <div
                 className={cn(
-                  "agent-block-enter px-2 text-[14.5px] leading-8 text-ink-soft sm:px-2.5",
+                  "agent-block-enter px-1 text-[14.5px] leading-8 text-ink-soft sm:px-1.5",
                   isReader && "md:col-span-2",
                 )}
               >

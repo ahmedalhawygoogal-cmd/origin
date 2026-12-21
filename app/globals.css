@@ -1160,122 +1160,238 @@ html[data-theme="dark"] [data-agent-mode="manga_director"] {
     box-shadow 450ms ease;
 }
 
-/* Luminous asymmetric layered radial-gradient Aurora mesh behind header &
-   composer, fading swiftly to a crystal-clean neutral reading canvas. */
+/* Pure luminous canvas: bright warm alabaster (light) / clean obsidian (dark) */
+.agent-shell {
+  background-color: color-mix(in srgb, var(--paper) 62%, #fff8ee 38%);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.agent-shell button,
+.agent-shell a,
+.agent-shell textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Never show harsh square focus outlines inside rounded pills and rows:
+   outlines follow each element's own border radius, and the composer uses
+   its rounded :focus-within glow instead. */
+.agent-shell :where(button, a, textarea, [role="menuitemradio"], [role="option"]):focus {
+  outline: none;
+}
+
+.agent-shell :where(button, a):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--mode-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+html[data-theme="dark"] .agent-shell {
+  background-color: color-mix(in srgb, #09090c 84%, var(--paper) 16%);
+}
+
+/* Soft edge masks let each aurora dissolve into the reading canvas with no
+   hard cut or flat band where its container ends. */
+.agent-aurora-mask-top {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+}
+
+.agent-aurora-mask-bottom {
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 50%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, #000 50%, transparent 100%);
+}
+
+/* Multi-layered silk Aurora mesh radiating down from the header: deep canopy,
+   asymmetric luminous lobes, and bright wispy silk ribbons fade cleanly into
+   the bright center with zero flat bands. */
 .agent-aurora-top {
   background:
     radial-gradient(
-      ellipse 72% 74% at 12% -8%,
-      color-mix(in srgb, var(--mode-aurora-top) 94%, #000 16%) 0%,
-      color-mix(in srgb, var(--mode-accent) 52%, transparent) 42%,
-      transparent 72%
+      ellipse 36% 28% at 24% 44%,
+      color-mix(in srgb, var(--mode-accent-bright) 58%, #ffffff 42%) 0%,
+      color-mix(in srgb, var(--mode-accent-bright) 30%, transparent) 42%,
+      transparent 74%
     ),
     radial-gradient(
-      ellipse 62% 70% at 88% 0%,
-      color-mix(in srgb, var(--mode-accent-bright) 70%, var(--mode-accent)) 0%,
-      color-mix(in srgb, var(--mode-accent) 36%, transparent) 40%,
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 98% 74% at 50% -22%,
-      color-mix(in srgb, var(--mode-aurora-top) 90%, #000 10%) 0%,
-      color-mix(in srgb, var(--mode-aurora-top) 66%, transparent) 40%,
+      ellipse 40% 32% at 78% 48%,
+      color-mix(in srgb, var(--mode-accent-bright) 52%, var(--mode-accent) 48%) 0%,
+      color-mix(in srgb, var(--mode-accent) 28%, transparent) 44%,
       transparent 76%
+    ),
+    radial-gradient(
+      ellipse 46% 22% at 52% 70%,
+      color-mix(in srgb, var(--mode-accent-bright) 32%, transparent) 0%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 52% 62% at 96% 4%,
+      color-mix(in srgb, var(--mode-accent) 84%, var(--mode-accent-bright) 16%) 0%,
+      color-mix(in srgb, var(--mode-accent) 44%, transparent) 46%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 56% 72% at 4% -2%,
+      color-mix(in srgb, var(--mode-aurora-top) 82%, #04090c 18%) 0%,
+      color-mix(in srgb, var(--mode-aurora-top) 46%, transparent) 46%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 132% 86% at 50% -18%,
+      color-mix(in srgb, var(--mode-aurora-top) 96%, #050b0e 4%) 0%,
+      color-mix(in srgb, var(--mode-aurora-top) 74%, transparent) 44%,
+      color-mix(in srgb, var(--mode-accent) 26%, transparent) 66%,
+      transparent 84%
     );
   transition: background 450ms ease;
 }
 
 .agent-aurora-plume-a {
   background: radial-gradient(
-    ellipse 56% 62% at 22% 12%,
-    color-mix(in srgb, var(--mode-accent-bright) 64%, rgba(255, 255, 255, 0.3)) 0%,
-    color-mix(in srgb, var(--mode-accent) 26%, transparent) 40%,
-    transparent 70%
+    ellipse 48% 44% at 30% 24%,
+    color-mix(in srgb, var(--mode-accent-bright) 66%, #ffffff 34%) 0%,
+    color-mix(in srgb, var(--mode-accent-bright) 24%, transparent) 44%,
+    transparent 72%
   );
+  mix-blend-mode: screen;
   will-change: transform, opacity;
-  animation: agentAuroraDriftA 8.5s ease-in-out infinite;
+  animation: agentAuroraDriftA 9.5s ease-in-out infinite;
 }
 
 .agent-aurora-plume-b {
   background: radial-gradient(
-    ellipse 54% 60% at 82% 8%,
-    color-mix(in srgb, var(--mode-accent-deep) 78%, #000 14%) 0%,
-    color-mix(in srgb, var(--mode-accent) 24%, transparent) 42%,
-    transparent 70%
+    ellipse 46% 50% at 80% 16%,
+    color-mix(in srgb, var(--mode-aurora-top) 76%, #04090c 24%) 0%,
+    color-mix(in srgb, var(--mode-accent-deep) 40%, transparent) 46%,
+    transparent 74%
   );
   will-change: transform, opacity;
-  animation: agentAuroraDriftB 10.5s ease-in-out infinite;
+  animation: agentAuroraDriftB 11.5s ease-in-out infinite;
+}
+
+/* Third silk veil: thin asymmetric wisps bend the light so the mesh never
+   reads as one flat band. */
+.agent-aurora-plume-c {
+  background:
+    radial-gradient(
+      ellipse 30% 15% at 62% 58%,
+      color-mix(in srgb, var(--mode-accent-bright) 44%, #ffffff 26%) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 26% 13% at 36% 34%,
+      color-mix(in srgb, #ffffff 34%, transparent) 0%,
+      transparent 72%
+    );
+  mix-blend-mode: screen;
+  opacity: 0.7;
+  will-change: transform, opacity;
+  animation: agentAuroraDriftC 12.5s ease-in-out infinite;
 }
 
 .agent-aurora-bottom {
   background:
-    linear-gradient(
-      0deg,
-      color-mix(in srgb, var(--mode-accent) 30%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent) 12%, transparent) 38%,
-      transparent 68%
+    radial-gradient(
+      ellipse 46% 66% at 12% 108%,
+      color-mix(in srgb, var(--mode-accent-bright) 66%, #ffffff 14%) 0%,
+      color-mix(in srgb, var(--mode-accent) 32%, transparent) 44%,
+      transparent 74%
     ),
     radial-gradient(
-      ellipse 62% 78% at 18% 112%,
-      color-mix(in srgb, var(--mode-accent-bright) 40%, var(--mode-aurora-bottom)) 0%,
-      transparent 68%
+      ellipse 58% 78% at 88% 112%,
+      color-mix(in srgb, var(--mode-accent) 64%, var(--mode-accent-bright) 10%) 0%,
+      color-mix(in srgb, var(--mode-accent) 26%, transparent) 46%,
+      transparent 76%
     ),
     radial-gradient(
-      ellipse 66% 82% at 84% 114%,
-      color-mix(in srgb, var(--mode-accent-deep) 34%, var(--mode-aurora-bottom)) 0%,
-      var(--mode-aurora-bottom-soft) 44%,
-      transparent 72%
+      ellipse 94% 58% at 50% 122%,
+      color-mix(in srgb, var(--mode-accent) 46%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent) 16%, transparent) 46%,
+      transparent 78%
     );
   will-change: opacity;
-  animation: agentAuroraBreath 7.5s ease-in-out infinite;
+  animation: agentAuroraBreath 8.5s ease-in-out infinite;
 }
 
 html[data-theme="dark"] .agent-aurora-top {
   background:
     radial-gradient(
-      ellipse 74% 76% at 12% -8%,
-      color-mix(in srgb, var(--mode-aurora-top) 90%, #000 20%) 0%,
-      color-mix(in srgb, var(--mode-accent) 38%, transparent) 42%,
-      transparent 72%
+      ellipse 34% 26% at 24% 46%,
+      color-mix(in srgb, var(--mode-accent-bright) 40%, transparent) 0%,
+      transparent 74%
     ),
     radial-gradient(
-      ellipse 62% 70% at 88% 0%,
-      color-mix(in srgb, var(--mode-accent) 46%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent-deep) 26%, transparent) 42%,
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 98% 74% at 50% -22%,
-      color-mix(in srgb, var(--mode-aurora-top) 88%, #000 12%) 0%,
-      color-mix(in srgb, var(--mode-aurora-top) 44%, transparent) 40%,
+      ellipse 38% 30% at 78% 50%,
+      color-mix(in srgb, var(--mode-accent) 42%, transparent) 0%,
       transparent 76%
+    ),
+    radial-gradient(
+      ellipse 52% 62% at 96% 2%,
+      color-mix(in srgb, var(--mode-accent) 50%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent-deep) 26%, transparent) 48%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 56% 72% at 4% -2%,
+      color-mix(in srgb, var(--mode-aurora-top) 70%, #05070a 30%) 0%,
+      color-mix(in srgb, var(--mode-aurora-top) 34%, transparent) 46%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 132% 88% at 50% -18%,
+      color-mix(in srgb, var(--mode-aurora-top) 62%, #08070b 38%) 0%,
+      color-mix(in srgb, var(--mode-aurora-top) 34%, transparent) 46%,
+      transparent 82%
     );
 }
 
 html[data-theme="dark"] .agent-aurora-plume-a {
-  opacity: 0.48;
+  opacity: 0.42;
 }
 
 html[data-theme="dark"] .agent-aurora-plume-b {
-  opacity: 0.56;
+  opacity: 0.5;
+}
+
+html[data-theme="dark"] .agent-aurora-plume-c {
+  opacity: 0.34;
+}
+
+html[data-theme="dark"] .agent-aurora-bottom {
+  background:
+    radial-gradient(
+      ellipse 46% 66% at 12% 108%,
+      color-mix(in srgb, var(--mode-accent-bright) 38%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent) 24%, transparent) 46%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 58% 78% at 88% 112%,
+      color-mix(in srgb, var(--mode-accent) 42%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent-deep) 24%, transparent) 48%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 94% 56% at 50% 122%,
+      color-mix(in srgb, var(--mode-accent) 32%, transparent) 0%,
+      transparent 78%
+    );
 }
 
 @keyframes agentAuroraDriftA {
   0%,
   100% {
-    opacity: 0.72;
+    opacity: 0.7;
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    opacity: 0.96;
-    transform: translate3d(4%, -4%, 0) scale(1.06);
+    opacity: 1;
+    transform: translate3d(4%, -4%, 0) scale(1.08);
   }
 }
 
 @keyframes agentAuroraDriftB {
   0%,
   100% {
-    opacity: 0.68;
+    opacity: 0.66;
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
@@ -1284,10 +1400,22 @@ html[data-theme="dark"] .agent-aurora-plume-b {
   }
 }
 
+@keyframes agentAuroraDriftC {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.86;
+    transform: translate3d(3%, 3%, 0) scale(1.06);
+  }
+}
+
 @keyframes agentAuroraBreath {
   0%,
   100% {
-    opacity: 0.76;
+    opacity: 0.78;
   }
   50% {
     opacity: 1;
@@ -1300,31 +1428,58 @@ html[data-theme="dark"] .agent-aurora-plume-b {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    color-mix(in srgb, var(--mode-accent-bright) 26%, transparent) 24%,
-    color-mix(in srgb, var(--mode-accent-bright) 74%, #ffffff 50%) 50%,
-    color-mix(in srgb, var(--mode-accent-bright) 26%, transparent) 76%,
+    color-mix(in srgb, var(--mode-accent-bright) 20%, transparent) 20%,
+    color-mix(in srgb, var(--mode-accent-bright) 58%, #ffffff 42%) 44%,
+    color-mix(in srgb, #ffffff 88%, var(--mode-accent-bright) 12%) 50%,
+    color-mix(in srgb, var(--mode-accent-bright) 58%, #ffffff 42%) 56%,
+    color-mix(in srgb, var(--mode-accent-bright) 20%, transparent) 80%,
     transparent 100%
   );
-  box-shadow: 0 0 14px 1px var(--mode-glow);
+  box-shadow:
+    0 0 8px 0 color-mix(in srgb, var(--mode-accent-bright) 48%, transparent),
+    0 0 22px 1px var(--mode-glow);
   transition: background 450ms ease, box-shadow 450ms ease;
+}
+
+/* Soft luminous bloom at the center of the razor-thin header rule. */
+.agent-header-glow-rule::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42%;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    color-mix(in srgb, #ffffff 82%, var(--mode-accent-bright) 18%) 0%,
+    color-mix(in srgb, var(--mode-accent-bright) 28%, transparent) 38%,
+    transparent 74%
+  );
+  filter: blur(2px);
+  opacity: 0.9;
+  pointer-events: none;
+  transition: background 450ms ease;
 }
 
 .agent-header-title-shadow {
   text-shadow:
-    0 1px 2px rgba(10, 8, 18, 0.34),
-    0 2px 16px rgba(10, 8, 18, 0.26);
+    0 1px 2px rgba(6, 12, 14, 0.36),
+    0 2px 16px rgba(6, 12, 14, 0.28);
 }
 
 .agent-header-subtitle {
-  color: color-mix(in srgb, #ffffff 86%, transparent);
-  text-shadow: 0 1px 8px rgba(10, 8, 18, 0.3);
+  color: color-mix(in srgb, var(--mode-accent-bright) 42%, #ffffff 58%);
+  text-shadow: 0 1px 8px rgba(6, 12, 14, 0.34);
   transition: color 450ms ease;
 }
 
 .agent-header-lock {
-  color: color-mix(in srgb, var(--mode-accent-bright) 62%, #ffffff 38%);
-  filter: drop-shadow(0 1px 4px rgba(10, 8, 18, 0.3));
-  transition: color 450ms ease;
+  color: color-mix(in srgb, var(--mode-accent-bright) 78%, #ffffff 22%);
+  filter:
+    drop-shadow(0 0 6px var(--mode-glow))
+    drop-shadow(0 1px 3px rgba(6, 12, 14, 0.34));
+  transition: color 450ms ease, filter 450ms ease;
 }
 
 /* Editorial frameless reply structured item: vertical mode accent bar + circular badge */
@@ -1359,19 +1514,26 @@ html[data-theme="dark"] .agent-editorial-num {
   transition: background 450ms ease, box-shadow 450ms ease;
 }
 
-/* Quick-launch floating pill above composer */
+/* Delicate translucent glass quick-launch pill above composer */
 .agent-mode-pill-btn {
   position: relative;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--mode-accent) 48%, transparent);
-  background-color: color-mix(in srgb, var(--surface) 64%, transparent);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 72%);
-  color: var(--mode-text);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--mode-accent) 26%, rgba(255, 255, 255, 0.88));
+  background-color: color-mix(in srgb, #ffffff 44%, transparent);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.3) 46%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+  color: color-mix(in srgb, var(--mode-text) 86%, var(--mode-accent-deep) 14%);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.6) inset,
-    0 4px 16px -10px var(--mode-glow);
+    0 1px 0 rgba(255, 255, 255, 0.86) inset,
+    0 -1px 0 rgba(255, 255, 255, 0.22) inset,
+    0 2px 10px -4px color-mix(in srgb, var(--mode-accent) 42%, transparent),
+    0 10px 26px -12px var(--mode-glow);
   transition:
     background-color 450ms ease,
     border-color 450ms ease,
@@ -1381,12 +1543,14 @@ html[data-theme="dark"] .agent-editorial-num {
 }
 
 html[data-theme="dark"] .agent-mode-pill-btn {
-  background-color: color-mix(in srgb, var(--surface) 66%, var(--mode-soft));
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 70%);
-  border-color: color-mix(in srgb, var(--mode-accent) 52%, transparent);
+  background-color: color-mix(in srgb, var(--surface) 46%, transparent);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 72%);
+  border-color: color-mix(in srgb, var(--mode-accent) 44%, rgba(255, 255, 255, 0.16));
+  color: var(--mode-text);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.08) inset,
-    0 4px 18px -8px var(--mode-glow);
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 2px 10px -4px color-mix(in srgb, var(--mode-accent) 50%, transparent),
+    0 10px 26px -12px var(--mode-glow);
 }
 
 .agent-mode-pill-btn::after {
@@ -1399,10 +1563,10 @@ html[data-theme="dark"] .agent-mode-pill-btn {
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--mode-accent-bright) 28%, transparent),
+    color-mix(in srgb, #ffffff 38%, var(--mode-accent-bright) 14%),
     transparent
   );
-  animation: agentPillSheen 5.2s ease-in-out infinite;
+  animation: agentPillSheen 6s ease-in-out infinite;
 }
 
 @keyframes agentPillSheen {
@@ -1429,16 +1593,17 @@ html[data-theme="dark"] .agent-mode-pill-btn {
   border-color: var(--mode-accent);
 }
 
-/* Vivid gradient circular mode-switcher & send buttons */
+/* Vivid gradient circular mode-switcher & glowing send buttons */
 .agent-mode-circle-btn {
   background:
-    radial-gradient(circle at 32% 22%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 48%),
-    linear-gradient(148deg, var(--mode-accent-bright) 0%, var(--mode-accent) 48%, var(--mode-accent-deep) 100%);
+    radial-gradient(circle at 32% 22%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0) 50%),
+    linear-gradient(150deg, var(--mode-accent-bright) 0%, var(--mode-accent) 46%, var(--mode-accent-deep) 100%);
   color: #ffffff;
   box-shadow:
-    0 4px 16px -4px var(--mode-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset 0 -2px 5px rgba(0, 0, 0, 0.16);
+    0 6px 18px -4px var(--mode-glow),
+    0 2px 6px -2px color-mix(in srgb, var(--mode-accent-deep) 40%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.18);
   transition:
     background 450ms ease,
     box-shadow 450ms ease,
@@ -1450,14 +1615,14 @@ html[data-theme="dark"] .agent-mode-pill-btn {
   animation: agentCirclePulse 3.6s ease-in-out infinite;
 }
 
-/* Keep the circular send button rich and crisp even before the user types */
+/* Keep the circular send button rich and glowing even before the user types */
 .agent-send-btn-idle {
-  opacity: 0.94;
+  opacity: 1;
   filter: none;
   box-shadow:
-    0 3px 12px -4px var(--mode-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 -2px 5px rgba(0, 0, 0, 0.14);
+    0 4px 14px -4px var(--mode-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.16);
   cursor: default;
 }
 
@@ -1477,16 +1642,23 @@ html[data-theme="dark"] .agent-mode-pill-btn {
   }
 }
 
-/* Frosted-glass bottom composer capsule */
+/* Frosted-glass bottom composer capsule with bright subtle rim highlight */
 .agent-composer-shell {
-  border-color: color-mix(in srgb, var(--mode-accent) 22%, rgba(255, 255, 255, 0.72));
-  background-color: color-mix(in srgb, var(--surface) 68%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--mode-accent) 20%, rgba(255, 255, 255, 0.86));
+  background-color: color-mix(in srgb, #ffffff 42%, transparent);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(255, 255, 255, 0.16) 44%,
+    rgba(255, 255, 255, 0.26) 100%
+  );
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
   box-shadow:
-    0 10px 34px -16px rgba(18, 16, 14, 0.22),
-    0 2px 14px -8px var(--mode-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 -1px 0 rgba(255, 255, 255, 0.3) inset,
+    0 14px 38px -18px rgba(12, 24, 26, 0.34),
+    0 6px 24px -10px var(--mode-glow);
   transition:
     background-color 450ms ease,
     border-color 450ms ease,
@@ -1494,20 +1666,50 @@ html[data-theme="dark"] .agent-mode-pill-btn {
 }
 
 html[data-theme="dark"] .agent-composer-shell {
-  border-color: color-mix(in srgb, var(--mode-accent) 30%, var(--line));
-  background-color: color-mix(in srgb, var(--surface) 64%, transparent);
+  border-color: color-mix(in srgb, var(--mode-accent) 32%, rgba(255, 255, 255, 0.14));
+  background-color: color-mix(in srgb, var(--surface) 54%, transparent);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.01) 46%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
   box-shadow:
-    0 12px 34px -14px rgba(0, 0, 0, 0.55),
-    0 2px 16px -8px var(--mode-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 -1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 16px 40px -16px rgba(0, 0, 0, 0.65),
+    0 6px 24px -10px var(--mode-glow);
 }
 
 .agent-composer-shell:focus-within {
-  border-color: color-mix(in srgb, var(--mode-accent) 56%, transparent);
+  border-color: color-mix(in srgb, var(--mode-accent) 48%, rgba(255, 255, 255, 0.6));
   box-shadow:
-    0 10px 34px -16px rgba(18, 16, 14, 0.24),
-    0 4px 22px -8px var(--mode-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    0 1px 0 rgba(255, 255, 255, 0.92) inset,
+    0 14px 38px -18px rgba(12, 24, 26, 0.34),
+    0 8px 28px -8px var(--mode-glow);
+}
+
+html[data-theme="dark"] .agent-composer-shell:focus-within {
+  border-color: color-mix(in srgb, var(--mode-accent) 56%, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 16px 40px -16px rgba(0, 0, 0, 0.65),
+    0 8px 28px -8px var(--mode-glow);
+}
+
+/* Single-line placeholder with clean ellipsis and no square focus outline. */
+.agent-composer-input {
+  overflow-x: hidden;
+  text-overflow: ellipsis;
+  caret-color: var(--mode-accent);
+}
+
+.agent-composer-input::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+  color: color-mix(in srgb, var(--muted) 82%, transparent);
 }
 
 /* ── Flagship Full-Width Two-Layer Liquid Tide Mode-Switch Sweep ─────── */
@@ -2165,6 +2367,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
   .agent-stream-cursor,
   .agent-aurora-plume-a,
   .agent-aurora-plume-b,
+  .agent-aurora-plume-c,
   .agent-aurora-bottom,
   .agent-mode-pill-btn::after,
   .agent-mode-circle-btn-live,
