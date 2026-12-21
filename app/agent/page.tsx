@@ -2,11 +2,16 @@
 
 import { Suspense, useEffect, useRef } from "react";
 import { AgentWorkspace } from "@/components/agent/agent-workspace";
+import { clearAgentConversationCache } from "@/lib/ai/agent/conversation-cache";
 import { useStudio } from "@/lib/data";
 
 const CONVERSATION_PARAM = "c";
 
-const AGENT_SESSION_PREFIXES = ["origin:agent:draft", "origin:agent:mode"];
+const AGENT_SESSION_PREFIXES = [
+  "origin:agent:draft",
+  "origin:agent:mode",
+  "origin:agent:cache",
+];
 
 function clearAgentSessionState(): void {
   if (typeof window === "undefined") return;
@@ -46,6 +51,7 @@ function AgentPageContent() {
     // switch: drop the active conversation id so nothing leaks across accounts.
     // Pre-hydration bumps are the first session resolving and keep `?c=`.
     if (previous.hydrated && hydrated && authEpoch !== previous.authEpoch) {
+      clearAgentConversationCache();
       clearConversationParam();
     }
   }, [authEpoch, hydrated]);

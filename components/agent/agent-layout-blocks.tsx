@@ -1,6 +1,6 @@
 "use client";
 
-
+import { memo } from "react";
 import { CheckCircle2, Info, Lightbulb, AlertTriangle, Check } from "lucide-react";
 import { MarkdownRenderer } from "@/components/agent/markdown-renderer";
 import { cn } from "@/lib/utils";
@@ -377,7 +377,11 @@ function BlockTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
+export const AgentLayoutBlocks = memo(function AgentLayoutBlocks({
+  blocks,
+}: {
+  blocks: LayoutBlock[];
+}) {
   return (
     <div className="space-y-5">
       {blocks.map((block, idx) => {
@@ -567,4 +571,4 @@ export function AgentLayoutBlocks({ blocks }: { blocks: LayoutBlock[] }) {
       })}
     </div>
   );
-}
+});

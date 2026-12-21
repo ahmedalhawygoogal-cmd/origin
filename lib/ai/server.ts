@@ -40,6 +40,31 @@ export async function authenticate(): Promise<AuthContext | null> {
   }
 }
 
+/**
+ * Starts the session lookup without awaiting it, so routes can run their
+ * RLS-scoped table queries in parallel with `auth.getUser()` instead of
+ * paying two sequential round trips. Callers must still await `user` and
+ * return 401 before using any query result.
+ */
+export interface PendingAuth {
+  supabase: SupabaseClient;
+  user: Promise<User | null>;
+}
+
+export async function beginAuthenticate(): Promise<PendingAuth | null> {
+  if (!isSupabaseConfigured) return null;
+  try {
+    const supabase = await getSupabaseServerClient();
+    const user = supabase.auth
+      .getUser()
+      .then(({ data, error }) => (error ? null : data.user))
+      .catch(() => null);
+    return { supabase, user };
+  } catch {
+    return null;
+  }
+}
+
 export interface StudioContext {
   project: Project;
   scene: Scene;

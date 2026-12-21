@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { authenticate, jsonError } from "@/lib/ai/server";
+import { authenticate, beginAuthenticate, jsonError } from "@/lib/ai/server";
 import type { AgentConversation } from "@/lib/ai/agent/types";
 
 /**
@@ -18,6 +18,9 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const headers = { "Cache-Control": "no-store" };
+
+/** Ordered by the `(user_id, updated_at desc)` index; only UI fields are read. */
+const CONVERSATION_COLUMNS = "id, project_id, title, created_at, updated_at";
 
 interface ConversationRow {
   id: string;
@@ -38,14 +41,20 @@ function toConversation(row: ConversationRow): AgentConversation {
 }
 
 export async function GET() {
-  const auth = await authenticate();
+  const auth = await beginAuthenticate();
   if (!auth) return jsonError("unauthenticated", 401);
 
-  const { data, error } = await auth.supabase
-    .from("agent_conversations")
-    .select("id, project_id, title, created_at, updated_at")
-    .order("updated_at", { ascending: false })
-    .limit(100);
+  // The session check and the RLS-scoped query run together: one round trip
+  // instead of two. RLS still hides every row when the session is missing.
+  const [user, { data, error }] = await Promise.all([
+    auth.user,
+    auth.supabase
+      .from("agent_conversations")
+      .select(CONVERSATION_COLUMNS)
+      .order("updated_at", { ascending: false })
+      .limit(100),
+  ]);
+  if (!user) return jsonError("unauthenticated", 401);
   if (error) {
     console.error(`[origin] agent conversations list failed: ${error.message}`);
     return jsonError("server", 503);

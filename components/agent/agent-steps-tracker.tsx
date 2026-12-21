@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, ChevronDown, Loader2 } from "lucide-react";
 import type { AgentStep } from "@/lib/ai/agent/types";
 import { formatStepLabel } from "@/components/agent/agent-labels";
@@ -17,7 +17,7 @@ function stepCountLabel(count: number): string {
  * One calm, collapsible progress row per turn.
  * It renders only real backend step events: active, done, or error.
  */
-export function AgentStepsTracker({
+export const AgentStepsTracker = memo(function AgentStepsTracker({
   steps,
   running,
 }: {
@@ -139,4 +139,4 @@ export function AgentStepsTracker({
       </div>
     </section>
   );
-}
+});

@@ -1,11 +1,13 @@
 "use client";
 
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
+  type RefObject,
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -36,10 +38,21 @@ import {
   AgentClientError,
   decideAgentCard,
   deleteAgentConversation,
-  getAgentConversation,
-  listAgentConversations,
   streamAgentChat,
+  type AgentConversationDetail,
 } from "@/lib/ai/agent/client";
+import { AgentBackdrop, type AgentModeWave } from "@/components/agent/agent-backdrop";
+import {
+  agentCacheScope,
+  getConversationDetailCache,
+  getConversationListCache,
+  invalidateConversationDetailCache,
+  loadAgentConversationDetail,
+  loadAgentConversationList,
+  setActiveAgentCacheScope,
+  setConversationDetailCache,
+  setConversationListCache,
+} from "@/lib/ai/agent/conversation-cache";
 import type {
   AgentCard,
   AgentCardAction,
@@ -159,8 +172,8 @@ type StarterItem = {
 /** Matches the `max-h-40` class on the composer textarea (160px). */
 const TEXTAREA_MAX_HEIGHT = 160;
 
-/** Tide handoff lands ~39% into the 1400ms lead sheet; cleanup clears the 1650ms glaze. */
-const MODE_WAVE_THEME_DELAY_MS = 548;
+/** Tide handoff lands ~41% into the 1320ms lead sheet; cleanup clears the 1620ms glaze. */
+const MODE_WAVE_THEME_DELAY_MS = 540;
 const MODE_WAVE_CLEANUP_MS = 1680;
 
 const PROJECT_STARTERS: StarterItem[] = [
@@ -430,9 +443,204 @@ function buildTimelineFromHistory(
   return entries.map((item) => item.entry);
 }
 
+type AgentTimelineProps = {
+  scrollRef: RefObject<HTMLElement | null>;
+  onScroll: () => void;
+  onContentClick: () => void;
+  turns: TimelineTurn[];
+  streaming: boolean;
+  loadingConversation: boolean;
+  restoringConversation: boolean;
+  activeSceneInfo: { scene: { title: string }; number: number } | null;
+  onDismissScene: () => void;
+  starters: StarterItem[];
+  welcomeTitle: string;
+  welcomeSubtitle: string;
+  WelcomeIcon: LucideIcon;
+  cardBusy: Record<string, AgentCardAction | null>;
+  cardErrors: Record<string, string | null>;
+  onStarter: (prompt: string, mode: AgentMode) => void;
+  onDecide: (cardId: string, action: AgentCardAction) => void;
+};
+
+/**
+ * Memoized message list. Typing in the composer and unrelated chrome state do
+ * not touch this subtree; completed replies, cards and steps are memoized too.
+ */
+const AgentTimeline = memo(function AgentTimeline({
+  scrollRef,
+  onScroll,
+  onContentClick,
+  turns,
+  streaming,
+  loadingConversation,
+  restoringConversation,
+  activeSceneInfo,
+  onDismissScene,
+  starters,
+  welcomeTitle,
+  welcomeSubtitle,
+  WelcomeIcon,
+  cardBusy,
+  cardErrors,
+  onStarter,
+  onDecide,
+}: AgentTimelineProps) {
+  return (
+    <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <main
+        ref={scrollRef}
+        onScroll={onScroll}
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pt-3 pb-5 sm:px-6 sm:pt-4 sm:pb-7"
+        onClick={onContentClick}
+      >
+        <div className="mx-auto flex min-w-0 max-w-2xl flex-col gap-6 pb-6">
+          {activeSceneInfo ? (
+            <div className="flex justify-center">
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface/85 px-3 py-1 text-[11px] font-medium text-ink-soft">
+                <span className="truncate">
+                  المشهد {activeSceneInfo.number}:{" "}
+                  {activeSceneInfo.scene.title || "بدون عنوان"}
+                </span>
+                <button
+                  type="button"
+                  onClick={onDismissScene}
+                  aria-label="إزالة سياق المشهد"
+                  className="rounded-full p-0.5 text-muted outline-none hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            </div>
+          ) : null}
+
+          {loadingConversation || restoringConversation ? (
+            <div className="flex items-center justify-center gap-2 py-20 text-[13px] font-medium text-muted">
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--mode-text)]" />
+              <span>جارٍ استعادة المحادثة…</span>
+            </div>
+          ) : turns.length === 0 ? (
+            <section className="animate-fade-up mx-auto flex w-full max-w-lg flex-col items-center pt-10 text-center sm:pt-14">
+              <span className="agent-mode-circle-btn grid h-12 w-12 place-items-center rounded-2xl">
+                <WelcomeIcon strokeWidth={1.85} className="h-5 w-5 text-white" />
+              </span>
+
+              <h1 className="mt-4 font-manga text-[22px] font-bold leading-tight text-ink sm:text-[24px]">
+                {welcomeTitle}
+              </h1>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                {welcomeSubtitle}
+              </p>
+
+              {/* Calm hairline starter rows on open canvas */}
+              <div className="mt-7 w-full space-y-2 text-right">
+                {starters.map((item) => {
+                  const StarterIcon = item.icon;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => onStarter(item.prompt, item.mode)}
+                      disabled={streaming || loadingConversation}
+                      className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface/70 px-3.5 py-3 text-right outline-none transition-colors hover:border-[var(--mode-border)] hover:bg-surface focus:outline-none focus-visible:outline-none disabled:opacity-60"
+                    >
+                      <StarterIcon className="agent-mode-transition h-4 w-4 shrink-0 text-[var(--mode-text)]" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-semibold text-ink">
+                          {item.label}
+                        </span>
+                        <span className="mt-0.5 line-clamp-1 block text-[12px] text-muted">
+                          {item.prompt}
+                        </span>
+                      </span>
+                      <ChevronLeft className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:-translate-x-0.5 group-hover:text-ink" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : (
+            <>
+              {turns.map((turn, turnIndex) => {
+                const isRunningTurn =
+                  streaming && turnIndex === turns.length - 1;
+                const userModeOption =
+                  turn.user?.mode && turn.user.mode !== "free"
+                    ? getAgentModeOption(turn.user.mode)
+                    : null;
+                const UserModeIcon = userModeOption?.icon;
+
+                return (
+                  <div key={turn.key} className="flex min-w-0 flex-col gap-3.5">
+                    {turn.user ? (
+                      <div className="agent-msg-enter min-w-0 max-w-[85%] self-start break-words rounded-3xl rounded-ss-lg bg-paper-2 px-4 py-2.5 text-ink sm:max-w-[76%]">
+                        {userModeOption && UserModeIcon ? (
+                          <span
+                            data-agent-mode={userModeOption.value}
+                            className="mb-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--mode-text)]"
+                          >
+                            <UserModeIcon className="h-3 w-3 shrink-0" />
+                            {userModeOption.label}
+                          </span>
+                        ) : null}
+                        <p
+                          dir="auto"
+                          className="bidi whitespace-pre-wrap break-words text-[14.5px] leading-7"
+                        >
+                          {turn.user.content}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {turn.steps.length > 0 || isRunningTurn ? (
+                      <AgentStepsTracker
+                        steps={turn.steps}
+                        running={isRunningTurn}
+                      />
+                    ) : null}
+
+                    {turn.assistants.map((entry) => {
+                      const effectiveMode =
+                        entry.mode ?? inferAgentModeFromContent(entry.content);
+                      return (
+                        <AgentResponseCard
+                          key={entry.id}
+                          content={entry.content}
+                          mode={effectiveMode}
+                          streaming={entry.streaming}
+                          provider={entry.provider}
+                          model={entry.model}
+                        />
+                      );
+                    })}
+
+                    {turn.cards.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="w-full min-w-0 max-w-full"
+                      >
+                        <AgentCardView
+                          card={entry.card}
+                          busyAction={cardBusy[entry.card.id] ?? null}
+                          errorText={cardErrors[entry.card.id] ?? null}
+                          onDecide={onDecide}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+});
+
 export function AgentWorkspace() {
   const searchParams = useSearchParams();
-  const { db, hydrated, actions } = useStudio();
+  const { db, hydrated, actions, authEpoch } = useStudio();
 
   const urlProjectId = searchParams.get("projectId")?.trim() || null;
   const urlSceneId = searchParams.get("sceneId")?.trim() || null;
@@ -478,7 +686,6 @@ export function AgentWorkspace() {
   const deletingConvIdRef = useRef<string | null>(null);
   const turnSeqRef = useRef(0);
   const lastAttemptRef = useRef<{ text: string; mode: AgentMode } | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const nearBottomRef = useRef(true);
   const [showScrollButton, setShowScrollButton] = useState(false);
@@ -491,12 +698,18 @@ export function AgentWorkspace() {
   const initialRestoreRef = useRef(false);
   const draftReadyRef = useRef(false);
   const instantScrollRef = useRef(false);
+  const initialPrefetchRef = useRef(false);
+  const initialListPromiseRef = useRef<Promise<AgentConversation[]> | null>(null);
+  const appliedStampRef = useRef<{ id: string; stamp: string } | null>(null);
+  const conversationsReadyRef = useRef(false);
+  const cacheScopeRef = useRef<string | null>(null);
+  const sendMessageRef = useRef<(text: string, mode?: AgentMode) => Promise<void>>(
+    async () => {},
+  );
 
   const shellRef = useRef<HTMLDivElement>(null);
-  const [modeWave, setModeWave] = useState<{
-    key: number;
-    mode: AgentMode;
-  } | null>(null);
+  const [modeWave, setModeWave] = useState<AgentModeWave | null>(null);
+  const [ambientPaused, setAmbientPaused] = useState(false);
   const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
   const btnPulseSeqRef = useRef(0);
@@ -531,6 +744,32 @@ export function AgentWorkspace() {
     () => getAgentModeOption(quickMode),
     [quickMode],
   );
+
+  // Cache scope is user + auth epoch, known only once the studio has hydrated.
+  const cacheScope = useMemo(
+    () => (hydrated ? agentCacheScope(db.profile.id, authEpoch) : null),
+    [authEpoch, db.profile.id, hydrated],
+  );
+  useEffect(() => {
+    cacheScopeRef.current = cacheScope;
+    setActiveAgentCacheScope(cacheScope);
+  }, [cacheScope]);
+
+  // Ambient Aurora / pill / button loops pause while the tab is hidden.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const syncVisibility = () =>
+      setAmbientPaused(document.visibilityState === "hidden");
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => document.removeEventListener("visibilitychange", syncVisibility);
+  }, []);
+
+  // Keep the local conversation list cache in sync after the first load.
+  useEffect(() => {
+    if (!conversationsReadyRef.current) return;
+    if (cacheScope) setConversationListCache(cacheScope, conversations);
+  }, [cacheScope, conversations]);
 
   const triggerBtnPulse = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -652,20 +891,29 @@ export function AgentWorkspace() {
     instantScrollRef.current = false;
   }, [timeline, streaming]);
 
-  function handleTimelineScroll() {
+  const handleTimelineScroll = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
     const near = distance <= NEAR_BOTTOM_PX;
     nearBottomRef.current = near;
     setShowScrollButton((prev) => (prev === !near ? prev : !near));
-  }
+  }, []);
 
-  function jumpToLatest() {
+  const handleContentClick = useCallback(() => {
+    setScopeOpen(false);
+    setModeMenuOpen(false);
+  }, []);
+
+  const handleDismissScene = useCallback(() => {
+    setSceneContextActive(false);
+  }, []);
+
+  const jumpToLatest = useCallback(() => {
     nearBottomRef.current = true;
     setShowScrollButton(false);
     scrollToLatest(true);
-  }
+  }, [scrollToLatest]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -713,27 +961,37 @@ export function AgentWorkspace() {
     };
   }, []);
 
-  function lifecycleSignal() {
+  const lifecycleSignal = useCallback(() => {
     if (!lifecycleAbortRef.current || lifecycleAbortRef.current.signal.aborted) {
       lifecycleAbortRef.current = new AbortController();
     }
     return lifecycleAbortRef.current.signal;
-  }
+  }, []);
 
   const loadHistory = useCallback(async () => {
     historyAbortRef.current?.abort();
     const controller = new AbortController();
     historyAbortRef.current = controller;
     const seq = ++historySeqRef.current;
-    setHistoryLoading(true);
-    setHistoryError(null);
+    const scope = cacheScopeRef.current;
+    const cached = scope ? getConversationListCache(scope) : null;
+    if (cached) {
+      conversationsReadyRef.current = true;
+      setConversations(cached);
+      setHistoryError(null);
+    }
+    setHistoryLoading(!cached);
     try {
-      const list = await listAgentConversations({ signal: controller.signal });
+      // Single-flight with the initial list request; refreshes the cache.
+      const list = await loadAgentConversationList();
       if (historySeqRef.current !== seq || !mountedRef.current) return;
+      conversationsReadyRef.current = true;
       setConversations(list);
     } catch (error) {
       if (historySeqRef.current !== seq || !mountedRef.current) return;
       if (error instanceof Error && error.name === "AbortError") return;
+      // A cached list stays visible when the silent refresh fails.
+      if (cached) return;
       if (error instanceof AgentClientError) {
         setHistoryError(error.message || formatAgentError(error.code));
       } else {
@@ -788,6 +1046,61 @@ export function AgentWorkspace() {
     setScopeOpen(false);
   }
 
+  const applyConversationDetail = useCallback(
+    (detail: AgentConversationDetail, options: { refresh?: boolean } = {}) => {
+      const refresh = Boolean(options.refresh);
+      const incoming = detail.conversation;
+      const stamp = `${incoming.updatedAt}:${detail.messages.length}:${detail.cards
+        .map((card) => card.status)
+        .join(",")}`;
+      const previousStamp = appliedStampRef.current;
+      appliedStampRef.current = { id: incoming.id, stamp };
+
+      if (!refresh) {
+        conversationIdRef.current = incoming.id;
+        setConversationId(incoming.id);
+        syncConversationParam(incoming.id);
+        const boundProjectId =
+          validProjectId(db.projects, incoming.projectId) ??
+          pickWorldId(db.projects, [readStoredWorldId(), urlProjectId]);
+        setSelectedProjectId(boundProjectId);
+        writeStoredWorldId(boundProjectId);
+        setSceneContextActive(
+          Boolean(urlSceneId && boundProjectId && boundProjectId === urlProjectId),
+        );
+        const storedMode = readStoredMode(incoming.id);
+        setQuickMode(storedMode ?? inferModeFromMessages(detail.messages) ?? "free");
+        draftReadyRef.current = true;
+        setDraft(readStoredDraft(incoming.id));
+        setCardErrors({});
+        instantScrollRef.current = true;
+        nearBottomRef.current = true;
+        setShowScrollButton(false);
+        setHistoryOpen(false);
+      }
+
+      conversationsReadyRef.current = true;
+      setConversations((prev) => {
+        if (prev.some((conv) => conv.id === incoming.id)) {
+          return prev.map((conv) => (conv.id === incoming.id ? incoming : conv));
+        }
+        return [incoming, ...prev];
+      });
+
+      // A silent refresh with identical data skips the timeline rebuild.
+      if (
+        refresh &&
+        previousStamp &&
+        previousStamp.id === incoming.id &&
+        previousStamp.stamp === stamp
+      ) {
+        return;
+      }
+      setTimeline(buildTimelineFromHistory(detail.messages, detail.cards));
+    },
+    [db.projects, urlProjectId, urlSceneId],
+  );
+
   const selectConversation = useCallback(
     async (id: string, options: { fromUrl?: boolean } = {}) => {
       const fromUrl = Boolean(options.fromUrl);
@@ -796,43 +1109,36 @@ export function AgentWorkspace() {
       const loadController = new AbortController();
       loadAbortRef.current = loadController;
       const loadSeq = ++loadSeqRef.current;
-      setLoadingConversation(true);
+      const scope = cacheScopeRef.current;
+      const cached = scope ? getConversationDetailCache(scope, id) : null;
       setErrorBanner(null);
-      try {
-        const detail = await getAgentConversation(id, { signal: loadController.signal });
-        if (loadSeqRef.current !== loadSeq) return;
-        conversationIdRef.current = detail.conversation.id;
-        setConversationId(detail.conversation.id);
-        syncConversationParam(detail.conversation.id);
-        const boundProjectId =
-          validProjectId(db.projects, detail.conversation.projectId) ??
-          pickWorldId(db.projects, [readStoredWorldId(), urlProjectId]);
-        setSelectedProjectId(boundProjectId);
-        writeStoredWorldId(boundProjectId);
-        setConversations((prev) => {
-          if (prev.some((conv) => conv.id === detail.conversation.id)) {
-            return prev.map((conv) =>
-              conv.id === detail.conversation.id ? detail.conversation : conv,
-            );
-          }
-          return [detail.conversation, ...prev];
+
+      // Stale-while-revalidate: paint the cached thread at once, then refresh
+      // it silently. The request is shared with any in-flight prefetch.
+      if (cached) {
+        applyConversationDetail(cached, {
+          refresh: conversationIdRef.current === cached.conversation.id,
         });
-        setSceneContextActive(
-          Boolean(urlSceneId && boundProjectId && boundProjectId === urlProjectId),
-        );
-        const storedMode = readStoredMode(detail.conversation.id);
-        setQuickMode(storedMode ?? inferModeFromMessages(detail.messages) ?? "free");
-        draftReadyRef.current = true;
-        setDraft(readStoredDraft(detail.conversation.id));
-        setCardErrors({});
-        instantScrollRef.current = true;
-        nearBottomRef.current = true;
-        setShowScrollButton(false);
-        setTimeline(buildTimelineFromHistory(detail.messages, detail.cards));
+        setHistoryOpen(false);
+        setRestoringConversation(false);
+      } else {
+        setLoadingConversation(true);
+      }
+
+      try {
+        const detail = await loadAgentConversationDetail(id);
+        if (loadSeqRef.current !== loadSeq) return;
+        const activeScope = cacheScopeRef.current;
+        if (activeScope) setConversationDetailCache(activeScope, detail);
+        applyConversationDetail(detail, {
+          refresh: conversationIdRef.current === detail.conversation.id,
+        });
         setHistoryOpen(false);
       } catch (error) {
         if (loadSeqRef.current !== loadSeq) return;
         if (error instanceof Error && error.name === "AbortError") return;
+        // A failed silent refresh keeps the cached thread on screen.
+        if (cached) return;
         const code = error instanceof AgentClientError ? error.code : "network";
         if (fromUrl) {
           // A refresh into a missing or foreign conversation falls back to a
@@ -878,24 +1184,64 @@ export function AgentWorkspace() {
         }
       }
     },
-    [cancelActiveTurn, db.projects, urlProjectId, urlSceneId],
+    [applyConversationDetail, cancelActiveTurn],
   );
+
+  // Start conversation list + deep-linked detail early, in parallel with the
+  // studio load, instead of waiting for hydration and chaining two requests.
+  useEffect(() => {
+    if (!hydrated && authEpoch === 0) return;
+    if (initialPrefetchRef.current) return;
+    initialPrefetchRef.current = true;
+
+    const listPromise = loadAgentConversationList();
+    initialListPromiseRef.current = listPromise;
+    listPromise.catch(() => {});
+
+    const raw = initialConversationRef.current;
+    const urlId = raw && UUID_RE.test(raw) ? raw : null;
+    if (urlId) {
+      // Shares this in-flight request with selectConversation → no duplicate fetch.
+      loadAgentConversationDetail(urlId).catch(() => {});
+    }
+  }, [authEpoch, hydrated]);
 
   useEffect(() => {
     if (initialRestoreRef.current || !hydrated) return;
+    const listPromise = initialListPromiseRef.current;
+    if (!listPromise) return;
     initialRestoreRef.current = true;
     const raw = initialConversationRef.current;
+    const scope = cacheScopeRef.current;
 
     void (async () => {
+      const cachedList = scope ? getConversationListCache(scope) : null;
       let list: AgentConversation[] | null = null;
-      try {
-        list = await listAgentConversations({ signal: lifecycleSignal() });
-        if (!mountedRef.current) return;
-        setConversations(list);
-      } catch (error) {
-        if (!mountedRef.current) return;
-        if (error instanceof Error && error.name === "AbortError") return;
-        list = null;
+      let listFromCache = false;
+      if (cachedList && cachedList.length > 0) {
+        // Paint the cached list now; the network list refreshes it silently.
+        list = cachedList;
+        listFromCache = true;
+        conversationsReadyRef.current = true;
+        setConversations(cachedList);
+        void listPromise
+          .then((fresh) => {
+            if (!mountedRef.current) return;
+            conversationsReadyRef.current = true;
+            setConversations(fresh);
+          })
+          .catch(() => {});
+      } else {
+        try {
+          list = await listPromise;
+          if (!mountedRef.current) return;
+          conversationsReadyRef.current = true;
+          setConversations(list);
+        } catch (error) {
+          if (!mountedRef.current) return;
+          if (error instanceof Error && error.name === "AbortError") return;
+          list = null;
+        }
       }
       if (!mountedRef.current) return;
 
@@ -903,11 +1249,13 @@ export function AgentWorkspace() {
       const urlConversation =
         urlId && list ? list.find((conv) => conv.id === urlId) ?? null : null;
       if (raw && !urlId) syncConversationParam(null);
-      if (urlId && list && !urlConversation) syncConversationParam(null);
+      if (urlId && list && !urlConversation && !listFromCache) {
+        syncConversationParam(null);
+      }
 
       // A valid `?c=` thread wins; otherwise reopen the last thread for the
       // active/last-used world. Only a missing thread leaves a blank welcome.
-      if (urlId && (!list || urlConversation)) {
+      if (urlId && (!list || urlConversation || listFromCache)) {
         const linkedProjectId = validProjectId(db.projects, urlConversation?.projectId);
         if (linkedProjectId) {
           setSelectedProjectId(linkedProjectId);
@@ -941,7 +1289,7 @@ export function AgentWorkspace() {
       setRestoringConversation(false);
       setSceneContextActive(Boolean(targetWorld && targetWorld === urlProjectId && urlSceneId));
     })();
-  }, [hydrated, selectConversation, db.projects, urlProjectId, urlSceneId]);
+  }, [cacheScope, hydrated, selectConversation, db.projects, urlProjectId, urlSceneId]);
 
   async function switchWorld(nextProjectId: string) {
     const targetWorld = validProjectId(db.projects, nextProjectId);
@@ -971,13 +1319,15 @@ export function AgentWorkspace() {
 
     let list: AgentConversation[] | null = null;
     try {
-      list = await listAgentConversations({ signal: lifecycleSignal() });
+      list = await loadAgentConversationList();
       if (!mountedRef.current) return;
+      conversationsReadyRef.current = true;
       setConversations(list);
     } catch (error) {
       if (!mountedRef.current) return;
       if (error instanceof Error && error.name === "AbortError") return;
-      list = null;
+      const scope = cacheScopeRef.current;
+      list = scope ? getConversationListCache(scope) : null;
     }
     if (!mountedRef.current) return;
 
@@ -1005,6 +1355,10 @@ export function AgentWorkspace() {
     try {
       await deleteAgentConversation(id, { signal });
       if (!mountedRef.current || signal.aborted) return;
+      const scope = cacheScopeRef.current;
+      if (scope) invalidateConversationDetailCache(scope, id);
+      if (appliedStampRef.current?.id === id) appliedStampRef.current = null;
+      conversationsReadyRef.current = true;
       setConversations((prev) => prev.filter((item) => item.id !== id));
       if (conversationIdRef.current === id) {
         startNewConversation();
@@ -1036,6 +1390,12 @@ export function AgentWorkspace() {
     }
     if (conversationId) {
       writeStoredMode(conversationId, effectiveMode);
+      // The transcript is about to change: never reopen a stale cached copy.
+      const scope = cacheScopeRef.current;
+      if (scope) {
+        invalidateConversationDetailCache(scope, conversationId);
+        appliedStampRef.current = null;
+      }
     }
     lastAttemptRef.current = { text: trimmed, mode: effectiveMode };
 
@@ -1056,6 +1416,42 @@ export function AgentWorkspace() {
     let streamedAssistantText = "";
     // Cards stay hidden until the reply is complete; never pop up mid-stream.
     const liveCards: AgentCard[] = [];
+
+    // Coalesce streamed deltas into one render per animation frame so fast
+    // token bursts on mobile never trigger a render per network chunk.
+    let pendingDelta = "";
+    let deltaRaf: number | null = null;
+    const appendAssistantDelta = (chunk: string) => {
+      setTimeline((prev) => {
+        const existingIdx = prev.findIndex((item) => item.id === assistantEntryId);
+        if (existingIdx === -1) {
+          return [
+            ...prev,
+            {
+              id: assistantEntryId,
+              kind: "assistant",
+              content: chunk,
+              mode: effectiveMode,
+              streaming: true,
+            },
+          ];
+        }
+        return prev.map((item, idx) => {
+          if (idx !== existingIdx || item.kind !== "assistant") return item;
+          return { ...item, content: item.content + chunk, streaming: true };
+        });
+      });
+    };
+    const flushPendingDelta = () => {
+      if (deltaRaf !== null) {
+        window.cancelAnimationFrame(deltaRaf);
+        deltaRaf = null;
+      }
+      if (!pendingDelta) return;
+      const chunk = pendingDelta;
+      pendingDelta = "";
+      appendAssistantDelta(chunk);
+    };
 
     setTimeline((prev) => [
       ...prev,
@@ -1104,25 +1500,20 @@ export function AgentWorkspace() {
           onDelta: (text) => {
             if (!isActiveTurn() || !text) return;
             streamedAssistantText += text;
-            setTimeline((prev) => {
-              const existingIdx = prev.findIndex((item) => item.id === assistantEntryId);
-              if (existingIdx === -1) {
-                return [
-                  ...prev,
-                  {
-                    id: assistantEntryId,
-                    kind: "assistant",
-                    content: text,
-                    mode: effectiveMode,
-                    streaming: true,
-                  },
-                ];
-              }
-              return prev.map((item, idx) => {
-                if (idx !== existingIdx || item.kind !== "assistant") return item;
-                return { ...item, content: item.content + text, streaming: true };
+            pendingDelta += text;
+            if (deltaRaf === null) {
+              deltaRaf = window.requestAnimationFrame(() => {
+                deltaRaf = null;
+                if (!pendingDelta) return;
+                if (!isActiveTurn()) {
+                  pendingDelta = "";
+                  return;
+                }
+                const chunk = pendingDelta;
+                pendingDelta = "";
+                appendAssistantDelta(chunk);
               });
-            });
+            }
           },
           onCard: (card) => {
             if (!isActiveTurn()) return;
@@ -1130,10 +1521,17 @@ export function AgentWorkspace() {
           },
           onDone: (frame) => {
             if (!isActiveTurn()) return;
+            flushPendingDelta();
             conversationIdRef.current = frame.conversationId;
             setConversationId(frame.conversationId);
             syncConversationParam(frame.conversationId);
             writeStoredMode(frame.conversationId, effectiveMode);
+            const scopeNow = cacheScopeRef.current;
+            if (scopeNow) {
+              invalidateConversationDetailCache(scopeNow, frame.conversationId);
+            }
+            appliedStampRef.current = null;
+            conversationsReadyRef.current = true;
             const now = new Date().toISOString();
             setConversations((prev) => {
               if (prev.some((conv) => conv.id === frame.conversationId)) {
@@ -1191,6 +1589,7 @@ export function AgentWorkspace() {
           },
           onError: (frame) => {
             if (!isActiveTurn()) return;
+            flushPendingDelta();
             if (frame.conversationId) {
               conversationIdRef.current = frame.conversationId;
               setConversationId(frame.conversationId);
@@ -1222,6 +1621,7 @@ export function AgentWorkspace() {
       );
     } catch (error) {
       if (!isActiveTurn()) return;
+      flushPendingDelta();
       if (error instanceof Error && error.name === "AbortError") {
         setTimeline((prev) =>
           prev.map((item) =>
@@ -1242,6 +1642,7 @@ export function AgentWorkspace() {
         });
       }
     } finally {
+      flushPendingDelta();
       if (activeTurnRef.current === turnId) {
         activeTurnRef.current = null;
         streamingRef.current = false;
@@ -1273,274 +1674,88 @@ export function AgentWorkspace() {
     void sendMessage(seed, quickMode);
   }
 
-  async function handleCardDecision(cardId: string, action: AgentCardAction) {
-    if (cardBusyRef.current.has(cardId)) return;
-    cardBusyRef.current.add(cardId);
-    setCardBusy((prev) => ({ ...prev, [cardId]: action }));
-    setCardErrors((prev) => ({ ...prev, [cardId]: null }));
-    const signal = lifecycleSignal();
+  const handleCardDecision = useCallback(
+    async (cardId: string, action: AgentCardAction) => {
+      if (cardBusyRef.current.has(cardId)) return;
+      cardBusyRef.current.add(cardId);
+      setCardBusy((prev) => ({ ...prev, [cardId]: action }));
+      setCardErrors((prev) => ({ ...prev, [cardId]: null }));
+      const signal = lifecycleSignal();
 
-    try {
-      const response = await decideAgentCard(cardId, action, { signal });
-      if (!mountedRef.current || signal.aborted) return;
-      setTimeline((prev) =>
-        prev.map((item) =>
-          item.kind === "card" && item.card.id === cardId
-            ? { ...item, card: response.card }
-            : item,
-        ),
-      );
-      if (!response.ok) {
-        setCardErrors((prev) => ({
-          ...prev,
-          [cardId]: response.error || formatAgentError("server"),
-        }));
+      try {
+        const response = await decideAgentCard(cardId, action, { signal });
+        if (!mountedRef.current || signal.aborted) return;
+        setTimeline((prev) =>
+          prev.map((item) =>
+            item.kind === "card" && item.card.id === cardId
+              ? { ...item, card: response.card }
+              : item,
+          ),
+        );
+        if (response.card) {
+          const cid = conversationIdRef.current;
+          const scope = cacheScopeRef.current;
+          if (cid && scope) {
+            invalidateConversationDetailCache(scope, cid);
+            appliedStampRef.current = null;
+          }
+        }
+        if (!response.ok) {
+          setCardErrors((prev) => ({
+            ...prev,
+            [cardId]: response.error || formatAgentError("server"),
+          }));
+        }
+        if (response.ok && response.card.status === "applied") {
+          void actions.refreshRemote();
+        }
+      } catch (error) {
+        if (!mountedRef.current || signal.aborted) return;
+        if (error instanceof Error && error.name === "AbortError") return;
+        const message =
+          error instanceof AgentClientError
+            ? error.message || formatAgentError(error.code)
+            : "تعذّر حفظ القرار على البطاقة، حاول مرة أخرى.";
+        setCardErrors((prev) => ({ ...prev, [cardId]: message }));
+      } finally {
+        cardBusyRef.current.delete(cardId);
+        if (mountedRef.current) {
+          setCardBusy((prev) => ({ ...prev, [cardId]: null }));
+        }
       }
-      if (response.ok && response.card.status === "applied") {
-        void actions.refreshRemote();
-      }
-    } catch (error) {
-      if (!mountedRef.current || signal.aborted) return;
-      if (error instanceof Error && error.name === "AbortError") return;
-      const message =
-        error instanceof AgentClientError
-          ? error.message || formatAgentError(error.code)
-          : "تعذّر حفظ القرار على البطاقة، حاول مرة أخرى.";
-      setCardErrors((prev) => ({ ...prev, [cardId]: message }));
-    } finally {
-      cardBusyRef.current.delete(cardId);
-      if (mountedRef.current) {
-        setCardBusy((prev) => ({ ...prev, [cardId]: null }));
-      }
-    }
-  }
+    },
+    [actions, lifecycleSignal],
+  );
 
   const displayTurns = useMemo(() => groupTimelineIntoTurns(timeline), [timeline]);
 
-  const starters: StarterItem[] =
-    quickMode === "free"
-      ? activeProject
-        ? PROJECT_STARTERS
-        : GLOBAL_STARTERS
-      : activeModeOption.starters.map((item) => ({
-          ...item,
-          mode: quickMode,
-        }));
+  const starters = useMemo<StarterItem[]>(() => {
+    if (quickMode === "free") return activeProject ? PROJECT_STARTERS : GLOBAL_STARTERS;
+    return activeModeOption.starters.map((item) => ({
+      ...item,
+      mode: quickMode,
+    }));
+  }, [activeModeOption, activeProject, quickMode]);
   const ActiveModeIcon = activeModeOption.icon;
+
+  // Keep the stable starter callback pointed at the latest sendMessage closure.
+  useEffect(() => {
+    sendMessageRef.current = sendMessage;
+  });
+  const handleStarter = useCallback((prompt: string, mode: AgentMode) => {
+    void sendMessageRef.current(prompt, mode);
+  }, []);
 
   return (
     <div
       ref={shellRef}
       dir="rtl"
       data-agent-mode={visualMode}
+      data-agent-ambient={ambientPaused ? "paused" : "running"}
       className="agent-shell relative flex h-dvh flex-col overflow-hidden bg-paper text-ink"
     >
-      {/* Silky layered top Aurora mesh with soft canvas dissolve */}
-      <div
-        aria-hidden="true"
-        className="agent-aurora-mask-top pointer-events-none absolute inset-x-0 top-0 z-0 h-[min(42dvh,340px)] overflow-hidden"
-      >
-        <div className="agent-aurora-top absolute inset-0" />
-        <div className="agent-aurora-plume-a absolute inset-0" />
-        <div className="agent-aurora-plume-b absolute inset-0" />
-        <div className="agent-aurora-plume-c absolute inset-0" />
-        {modeWave ? (
-          <div
-            key={`aurora-bloom-${modeWave.key}`}
-            data-agent-mode={modeWave.mode}
-            className="agent-aurora-bloom pointer-events-none absolute inset-0"
-          />
-        ) : null}
-      </div>
-      {/* Soft bottom ambient Aurora rising behind the composer */}
-      <div
-        aria-hidden="true"
-        className="agent-aurora-mask-bottom pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[min(34dvh,270px)] overflow-hidden"
-      >
-        <div className="agent-aurora-bottom absolute inset-0" />
-      </div>
-      {/* Full-width two-layer liquid tide rising straight up from the bottom edge */}
-      {modeWave ? (
-        <div
-          key={modeWave.key}
-          data-agent-mode={modeWave.mode}
-          aria-hidden="true"
-          className="agent-paint-layer pointer-events-none absolute inset-0 z-[5] overflow-hidden"
-        >
-          {/* Softer trailing swell: one continuous SVG from crest to below the viewport */}
-          <div className="agent-paint-sweep agent-paint-sweep-swell">
-            <div className="agent-paint-veil agent-paint-veil-swell">
-              <svg
-                className="agent-paint-crest agent-paint-crest-swell"
-                viewBox="0 0 1440 1000"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <defs>
-                  <linearGradient id="agent-paint-swell-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" className="agent-paint-stop-swell-top" />
-                    <stop offset="12%" className="agent-paint-stop-swell-upper" />
-                    <stop offset="34%" className="agent-paint-stop-swell-mid" />
-                    <stop offset="58%" className="agent-paint-stop-swell-low" />
-                    <stop offset="82%" className="agent-paint-stop-swell-fade" />
-                    <stop offset="100%" className="agent-paint-stop-swell-base" />
-                  </linearGradient>
-                  <linearGradient
-                    id="agent-paint-swell-rim"
-                    x1="0"
-                    y1="0"
-                    x2="1440"
-                    y2="0"
-                    gradientUnits="userSpaceOnUse"
-                  >
-                    <stop offset="0%" className="agent-paint-rim-edge" />
-                    <stop offset="18%" className="agent-paint-rim-mid" />
-                    <stop offset="52%" className="agent-paint-rim-peak" />
-                    <stop offset="84%" className="agent-paint-rim-mid" />
-                    <stop offset="100%" className="agent-paint-rim-edge" />
-                  </linearGradient>
-                  <radialGradient
-                    id="agent-paint-swell-sheen"
-                    cx="360"
-                    cy="96"
-                    r="640"
-                    gradientUnits="userSpaceOnUse"
-                  >
-                    <stop offset="0%" className="agent-paint-sheen-peak" />
-                    <stop offset="46%" className="agent-paint-sheen-mid" />
-                    <stop offset="100%" className="agent-paint-sheen-fade" />
-                  </radialGradient>
-                </defs>
-                <path
-                  fill="url(#agent-paint-swell-fill)"
-                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94 L1440,1000 L0,1000 Z"
-                />
-                <path
-                  className="agent-paint-sheen agent-paint-sheen-swell"
-                  fill="url(#agent-paint-swell-sheen)"
-                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94 L1440,1000 L0,1000 Z"
-                />
-                <path
-                  className="agent-paint-caustic"
-                  fill="none"
-                  stroke="url(#agent-paint-swell-rim)"
-                  d="M0,118 C88,90 156,58 252,66 C350,74 402,132 512,148 C622,164 684,126 786,102 C888,78 962,52 1070,62 C1178,72 1264,118 1352,122 C1390,124 1418,116 1440,108"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <path
-                  className="agent-paint-rim-soft agent-paint-rim-swell"
-                  fill="none"
-                  stroke="url(#agent-paint-swell-rim)"
-                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <path
-                  className="agent-paint-rim agent-paint-rim-swell"
-                  fill="none"
-                  stroke="url(#agent-paint-swell-rim)"
-                  d="M0,104 C88,76 156,44 252,52 C350,60 402,118 512,134 C622,150 684,112 786,88 C888,64 962,38 1070,48 C1178,58 1264,104 1352,108 C1390,110 1418,102 1440,94"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <g className="agent-paint-spray agent-paint-spray-swell">
-                  <ellipse className="agent-paint-droplet" cx="164" cy="26" rx="2.2" ry="4.6" />
-                  <ellipse className="agent-paint-droplet" cx="986" cy="18" rx="2.8" ry="5.6" />
-                  <ellipse className="agent-paint-droplet" cx="1362" cy="66" rx="2" ry="4.2" />
-                </g>
-              </svg>
-            </div>
-          </div>
-
-          {/* Primary rich translucent crest: one continuous SVG, zero seams */}
-          <div className="agent-paint-sweep agent-paint-sweep-primary">
-            <div className="agent-paint-veil agent-paint-veil-primary">
-              <svg
-                className="agent-paint-crest agent-paint-crest-primary"
-                viewBox="0 0 1440 1000"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <defs>
-                  <linearGradient id="agent-paint-primary-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" className="agent-paint-stop-primary-top" />
-                    <stop offset="10%" className="agent-paint-stop-primary-upper" />
-                    <stop offset="30%" className="agent-paint-stop-primary-mid" />
-                    <stop offset="55%" className="agent-paint-stop-primary-low" />
-                    <stop offset="78%" className="agent-paint-stop-primary-fade" />
-                    <stop offset="100%" className="agent-paint-stop-primary-base" />
-                  </linearGradient>
-                  <linearGradient
-                    id="agent-paint-primary-rim"
-                    x1="0"
-                    y1="0"
-                    x2="1440"
-                    y2="0"
-                    gradientUnits="userSpaceOnUse"
-                  >
-                    <stop offset="0%" className="agent-paint-rim-edge" />
-                    <stop offset="18%" className="agent-paint-rim-mid" />
-                    <stop offset="52%" className="agent-paint-rim-peak" />
-                    <stop offset="84%" className="agent-paint-rim-mid" />
-                    <stop offset="100%" className="agent-paint-rim-edge" />
-                  </linearGradient>
-                  <radialGradient
-                    id="agent-paint-primary-sheen"
-                    cx="320"
-                    cy="84"
-                    r="760"
-                    gradientUnits="userSpaceOnUse"
-                  >
-                    <stop offset="0%" className="agent-paint-sheen-peak" />
-                    <stop offset="46%" className="agent-paint-sheen-mid" />
-                    <stop offset="100%" className="agent-paint-sheen-fade" />
-                  </radialGradient>
-                </defs>
-                <path
-                  fill="url(#agent-paint-primary-fill)"
-                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80 L1440,1000 L0,1000 Z"
-                />
-                <path
-                  className="agent-paint-sheen"
-                  fill="url(#agent-paint-primary-sheen)"
-                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80 L1440,1000 L0,1000 Z"
-                />
-                <path
-                  className="agent-paint-caustic"
-                  fill="none"
-                  stroke="url(#agent-paint-primary-rim)"
-                  d="M0,140 C76,112 138,78 220,84 C312,91 356,148 458,156 C566,164 620,92 724,72 C824,53 894,106 974,130 C1054,154 1132,140 1206,112 C1282,83 1364,72 1440,94"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <path
-                  className="agent-paint-rim-soft"
-                  fill="none"
-                  stroke="url(#agent-paint-primary-rim)"
-                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <path
-                  className="agent-paint-rim"
-                  fill="none"
-                  stroke="url(#agent-paint-primary-rim)"
-                  d="M0,126 C76,98 138,64 220,70 C312,77 356,134 458,142 C566,150 620,78 724,58 C824,39 894,92 974,116 C1054,140 1132,126 1206,98 C1282,69 1364,58 1440,80"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <g className="agent-paint-spray agent-paint-spray-primary">
-                  <ellipse className="agent-paint-droplet" cx="204" cy="32" rx="3" ry="6.2" />
-                  <ellipse className="agent-paint-droplet" cx="652" cy="18" rx="2.2" ry="4.8" />
-                  <ellipse className="agent-paint-droplet" cx="762" cy="30" rx="3.6" ry="7.2" />
-                  <ellipse className="agent-paint-droplet" cx="1180" cy="60" rx="2.8" ry="5.8" />
-                  <ellipse className="agent-paint-droplet" cx="1302" cy="46" rx="2" ry="4.4" />
-                </g>
-              </svg>
-            </div>
-          </div>
-
-          {/* Wet glaze lingers briefly after the handoff, then dissolves */}
-          <div className="agent-paint-glaze" />
-        </div>
-      ) : null}
+      {/* Memoized aurora + mode-switch tide: skipped on typing and streaming */}
+      <AgentBackdrop modeWave={modeWave} />
 
       {/* Integrated Borderless Header over Aurora */}
       <header className="relative z-30 shrink-0">
@@ -1691,161 +1906,26 @@ export function AgentWorkspace() {
         </div>
       </header>
 
-      {/* Stream & Timeline Area */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
-        <main
-          ref={scrollRef}
-          onScroll={handleTimelineScroll}
-          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pt-3 pb-5 sm:px-6 sm:pt-4 sm:pb-7"
-          onClick={() => {
-            if (scopeOpen) setScopeOpen(false);
-            if (modeMenuOpen) setModeMenuOpen(false);
-          }}
-        >
-          <div className="mx-auto flex min-w-0 max-w-2xl flex-col gap-6 pb-6">
-            {activeSceneInfo ? (
-              <div className="flex justify-center">
-                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface/85 px-3 py-1 text-[11px] font-medium text-ink-soft">
-                  <span className="truncate">
-                    المشهد {activeSceneInfo.number}:{" "}
-                    {activeSceneInfo.scene.title || "بدون عنوان"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSceneContextActive(false)}
-                    aria-label="إزالة سياق المشهد"
-                    className="rounded-full p-0.5 text-muted outline-none hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              </div>
-            ) : null}
-
-            {loadingConversation || restoringConversation ? (
-              <div className="flex items-center justify-center gap-2 py-20 text-[13px] font-medium text-muted">
-                <Loader2 className="h-4 w-4 animate-spin text-[var(--mode-text)]" />
-                <span>جارٍ استعادة المحادثة…</span>
-              </div>
-            ) : timeline.length === 0 ? (
-              <section className="animate-fade-up mx-auto flex w-full max-w-lg flex-col items-center pt-10 text-center sm:pt-14">
-                <span className="agent-mode-circle-btn grid h-12 w-12 place-items-center rounded-2xl">
-                  <ActiveModeIcon strokeWidth={1.85} className="h-5 w-5 text-white" />
-                </span>
-
-                <h1 className="mt-4 font-manga text-[22px] font-bold leading-tight text-ink sm:text-[24px]">
-                  {activeModeOption.welcomeTitle}
-                </h1>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                  {activeModeOption.welcomeSubtitle}
-                </p>
-
-                {/* Calm hairline starter rows on open canvas */}
-                <div className="mt-7 w-full space-y-2 text-right">
-                  {starters.map((item) => {
-                    const StarterIcon = item.icon;
-                    return (
-                      <button
-                        key={item.label}
-                        type="button"
-                        onClick={() => void sendMessage(item.prompt, item.mode)}
-                        disabled={streaming || loadingConversation}
-                        className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface/70 px-3.5 py-3 text-right outline-none transition-colors hover:border-[var(--mode-border)] hover:bg-surface focus:outline-none focus-visible:outline-none disabled:opacity-60"
-                      >
-                        <StarterIcon className="agent-mode-transition h-4 w-4 shrink-0 text-[var(--mode-text)]" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13.5px] font-semibold text-ink">
-                            {item.label}
-                          </span>
-                          <span className="mt-0.5 line-clamp-1 block text-[12px] text-muted">
-                            {item.prompt}
-                          </span>
-                        </span>
-                        <ChevronLeft className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:-translate-x-0.5 group-hover:text-ink" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : (
-              <>
-                {displayTurns.map((turn, turnIndex) => {
-                  const isRunningTurn =
-                    streaming && turnIndex === displayTurns.length - 1;
-                  const userModeOption =
-                    turn.user?.mode && turn.user.mode !== "free"
-                      ? getAgentModeOption(turn.user.mode)
-                      : null;
-                  const UserModeIcon = userModeOption?.icon;
-
-                  return (
-                    <div key={turn.key} className="flex min-w-0 flex-col gap-3.5">
-                      {turn.user ? (
-                        <div className="agent-msg-enter min-w-0 max-w-[85%] self-start break-words rounded-3xl rounded-ss-lg bg-paper-2 px-4 py-2.5 text-ink sm:max-w-[76%]">
-                          {userModeOption && UserModeIcon ? (
-                            <span
-                              data-agent-mode={userModeOption.value}
-                              className="mb-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--mode-text)]"
-                            >
-                              <UserModeIcon className="h-3 w-3 shrink-0" />
-                              {userModeOption.label}
-                            </span>
-                          ) : null}
-                          <p
-                            dir="auto"
-                            className="bidi whitespace-pre-wrap break-words text-[14.5px] leading-7"
-                          >
-                            {turn.user.content}
-                          </p>
-                        </div>
-                      ) : null}
-
-                      {turn.steps.length > 0 || isRunningTurn ? (
-                        <AgentStepsTracker
-                          steps={turn.steps}
-                          running={isRunningTurn}
-                        />
-                      ) : null}
-
-                      {turn.assistants.map((entry) => {
-                        const effectiveMode =
-                          entry.mode ?? inferAgentModeFromContent(entry.content);
-                        return (
-                          <AgentResponseCard
-                            key={entry.id}
-                            content={entry.content}
-                            mode={effectiveMode}
-                            streaming={entry.streaming}
-                            provider={entry.provider}
-                            model={entry.model}
-                          />
-                        );
-                      })}
-
-                      {turn.cards.map((entry) => (
-                        <div
-                          key={entry.id}
-                          className="w-full min-w-0 max-w-full"
-                        >
-                          <AgentCardView
-                            card={entry.card}
-                            busyAction={cardBusy[entry.card.id] ?? null}
-                            errorText={cardErrors[entry.card.id] ?? null}
-                            onDecide={handleCardDecision}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })}
-              </>
-            )}
-
-            <div ref={bottomRef} />
-          </div>
-        </main>
-
-      </div>
+      {/* Memoized message list: typing and chrome state skip this subtree */}
+      <AgentTimeline
+        scrollRef={scrollRef}
+        onScroll={handleTimelineScroll}
+        onContentClick={handleContentClick}
+        turns={displayTurns}
+        streaming={streaming}
+        loadingConversation={loadingConversation}
+        restoringConversation={restoringConversation}
+        activeSceneInfo={activeSceneInfo}
+        onDismissScene={handleDismissScene}
+        starters={starters}
+        welcomeTitle={activeModeOption.welcomeTitle}
+        welcomeSubtitle={activeModeOption.welcomeSubtitle}
+        WelcomeIcon={ActiveModeIcon}
+        cardBusy={cardBusy}
+        cardErrors={cardErrors}
+        onStarter={handleStarter}
+        onDecide={handleCardDecision}
+      />
 
       {/* Single Sleek Floating Composer Area */}
       <footer className="relative z-20 shrink-0 bg-transparent px-3 pt-1 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-5">

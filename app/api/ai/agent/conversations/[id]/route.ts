@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { authenticate, jsonError } from "@/lib/ai/server";
+import { beginAuthenticate, jsonError } from "@/lib/ai/server";
 import {
   mapAgentCardRow,
   type AgentCardRow,
@@ -54,6 +54,8 @@ const MESSAGE_COLUMNS =
   "id, conversation_id, role, content, tool_calls, tool_call_id, tool_name, provider, model, created_at";
 const LEGACY_MESSAGE_COLUMNS =
   "id, conversation_id, role, content, tool_calls, tool_call_id, tool_name, created_at";
+const CARD_COLUMNS =
+  "id, conversation_id, project_id, tool_name, title, summary, payload, diff, status, result, error, created_at, decided_at";
 
 /** True when provider/model columns are not in the database schema yet. */
 function isLegacyMessageMetaError(message: string | null | undefined): boolean {
@@ -131,7 +133,7 @@ export async function GET(
     return jsonError("not_found", 404, { message: "المحادثة غير موجودة." });
   }
 
-  const auth = await authenticate();
+  const auth = await beginAuthenticate();
   if (!auth) return jsonError("unauthenticated", 401);
   const { supabase } = auth;
 
@@ -154,22 +156,26 @@ export async function GET(
     return primary;
   };
 
-  const [conversationRes, messagesRes, cardsRes] = await Promise.all([
+  // Session check, conversation, messages and cards all run together. The
+  // "read own" RLS policies scope every row to the caller's `auth.uid()` and
+  // the `(conversation_id, created_at)` indexes serve both child queries.
+  const [user, conversationRes, messagesRes, cardsRes] = await Promise.all([
+    auth.user,
     supabase
       .from("agent_conversations")
       .select("id, project_id, title, created_at, updated_at")
       .eq("id", id)
-      .eq("user_id", auth.user.id)
       .maybeSingle(),
     loadMessages(),
     supabase
       .from("agent_cards")
-      .select("*")
+      .select(CARD_COLUMNS)
       .eq("conversation_id", id)
       .order("created_at", { ascending: true })
       .limit(200),
   ]);
 
+  if (!user) return jsonError("unauthenticated", 401);
   if (conversationRes.error) {
     console.error(`[origin] agent conversation read failed: ${conversationRes.error.message}`);
     return jsonError("server", 503);

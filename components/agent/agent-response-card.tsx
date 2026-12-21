@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Sparkles } from "lucide-react";
 import type { AgentMode } from "@/lib/ai/agent/types";
 import { MarkdownRenderer } from "@/components/agent/markdown-renderer";
@@ -298,13 +298,29 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   provider?: string | null;
   model?: string | null;
 }) {
+  const streamingActive = Boolean(streaming);
+  // Parse once per content change instead of once per parent or cursor render.
+  const hasLayout = useMemo(() => hasOriginLayout(content), [content]);
+  const copyText = useMemo(
+    () => (hasLayout ? extractReadableText(content) || content : content),
+    [hasLayout, content],
+  );
+  const segments = useMemo(
+    () => (hasLayout ? parseSegments(content, streamingActive) : []),
+    [hasLayout, content, streamingActive],
+  );
+  const templateMode: TemplateMode | null =
+    !hasLayout && mode !== "free" ? mode : null;
+  const parsed = useMemo(
+    () => (templateMode ? parseSections(templateMode, content) : null),
+    [templateMode, content],
+  );
+
   const cursor = streaming ? (
     <span aria-hidden="true" className="agent-stream-cursor" />
   ) : null;
 
-  if (hasOriginLayout(content)) {
-    const copyText = extractReadableText(content) || content;
-    const segments = parseSegments(content, Boolean(streaming));
+  if (hasLayout) {
     return (
       <div
         data-agent-mode={mode}
@@ -340,7 +356,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
     );
   }
 
-  if (mode === "free") {
+  if (mode === "free" || !templateMode || !parsed) {
     return (
       <div
         data-agent-mode="free"
@@ -363,13 +379,12 @@ export const AgentResponseCard = memo(function AgentResponseCard({
     );
   }
 
-  const meta = TEMPLATE_HEADER[mode];
-  const parsed = parseSections(mode, content);
-  const isReader = mode === "reader_lens";
+  const meta = TEMPLATE_HEADER[templateMode];
+  const isReader = templateMode === "reader_lens";
 
   return (
     <div
-      data-agent-mode={mode}
+      data-agent-mode={templateMode}
       className="agent-msg-enter w-full min-w-0"
     >
       <ReplyHeader title={meta.title} />
@@ -404,7 +419,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
             ) : null}
             {parsed.sections.map((section, index) =>
               renderSection(
-                mode,
+                templateMode,
                 section,
                 index,
                 index === parsed.sections.length - 1 ? cursor : undefined,

@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -53,7 +54,7 @@ function getCreatedWorldId(card: AgentCard): string | null {
   return typeof raw === "string" && raw.trim() ? raw.trim() : null;
 }
 
-export function AgentCardView({
+export const AgentCardView = memo(function AgentCardView({
   card,
   busyAction,
   errorText,
@@ -257,4 +258,4 @@ export function AgentCardView({
       ) : null}
     </article>
   );
-}
+});

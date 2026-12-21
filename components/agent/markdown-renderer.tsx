@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { cn } from "@/lib/utils";
 
 const ARABIC_LEAD_LABEL_RE =
@@ -48,7 +48,7 @@ function renderSubPointLine(text: string): React.ReactNode {
  * - callouts (`> quote`) with a glowing mode-tinted vertical bar
  * - inline bold, `code`, and ==highlight== with isolated LTR runs
  */
-export function MarkdownRenderer({
+export const MarkdownRenderer = memo(function MarkdownRenderer({
   content,
   trailing,
   className,
@@ -287,7 +287,7 @@ export function MarkdownRenderer({
       {elements}
     </div>
   );
-}
+});
 
 function renderTextWithBidi(text: string): React.ReactNode {
   if (!text) return null;
