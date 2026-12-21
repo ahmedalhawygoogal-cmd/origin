@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowUp,
   Check,
   ChevronRight,
   Gavel,
   MessageSquare,
   Moon,
+  Pause,
+  Play,
   RotateCcw,
   ScrollText,
   Search,
@@ -18,12 +19,15 @@ import {
   Sun,
   Trophy,
   UserX,
+  Volume2,
+  VolumeX,
   Vote,
   X,
 } from "lucide-react";
 import {
   PHASE_META,
   ROLE_META,
+  getLastWordsText,
   getValidNightTargets,
   getValidVoteTargets,
 } from "@/components/mafia/mock-data";
@@ -45,13 +49,19 @@ interface GameBoardProps {
   state: MafiaGameState;
   onSelectTarget: (playerId: string) => void;
   onConfirmNight: () => void;
-  onAdvanceMorning: () => void;
   onAdvanceDiscussion: () => void;
   onSendSpeech: (text: string) => void;
   onConfirmVote: () => void;
-  onFinishLastWords: () => void;
   onPlayAgain: () => void;
   onBackToSetup: () => void;
+  muted: boolean;
+  onToggleMuted: () => void;
+  autoPaused: boolean;
+  onToggleAutoPaused: () => void;
+  autoControlled: boolean;
+  autoStatusText: string;
+  showSkip: boolean;
+  onSkipAuto: () => void;
 }
 
 const FOCUS_RING =
@@ -75,14 +85,15 @@ const NARRATOR_CARD_STYLE: React.CSSProperties = {
   backgroundColor: "#0D1119",
 };
 
-interface CenterCardContent {
+export interface CenterCardContent {
   isSpeech: boolean;
   label: string;
   accentDot?: string;
+  speakerId?: string;
   text: string;
 }
 
-function getCenterCardContent(state: MafiaGameState): CenterCardContent {
+export function getCenterCardContent(state: MafiaGameState): CenterCardContent {
   if (state.phase === "discussion") {
     const latestSpeech = [...state.events]
       .reverse()
@@ -101,7 +112,23 @@ function getCenterCardContent(state: MafiaGameState): CenterCardContent {
         accentDot: speakerId
           ? getCharacterAccentDot(speakerId)
           : latestSpeech.speakerColor ?? "#E0A94E",
+        speakerId: latestSpeech.speakerId,
         text: latestSpeech.text,
+      };
+    }
+  }
+
+  if (state.phase === "last_words") {
+    const departed = state.lastWordsPlayerId
+      ? state.players.find((p) => p.id === state.lastWordsPlayerId) ?? null
+      : null;
+    if (departed) {
+      return {
+        isSpeech: true,
+        label: departed.name,
+        accentDot: getCharacterAccentDot(departed.id),
+        speakerId: departed.id,
+        text: getLastWordsText(departed),
       };
     }
   }
@@ -208,13 +235,19 @@ export function GameBoard({
   state,
   onSelectTarget,
   onConfirmNight,
-  onAdvanceMorning,
   onAdvanceDiscussion,
   onSendSpeech,
   onConfirmVote,
-  onFinishLastWords,
   onPlayAgain,
   onBackToSetup,
+  muted,
+  onToggleMuted,
+  autoPaused,
+  onToggleAutoPaused,
+  autoControlled,
+  autoStatusText,
+  showSkip,
+  onSkipAuto,
 }: GameBoardProps) {
   const [speechDraft, setSpeechDraft] = useState("");
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
@@ -247,11 +280,6 @@ export function GameBoard({
   const selectedPlayer = state.selectedTargetId
     ? state.players.find((p) => p.id === state.selectedTargetId) ?? null
     : null;
-
-  const remainingSpeakers = Math.max(
-    0,
-    state.discussionQueue.length - state.discussionCursor,
-  );
 
   // Scroll to the latest log entry only while the log drawer is open; respects reduced-motion.
   useEffect(() => {
@@ -297,7 +325,7 @@ export function GameBoard({
     <div
       dir="rtl"
       style={ROOM_BACKDROP_STYLE}
-      className="flex min-h-dvh w-full flex-col overflow-x-hidden text-[#F3EFE6]"
+      className="flex min-h-dvh w-full flex-col overflow-x-hidden bg-[#070B12] text-[#F3EFE6]"
     >
       {/* Minimal dark top bar */}
       <header className="sticky top-0 z-20 border-b border-[#1C2635] bg-[#0A0F17] pt-[env(safe-area-inset-top)]">
@@ -338,18 +366,57 @@ export function GameBoard({
               aria-controls="mafia-round-log-drawer"
               aria-label="فتح سجل الجولة"
               className={cn(
-                "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold whitespace-nowrap transition-colors motion-reduce:transition-none sm:px-3",
+                "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2 text-[12px] font-semibold whitespace-nowrap transition-colors motion-reduce:transition-none sm:px-3",
                 isLogOpen
                   ? "border-[#C9A063]/65 bg-[#C9A063]/14 text-[#F3EFE6]"
                   : "border-white/10 bg-white/[0.04] text-[#CBD5E1] hover:border-white/20 hover:text-[#F3EFE6]",
                 FOCUS_RING,
               )}
             >
-              <ScrollText strokeWidth={1.75} className="h-4 w-4 shrink-0 text-[#C9A063]" />
-              <span>السجل</span>
+              <ScrollText strokeWidth={1.75} className="h-4 w-4 shrink-0 text-[#C9A063]" aria-hidden="true" />
+              <span className="hidden min-[380px]:inline">السجل</span>
               <span className="text-[11px] font-medium text-[#94A3B8] tabular-nums">
                 {state.events.length}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleMuted}
+              aria-pressed={muted}
+              aria-label="كتم صوت الراوي"
+              title={muted ? "تشغيل الصوت" : "كتم الصوت"}
+              className={cn(
+                "grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/8 motion-reduce:transition-none",
+                muted ? "text-[#94A3B8]" : "text-[#C9A063]",
+                FOCUS_RING,
+              )}
+            >
+              {muted ? (
+                <VolumeX strokeWidth={1.75} className="h-[18px] w-[18px]" aria-hidden="true" />
+              ) : (
+                <Volume2 strokeWidth={1.75} className="h-[18px] w-[18px]" aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleAutoPaused}
+              disabled={state.phase === "game_over"}
+              aria-pressed={autoPaused}
+              aria-label="إيقاف التشغيل التلقائي مؤقتاً"
+              title={autoPaused ? "متابعة" : "إيقاف مؤقت"}
+              className={cn(
+                "grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/8 disabled:opacity-40 motion-reduce:transition-none",
+                autoPaused ? "text-[#C9A063]" : "text-[#CBD5E1]",
+                FOCUS_RING,
+              )}
+            >
+              {autoPaused ? (
+                <Play strokeWidth={1.9} className="h-[18px] w-[18px]" aria-hidden="true" />
+              ) : (
+                <Pause strokeWidth={1.9} className="h-[18px] w-[18px]" aria-hidden="true" />
+              )}
             </button>
 
             <button
@@ -808,190 +875,8 @@ export function GameBoard({
       ) : null}
 
       {/* Sticky Safe-Area Adaptive Bottom Action Bar */}
-      <footer className="sticky bottom-0 z-20 border-t border-[#1C2635] bg-[#0A0F17] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+      <footer className="sticky bottom-0 z-20 mt-auto border-t border-[#1C2635] bg-[#0B0F18] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
         <div className="mx-auto w-full max-w-4xl">
-          {state.phase === "night" ? (
-            humanHasNightAction && human ? (
-              <div className="flex items-center justify-between gap-2.5">
-                <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#CBD5E1]">
-                  {selectedPlayer
-                    ? `المختار: ${selectedPlayer.name}`
-                    : ROLE_META[human.role].nightPrompt}
-                </p>
-                <button
-                  type="button"
-                  disabled={!state.selectedTargetId}
-                  onClick={onConfirmNight}
-                  className={cn(
-                    "inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#C9A063] px-5 text-[13px] font-bold text-[#0B0F19] whitespace-nowrap transition-opacity hover:bg-[#D4AD72] disabled:opacity-45",
-                    FOCUS_RING,
-                  )}
-                >
-                  تأكيد الاختيار
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-2.5">
-                <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#94A3B8]">
-                  الليل يخيم على القرية… اضغط لكشف أحداث الصباح
-                </p>
-                <button
-                  type="button"
-                  onClick={onConfirmNight}
-                  className={cn(
-                    "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#C9A063] px-5 text-[13px] font-bold text-[#0B0F19] whitespace-nowrap hover:bg-[#D4AD72]",
-                    FOCUS_RING,
-                  )}
-                >
-                  <span>التالي</span>
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )
-          ) : null}
-
-          {state.phase === "morning" ? (
-            <div className="flex items-center justify-between gap-2.5">
-              <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#CBD5E1]">
-                {state.lastNightSummary?.saved
-                  ? "نجا الجميع الليلة بفضل حماية الطبيب"
-                  : "انتقل إلى النقاش لسماع آراء اللاعبين"}
-              </p>
-              <button
-                type="button"
-                onClick={onAdvanceMorning}
-                className={cn(
-                  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#C9A063] px-5 text-[13px] font-bold text-[#0B0F19] whitespace-nowrap hover:bg-[#D4AD72]",
-                  FOCUS_RING,
-                )}
-              >
-                <span>التالي</span>
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ) : null}
-
-          {state.phase === "discussion" ? (
-            state.mode === "play" && humanAlive ? (
-              <form
-                onSubmit={handleSpeechSubmit}
-                className="flex items-center gap-2"
-              >
-                <input
-                  type="text"
-                  dir="auto"
-                  value={speechDraft}
-                  onChange={(e) => setSpeechDraft(e.target.value)}
-                  placeholder="اكتب رأيك أو اتهامك…"
-                  aria-label="رسالتك في النقاش"
-                  className={cn(
-                    "h-10 min-w-0 flex-1 rounded-full border border-[#2A3648] bg-[#0F1521] px-4 text-[13.5px] text-[#F3EFE6] placeholder:text-[#94A3B8] focus:border-[#C9A063]",
-                    FOCUS_RING,
-                  )}
-                />
-                <button
-                  type="submit"
-                  disabled={!speechDraft.trim()}
-                  aria-label="إرسال"
-                  className={cn(
-                    "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#C9A063] text-[#0B0F19] transition-opacity hover:bg-[#D4AD72] disabled:opacity-40",
-                    FOCUS_RING,
-                  )}
-                >
-                  <ArrowUp strokeWidth={2.2} className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={onAdvanceDiscussion}
-                  className={cn(
-                    "inline-flex h-10 shrink-0 items-center rounded-full border border-white/12 bg-white/6 px-3.5 text-[12.5px] font-semibold text-[#F3EFE6] whitespace-nowrap hover:bg-white/12",
-                    FOCUS_RING,
-                  )}
-                >
-                  {remainingSpeakers > 0 ? "التالي" : "للتصويت"}
-                </button>
-              </form>
-            ) : (
-              <div className="flex items-center justify-between gap-2.5">
-                <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#94A3B8] tabular-nums">
-                  {remainingSpeakers > 0
-                    ? `متبقي ${remainingSpeakers} متحدث في هذه الجولة`
-                    : "انتهت جميع المداخلات — جاهز للتصويت"}
-                </p>
-                <button
-                  type="button"
-                  onClick={onAdvanceDiscussion}
-                  className={cn(
-                    "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#C9A063] px-5 text-[13px] font-bold text-[#0B0F19] whitespace-nowrap hover:bg-[#D4AD72]",
-                    FOCUS_RING,
-                  )}
-                >
-                  <span>{remainingSpeakers > 0 ? "الدور التالي" : "إلى التصويت"}</span>
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )
-          ) : null}
-
-          {state.phase === "voting" ? (
-            humanCanVote ? (
-              <div className="flex items-center justify-between gap-2.5">
-                <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#CBD5E1]">
-                  {selectedPlayer
-                    ? `تصويتك ضد: ${selectedPlayer.name}`
-                    : "اضغط على بطاقة لاعب للتصويت"}
-                </p>
-                <button
-                  type="button"
-                  disabled={!state.selectedTargetId}
-                  onClick={onConfirmVote}
-                  className={cn(
-                    "inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#C9A063] px-5 text-[13px] font-bold text-[#0B0F19] whitespace-nowrap transition-opacity hover:bg-[#D4AD72] disabled:opacity-45",
-                    FOCUS_RING,
-                  )}
-                >
-                  تأكيد التصويت
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-2.5">
-                <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#94A3B8]">
-                  اللاعبون يحسمون تصويت الجولة…
-                </p>
-                <button
-                  type="button"
-                  onClick={onConfirmVote}
-                  className={cn(
-                    "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#C9A063] px-5 text-[13px] font-bold text-[#0B0F19] whitespace-nowrap hover:bg-[#D4AD72]",
-                    FOCUS_RING,
-                  )}
-                >
-                  <span>التالي</span>
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )
-          ) : null}
-
-          {state.phase === "last_words" ? (
-            <div className="flex items-center justify-between gap-2.5">
-              <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#CBD5E1]">
-                حان وقت الكلمة الأخيرة قبل بداية الجولة التالية
-              </p>
-              <button
-                type="button"
-                onClick={onFinishLastWords}
-                className={cn(
-                  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#C9A063] px-5 text-[13px] font-bold text-[#0B0F19] whitespace-nowrap hover:bg-[#D4AD72]",
-                  FOCUS_RING,
-                )}
-              >
-                <span>التالي</span>
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ) : null}
-
           {state.phase === "game_over" ? (
             <div className="flex items-center gap-2.5">
               <button
@@ -1015,7 +900,127 @@ export function GameBoard({
                 الإعدادات
               </button>
             </div>
-          ) : null}
+          ) : autoControlled ? (
+            <div className="flex min-h-10 items-center justify-between gap-2.5">
+              <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#94A3B8]">
+                {autoPaused ? "التشغيل التلقائي متوقف" : autoStatusText}
+              </p>
+              {autoPaused ? (
+                <button
+                  type="button"
+                  onClick={onToggleAutoPaused}
+                  className={cn(
+                    "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#2A3648] bg-white/6 px-3.5 text-[12px] font-semibold text-[#F3EFE6] whitespace-nowrap hover:bg-white/12",
+                    FOCUS_RING,
+                  )}
+                >
+                  <Play strokeWidth={1.9} className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>متابعة</span>
+                </button>
+              ) : showSkip ? (
+                <button
+                  type="button"
+                  onClick={onSkipAuto}
+                  className={cn(
+                    "inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[12px] font-medium text-[#94A3B8] underline decoration-[#94A3B8]/50 underline-offset-4 transition-colors hover:text-[#F3EFE6] motion-reduce:transition-none",
+                    FOCUS_RING,
+                  )}
+                >
+                  تخطي
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <>
+              {state.phase === "night" && humanHasNightAction && human ? (
+                <div className="flex items-center justify-between gap-2.5">
+                  <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#CBD5E1]">
+                    {selectedPlayer
+                      ? `المختار: ${selectedPlayer.name}`
+                      : ROLE_META[human.role].nightPrompt}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={!state.selectedTargetId}
+                    onClick={onConfirmNight}
+                    className={cn(
+                      "inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#C9A063] px-5 text-[13px] font-bold text-[#0B0F19] whitespace-nowrap transition-opacity hover:bg-[#D4AD72] disabled:opacity-45",
+                      FOCUS_RING,
+                    )}
+                  >
+                    تأكيد الاختيار
+                  </button>
+                </div>
+              ) : null}
+
+              {state.phase === "discussion" &&
+              state.mode === "play" &&
+              humanAlive ? (
+                <form
+                  onSubmit={handleSpeechSubmit}
+                  className="flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    dir="auto"
+                    name="mafia-speech"
+                    autoComplete="off"
+                    enterKeyHint="send"
+                    value={speechDraft}
+                    onChange={(e) => setSpeechDraft(e.target.value)}
+                    placeholder="اكتب رأيك أو اتهامك…"
+                    aria-label="رسالتك في النقاش"
+                    className={cn(
+                      "h-10 min-w-0 flex-1 rounded-full border border-[#2A3648] bg-[#0F1521] px-4 text-[13.5px] text-[#F3EFE6] placeholder:text-[#94A3B8] focus:border-[#C9A063]",
+                      FOCUS_RING,
+                    )}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!speechDraft.trim()}
+                    aria-label="إرسال"
+                    className={cn(
+                      "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#C9A063] text-[#0B0F19] transition-opacity hover:bg-[#D4AD72] disabled:opacity-40",
+                      FOCUS_RING,
+                    )}
+                  >
+                    <ArrowUp strokeWidth={2.2} className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onAdvanceDiscussion}
+                    className={cn(
+                      "inline-flex h-10 shrink-0 items-center rounded-full border border-white/12 bg-white/6 px-3.5 text-[12.5px] font-semibold text-[#F3EFE6] whitespace-nowrap hover:bg-white/12",
+                      FOCUS_RING,
+                    )}
+                  >
+                    للتصويت
+                  </button>
+                </form>
+              ) : null}
+
+              {state.phase === "voting" && humanCanVote ? (
+                <div className="flex items-center justify-between gap-2.5">
+                  <p className="min-w-0 flex-1 truncate text-[12.5px] text-[#CBD5E1]">
+                    {selectedPlayer
+                      ? `تصويتك ضد: ${selectedPlayer.name}`
+                      : "اضغط على بطاقة لاعب للتصويت"}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={!state.selectedTargetId}
+                    onClick={onConfirmVote}
+                    className={cn(
+                      "inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#C9A063] px-5 text-[13px] font-bold text-[#0B0F19] whitespace-nowrap transition-opacity hover:bg-[#D4AD72] disabled:opacity-45",
+                      FOCUS_RING,
+                    )}
+                  >
+                    تأكيد التصويت
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
       </footer>
     </div>

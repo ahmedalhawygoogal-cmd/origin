@@ -1,38 +1,304 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   advanceDiscussionStep,
   createMatch,
   finishLastWords,
+  getValidNightTargets,
+  getValidVoteTargets,
   resolveNight,
   resolveVotes,
   startDiscussionPhase,
   submitHumanSpeech,
 } from "@/components/mafia/mock-data";
-import { GameBoard } from "@/components/mafia/game-board";
+import { GameBoard, getCenterCardContent } from "@/components/mafia/game-board";
 import { SetupScreen } from "@/components/mafia/setup-screen";
+import { useNarratorVoice } from "@/components/mafia/use-narrator-voice";
 import type {
   MafiaGameState,
   MafiaMode,
   MafiaPlayerCount,
 } from "@/components/mafia/types";
 
+const DRAMATIC_PAUSE_MS = 800;
+
+interface AutoPlanActions {
+  resolveNight: () => void;
+  startDiscussion: () => void;
+  advanceDiscussion: () => void;
+  resolveVotes: () => void;
+  finishLastWords: () => void;
+}
+
+interface AutoPlan {
+  key: string;
+  text: string;
+  speakerId?: string;
+  next: (() => void) | null;
+  autoControlled: boolean;
+  statusText: string;
+}
+
+/**
+ * Decides the current narration line and the next automatic transition.
+ * Human turns always return `next: null`, so auto-play stops and waits.
+ */
+function buildAutoPlan(
+  state: MafiaGameState,
+  actions: AutoPlanActions,
+): AutoPlan {
+  const baseKey = `${state.phase}:${state.round}:${state.events.length}:${state.discussionCursor}:${state.humanSpokeThisRound ? 1 : 0}:${state.winner ?? ""}`;
+  const card = getCenterCardContent(state);
+  const human = state.players.find((p) => p.isHuman) ?? null;
+  const humanAlive = Boolean(human?.alive);
+
+  if (state.phase === "game_over") {
+    return {
+      key: `${baseKey}:over`,
+      text: card.text,
+      speakerId: card.speakerId,
+      next: null,
+      autoControlled: false,
+      statusText: "",
+    };
+  }
+
+  if (state.phase === "night") {
+    const targets =
+      state.mode === "play" && humanAlive ? getValidNightTargets(state) : [];
+    const humanHasAction = targets.length > 0;
+    return {
+      key: `${baseKey}:night:${humanHasAction ? "human" : "auto"}`,
+      text: card.text,
+      speakerId: card.speakerId,
+      next: humanHasAction ? null : actions.resolveNight,
+      autoControlled: !humanHasAction,
+      statusText: humanHasAction ? "" : "الراوي يروي الليل…",
+    };
+  }
+
+  if (state.phase === "morning") {
+    return {
+      key: `${baseKey}:morning`,
+      text: card.text,
+      speakerId: card.speakerId,
+      next: actions.startDiscussion,
+      autoControlled: true,
+      statusText: "الراوي يروي الصباح…",
+    };
+  }
+
+  if (state.phase === "discussion") {
+    const remaining = Math.max(
+      0,
+      state.discussionQueue.length - state.discussionCursor,
+    );
+    const humanControl =
+      state.mode === "play" &&
+      humanAlive &&
+      remaining === 0 &&
+      !state.humanSpokeThisRound;
+    const speaker = card.speakerId
+      ? state.players.find((p) => p.id === card.speakerId) ?? null
+      : null;
+    return {
+      key: `${baseKey}:discussion:${humanControl ? "human" : "auto"}`,
+      text: card.text,
+      speakerId: card.speakerId,
+      next: humanControl ? null : actions.advanceDiscussion,
+      autoControlled: !humanControl,
+      statusText: humanControl
+        ? ""
+        : card.isSpeech
+          ? speaker?.isHuman
+            ? "تتحدث الآن…"
+            : `يتحدث ${card.label}…`
+          : "الراوي يبدأ النقاش…",
+    };
+  }
+
+  if (state.phase === "voting") {
+    const targets =
+      state.mode === "play" && humanAlive ? getValidVoteTargets(state) : [];
+    const humanCanVote = targets.length > 0;
+    return {
+      key: `${baseKey}:voting:${humanCanVote ? "human" : "auto"}`,
+      text: card.text,
+      speakerId: card.speakerId,
+      next: humanCanVote ? null : actions.resolveVotes,
+      autoControlled: !humanCanVote,
+      statusText: humanCanVote ? "" : "اللاعبون يجمعون الأصوات…",
+    };
+  }
+
+  // last_words
+  return {
+    key: `${baseKey}:last-words`,
+    text: card.text,
+    speakerId: card.speakerId,
+    next: actions.finishLastWords,
+    autoControlled: true,
+    statusText: card.isSpeech ? `الكلمة الأخيرة: ${card.label}` : "الكلمة الأخيرة…",
+  };
+}
+
 export function MafiaGame() {
   const [setupMode, setSetupMode] = useState<MafiaMode>("play");
   const [setupCount, setSetupCount] = useState<MafiaPlayerCount>(6);
   const [match, setMatch] = useState<MafiaGameState | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [autoPaused, setAutoPaused] = useState(false);
+
+  const voice = useNarratorVoice();
+
+  // Keep the html/body background dark on /mafia so no cream band shows below
+  // the footer or flashes during overscroll. Restored when leaving the route.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtmlBg = html.style.backgroundColor;
+    const previousBodyBg = body.style.backgroundColor;
+    const previousScheme = html.style.colorScheme;
+    html.style.backgroundColor = "#070B12";
+    body.style.backgroundColor = "#070B12";
+    html.style.colorScheme = "dark";
+    return () => {
+      html.style.backgroundColor = previousHtmlBg;
+      body.style.backgroundColor = previousBodyBg;
+      html.style.colorScheme = previousScheme;
+    };
+  }, []);
+
+  const applyResolveNight = useCallback(() => {
+    setMatch((prev) =>
+      prev ? resolveNight(prev, prev.selectedTargetId) : prev,
+    );
+  }, []);
+  const applyStartDiscussion = useCallback(() => {
+    setMatch((prev) => (prev ? startDiscussionPhase(prev) : prev));
+  }, []);
+  const applyAdvanceDiscussion = useCallback(() => {
+    setMatch((prev) => (prev ? advanceDiscussionStep(prev) : prev));
+  }, []);
+  const applyResolveVotes = useCallback(() => {
+    setMatch((prev) => (prev ? resolveVotes(prev, prev.selectedTargetId) : prev));
+  }, []);
+  const applyFinishLastWords = useCallback(() => {
+    setMatch((prev) => (prev ? finishLastWords(prev) : prev));
+  }, []);
+
+  const stepSignatureRef = useRef<string | null>(null);
+  const runTokenRef = useRef(0);
+  const pauseTimerRef = useRef<number | null>(null);
+  const nextActionRef = useRef<(() => void) | null>(null);
+
+  const clearPauseTimer = useCallback(() => {
+    if (pauseTimerRef.current !== null) {
+      window.clearTimeout(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
+  }, []);
+
+  // Auto-advance driver: speak the current line, pause for drama, then run the
+  // next transition. Human turns produce a plan without `next`, so play waits.
+  useEffect(() => {
+    const actions: AutoPlanActions = {
+      resolveNight: applyResolveNight,
+      startDiscussion: applyStartDiscussion,
+      advanceDiscussion: applyAdvanceDiscussion,
+      resolveVotes: applyResolveVotes,
+      finishLastWords: applyFinishLastWords,
+    };
+
+    if (!match || autoPaused) {
+      stepSignatureRef.current = null;
+      nextActionRef.current = null;
+      runTokenRef.current += 1;
+      clearPauseTimer();
+      voice.cancel();
+      return;
+    }
+
+    const plan = buildAutoPlan(match, actions);
+    const signature = `${plan.key}:${muted ? "muted" : "voice"}`;
+    if (stepSignatureRef.current === signature) return;
+
+    stepSignatureRef.current = signature;
+    const token = runTokenRef.current + 1;
+    runTokenRef.current = token;
+    clearPauseTimer();
+    nextActionRef.current = plan.next;
+
+    void (async () => {
+      await voice.speak({
+        text: plan.text,
+        speakerId: plan.speakerId,
+        muted,
+      });
+      if (runTokenRef.current !== token) return;
+      if (!plan.next) {
+        nextActionRef.current = null;
+        return;
+      }
+      pauseTimerRef.current = window.setTimeout(() => {
+        pauseTimerRef.current = null;
+        if (runTokenRef.current !== token) return;
+        nextActionRef.current = null;
+        plan.next?.();
+      }, DRAMATIC_PAUSE_MS);
+    })();
+  }, [
+    match,
+    autoPaused,
+    muted,
+    voice,
+    clearPauseTimer,
+    applyResolveNight,
+    applyStartDiscussion,
+    applyAdvanceDiscussion,
+    applyResolveVotes,
+    applyFinishLastWords,
+  ]);
+
+  // Cancel pending speech and timers when leaving the game screen.
+  useEffect(() => {
+    return () => {
+      runTokenRef.current += 1;
+      if (pauseTimerRef.current !== null) {
+        window.clearTimeout(pauseTimerRef.current);
+        pauseTimerRef.current = null;
+      }
+      voice.cancel();
+    };
+  }, [voice]);
 
   function handleStart() {
+    // Unlock speech inside the click gesture so mobile browsers allow narration.
+    voice.unlock();
+    setAutoPaused(false);
     setMatch(createMatch(setupMode, setupCount));
   }
 
   function handlePlayAgain() {
+    voice.unlock();
+    setAutoPaused(false);
     setMatch(createMatch(setupMode, setupCount));
   }
 
   function handleBackToSetup() {
+    voice.cancel();
     setMatch(null);
+  }
+
+  function handleSkipAuto() {
+    const next = nextActionRef.current;
+    if (!next) return;
+    nextActionRef.current = null;
+    runTokenRef.current += 1;
+    clearPauseTimer();
+    voice.cancel();
+    next();
   }
 
   function handleSelectTarget(playerId: string) {
@@ -49,10 +315,6 @@ export function MafiaGame() {
     setMatch((prev) => (prev ? resolveNight(prev, prev.selectedTargetId) : prev));
   }
 
-  function handleAdvanceMorning() {
-    setMatch((prev) => (prev ? startDiscussionPhase(prev) : prev));
-  }
-
   function handleAdvanceDiscussion() {
     setMatch((prev) => (prev ? advanceDiscussionStep(prev) : prev));
   }
@@ -63,10 +325,6 @@ export function MafiaGame() {
 
   function handleConfirmVote() {
     setMatch((prev) => (prev ? resolveVotes(prev, prev.selectedTargetId) : prev));
-  }
-
-  function handleFinishLastWords() {
-    setMatch((prev) => (prev ? finishLastWords(prev) : prev));
   }
 
   if (!match) {
@@ -81,18 +339,33 @@ export function MafiaGame() {
     );
   }
 
+  const actions: AutoPlanActions = {
+    resolveNight: applyResolveNight,
+    startDiscussion: applyStartDiscussion,
+    advanceDiscussion: applyAdvanceDiscussion,
+    resolveVotes: applyResolveVotes,
+    finishLastWords: applyFinishLastWords,
+  };
+  const plan = buildAutoPlan(match, actions);
+
   return (
     <GameBoard
       state={match}
       onSelectTarget={handleSelectTarget}
       onConfirmNight={handleConfirmNight}
-      onAdvanceMorning={handleAdvanceMorning}
       onAdvanceDiscussion={handleAdvanceDiscussion}
       onSendSpeech={handleSendSpeech}
       onConfirmVote={handleConfirmVote}
-      onFinishLastWords={handleFinishLastWords}
       onPlayAgain={handlePlayAgain}
       onBackToSetup={handleBackToSetup}
+      muted={muted}
+      onToggleMuted={() => setMuted((prev) => !prev)}
+      autoPaused={autoPaused}
+      onToggleAutoPaused={() => setAutoPaused((prev) => !prev)}
+      autoControlled={plan.autoControlled}
+      autoStatusText={plan.statusText}
+      showSkip={Boolean(plan.next) && !autoPaused}
+      onSkipAuto={handleSkipAuto}
     />
   );
 }

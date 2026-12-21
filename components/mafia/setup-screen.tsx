@@ -39,9 +39,9 @@ export function SetupScreen({
     <div
       dir="rtl"
       style={SETUP_BACKDROP_STYLE}
-      className="min-h-dvh w-full overflow-x-hidden text-[#F3EFE6]"
+      className="flex min-h-dvh w-full flex-col overflow-x-hidden bg-[#070B12] text-[#F3EFE6]"
     >
-      <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-5">
+      <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-1 flex-col px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-5">
         {/* Compact top row: back link to Origin home */}
         <header className="flex h-12 items-center justify-between">
           <Link

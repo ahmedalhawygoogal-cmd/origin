@@ -221,6 +221,13 @@ const LAST_WORDS_BY_PERSONA: Record<string, string> = {
   karim: "مزيان، ماشي مشكل. غير ردوا البال مزيان للي بقى ساكت وهو كيتبع التيار.",
 };
 
+export function getLastWordsText(player: MafiaPlayer): string {
+  if (player.isHuman) {
+    return "كان القرار قاسياً، أتمنى لأهل المدينة التوفيق في كشف الحقيقة.";
+  }
+  return LAST_WORDS_BY_PERSONA[player.id] ?? "حظاً موفقاً للجميع بعدي.";
+}
+
 let eventCounter = 0;
 
 function nextEventId(prefix: string): string {
@@ -727,9 +734,7 @@ export function finishLastWords(state: MafiaGameState): MafiaGameState {
 
   const nextEvents = [...state.events];
   if (departed) {
-    const line = departed.isHuman
-      ? "كان القرار قاسياً، أتمنى لأهل المدينة التوفيق في كشف الحقيقة."
-      : LAST_WORDS_BY_PERSONA[departed.id] ?? "حظاً موفقاً للجميع بعدي.";
+    const line = getLastWordsText(departed);
     nextEvents.push(makeSpeechEvent(state.round, "last_words", departed, line, "last_words"));
   }
 
