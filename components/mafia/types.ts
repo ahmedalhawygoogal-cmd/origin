@@ -6,6 +6,21 @@ export type MafiaRole = "mafia" | "detective" | "doctor" | "villager";
 
 export type MafiaPreferredRole = "random" | MafiaRole;
 
+export type MafiaDiscussionRounds = 2 | 3 | 4;
+
+export type MafiaLanguageMode = "dialects" | "fusha" | "english";
+
+export interface MafiaGameConfig {
+  mode: MafiaMode;
+  playerCount: MafiaPlayerCount;
+  preferredRole: MafiaPreferredRole;
+  playerName: string;
+  playerDialect: string;
+  discussionRounds: MafiaDiscussionRounds;
+  languageMode: MafiaLanguageMode;
+  revealRoleOnDeath: boolean;
+}
+
 export type MafiaPhase =
   | "setup"
   | "night"
@@ -86,6 +101,7 @@ export interface MafiaNightSummary {
 }
 
 export interface MafiaGameState {
+  config: MafiaGameConfig;
   mode: MafiaMode;
   playerCount: MafiaPlayerCount;
   phase: MafiaPhase;
@@ -112,7 +128,7 @@ export interface MafiaGameState {
  * these transitions without needing to refactor the UI components.
  */
 export interface MafiaTurnAdapter {
-  createMatch: (mode: MafiaMode, playerCount: MafiaPlayerCount) => MafiaGameState;
+  createMatch: (config: MafiaGameConfig) => MafiaGameState;
   resolveNight: (state: MafiaGameState, humanTargetId: string | null) => MafiaGameState;
   advanceDiscussion: (state: MafiaGameState) => MafiaGameState;
   submitHumanMessage: (state: MafiaGameState, text: string) => MafiaGameState;

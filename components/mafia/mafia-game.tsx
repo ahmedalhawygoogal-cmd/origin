@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  DEFAULT_GAME_CONFIG,
   advanceDiscussionStep,
   createInitialGameState,
   finishLastWords,
@@ -17,10 +18,8 @@ import { getCharacterVisual } from "@/components/mafia/character-avatar";
 import { SetupScreen } from "@/components/mafia/setup-screen";
 import { useNarratorVoice } from "@/components/mafia/use-narrator-voice";
 import type {
+  MafiaGameConfig,
   MafiaGameState,
-  MafiaMode,
-  MafiaPlayerCount,
-  MafiaPreferredRole,
 } from "@/components/mafia/types";
 
 const DRAMATIC_PAUSE_MS = 800;
@@ -150,10 +149,8 @@ function buildAutoPlan(
 }
 
 export function MafiaGame() {
-  const [setupMode, setSetupMode] = useState<MafiaMode>("play");
-  const [setupCount, setSetupCount] = useState<MafiaPlayerCount>(6);
-  const [preferredRole, setPreferredRole] =
-    useState<MafiaPreferredRole>("random");
+  const [setupConfig, setSetupConfig] =
+    useState<MafiaGameConfig>(DEFAULT_GAME_CONFIG);
   const [match, setMatch] = useState<MafiaGameState | null>(null);
   const [muted, setMuted] = useState(false);
   const [autoPaused, setAutoPaused] = useState(false);
@@ -287,17 +284,21 @@ export function MafiaGame() {
     };
   }, [voice]);
 
+  function handleConfigChange(patch: Partial<MafiaGameConfig>) {
+    setSetupConfig((prev) => ({ ...prev, ...patch }));
+  }
+
   function handleStart() {
     // Unlock speech inside the click gesture so mobile browsers allow narration.
     voice.unlock();
     setAutoPaused(false);
-    setMatch(createInitialGameState(setupMode, setupCount, preferredRole));
+    setMatch(createInitialGameState(setupConfig));
   }
 
   function handlePlayAgain() {
     voice.unlock();
     setAutoPaused(false);
-    setMatch(createInitialGameState(setupMode, setupCount, preferredRole));
+    setMatch(createInitialGameState(setupConfig));
   }
 
   function handleBackToSetup() {
@@ -365,12 +366,8 @@ export function MafiaGame() {
   if (!match) {
     return (
       <SetupScreen
-        mode={setupMode}
-        playerCount={setupCount}
-        preferredRole={preferredRole}
-        onModeChange={setSetupMode}
-        onPlayerCountChange={setSetupCount}
-        onPreferredRoleChange={setPreferredRole}
+        config={setupConfig}
+        onConfigChange={handleConfigChange}
         onStart={handleStart}
       />
     );

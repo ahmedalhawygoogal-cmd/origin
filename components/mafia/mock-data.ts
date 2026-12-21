@@ -1,15 +1,39 @@
 import type {
   MafiaEvent,
+  MafiaGameConfig,
   MafiaGameState,
   MafiaMode,
   MafiaPersona,
   MafiaPhase,
   MafiaPlayer,
   MafiaPlayerCount,
-  MafiaPreferredRole,
   MafiaRole,
   MafiaWinner,
 } from "@/components/mafia/types";
+
+export const PLAYER_DIALECT_OPTIONS: readonly string[] = [
+  "مصري",
+  "سعودي",
+  "إماراتي",
+  "كويتي",
+  "أردني",
+  "لبناني",
+  "فلسطيني",
+  "سوري",
+  "عراقي",
+  "مغربي",
+];
+
+export const DEFAULT_GAME_CONFIG: MafiaGameConfig = {
+  mode: "play",
+  playerCount: 6,
+  preferredRole: "random",
+  playerName: "أنت",
+  playerDialect: "مصري",
+  discussionRounds: 3,
+  languageMode: "dialects",
+  revealRoleOnDeath: true,
+};
 
 export const ROLE_META: Record<
   MafiaRole,
@@ -250,9 +274,20 @@ function pickRandom<T>(list: T[]): T | undefined {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-export function getCastPreview(mode: MafiaMode, count: MafiaPlayerCount): MafiaPersona[] {
+export function getCastPreview(
+  mode: MafiaMode,
+  count: MafiaPlayerCount,
+  humanOverride?: { playerName?: string; playerDialect?: string },
+): MafiaPersona[] {
   if (mode === "play") {
-    return [HUMAN_PERSONA, ...AI_CAST.slice(0, count - 1)];
+    const trimmedName = humanOverride?.playerName?.trim() ?? "";
+    const trimmedDialect = humanOverride?.playerDialect?.trim() ?? "";
+    const humanPersona: MafiaPersona = {
+      ...HUMAN_PERSONA,
+      name: trimmedName || DEFAULT_GAME_CONFIG.playerName,
+      dialect: trimmedDialect || DEFAULT_GAME_CONFIG.playerDialect,
+    };
+    return [humanPersona, ...AI_CAST.slice(0, count - 1)];
   }
   return AI_CAST.slice(0, count);
 }
@@ -304,11 +339,20 @@ function makeSpeechEvent(
 }
 
 export function createInitialGameState(
-  mode: MafiaMode,
-  playerCount: MafiaPlayerCount,
-  preferredRole: MafiaPreferredRole = "random",
+  configInput: MafiaGameConfig,
 ): MafiaGameState {
-  const cast = getCastPreview(mode, playerCount);
+  const config: MafiaGameConfig = {
+    ...DEFAULT_GAME_CONFIG,
+    ...configInput,
+    playerName: configInput.playerName.trim() || DEFAULT_GAME_CONFIG.playerName,
+    playerDialect:
+      configInput.playerDialect.trim() || DEFAULT_GAME_CONFIG.playerDialect,
+  };
+  const { mode, playerCount, preferredRole } = config;
+  const cast = getCastPreview(mode, playerCount, {
+    playerName: config.playerName,
+    playerDialect: config.playerDialect,
+  });
   const roles = shuffle(ROLE_DISTRIBUTION[playerCount]);
 
   // In Play mode, swap the chosen role into the human seat. The remaining
@@ -353,6 +397,7 @@ export function createInitialGameState(
   }
 
   return {
+    config,
     mode,
     playerCount,
     phase: "night",

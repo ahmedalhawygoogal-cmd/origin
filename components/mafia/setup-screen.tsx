@@ -1,26 +1,37 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, Eye, Gamepad2, Users } from "lucide-react";
-import { ROLE_SUMMARY_TEXT, getCastPreview } from "@/components/mafia/mock-data";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  Gamepad2,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
+import {
+  PLAYER_DIALECT_OPTIONS,
+  ROLE_SUMMARY_TEXT,
+  getCastPreview,
+} from "@/components/mafia/mock-data";
 import {
   CharacterAvatar,
   getCharacterCoat,
 } from "@/components/mafia/character-avatar";
 import type {
-  MafiaMode,
+  MafiaDiscussionRounds,
+  MafiaGameConfig,
+  MafiaLanguageMode,
   MafiaPlayerCount,
   MafiaPreferredRole,
 } from "@/components/mafia/types";
 import { cn } from "@/lib/utils";
 
 interface SetupScreenProps {
-  mode: MafiaMode;
-  playerCount: MafiaPlayerCount;
-  preferredRole: MafiaPreferredRole;
-  onModeChange: (mode: MafiaMode) => void;
-  onPlayerCountChange: (count: MafiaPlayerCount) => void;
-  onPreferredRoleChange: (role: MafiaPreferredRole) => void;
+  config: MafiaGameConfig;
+  onConfigChange: (patch: Partial<MafiaGameConfig>) => void;
   onStart: () => void;
 }
 
@@ -32,6 +43,14 @@ const ROLE_PREFERENCE_OPTIONS: { value: MafiaPreferredRole; label: string }[] = 
   { value: "villager", label: "قروي" },
 ];
 
+const DISCUSSION_ROUND_OPTIONS: MafiaDiscussionRounds[] = [2, 3, 4];
+
+const LANGUAGE_MODE_OPTIONS: { value: MafiaLanguageMode; label: string }[] = [
+  { value: "dialects", label: "لهجات" },
+  { value: "fusha", label: "فصحى" },
+  { value: "english", label: "English" },
+];
+
 const FOCUS_RING =
   "[-webkit-tap-highlight-color:transparent] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A063]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B12]";
 
@@ -40,16 +59,36 @@ const SETUP_BACKDROP_STYLE = {
   backgroundImage: "linear-gradient(180deg, #070B12 0%, #0E131D 100%)",
 };
 
+function getSettingsSummary(config: MafiaGameConfig): string {
+  const roundsText = `${config.discussionRounds} جولات`;
+  const languageText =
+    LANGUAGE_MODE_OPTIONS.find((item) => item.value === config.languageMode)
+      ?.label ?? "لهجات";
+  const revealText = config.revealRoleOnDeath ? "كشف الدور" : "إخفاء الدور";
+  return `${roundsText} · ${languageText} · ${revealText}`;
+}
+
 export function SetupScreen({
-  mode,
-  playerCount,
-  preferredRole,
-  onModeChange,
-  onPlayerCountChange,
-  onPreferredRoleChange,
+  config,
+  onConfigChange,
   onStart,
 }: SetupScreenProps) {
-  const cast = getCastPreview(mode, playerCount);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const {
+    mode,
+    playerCount,
+    preferredRole,
+    playerName,
+    playerDialect,
+    discussionRounds,
+    languageMode,
+    revealRoleOnDeath,
+  } = config;
+  const cast = getCastPreview(mode, playerCount, {
+    playerName,
+    playerDialect,
+  });
+  const settingsSummary = getSettingsSummary(config);
 
   return (
     <div
@@ -99,7 +138,7 @@ export function SetupScreen({
               <button
                 type="button"
                 aria-pressed={mode === "play"}
-                onClick={() => onModeChange("play")}
+                onClick={() => onConfigChange({ mode: "play" })}
                 className={cn(
                   "flex items-start justify-between gap-3 rounded-2xl border p-4 text-right transition-colors motion-reduce:transition-none",
                   mode === "play"
@@ -144,7 +183,7 @@ export function SetupScreen({
               <button
                 type="button"
                 aria-pressed={mode === "watch"}
-                onClick={() => onModeChange("watch")}
+                onClick={() => onConfigChange({ mode: "watch" })}
                 className={cn(
                   "flex items-start justify-between gap-3 rounded-2xl border p-4 text-right transition-colors motion-reduce:transition-none",
                   mode === "watch"
@@ -188,39 +227,106 @@ export function SetupScreen({
             </div>
           </section>
 
-          {/* Preferred role chips (Play mode only) */}
+          {/* Compact Identity Row & Preferred role chips (Play mode only) */}
           {mode === "play" ? (
-            <section aria-label="دورك في الجيم" className="space-y-2.5">
-              <p className="px-0.5 text-[12.5px] font-semibold text-[#CBD5E1]">
-                دورك في الجيم
-              </p>
-              <div
-                role="group"
-                aria-label="دورك في الجيم"
-                className="flex flex-wrap gap-2"
-              >
-                {ROLE_PREFERENCE_OPTIONS.map((option) => {
-                  const active = preferredRole === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onPreferredRoleChange(option.value)}
+            <>
+              <section aria-label="بياناتك على الطاولة" className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2.5 sm:gap-3">
+                <div className="min-w-0 space-y-1.5">
+                  <label
+                    htmlFor="mafia-player-name"
+                    className="block px-0.5 text-[12.5px] font-semibold text-[#CBD5E1]"
+                  >
+                    اسمك على الطاولة
+                  </label>
+                  <input
+                    id="mafia-player-name"
+                    type="text"
+                    dir="auto"
+                    maxLength={24}
+                    value={playerName}
+                    onChange={(e) =>
+                      onConfigChange({ playerName: e.target.value })
+                    }
+                    placeholder="أنت"
+                    className={cn(
+                      "h-11 w-full min-w-0 rounded-xl border border-[#1E293B] bg-[#0E131D] px-3 text-[13.5px] font-medium text-[#F3EFE6] placeholder:text-[#64748B] transition-colors focus:border-[#C9A063]",
+                      FOCUS_RING,
+                    )}
+                  />
+                </div>
+
+                <div className="min-w-0 space-y-1.5">
+                  <label
+                    htmlFor="mafia-player-dialect"
+                    className="block px-0.5 text-[12.5px] font-semibold text-[#CBD5E1]"
+                  >
+                    لهجتك
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="mafia-player-dialect"
+                      value={playerDialect}
+                      onChange={(e) =>
+                        onConfigChange({ playerDialect: e.target.value })
+                      }
                       className={cn(
-                        "inline-flex h-9 items-center justify-center rounded-full border px-4 text-[12.5px] font-bold whitespace-nowrap transition-colors motion-reduce:transition-none",
-                        active
-                          ? "border-[#C9A063] bg-[#C9A063] text-[#0B0F12]"
-                          : "border-[#1E293B] bg-[#0E131D] text-[#CBD5E1] hover:border-[#334155] hover:bg-[#111825] hover:text-[#F3EFE6]",
+                        "h-11 w-full min-w-0 appearance-none rounded-xl border border-[#1E293B] bg-[#0E131D] ps-3 pe-8 text-[13.5px] font-medium text-[#F3EFE6] transition-colors focus:border-[#C9A063]",
                         FOCUS_RING,
                       )}
                     >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+                      {PLAYER_DIALECT_OPTIONS.map((dialect) => (
+                        <option
+                          key={dialect}
+                          value={dialect}
+                          className="bg-[#0E131D] text-[#F3EFE6]"
+                        >
+                          {dialect}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      strokeWidth={1.85}
+                      className="pointer-events-none absolute end-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section aria-label="دورك في الجيم" className="space-y-2.5">
+                <p className="px-0.5 text-[12.5px] font-semibold text-[#CBD5E1]">
+                  دورك في الجيم
+                </p>
+                <div
+                  role="group"
+                  aria-label="دورك في الجيم"
+                  className="flex flex-wrap gap-2"
+                >
+                  {ROLE_PREFERENCE_OPTIONS.map((option) => {
+                    const active = preferredRole === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          onConfigChange({ preferredRole: option.value })
+                        }
+                        className={cn(
+                          "inline-flex h-9 items-center justify-center rounded-full border px-4 text-[12.5px] font-bold whitespace-nowrap transition-colors motion-reduce:transition-none",
+                          active
+                            ? "border-[#C9A063] bg-[#C9A063] text-[#0B0F12]"
+                            : "border-[#1E293B] bg-[#0E131D] text-[#CBD5E1] hover:border-[#334155] hover:bg-[#111825] hover:text-[#F3EFE6]",
+                          FOCUS_RING,
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            </>
           ) : null}
 
           {/* Player count segmented control */}
@@ -243,7 +349,7 @@ export function SetupScreen({
                     key={count}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => onPlayerCountChange(count)}
+                    onClick={() => onConfigChange({ playerCount: count })}
                     className={cn(
                       "flex h-11 items-center justify-center rounded-xl text-[14px] font-bold whitespace-nowrap transition-colors motion-reduce:transition-none tabular-nums",
                       active
@@ -257,6 +363,158 @@ export function SetupScreen({
                 );
               })}
             </div>
+          </section>
+
+          {/* Collapsible game settings section (closed by default) */}
+          <section aria-label="إعدادات الجيم" className="space-y-2.5">
+            <button
+              type="button"
+              aria-expanded={settingsOpen}
+              aria-controls="mafia-setup-settings-panel"
+              onClick={() => setSettingsOpen((open) => !open)}
+              className={cn(
+                "flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-right transition-colors motion-reduce:transition-none",
+                settingsOpen
+                  ? "border-[#C9A063]/65 bg-[#121622] text-[#F3EFE6]"
+                  : "border-[#1E293B] bg-[#0E131D] text-[#CBD5E1] hover:border-[#334155] hover:bg-[#111825]",
+                FOCUS_RING,
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[#2A3648] bg-[#0B0F12] text-[#C9A063]">
+                  <SlidersHorizontal strokeWidth={1.8} className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <span className="block text-[13px] font-bold leading-snug text-[#F3EFE6]">
+                    إعدادات الجيم
+                  </span>
+                  <span className="block truncate text-[11.5px] leading-snug text-[#94A3B8] tabular-nums">
+                    {settingsSummary}
+                  </span>
+                </div>
+              </div>
+              <ChevronDown
+                aria-hidden="true"
+                strokeWidth={1.85}
+                className={cn(
+                  "h-4 w-4 shrink-0 text-[#94A3B8] transition-transform duration-150 motion-reduce:transition-none",
+                  settingsOpen && "rotate-180 text-[#C9A063]",
+                )}
+              />
+            </button>
+
+            {settingsOpen ? (
+              <div
+                id="mafia-setup-settings-panel"
+                className="space-y-4 rounded-2xl border border-[#1E293B] bg-[#0E131D] p-3.5 sm:p-4"
+              >
+                {/* Discussion rounds before voting */}
+                <div className="space-y-2">
+                  <p className="text-[12.5px] font-semibold text-[#CBD5E1]">
+                    جولات النقاش قبل التصويت
+                  </p>
+                  <div
+                    role="group"
+                    aria-label="جولات النقاش قبل التصويت"
+                    className="grid grid-cols-3 gap-1 rounded-xl border border-[#1E293B] bg-[#0B0F12] p-1"
+                  >
+                    {DISCUSSION_ROUND_OPTIONS.map((rounds) => {
+                      const active = discussionRounds === rounds;
+                      return (
+                        <button
+                          key={rounds}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() =>
+                            onConfigChange({ discussionRounds: rounds })
+                          }
+                          className={cn(
+                            "flex h-9 items-center justify-center rounded-lg text-[13px] font-bold whitespace-nowrap transition-colors motion-reduce:transition-none tabular-nums",
+                            active
+                              ? "bg-[#243044] text-[#F3EFE6]"
+                              : "text-[#94A3B8] hover:text-[#F3EFE6]",
+                            FOCUS_RING,
+                          )}
+                        >
+                          {rounds}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Language mode chips */}
+                <div className="space-y-2">
+                  <p className="text-[12.5px] font-semibold text-[#CBD5E1]">
+                    لغة اللاعبين
+                  </p>
+                  <div
+                    role="group"
+                    aria-label="لغة اللاعبين"
+                    className="flex flex-wrap gap-2"
+                  >
+                    {LANGUAGE_MODE_OPTIONS.map((option) => {
+                      const active = languageMode === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() =>
+                            onConfigChange({ languageMode: option.value })
+                          }
+                          className={cn(
+                            "inline-flex h-9 items-center justify-center rounded-full border px-4 text-[12.5px] font-bold whitespace-nowrap transition-colors motion-reduce:transition-none",
+                            active
+                              ? "border-[#C9A063] bg-[#C9A063] text-[#0B0F12]"
+                              : "border-[#1E293B] bg-[#0B0F12] text-[#CBD5E1] hover:border-[#334155] hover:text-[#F3EFE6]",
+                            FOCUS_RING,
+                          )}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Reveal role on death accessible toggle */}
+                <div className="flex items-center justify-between gap-3 border-t border-[#1E293B] pt-3">
+                  <span
+                    id="mafia-reveal-role-label"
+                    className="min-w-0 text-[12.5px] font-semibold text-[#CBD5E1]"
+                  >
+                    كشف دور اللاعب عند موته
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={revealRoleOnDeath}
+                    aria-labelledby="mafia-reveal-role-label"
+                    onClick={() =>
+                      onConfigChange({ revealRoleOnDeath: !revealRoleOnDeath })
+                    }
+                    className={cn(
+                      "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 motion-reduce:transition-none",
+                      revealRoleOnDeath
+                        ? "border-[#C9A063] bg-[#C9A063]"
+                        : "border-[#334155] bg-[#0B0F12]",
+                      FOCUS_RING,
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "pointer-events-none block h-4.5 w-4.5 rounded-full shadow-xs transition-transform duration-150 motion-reduce:transition-none",
+                        revealRoleOnDeath
+                          ? "bg-[#0B0F12] -translate-x-5"
+                          : "bg-[#94A3B8] -translate-x-0.5",
+                      )}
+                    />
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </section>
 
           {/* Cast preview */}
