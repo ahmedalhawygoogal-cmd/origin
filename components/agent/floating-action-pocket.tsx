@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { Gamepad2, GripVertical, Sparkles } from "lucide-react";
+import { GripVertical, Sparkles } from "lucide-react";
 import { useAppSettings, type AiPocketPosition } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * Focused flows where the floating action pocket stays completely hidden so
  * it never distracts or obstructs the experience.
  */
-const HIDDEN_ROUTE_PREFIXES = ["/agent", "/auth", "/onboarding", "/share", "/offline", "/mafia"];
+const HIDDEN_ROUTE_PREFIXES = ["/agent", "/auth", "/onboarding", "/share", "/offline"];
 
 const SCENE_ROUTE_RE = /^\/p\/[^/]+\/scene\/[^/]+\/?$/;
 const DRAG_THRESHOLD_PX = 6;
@@ -286,21 +286,6 @@ export function FloatingActionPocket() {
           <span className="brand-latin text-[12px] font-bold tracking-tight">
             AI
           </span>
-        </Link>
-        <Link
-          href="/mafia"
-          prefetch
-          draggable={false}
-          onClick={handleLinkClick}
-          aria-label="مافيا"
-          title="مافيا"
-          className="group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-paper-2/70 px-3.5 text-[12px] font-bold text-ink whitespace-nowrap outline-none transition-colors [-webkit-tap-highlight-color:transparent] hover:bg-accent hover:text-accent-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus-visible:ring-offset-1 focus-visible:ring-offset-surface active:scale-[0.97]"
-        >
-          <Gamepad2
-            strokeWidth={1.75}
-            className="h-4 w-4 shrink-0 text-accent transition-colors group-hover:text-accent-fg"
-          />
-          <span>مافيا</span>
         </Link>
       </nav>
     </div>

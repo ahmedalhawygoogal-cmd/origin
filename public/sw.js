@@ -1,11 +1,17 @@
 /* Origin PWA service worker — minimal, safe.
    Caches /_next/static/*, /icons/*, and the standalone /offline.html fallback.
    API, auth, and Supabase requests remain strictly network-only. */
-const CACHE = "origin-static-v6";
+const CACHE = "origin-static-v7";
 const OFFLINE_URL = "/offline.html";
 const OFFLINE_EMBLEM_URL = "/assets/aistudio/origin-emblem-256.webp";
-const PRECACHE_URLS = [OFFLINE_URL, OFFLINE_EMBLEM_URL];
-const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
+const ICON_URLS = [
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png",
+  "/icons/apple-touch-icon.png",
+];
+const PRECACHE_URLS = [OFFLINE_URL, OFFLINE_EMBLEM_URL, ...ICON_URLS];
+const STATIC_PREFIXES = ["/_next/static/", "/icons/", "/icon-"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
