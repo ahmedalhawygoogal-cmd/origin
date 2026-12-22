@@ -1,20 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  advanceDiscussionStep,
   createGame,
+  finishDiscussion,
   finishLastWords,
+  getAiNightActors,
+  getAiVoters,
   getNightTargetsFor,
+  getPendingAiDiscussionSpeaker,
   getValidNightTargets,
   getValidVoteTargets,
+  getVisibleGameContext,
   getVoteTargetsFor,
   isHumanDiscussionTurn,
+  recordAiDiscussionSpeech,
   resolveNight,
   resolveVotes,
+  skipHumanDiscussionTurn,
   startDiscussionPhase,
+  submitAiLastWords,
   submitHumanSpeech,
+  type MafiaAiNightChoices,
 } from "@/lib/mafia/engine";
+import {
+  buildMafiaTurnFallback,
+  type MafiaTurnAction,
+} from "@/lib/mafia/ai";
 import {
   DEFAULT_GAME_CONFIG,
   getCastPreview,
@@ -29,22 +41,91 @@ import type {
 } from "@/components/mafia/types";
 
 const DRAMATIC_PAUSE_MS = 800;
+const AI_TURN_TIMEOUT_MS = 12_000;
+/** Total budget for one batched night/vote phase; the engine fills the rest. */
+const AI_BATCH_BUDGET_MS = 14_000;
 
 interface AutoPlanActions {
-  resolveNight: () => void;
+  resolveNightAuto: () => void;
   startDiscussion: () => void;
-  advanceDiscussion: () => void;
-  resolveVotes: () => void;
+  aiSpeak: (speakerId: string) => void;
+  finishDiscussion: () => void;
+  resolveVotesAuto: () => void;
+  aiLastWords: (playerId: string) => void;
   finishLastWords: () => void;
 }
+
+const NOOP_AUTO_ACTIONS: AutoPlanActions = {
+  resolveNightAuto: () => {},
+  startDiscussion: () => {},
+  aiSpeak: () => {},
+  finishDiscussion: () => {},
+  resolveVotesAuto: () => {},
+  aiLastWords: () => {},
+  finishLastWords: () => {},
+};
 
 interface AutoPlan {
   key: string;
   text: string;
   speakerId?: string;
+  eventId?: string;
+  isThinking?: boolean;
   next: (() => void) | null;
   autoControlled: boolean;
   statusText: string;
+  /** False while the card shows a thinking placeholder or waits for AI text. */
+  narrate: boolean;
+}
+
+interface MafiaTurnApiResponse {
+  text?: string;
+  targetId?: string;
+  reason?: string;
+  fallback?: boolean;
+}
+
+function normalizeTurnResponse(data: unknown): MafiaTurnApiResponse | null {
+  if (!data || typeof data !== "object") return null;
+  const raw = data as Record<string, unknown>;
+  const result: MafiaTurnApiResponse = {};
+  if (typeof raw.text === "string") result.text = raw.text;
+  if (typeof raw.targetId === "string") result.targetId = raw.targetId;
+  if (typeof raw.reason === "string") result.reason = raw.reason;
+  if (typeof raw.fallback === "boolean") result.fallback = raw.fallback;
+  return result;
+}
+
+/**
+ * One AI turn request. Never throws: a network failure, timeout or bad status
+ * returns null so the caller can apply the local deterministic fallback.
+ */
+async function requestMafiaTurn(
+  state: MafiaGameState,
+  playerId: string,
+  action: MafiaTurnAction,
+  signal: AbortSignal,
+  timeoutMs = AI_TURN_TIMEOUT_MS,
+): Promise<MafiaTurnApiResponse | null> {
+  try {
+    const timeout = AbortSignal.timeout(Math.max(300, timeoutMs));
+    const combined = AbortSignal.any([signal, timeout]);
+    const response = await fetch("/api/mafia/turn", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state, playerId, action }),
+      signal: combined,
+    });
+    if (!response.ok) return null;
+    const data = normalizeTurnResponse(await response.json().catch(() => null));
+    if (data?.fallback) {
+      // Quiet trace only; gameplay stays immersive.
+      console.info(`[mafia] fallback turn used (${action})`);
+    }
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -55,7 +136,7 @@ function buildAutoPlan(
   state: MafiaGameState,
   actions: AutoPlanActions,
 ): AutoPlan {
-  const baseKey = `${state.phase}:${state.round}:${state.events.length}:${state.discussionCursor}:${state.humanSpokeThisRound ? 1 : 0}:${state.winner ?? ""}`;
+  const baseKey = `${state.phase}:${state.round}:${state.events.length}:${state.discussionCursor}:${state.humanSpokeThisRound ? 1 : 0}:${state.winner ?? ""}:${state.thinkingPlayerId ?? ""}`;
   const card = getCenterCardContent(state);
   const human = state.players.find((p) => p.isHuman) ?? null;
   const humanAlive = Boolean(human?.alive);
@@ -65,23 +146,36 @@ function buildAutoPlan(
       key: `${baseKey}:over`,
       text: card.text,
       speakerId: card.speakerId,
+      eventId: card.eventId,
       next: null,
       autoControlled: false,
       statusText: "",
+      narrate: true,
     };
   }
 
   if (state.phase === "night") {
+    const isThinking = Boolean(state.thinkingPlayerId);
     const targets =
-      state.mode === "play" && humanAlive ? getValidNightTargets(state) : [];
+      state.mode === "play" && humanAlive && !isThinking
+        ? getValidNightTargets(state)
+        : [];
     const humanHasAction = targets.length > 0;
     return {
-      key: `${baseKey}:night:${humanHasAction ? "human" : "auto"}`,
+      key: `${baseKey}:night:${humanHasAction ? "human" : isThinking ? "thinking" : "auto"}`,
       text: card.text,
       speakerId: card.speakerId,
-      next: humanHasAction ? null : actions.resolveNight,
+      eventId: card.eventId,
+      isThinking: card.isThinking,
+      next:
+        humanHasAction || isThinking ? null : actions.resolveNightAuto,
       autoControlled: !humanHasAction,
-      statusText: humanHasAction ? "" : "الراوي يروي الليل…",
+      statusText: humanHasAction
+        ? ""
+        : isThinking
+          ? "الليل يمر ببطء…"
+          : "الراوي يروي الليل…",
+      narrate: !card.isThinking,
     };
   }
 
@@ -90,16 +184,18 @@ function buildAutoPlan(
       key: `${baseKey}:morning`,
       text: card.text,
       speakerId: card.speakerId,
+      eventId: card.eventId,
       next: actions.startDiscussion,
       autoControlled: true,
       statusText: "الراوي يروي الصباح…",
+      narrate: true,
     };
   }
 
   if (state.phase === "discussion") {
-    // Clockwise order is driven by the engine queue. Play stops only when the
-    // next queued speaker is the alive human.
+    const isThinking = Boolean(state.thinkingPlayerId);
     const humanTurn = isHumanDiscussionTurn(state);
+    const aiSpeaker = isThinking ? null : getPendingAiDiscussionSpeaker(state);
     const speaker = card.speakerId
       ? state.players.find((p) => p.id === card.speakerId) ?? null
       : null;
@@ -107,48 +203,110 @@ function buildAutoPlan(
       card.speakerId && getCharacterVisual(card.speakerId).persona === "female"
         ? "تتحدث"
         : "يتحدث";
+    const stage = humanTurn
+      ? "human"
+      : isThinking
+        ? "thinking"
+        : aiSpeaker
+          ? `ai:${aiSpeaker.id}`
+          : "end";
     return {
-      key: `${baseKey}:discussion:${humanTurn ? "human" : "auto"}${card.isThinking ? ":thinking" : ""}`,
+      key: `${baseKey}:discussion:${stage}`,
       text: card.text,
       speakerId: card.speakerId,
-      next: humanTurn ? null : actions.advanceDiscussion,
+      eventId: card.eventId,
+      isThinking: card.isThinking,
+      next:
+        humanTurn || isThinking
+          ? null
+          : aiSpeaker
+            ? () => actions.aiSpeak(aiSpeaker.id)
+            : actions.finishDiscussion,
       autoControlled: !humanTurn,
       statusText: humanTurn
         ? ""
         : card.isThinking
-          ? card.speakerId && getCharacterVisual(card.speakerId).persona === "female"
+          ? card.speakerId &&
+            getCharacterVisual(card.speakerId).persona === "female"
             ? `تفكر ${card.label}…`
             : `يفكر ${card.label}…`
-          : card.isSpeech
+          : aiSpeaker && card.isSpeech
             ? speaker?.isHuman
               ? "تتحدث الآن…"
               : `${speakerVerb} ${card.label}…`
-            : "الراوي يبدأ النقاش…",
+            : "الراوي يدير النقاش…",
+      narrate: !card.isThinking,
     };
   }
 
   if (state.phase === "voting") {
+    const isThinking = Boolean(state.thinkingPlayerId);
     const targets =
-      state.mode === "play" && humanAlive ? getValidVoteTargets(state) : [];
+      state.mode === "play" && humanAlive && !isThinking
+        ? getValidVoteTargets(state)
+        : [];
     const humanCanVote = targets.length > 0;
     return {
-      key: `${baseKey}:voting:${humanCanVote ? "human" : "auto"}`,
+      key: `${baseKey}:voting:${humanCanVote ? "human" : isThinking ? "thinking" : "auto"}`,
       text: card.text,
       speakerId: card.speakerId,
-      next: humanCanVote ? null : actions.resolveVotes,
+      eventId: card.eventId,
+      isThinking: card.isThinking,
+      next: humanCanVote || isThinking ? null : actions.resolveVotesAuto,
       autoControlled: !humanCanVote,
-      statusText: humanCanVote ? "" : "اللاعبون يجمعون الأصوات…",
+      statusText: humanCanVote
+        ? ""
+        : isThinking
+          ? "اللاعبون يحسمون أصواتهم…"
+          : "اللاعبون يجمعون الأصوات…",
+      narrate: !card.isThinking,
     };
   }
 
   // last_words
+  const departed = state.lastWordsPlayerId
+    ? state.players.find((p) => p.id === state.lastWordsPlayerId) ?? null
+    : null;
+  const isThinking = Boolean(state.thinkingPlayerId);
+  const submitted = departed
+    ? state.events.some(
+        (event) =>
+          event.kind === "last_words" &&
+          event.round === state.round &&
+          event.speakerId === departed.id,
+      )
+    : false;
+  const humanDeparted = Boolean(
+    departed && departed.isHuman && state.mode === "play",
+  );
+  const needsAi = Boolean(
+    departed && !submitted && !humanDeparted && !isThinking,
+  );
+  const stage = !departed
+    ? "none"
+    : submitted
+      ? "submitted"
+      : isThinking
+        ? "thinking"
+        : humanDeparted
+          ? "human"
+          : "ai";
   return {
-    key: `${baseKey}:last-words`,
+    key: `${baseKey}:last-words:${departed?.id ?? "none"}:${stage}`,
     text: card.text,
     speakerId: card.speakerId,
-    next: actions.finishLastWords,
+    eventId: card.eventId,
+    isThinking: card.isThinking,
+    next: isThinking
+      ? null
+      : needsAi && departed
+        ? () => actions.aiLastWords(departed.id)
+        : actions.finishLastWords,
     autoControlled: true,
-    statusText: card.isSpeech ? `الكلمة الأخيرة: ${card.label}` : "الكلمة الأخيرة…",
+    statusText: card.isThinking
+      ? `الكلمة الأخيرة: ${card.label}`
+      : "الكلمة الأخيرة…",
+    narrate: !isThinking && !needsAi,
   };
 }
 
@@ -180,28 +338,330 @@ export function MafiaGame() {
     };
   }, []);
 
-  const applyResolveNight = useCallback(() => {
-    setMatch((prev) =>
-      prev ? resolveNight(prev, prev.selectedTargetId) : prev,
-    );
-  }, []);
   const applyStartDiscussion = useCallback(() => {
     setMatch((prev) => (prev ? startDiscussionPhase(prev) : prev));
   }, []);
-  const applyAdvanceDiscussion = useCallback(() => {
-    setMatch((prev) => (prev ? advanceDiscussionStep(prev) : prev));
-  }, []);
-  const applyResolveVotes = useCallback(() => {
-    setMatch((prev) => (prev ? resolveVotes(prev, prev.selectedTargetId) : prev));
+  const applyFinishDiscussion = useCallback(() => {
+    setMatch((prev) => (prev ? finishDiscussion(prev) : prev));
   }, []);
   const applyFinishLastWords = useCallback(() => {
     setMatch((prev) => (prev ? finishLastWords(prev) : prev));
   }, []);
 
+  const matchRef = useRef<MafiaGameState | null>(match);
+  const gameEpochRef = useRef(0);
+  const aiAbortRef = useRef<AbortController | null>(null);
+  const aiBusyRef = useRef(false);
+
+  useEffect(() => {
+    matchRef.current = match;
+  }, [match]);
+
+  const setThinking = useCallback((playerId: string | null) => {
+    setMatch((prev) => {
+      if (!prev || prev.thinkingPlayerId === playerId) return prev;
+      return { ...prev, thinkingPlayerId: playerId };
+    });
+  }, []);
+
+  const abortAiWork = useCallback(() => {
+    aiAbortRef.current?.abort();
+    aiAbortRef.current = null;
+    aiBusyRef.current = false;
+  }, []);
+
+  const beginAiWork = useCallback(() => {
+    abortAiWork();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+    aiBusyRef.current = true;
+    return controller;
+  }, [abortAiWork]);
+
+  const endAiWork = useCallback((controller: AbortController) => {
+    if (aiAbortRef.current === controller) {
+      aiAbortRef.current = null;
+      aiBusyRef.current = false;
+    }
+  }, []);
+
+  /* ---------------------------------------------------------------------- */
+  /*                            AI turn drivers                             */
+  /* ---------------------------------------------------------------------- */
+
+  const applyAiNight = useCallback(
+    async (humanTargetId: string | null) => {
+      const snapshot = matchRef.current;
+      if (
+        !snapshot ||
+        snapshot.phase !== "night" ||
+        aiBusyRef.current
+      ) {
+        return;
+      }
+      const epoch = gameEpochRef.current;
+      const controller = beginAiWork();
+      const choices: MafiaAiNightChoices = {};
+      const startedAt = Date.now();
+      try {
+        const actors = getAiNightActors(snapshot);
+        for (const actor of actors) {
+          if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+            return;
+          }
+          const remaining =
+            AI_BATCH_BUDGET_MS - (Date.now() - startedAt);
+          if (remaining < 400) break;
+          setThinking(actor.playerId);
+          const response = await requestMafiaTurn(
+            snapshot,
+            actor.playerId,
+            "night_choice",
+            controller.signal,
+            Math.min(AI_TURN_TIMEOUT_MS, remaining),
+          );
+          if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+            return;
+          }
+          if (response?.targetId) {
+            if (actor.role === "mafia") {
+              choices.mafiaTargetId = response.targetId;
+            } else if (actor.role === "doctor") {
+              choices.doctorTargetId = response.targetId;
+            } else {
+              choices.detectiveTargetId = response.targetId;
+            }
+          }
+        }
+      } finally {
+        endAiWork(controller);
+      }
+      if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+        return;
+      }
+      setMatch((prev) => {
+        if (
+          !prev ||
+          prev.phase !== "night" ||
+          prev.round !== snapshot.round
+        ) {
+          return prev;
+        }
+        return resolveNight(prev, humanTargetId, Math.random, choices);
+      });
+    },
+    [beginAiWork, endAiWork, setThinking],
+  );
+
+  const applyAiVotes = useCallback(
+    async (humanVoteId: string | null) => {
+      const snapshot = matchRef.current;
+      if (
+        !snapshot ||
+        snapshot.phase !== "voting" ||
+        aiBusyRef.current
+      ) {
+        return;
+      }
+      const epoch = gameEpochRef.current;
+      const controller = beginAiWork();
+      const votes: Record<string, string> = {};
+      const startedAt = Date.now();
+      try {
+        const voters = getAiVoters(snapshot);
+        for (const voterId of voters) {
+          if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+            return;
+          }
+          const remaining =
+            AI_BATCH_BUDGET_MS - (Date.now() - startedAt);
+          if (remaining < 400) break;
+          setThinking(voterId);
+          const response = await requestMafiaTurn(
+            snapshot,
+            voterId,
+            "vote",
+            controller.signal,
+            Math.min(AI_TURN_TIMEOUT_MS, remaining),
+          );
+          if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+            return;
+          }
+          if (response?.targetId) {
+            votes[voterId] = response.targetId;
+          }
+        }
+      } finally {
+        endAiWork(controller);
+      }
+      if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+        return;
+      }
+      setMatch((prev) => {
+        if (
+          !prev ||
+          prev.phase !== "voting" ||
+          prev.round !== snapshot.round
+        ) {
+          return prev;
+        }
+        return resolveVotes(prev, humanVoteId, Math.random, votes);
+      });
+    },
+    [beginAiWork, endAiWork, setThinking],
+  );
+
+  const applyAiSpeak = useCallback(
+    async (speakerId: string) => {
+      const snapshot = matchRef.current;
+      if (
+        !snapshot ||
+        snapshot.phase !== "discussion" ||
+        aiBusyRef.current
+      ) {
+        return;
+      }
+      const pending = getPendingAiDiscussionSpeaker(snapshot);
+      if (!pending || pending.id !== speakerId) return;
+      const epoch = gameEpochRef.current;
+      const controller = beginAiWork();
+      setThinking(speakerId);
+      let response: MafiaTurnApiResponse | null = null;
+      try {
+        response = await requestMafiaTurn(
+          snapshot,
+          speakerId,
+          "speak",
+          controller.signal,
+        );
+      } finally {
+        endAiWork(controller);
+      }
+      if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+        return;
+      }
+      const text =
+        typeof response?.text === "string" ? response.text.trim() : "";
+      setMatch((prev) => {
+        if (!prev || prev.phase !== "discussion") return prev;
+        const line =
+          text ||
+          buildMafiaTurnFallback(
+            getVisibleGameContext(prev, speakerId),
+            "speak",
+            [],
+          )?.text ||
+          "";
+        const next = line
+          ? recordAiDiscussionSpeech(prev, speakerId, line)
+          : prev;
+        if (next === prev) {
+          return prev.thinkingPlayerId
+            ? { ...prev, thinkingPlayerId: null }
+            : prev;
+        }
+        return next;
+      });
+    },
+    [beginAiWork, endAiWork, setThinking],
+  );
+
+  const applyAiLastWords = useCallback(
+    async (playerId: string) => {
+      const snapshot = matchRef.current;
+      if (
+        !snapshot ||
+        snapshot.phase !== "last_words" ||
+        snapshot.lastWordsPlayerId !== playerId ||
+        aiBusyRef.current
+      ) {
+        return;
+      }
+      const departed = snapshot.players.find((p) => p.id === playerId);
+      if (!departed || (departed.isHuman && snapshot.mode === "play")) return;
+      const epoch = gameEpochRef.current;
+      const controller = beginAiWork();
+      setThinking(playerId);
+      let response: MafiaTurnApiResponse | null = null;
+      try {
+        response = await requestMafiaTurn(
+          snapshot,
+          playerId,
+          "last_words",
+          controller.signal,
+        );
+      } finally {
+        endAiWork(controller);
+      }
+      if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+        return;
+      }
+      const text =
+        typeof response?.text === "string" ? response.text.trim() : "";
+      setMatch((prev) => {
+        if (
+          !prev ||
+          prev.phase !== "last_words" ||
+          prev.lastWordsPlayerId !== playerId
+        ) {
+          return prev;
+        }
+        const line =
+          text ||
+          buildMafiaTurnFallback(
+            getVisibleGameContext(prev, playerId),
+            "last_words",
+            [],
+          )?.text ||
+          "";
+        const next = line
+          ? submitAiLastWords(prev, playerId, line)
+          : prev;
+        if (next === prev) {
+          return prev.thinkingPlayerId
+            ? { ...prev, thinkingPlayerId: null }
+            : prev;
+        }
+        return next;
+      });
+    },
+    [beginAiWork, endAiWork, setThinking],
+  );
+
+  const autoActions = useMemo<AutoPlanActions>(
+    () => ({
+      resolveNightAuto: () => {
+        void applyAiNight(null);
+      },
+      startDiscussion: applyStartDiscussion,
+      aiSpeak: (speakerId: string) => {
+        void applyAiSpeak(speakerId);
+      },
+      finishDiscussion: applyFinishDiscussion,
+      resolveVotesAuto: () => {
+        void applyAiVotes(null);
+      },
+      aiLastWords: (playerId: string) => {
+        void applyAiLastWords(playerId);
+      },
+      finishLastWords: applyFinishLastWords,
+    }),
+    [
+      applyAiNight,
+      applyAiVotes,
+      applyAiSpeak,
+      applyAiLastWords,
+      applyStartDiscussion,
+      applyFinishDiscussion,
+      applyFinishLastWords,
+    ],
+  );
+
   const stepSignatureRef = useRef<string | null>(null);
   const runTokenRef = useRef(0);
   const pauseTimerRef = useRef<number | null>(null);
   const nextActionRef = useRef<(() => void) | null>(null);
+  const lastNarratedRef = useRef<string | null>(null);
   const voiceNoticeTimerRef = useRef<number | null>(null);
 
   const clearPauseTimer = useCallback(() => {
@@ -211,17 +671,21 @@ export function MafiaGame() {
     }
   }, []);
 
-  // Auto-advance driver: speak the current line, pause for drama, then run the
-  // next transition. Human turns produce a plan without `next`, so play waits.
-  useEffect(() => {
-    const actions: AutoPlanActions = {
-      resolveNight: applyResolveNight,
-      startDiscussion: applyStartDiscussion,
-      advanceDiscussion: applyAdvanceDiscussion,
-      resolveVotes: applyResolveVotes,
-      finishLastWords: applyFinishLastWords,
-    };
+  const resetGameRuntime = useCallback(() => {
+    gameEpochRef.current += 1;
+    abortAiWork();
+    lastNarratedRef.current = null;
+    stepSignatureRef.current = null;
+    runTokenRef.current += 1;
+    clearPauseTimer();
+    nextActionRef.current = null;
+    voice.cancel();
+  }, [abortAiWork, clearPauseTimer, voice]);
 
+  // Auto-advance driver: speak the current line, pause for drama, then run the
+  // next transition. AI turns fetch their line/choice first; human turns always
+  // produce a plan without `next`, so play waits.
+  useEffect(() => {
     if (!match || autoPaused) {
       stepSignatureRef.current = null;
       nextActionRef.current = null;
@@ -231,7 +695,7 @@ export function MafiaGame() {
       return;
     }
 
-    const plan = buildAutoPlan(match, actions);
+    const plan = buildAutoPlan(match, autoActions);
     const signature = `${plan.key}:${muted ? "muted" : "voice"}`;
     if (stepSignatureRef.current === signature) return;
 
@@ -242,35 +706,49 @@ export function MafiaGame() {
     nextActionRef.current = plan.next;
 
     void (async () => {
-      await voice.speak({
-        text: plan.text,
-        speakerId: plan.speakerId,
-        muted,
-      });
+      let alreadyNarrated = false;
+      if (plan.narrate) {
+        alreadyNarrated = Boolean(
+          plan.eventId && lastNarratedRef.current === plan.eventId,
+        );
+        if (!alreadyNarrated) {
+          await voice.speak({
+            text: plan.text,
+            speakerId: plan.speakerId,
+            muted,
+          });
+          if (runTokenRef.current !== token) return;
+          if (plan.eventId) lastNarratedRef.current = plan.eventId;
+        }
+      }
       if (runTokenRef.current !== token) return;
       if (!plan.next) {
         nextActionRef.current = null;
         return;
       }
+      const delay = plan.narrate
+        ? alreadyNarrated
+          ? 120
+          : DRAMATIC_PAUSE_MS
+        : 60;
       pauseTimerRef.current = window.setTimeout(() => {
         pauseTimerRef.current = null;
         if (runTokenRef.current !== token) return;
         nextActionRef.current = null;
         plan.next?.();
-      }, DRAMATIC_PAUSE_MS);
+      }, delay);
     })();
-  }, [
-    match,
-    autoPaused,
-    muted,
-    voice,
-    clearPauseTimer,
-    applyResolveNight,
-    applyStartDiscussion,
-    applyAdvanceDiscussion,
-    applyResolveVotes,
-    applyFinishLastWords,
-  ]);
+  }, [match, autoPaused, muted, voice, clearPauseTimer, autoActions]);
+
+  // Abort any in-flight AI request when the component unmounts.
+  useEffect(() => {
+    return () => {
+      gameEpochRef.current += 1;
+      aiAbortRef.current?.abort();
+      aiAbortRef.current = null;
+      aiBusyRef.current = false;
+    };
+  }, []);
 
   // Cancel pending speech and timers when leaving the game screen.
   useEffect(() => {
@@ -303,18 +781,20 @@ export function MafiaGame() {
   function handleStart() {
     // Only unlock browser speech when audio is turned on.
     if (!muted) voice.unlock();
+    resetGameRuntime();
     setAutoPaused(false);
     setMatch(createMatch(setupConfig));
   }
 
   function handlePlayAgain() {
     if (!muted) voice.unlock();
+    resetGameRuntime();
     setAutoPaused(false);
     setMatch(createMatch(setupConfig));
   }
 
   function handleBackToSetup() {
-    voice.cancel();
+    resetGameRuntime();
     setMatch(null);
   }
 
@@ -351,7 +831,7 @@ export function MafiaGame() {
 
   function handleSelectTarget(playerId: string) {
     setMatch((prev) => {
-      if (!prev) return prev;
+      if (!prev || prev.thinkingPlayerId) return prev;
       const human = prev.players.find((p) => p.isHuman);
       if (!human) return prev;
       // Validate against the engine so illegal picks (dead seats, mafia
@@ -371,11 +851,16 @@ export function MafiaGame() {
   }
 
   function handleConfirmNight() {
-    setMatch((prev) => (prev ? resolveNight(prev, prev.selectedTargetId) : prev));
+    const snapshot = matchRef.current;
+    if (!snapshot || snapshot.phase !== "night") return;
+    const targetId = snapshot.selectedTargetId;
+    if (!targetId) return;
+    void applyAiNight(targetId);
   }
 
   function handleAdvanceDiscussion() {
-    setMatch((prev) => (prev ? advanceDiscussionStep(prev) : prev));
+    // Human "skip": move past the human seat, then auto-play calls the next AI.
+    setMatch((prev) => (prev ? skipHumanDiscussionTurn(prev) : prev));
   }
 
   function handleSendSpeech(text: string) {
@@ -383,7 +868,11 @@ export function MafiaGame() {
   }
 
   function handleConfirmVote() {
-    setMatch((prev) => (prev ? resolveVotes(prev, prev.selectedTargetId) : prev));
+    const snapshot = matchRef.current;
+    if (!snapshot || snapshot.phase !== "voting") return;
+    const targetId = snapshot.selectedTargetId;
+    if (!targetId) return;
+    void applyAiVotes(targetId);
   }
 
   if (!match) {
@@ -396,14 +885,7 @@ export function MafiaGame() {
     );
   }
 
-  const actions: AutoPlanActions = {
-    resolveNight: applyResolveNight,
-    startDiscussion: applyStartDiscussion,
-    advanceDiscussion: applyAdvanceDiscussion,
-    resolveVotes: applyResolveVotes,
-    finishLastWords: applyFinishLastWords,
-  };
-  const plan = buildAutoPlan(match, actions);
+  const plan = buildAutoPlan(match, NOOP_AUTO_ACTIONS);
 
   return (
     <GameBoard

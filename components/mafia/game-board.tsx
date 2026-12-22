@@ -159,6 +159,8 @@ const NARRATOR_CARD_STYLE: React.CSSProperties = {
 export interface CenterCardContent {
   isSpeech: boolean;
   isThinking?: boolean;
+  /** Event id when the card shows a real log event (used to avoid re-narration). */
+  eventId?: string;
   label: string;
   accentDot?: string;
   speakerId?: string;
@@ -195,6 +197,7 @@ export function getCenterCardContent(state: MafiaGameState): CenterCardContent {
       const speakerId = latestSpeech.speakerId ?? "";
       return {
         isSpeech: true,
+        eventId: latestSpeech.id,
         label: latestSpeech.speakerName ?? "متحدث",
         accentDot: speakerId
           ? getCharacterAccentDot(speakerId)
@@ -210,12 +213,21 @@ export function getCenterCardContent(state: MafiaGameState): CenterCardContent {
       ? state.players.find((p) => p.id === state.lastWordsPlayerId) ?? null
       : null;
     if (departed) {
+      const submitted = [...state.events]
+        .reverse()
+        .find(
+          (event) =>
+            event.kind === "last_words" &&
+            event.round === state.round &&
+            event.speakerId === departed.id,
+        );
       return {
         isSpeech: true,
+        ...(submitted ? { eventId: submitted.id } : {}),
         label: departed.name,
         accentDot: getCharacterAccentDot(departed.id),
         speakerId: departed.id,
-        text: getLastWordsText(departed),
+        text: submitted?.text ?? getLastWordsText(departed),
       };
     }
   }
@@ -230,6 +242,7 @@ export function getCenterCardContent(state: MafiaGameState): CenterCardContent {
   const latestPublic = publicEvents[publicEvents.length - 1];
   return {
     isSpeech: false,
+    ...(latestPublic ? { eventId: latestPublic.id } : {}),
     label: "الراوي",
     text: latestPublic?.text ?? PHASE_META[state.phase].shortHint,
   };
@@ -422,11 +435,13 @@ export function GameBoard({
   const humanCanVote = validVoteTargets.length > 0;
 
   const selectableSet = new Set(
-    state.phase === "night"
-      ? validNightTargets
-      : state.phase === "voting"
-        ? validVoteTargets
-        : [],
+    state.thinkingPlayerId
+      ? []
+      : state.phase === "night"
+        ? validNightTargets
+        : state.phase === "voting"
+          ? validVoteTargets
+          : [],
   );
 
   const selectedPlayer = state.selectedTargetId

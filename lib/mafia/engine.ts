@@ -220,6 +220,13 @@ function shuffle<T>(list: readonly T[], rng: Rng): T[] {
   return result;
 }
 
+/** Collapses whitespace and caps model-provided text before it enters state. */
+function clampText(value: string, maxLength: number): string {
+  const cleaned = value.replace(/\s+/g, " ").trim();
+  if (cleaned.length <= maxLength) return cleaned;
+  return `${cleaned.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
 /* -------------------------------------------------------------------------- */
 /*                               Event helpers                                */
 /* -------------------------------------------------------------------------- */
@@ -560,13 +567,63 @@ export function getValidVoteTargets(state: MafiaGameState): string[] {
 }
 
 /* -------------------------------------------------------------------------- */
+/*                          AI turn helpers                                   */
+/* -------------------------------------------------------------------------- */
+
+export interface MafiaAiNightActor {
+  playerId: string;
+  role: "mafia" | "doctor" | "detective";
+}
+
+/**
+ * Alive AI players that must make a night decision, in a stable order.
+ * The mafia team acts once: when the human is an alive mafia, the human
+ * decides and no AI mafia turn is scheduled.
+ */
+export function getAiNightActors(state: MafiaGameState): MafiaAiNightActor[] {
+  if (state.phase !== "night") return [];
+  const alive = state.players.filter((p) => p.alive);
+  const humanMafiaAlive = alive.some((p) => p.isHuman && p.role === "mafia");
+  const actors: MafiaAiNightActor[] = [];
+
+  const mafia = alive.find((p) => !p.isHuman && p.role === "mafia");
+  if (mafia && !humanMafiaAlive) {
+    actors.push({ playerId: mafia.id, role: "mafia" });
+  }
+  const doctor = alive.find((p) => !p.isHuman && p.role === "doctor");
+  if (doctor) actors.push({ playerId: doctor.id, role: "doctor" });
+  const detective = alive.find((p) => !p.isHuman && p.role === "detective");
+  if (detective) actors.push({ playerId: detective.id, role: "detective" });
+
+  return actors.filter(
+    (actor) => getNightTargetsFor(state, actor.playerId).length > 0,
+  );
+}
+
+/** Alive AI voters during the voting phase. */
+export function getAiVoters(state: MafiaGameState): string[] {
+  if (state.phase !== "voting") return [];
+  return state.players
+    .filter((player) => player.alive && !player.isHuman)
+    .map((player) => player.id);
+}
+
+/* -------------------------------------------------------------------------- */
 /*                          Night resolution                                  */
 /* -------------------------------------------------------------------------- */
+
+/** AI decisions for one night; every id is re-validated against the rules. */
+export interface MafiaAiNightChoices {
+  mafiaTargetId?: string | null;
+  doctorTargetId?: string | null;
+  detectiveTargetId?: string | null;
+}
 
 export function resolveNight(
   state: MafiaGameState,
   humanTargetId: string | null,
   rng: Rng = Math.random,
+  aiChoices: MafiaAiNightChoices = {},
 ): MafiaGameState {
   if (state.phase === "game_over") return state;
   const alive = state.players.filter((p) => p.alive);
@@ -587,21 +644,43 @@ export function resolveNight(
   const aliveMafia = alive.filter((p) => p.role === "mafia");
   const nonMafiaAlive = alive.filter((p) => p.role !== "mafia");
   let mafiaTargetId: string | null = null;
-  if (human && human.role === "mafia" && validHumanTarget) {
-    mafiaTargetId = validHumanTarget.id;
-  } else if (aliveMafia.length > 0) {
-    mafiaTargetId = pickRandom(nonMafiaAlive, rng)?.id ?? null;
+  if (human && human.role === "mafia") {
+    mafiaTargetId = validHumanTarget
+      ? validHumanTarget.id
+      : (pickRandom(nonMafiaAlive, rng)?.id ?? null);
+  } else {
+    const aiMafiaActor = aliveMafia.find((p) => !p.isHuman) ?? null;
+    const aiMafiaChoice = aiChoices.mafiaTargetId;
+    const aiMafiaValid =
+      aiMafiaActor &&
+      aiMafiaChoice &&
+      getNightTargetsFor(state, aiMafiaActor.id).includes(aiMafiaChoice)
+        ? aiMafiaChoice
+        : null;
+    if (aiMafiaValid) {
+      mafiaTargetId = aiMafiaValid;
+    } else if (aliveMafia.length > 0) {
+      mafiaTargetId = pickRandom(nonMafiaAlive, rng)?.id ?? null;
+    }
   }
 
   // --- Doctor: one alive player, self allowed, no repeat of lastProtectedId ---
   const doctor = alive.find((p) => p.role === "doctor") ?? null;
   let doctorTargetId: string | null = null;
   if (doctor) {
+    const allowedIds = getNightTargetsFor(state, doctor.id);
+    const allowedPlayers = alive.filter((p) => allowedIds.includes(p.id));
+    const doctorChoice = aiChoices.doctorTargetId;
     if (human && human.id === doctor.id && validHumanTarget) {
       doctorTargetId = validHumanTarget.id;
+    } else if (
+      !(human && human.id === doctor.id) &&
+      doctorChoice &&
+      allowedIds.includes(doctorChoice)
+    ) {
+      doctorTargetId = doctorChoice;
     } else {
-      const allowed = alive.filter((p) => p.id !== state.lastProtectedId);
-      doctorTargetId = pickRandom(allowed, rng)?.id ?? null;
+      doctorTargetId = pickRandom(allowedPlayers, rng)?.id ?? null;
     }
   }
 
@@ -618,8 +697,16 @@ export function resolveNight(
   if (detective) {
     const previousClues = state.detectiveClues[detective.id] ?? [];
     const candidates = alive.filter((p) => p.id !== detective.id);
+    const allowedIds = getNightTargetsFor(state, detective.id);
+    const detectiveChoice = aiChoices.detectiveTargetId;
     if (human && human.id === detective.id && validHumanTarget) {
       detectiveTargetId = validHumanTarget.id;
+    } else if (
+      !(human && human.id === detective.id) &&
+      detectiveChoice &&
+      allowedIds.includes(detectiveChoice)
+    ) {
+      detectiveTargetId = detectiveChoice;
     } else {
       const inspectedIds = new Set(previousClues.map((clue) => clue.targetId));
       const uninspected = candidates.filter((p) => !inspectedIds.has(p.id));
@@ -878,7 +965,7 @@ export function submitHumanSpeech(
   state: MafiaGameState,
   text: string,
 ): MafiaGameState {
-  const cleaned = text.trim();
+  const cleaned = clampText(text, 600);
   if (!cleaned) return state;
   if (state.phase !== "discussion") return state;
   const human = state.players.find((p) => p.isHuman && p.alive);
@@ -895,6 +982,87 @@ export function submitHumanSpeech(
     thinkingPlayerId: null,
     events: log.events,
   };
+}
+
+/**
+ * The next alive AI speaker in the clockwise queue, or null when the queue is
+ * finished or paused on the human seat.
+ */
+export function getPendingAiDiscussionSpeaker(
+  state: MafiaGameState,
+): MafiaPlayer | null {
+  if (state.phase !== "discussion") return null;
+  for (
+    let index = state.discussionCursor;
+    index < state.discussionQueue.length;
+    index += 1
+  ) {
+    const candidate = state.players.find(
+      (player) => player.id === state.discussionQueue[index] && player.alive,
+    );
+    if (!candidate) continue;
+    if (candidate.isHuman && state.mode === "play") return null;
+    return candidate;
+  }
+  return null;
+}
+
+/** Record an AI discussion line for the current queued speaker. */
+export function recordAiDiscussionSpeech(
+  state: MafiaGameState,
+  playerId: string,
+  text: string,
+): MafiaGameState {
+  const cleaned = clampText(text, 480);
+  if (!cleaned || state.phase !== "discussion") return state;
+  const speaker = state.players.find(
+    (player) => player.id === playerId && player.alive,
+  );
+  if (!speaker) return state;
+  if (speaker.isHuman && state.mode === "play") return state;
+
+  let cursor = state.discussionCursor;
+  let matched = false;
+  while (cursor < state.discussionQueue.length) {
+    const candidate = state.players.find(
+      (player) =>
+        player.id === state.discussionQueue[cursor] && player.alive,
+    );
+    cursor += 1;
+    if (!candidate) continue;
+    if (candidate.isHuman && state.mode === "play") return state;
+    if (candidate.id !== playerId) return state;
+    matched = true;
+    break;
+  }
+  if (!matched) return state;
+
+  const log = createEventLog(state);
+  log.push(speechDraft(state.round, "discussion", speaker, cleaned));
+  return {
+    ...state,
+    discussionCursor: cursor,
+    speakingPlayerId: speaker.id,
+    thinkingPlayerId: null,
+    events: log.events,
+  };
+}
+
+/** The human pressed "skip": advance past their seat without a line. */
+export function skipHumanDiscussionTurn(state: MafiaGameState): MafiaGameState {
+  if (!isHumanDiscussionTurn(state)) return state;
+  return {
+    ...state,
+    discussionCursor: state.discussionCursor + 1,
+    speakingPlayerId: null,
+    thinkingPlayerId: null,
+  };
+}
+
+/** Close the discussion phase and open voting without another AI line. */
+export function finishDiscussion(state: MafiaGameState): MafiaGameState {
+  if (state.phase !== "discussion") return state;
+  return beginVoting({ ...state, discussionCursor: state.discussionQueue.length });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -931,6 +1099,7 @@ export function resolveVotes(
   state: MafiaGameState,
   humanVoteId: string | null,
   rng: Rng = Math.random,
+  aiVotes: Record<string, string> = {},
 ): MafiaGameState {
   if (state.phase === "game_over") return state;
   const alive = state.players.filter((p) => p.alive);
@@ -956,6 +1125,11 @@ export function resolveVotes(
         ? candidates.find((p) => p.id === humanVoteId)
         : undefined;
       target = chosen ?? pickRandom(candidates, rng);
+    } else if (
+      typeof aiVotes[voter.id] === "string" &&
+      candidates.some((p) => p.id === aiVotes[voter.id])
+    ) {
+      target = candidates.find((p) => p.id === aiVotes[voter.id]);
     } else if (voter.role === "mafia") {
       const nonMafia = candidates.filter((p) => p.role !== "mafia");
       target = pickRandom(nonMafia.length > 0 ? nonMafia : candidates, rng);
@@ -1142,7 +1316,48 @@ export function resolveVotes(
 /*                          Last words & next day                             */
 /* -------------------------------------------------------------------------- */
 
-export function finishLastWords(state: MafiaGameState): MafiaGameState {
+/** Record the AI departing player's closing line before the phase moves on. */
+export function submitAiLastWords(
+  state: MafiaGameState,
+  playerId: string,
+  text: string,
+): MafiaGameState {
+  const cleaned = clampText(text, 320);
+  if (!cleaned || state.phase !== "last_words") return state;
+  if (state.lastWordsPlayerId !== playerId) return state;
+  const departed = state.players.find((player) => player.id === playerId);
+  if (!departed) return state;
+  if (departed.isHuman && state.mode === "play") return state;
+  const alreadyLogged = state.events.some(
+    (event) =>
+      event.kind === "last_words" &&
+      event.round === state.round &&
+      event.speakerId === departed.id,
+  );
+  if (alreadyLogged) return state;
+
+  const log = createEventLog(state);
+  log.push(
+    speechDraft(
+      state.round,
+      "last_words",
+      departed,
+      cleaned,
+      "last_words",
+    ),
+  );
+  return {
+    ...state,
+    events: log.events,
+    speakingPlayerId: departed.id,
+    thinkingPlayerId: null,
+  };
+}
+
+export function finishLastWords(
+  state: MafiaGameState,
+  lastWordsText?: string | null,
+): MafiaGameState {
   if (state.phase === "game_over") return state;
 
   const departed = state.lastWordsPlayerId
@@ -1150,15 +1365,24 @@ export function finishLastWords(state: MafiaGameState): MafiaGameState {
     : null;
   const log = createEventLog(state);
   if (departed) {
-    log.push(
-      speechDraft(
-        state.round,
-        "last_words",
-        departed,
-        getLastWordsText(departed),
-        "last_words",
-      ),
+    const alreadyLogged = state.events.some(
+      (event) =>
+        event.kind === "last_words" &&
+        event.round === state.round &&
+        event.speakerId === departed.id,
     );
+    const provided = lastWordsText ? clampText(lastWordsText, 320) : "";
+    if (!alreadyLogged) {
+      log.push(
+        speechDraft(
+          state.round,
+          "last_words",
+          departed,
+          provided || getLastWordsText(departed),
+          "last_words",
+        ),
+      );
+    }
   }
 
   // Safety net: the winner is normally checked right after the elimination.
@@ -1230,6 +1454,9 @@ export function getVisibleRoleForPlayer(
 export interface VisiblePlayer {
   id: string;
   name: string;
+  /** Public table persona; safe for every viewer. */
+  dialect: string;
+  style: string;
   isHuman: boolean;
   alive: boolean;
   /** Only set when this viewer is allowed to know it. */
@@ -1297,6 +1524,8 @@ export function getVisibleGameContext(
     const visible: VisiblePlayer = {
       id: player.id,
       name: player.name,
+      dialect: player.dialect,
+      style: player.style,
       isHuman: player.isHuman,
       alive: player.alive,
       role: roleKnown ? player.role : null,
