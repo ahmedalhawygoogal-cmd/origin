@@ -24,13 +24,16 @@ import {
   Vote,
   X,
 } from "lucide-react";
+import { PHASE_META, ROLE_META } from "@/components/mafia/mock-data";
+import { getLastWordsText } from "@/lib/mafia/placeholder-dialogue";
 import {
-  PHASE_META,
-  ROLE_META,
-  getLastWordsText,
+  getEventsFor,
+  getPublicEvents,
   getValidNightTargets,
   getValidVoteTargets,
-} from "@/components/mafia/mock-data";
+  getVisibleRoleForPlayer,
+  isHumanDiscussionTurn,
+} from "@/lib/mafia/engine";
 import {
   CharacterAvatar,
   getCharacterAccentDot,
@@ -217,7 +220,7 @@ export function getCenterCardContent(state: MafiaGameState): CenterCardContent {
     }
   }
 
-  const publicEvents = state.events.filter(
+  const publicEvents = getPublicEvents(state).filter(
     (event) =>
       event.kind !== "speech" &&
       event.kind !== "last_words" &&
@@ -319,15 +322,9 @@ function EventIcon({ kind }: { kind: MafiaEvent["kind"] }) {
 function visibleRoleForPlayer(
   state: MafiaGameState,
   player: MafiaPlayer,
+  viewerId: string | null,
 ): MafiaRole | null {
-  if (state.phase === "game_over" || state.mode === "watch") return player.role;
-  if (!player.alive) {
-    return state.config.revealRoleOnDeath
-      ? (player.revealedRole ?? player.role)
-      : null;
-  }
-  if (player.isHuman) return player.role;
-  return null;
+  return getVisibleRoleForPlayer(state, viewerId, player.id);
 }
 
 export function GameBoard({
@@ -470,6 +467,8 @@ export function GameBoard({
   }
 
   const centerCard = getCenterCardContent(state);
+  const visibleLogEvents =
+    state.mode === "watch" ? state.events : getEventsFor(state, human?.id ?? null);
   const voteCounts =
     state.phase === "voting" ? getEffectiveVoteCounts(state) : {};
   const canSeeDetectiveClue =
@@ -586,7 +585,7 @@ export function GameBoard({
               <ScrollText strokeWidth={1.75} className="h-4 w-4 shrink-0 text-[#C9A063]" aria-hidden="true" />
               <span className="hidden min-[420px]:inline">السجل</span>
               <span className="text-[11px] font-medium text-[#94A3B8] tabular-nums">
-                {state.events.length}
+                {visibleLogEvents.length}
               </span>
             </button>
 
@@ -702,6 +701,14 @@ export function GameBoard({
             {state.phase === "night" && humanHasNightAction && human
               ? ROLE_META[human.role].nightPrompt
               : PHASE_META[state.phase].shortHint}
+            {state.phase === "night" &&
+            humanHasNightAction &&
+            human?.role === "doctor" &&
+            state.lastProtectedId ? (
+              <span className="block text-[11.5px] text-[#64748B]">
+                لا يمكن للطبيب حماية نفس اللاعب ليلتين متتاليتين.
+              </span>
+            ) : null}
           </p>
           {human ? (
             <span className="shrink-0 text-[12px] font-semibold text-[#CBD5E1]">
@@ -929,7 +936,11 @@ export function GameBoard({
                 state.phase !== "game_over";
               const isSelected = state.selectedTargetId === player.id;
               const isSelectable = selectableSet.has(player.id);
-              const visibleRole = visibleRoleForPlayer(state, player);
+              const visibleRole = visibleRoleForPlayer(
+                state,
+                player,
+                human?.id ?? null,
+              );
               const detectiveMark = state.detectiveNotes[player.id];
               const accentDot = getCharacterAccentDot(player.id);
               const seatSelectedTone = isSelected ? selectionTone : null;
@@ -1173,7 +1184,7 @@ export function GameBoard({
                   سجل الجولة
                 </h2>
                 <span className="text-[12px] text-[#94A3B8] tabular-nums">
-                  · {state.events.length} حدث
+                  · {visibleLogEvents.length} حدث
                 </span>
               </div>
               <button
@@ -1190,7 +1201,7 @@ export function GameBoard({
             </div>
 
             <div className="flex-1 space-y-2 overflow-y-auto px-3.5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-4">
-              {state.events.map((event) => {
+              {visibleLogEvents.map((event) => {
                 const isSpeech = event.kind === "speech" || event.kind === "last_words";
                 if (!isSpeech) {
                   return (
@@ -1351,7 +1362,8 @@ export function GameBoard({
 
               {state.phase === "discussion" &&
               state.mode === "play" &&
-              humanAlive ? (
+              humanAlive &&
+              isHumanDiscussionTurn(state) ? (
                 <form
                   onSubmit={handleSpeechSubmit}
                   className="flex items-center gap-2"
@@ -1364,7 +1376,7 @@ export function GameBoard({
                     enterKeyHint="send"
                     value={speechDraft}
                     onChange={(e) => setSpeechDraft(e.target.value)}
-                    placeholder="اكتب رأيك أو اتهامك…"
+                    placeholder="دورك الآن — اكتب رأيك أو اتهامك…"
                     aria-label="رسالتك في النقاش"
                     className={cn(
                       "h-10 min-w-0 flex-1 rounded-full border border-[#2A3648] bg-[#0F1521] px-4 text-[13.5px] text-[#F3EFE6] placeholder:text-[#94A3B8] focus:border-[#C9A063]",
@@ -1390,7 +1402,7 @@ export function GameBoard({
                       FOCUS_RING,
                     )}
                   >
-                    للتصويت
+                    تخطي دوري
                   </button>
                 </form>
               ) : null}

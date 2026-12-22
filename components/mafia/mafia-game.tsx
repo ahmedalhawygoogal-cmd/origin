@@ -2,16 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  DEFAULT_GAME_CONFIG,
   advanceDiscussionStep,
-  createInitialGameState,
+  createGame,
   finishLastWords,
+  getNightTargetsFor,
   getValidNightTargets,
   getValidVoteTargets,
+  getVoteTargetsFor,
+  isHumanDiscussionTurn,
   resolveNight,
   resolveVotes,
   startDiscussionPhase,
   submitHumanSpeech,
+} from "@/lib/mafia/engine";
+import {
+  DEFAULT_GAME_CONFIG,
+  getCastPreview,
 } from "@/components/mafia/mock-data";
 import { GameBoard, getCenterCardContent } from "@/components/mafia/game-board";
 import { getCharacterVisual } from "@/components/mafia/character-avatar";
@@ -91,15 +97,9 @@ function buildAutoPlan(
   }
 
   if (state.phase === "discussion") {
-    const remaining = Math.max(
-      0,
-      state.discussionQueue.length - state.discussionCursor,
-    );
-    const humanControl =
-      state.mode === "play" &&
-      humanAlive &&
-      remaining === 0 &&
-      !state.humanSpokeThisRound;
+    // Clockwise order is driven by the engine queue. Play stops only when the
+    // next queued speaker is the alive human.
+    const humanTurn = isHumanDiscussionTurn(state);
     const speaker = card.speakerId
       ? state.players.find((p) => p.id === card.speakerId) ?? null
       : null;
@@ -108,12 +108,12 @@ function buildAutoPlan(
         ? "تتحدث"
         : "يتحدث";
     return {
-      key: `${baseKey}:discussion:${humanControl ? "human" : "auto"}${card.isThinking ? ":thinking" : ""}`,
+      key: `${baseKey}:discussion:${humanTurn ? "human" : "auto"}${card.isThinking ? ":thinking" : ""}`,
       text: card.text,
       speakerId: card.speakerId,
-      next: humanControl ? null : actions.advanceDiscussion,
-      autoControlled: !humanControl,
-      statusText: humanControl
+      next: humanTurn ? null : actions.advanceDiscussion,
+      autoControlled: !humanTurn,
+      statusText: humanTurn
         ? ""
         : card.isThinking
           ? card.speakerId && getCharacterVisual(card.speakerId).persona === "female"
@@ -292,17 +292,25 @@ export function MafiaGame() {
     setSetupConfig((prev) => ({ ...prev, ...patch }));
   }
 
+  function createMatch(config: MafiaGameConfig): MafiaGameState {
+    const cast = getCastPreview(config.mode, config.playerCount, {
+      playerName: config.playerName,
+      playerDialect: config.playerDialect,
+    });
+    return createGame(config, cast);
+  }
+
   function handleStart() {
     // Only unlock browser speech when audio is turned on.
     if (!muted) voice.unlock();
     setAutoPaused(false);
-    setMatch(createInitialGameState(setupConfig));
+    setMatch(createMatch(setupConfig));
   }
 
   function handlePlayAgain() {
     if (!muted) voice.unlock();
     setAutoPaused(false);
-    setMatch(createInitialGameState(setupConfig));
+    setMatch(createMatch(setupConfig));
   }
 
   function handleBackToSetup() {
@@ -344,6 +352,17 @@ export function MafiaGame() {
   function handleSelectTarget(playerId: string) {
     setMatch((prev) => {
       if (!prev) return prev;
+      const human = prev.players.find((p) => p.isHuman);
+      if (!human) return prev;
+      // Validate against the engine so illegal picks (dead seats, mafia
+      // teammates, self-votes, or a doctor repeat save) cannot be selected.
+      const allowed =
+        prev.phase === "night"
+          ? getNightTargetsFor(prev, human.id)
+          : prev.phase === "voting"
+            ? getVoteTargetsFor(prev, human.id)
+            : [];
+      if (!allowed.includes(playerId)) return prev;
       return {
         ...prev,
         selectedTargetId: prev.selectedTargetId === playerId ? null : playerId,
