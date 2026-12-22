@@ -356,6 +356,7 @@ export function MafiaGame() {
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
 
   const voice = useNarratorVoice();
+  const voiceCancel = voice.cancel;
 
   // Keep the html/body background dark on /mafia so no cream band shows below
   // the footer or flashes during overscroll. Restored when leaving the route.
@@ -862,6 +863,7 @@ export function MafiaGame() {
   const nextActionRef = useRef<(() => void) | null>(null);
   const lastNarratedRef = useRef<string | null>(null);
   const voiceNoticeTimerRef = useRef<number | null>(null);
+  const voiceCueShownRef = useRef(false);
 
   const clearPauseTimer = useCallback(() => {
     if (pauseTimerRef.current !== null) {
@@ -949,7 +951,13 @@ export function MafiaGame() {
     };
   }, []);
 
-  // Cancel pending speech and timers when leaving the game screen.
+  // Allow one quiet unavailable cue again only after server TTS recovers.
+  useEffect(() => {
+    if (voice.voiceStatus === "ready") voiceCueShownRef.current = false;
+  }, [voice.voiceStatus]);
+
+  // Cancel pending speech and timers when leaving the game screen. Depend on
+  // the stable cancel callback so voiceStatus updates never stop playback.
   useEffect(() => {
     return () => {
       runTokenRef.current += 1;
@@ -961,9 +969,9 @@ export function MafiaGame() {
         window.clearTimeout(voiceNoticeTimerRef.current);
         voiceNoticeTimerRef.current = null;
       }
-      voice.cancel();
+      voiceCancel();
     };
-  }, [voice]);
+  }, [voiceCancel]);
 
   function handleConfigChange(patch: Partial<MafiaGameConfig>) {
     setSetupConfig((prev) => ({ ...prev, ...patch }));
@@ -978,7 +986,7 @@ export function MafiaGame() {
   }
 
   function handleStart() {
-    // Only unlock browser speech when audio is turned on.
+    // Unlock the shared audio element inside this click gesture when unmuted.
     if (!muted) voice.unlock();
     resetGameRuntime();
     setAutoPaused(false);
@@ -1009,23 +1017,26 @@ export function MafiaGame() {
 
   function handleToggleMuted() {
     const turningOn = muted;
+    // Invalidate the current auto step so a canceled line cannot advance twice.
+    runTokenRef.current += 1;
     setMuted(!turningOn);
-    if (!turningOn) return;
-    // Unlock speech inside this click gesture and explain missing Arabic voices.
+    if (!turningOn) {
+      voice.cancel();
+      return;
+    }
+    // Unlock the audio element inside this click gesture.
     const status = voice.unlock();
-    if (status === "ready") return;
-    setVoiceNotice(
-      status === "unsupported"
-        ? "الصوت غير مدعوم في هذا المتصفح"
-        : "صوت عربي غير متاح في المتصفح",
-    );
+    if (status !== "unavailable" || voiceCueShownRef.current) return;
+    // Only an explicit speaker tap while TTS is unavailable shows one quiet cue.
+    voiceCueShownRef.current = true;
+    setVoiceNotice("الصوت غير متاح الآن — يكمل النص بهدوء");
     if (voiceNoticeTimerRef.current !== null) {
       window.clearTimeout(voiceNoticeTimerRef.current);
     }
     voiceNoticeTimerRef.current = window.setTimeout(() => {
       voiceNoticeTimerRef.current = null;
       setVoiceNotice(null);
-    }, 4000);
+    }, 3500);
   }
 
   function handleSelectTarget(playerId: string) {

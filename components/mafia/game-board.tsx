@@ -654,11 +654,9 @@ export function GameBoard({
               title={
                 muted
                   ? "تشغيل الصوت"
-                  : voiceStatus === "no_arabic_voice"
-                    ? "صوت عربي غير متاح"
-                    : voiceStatus === "unsupported"
-                      ? "الصوت غير مدعوم"
-                      : "كتم الصوت"
+                  : voiceStatus === "unavailable"
+                    ? "الصوت غير متاح مؤقتاً"
+                    : "كتم الصوت"
               }
               className={cn(
                 "grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/8 motion-reduce:transition-none",
@@ -1482,7 +1480,7 @@ export function GameBoard({
       ) : null}
 
       {/* Sticky Safe-Area Adaptive Bottom Action Bar */}
-      {/* Brief caption when speech is turned on but the browser lacks Arabic audio */}
+      {/* One quiet cue after an explicit speaker tap while server TTS is unavailable */}
       {voiceNotice ? (
         <div
           role="status"

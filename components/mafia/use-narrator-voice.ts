@@ -2,287 +2,383 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-export type NarratorVoiceStatus = "ready" | "no_arabic_voice" | "unsupported";
-
-export interface NarratorVoiceProfile {
-  pitch: number;
-  rate: number;
-}
+export type NarratorVoiceStatus = "unknown" | "ready" | "unavailable";
 
 export interface SpeakNarratorOptions {
   text: string;
-  /** Character id, used to vary pitch/rate so speakers sound distinct. */
+  /** Character id, used to pick narrator vs male/female voice role. */
   speakerId?: string | null;
-  /** When true, skip speech and wait for a silent reading timer. */
+  /** When true, skip speech and wait for a smooth silent timer. */
   muted?: boolean;
 }
 
-/** Slight pitch/rate differences per persona so each speaker sounds unique. */
-const VOICE_PROFILES: Record<string, NarratorVoiceProfile> = {
-  youssef: { pitch: 0.92, rate: 0.96 },
-  noura: { pitch: 1.16, rate: 0.92 },
-  tariq: { pitch: 0.8, rate: 1.06 },
-  maya: { pitch: 1.26, rate: 1.05 },
-  omar: { pitch: 0.72, rate: 0.98 },
-  salma: { pitch: 1.08, rate: 0.95 },
-  karim: { pitch: 0.96, rate: 1.0 },
-  you: { pitch: 1.0, rate: 1.0 },
-};
+const TTS_URL = "/api/mafia/tts";
+const TTS_MAX_CHARS = 260;
+const TTS_FETCH_TIMEOUT_MS = 8_000;
+const TTS_HARD_SAFETY_MS = 22_000;
+const TTS_BACKOFF_MS = 60_000;
+const CLIENT_CACHE_MAX = 15;
 
-const DEFAULT_PROFILE: NarratorVoiceProfile = { pitch: 1, rate: 1 };
+/** A tiny valid silent WAV, played once inside a gesture to unlock <audio>. */
+const SILENT_WAV_DATA_URL =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=";
 
-/** Android Chrome drops utterances queued too soon after cancel(). */
-const CANCEL_SETTLE_MS = 70;
+const FEMALE_SPEAKERS = new Set(["noura", "maya", "salma"]);
 
-function getProfile(speakerId?: string | null): NarratorVoiceProfile {
-  if (!speakerId) return DEFAULT_PROFILE;
-  return VOICE_PROFILES[speakerId] ?? DEFAULT_PROFILE;
+function getVoiceRole(speakerId?: string | null): "narrator" | "male" | "female" {
+  if (!speakerId) return "narrator";
+  if (FEMALE_SPEAKERS.has(speakerId)) return "female";
+  if (speakerId === "you") return "male";
+  if (speakerId === "narrator") return "narrator";
+  return "male";
 }
 
-/** Safety ceiling for a spoken line. Progression never waits longer than this. */
-function estimateLineMs(text: string): number {
-  return Math.min(16000, Math.max(2800, text.length * 72 + 1400));
+/** Keep the TTS request inside the server cap and collapse whitespace. */
+function normalizeTtsText(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, TTS_MAX_CHARS);
 }
 
-/** Timer used when speech is muted or no Arabic voice is available. */
+/** Timer used when sound is muted, skipped or unavailable. */
 function estimateSilentMs(text: string): number {
   return Math.min(6500, Math.max(1500, text.length * 36 + 700));
 }
 
-function getSynth(): SpeechSynthesis | null {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
-  return window.speechSynthesis;
-}
-
-function getVoices(synth: SpeechSynthesis): SpeechSynthesisVoice[] {
-  try {
-    return synth.getVoices() ?? [];
-  } catch {
-    return [];
-  }
-}
-
-function normalizeLang(lang: string | undefined): string {
-  return (lang || "").replace("_", "-").toLowerCase();
-}
-
-function isArabicVoice(voice: SpeechSynthesisVoice): boolean {
-  return normalizeLang(voice.lang).startsWith("ar");
-}
-
-/**
- * Pick the best Arabic voice: prefer ar-EG, then ar-SA, then any ar-* voice.
- * Case-insensitive and tolerant of underscore locales such as ar_SA.
- */
-function pickArabicVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | null {
-  const arabic = getVoices(synth).filter(isArabicVoice);
-  if (arabic.length === 0) return null;
-
-  const preferred = ["ar-eg", "ar-sa"];
-  for (const code of preferred) {
-    const match = arabic.find((voice) => {
-      const lang = normalizeLang(voice.lang);
-      return lang === code || lang.startsWith(`${code}-`);
-    });
-    if (match) return match;
-  }
-
-  return arabic.find((voice) => voice.localService) ?? arabic[0];
-}
-
-function computeVoiceStatus(synth: SpeechSynthesis | null): NarratorVoiceStatus {
-  if (!synth) return "unsupported";
-  return pickArabicVoice(synth) ? "ready" : "no_arabic_voice";
+/** Safety ceiling for an audio line so auto-play never waits forever. */
+function estimateAudioSafetyMs(text: string): number {
+  return Math.min(18000, Math.max(4000, text.length * 85 + 2500));
 }
 
 interface PendingLine {
+  token: number;
   finish: () => void;
-  timers: ReturnType<typeof setTimeout>[];
+  abort: () => void;
+  timers: number[];
 }
 
 export function useNarratorVoice() {
-  const [voiceStatus, setVoiceStatus] = useState<NarratorVoiceStatus>("ready");
+  const [voiceStatus, setVoiceStatus] = useState<NarratorVoiceStatus>("unknown");
+  const statusRef = useRef<NarratorVoiceStatus>("unknown");
+  const unavailableUntilRef = useRef(0);
   const pendingRef = useRef<PendingLine | null>(null);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playTokenRef = useRef(0);
+  const urlCacheRef = useRef<Map<string, string>>(new Map());
+  const mountedRef = useRef(true);
+
+  const setStatus = useCallback((status: NarratorVoiceStatus) => {
+    statusRef.current = status;
+    if (mountedRef.current) setVoiceStatus(status);
+  }, []);
+
+  const ensureAudio = useCallback((): HTMLAudioElement => {
+    if (!audioRef.current) {
+      const audio = new Audio();
+      audio.preload = "auto";
+      audioRef.current = audio;
+    }
+    return audioRef.current;
+  }, []);
 
   /** Resolve the active line immediately and clear its timers. */
   const settle = useCallback(() => {
     const pending = pendingRef.current;
     if (!pending) return;
     pendingRef.current = null;
-    for (const timer of pending.timers) clearTimeout(timer);
+    for (const timer of pending.timers) window.clearTimeout(timer);
+    pending.abort();
     pending.finish();
   }, []);
 
   const cancel = useCallback(() => {
+    playTokenRef.current += 1;
     settle();
-    const synth = getSynth();
-    if (synth) {
+    const audio = audioRef.current;
+    if (audio) {
       try {
-        synth.cancel();
+        audio.pause();
+        audio.currentTime = 0;
       } catch {
-        // Some browsers throw when speech is not available yet.
+        // The element may not have loaded a clip yet.
       }
     }
-    utteranceRef.current = null;
   }, [settle]);
 
-  /**
-   * Call inside a user gesture (ابدأ الجيم / speaker toggle / play again) to
-   * unlock mobile speech. Returns the current voice availability status.
-   */
-  const unlock = useCallback((): NarratorVoiceStatus => {
-    const synth = getSynth();
-    if (!synth || typeof SpeechSynthesisUtterance === "undefined") {
-      setVoiceStatus("unsupported");
-      return "unsupported";
-    }
-    try {
-      const arabicVoice = pickArabicVoice(synth);
-      const status: NarratorVoiceStatus = arabicVoice
-        ? "ready"
-        : "no_arabic_voice";
-      setVoiceStatus(status);
-      getVoices(synth);
-      if (synth.paused) synth.resume();
-      // Tiny, silent primer utterance spoken inside the user gesture.
-      const primer = new SpeechSynthesisUtterance("أهلاً");
-      primer.volume = 0;
-      primer.rate = 1.5;
-      primer.lang = arabicVoice?.lang || "ar-SA";
-      if (arabicVoice) primer.voice = arabicVoice;
-      utteranceRef.current = primer;
-      synth.speak(primer);
-      return status;
-    } catch {
-      const status = computeVoiceStatus(synth);
-      setVoiceStatus(status);
-      return status;
+  const evictOldestUrl = useCallback(() => {
+    const cache = urlCacheRef.current;
+    while (cache.size >= CLIENT_CACHE_MAX) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldUrl = cache.get(oldestKey);
+      cache.delete(oldestKey);
+      if (oldUrl) URL.revokeObjectURL(oldUrl);
     }
   }, []);
 
+  const cacheUrl = useCallback(
+    (key: string, url: string) => {
+      const cache = urlCacheRef.current;
+      if (cache.has(key)) {
+        const existing = cache.get(key);
+        if (existing === url) {
+          cache.delete(key);
+          cache.set(key, url);
+          return;
+        }
+        if (existing) URL.revokeObjectURL(existing);
+        cache.delete(key);
+      }
+      evictOldestUrl();
+      cache.set(key, url);
+    },
+    [evictOldestUrl],
+  );
+
+  const getCachedUrl = useCallback((key: string): string | null => {
+    const cache = urlCacheRef.current;
+    const url = cache.get(key);
+    if (!url) return null;
+    cache.delete(key);
+    cache.set(key, url);
+    return url;
+  }, []);
+
   /**
-   * Speak one line. Always resolves: on `end`, on `error`, on cancel, or when
-   * the safety timer fires. It never hangs the game on a stalled speech event.
+   * Call inside a user gesture (ابدأ الجيم / speaker toggle / play again) to
+   * unlock one reused HTMLAudioElement. Returns the current availability
+   * status; `unavailable` only after a failed server TTS attempt.
+   */
+  const unlock = useCallback((): NarratorVoiceStatus => {
+    // Always prime the shared element inside the gesture, even if a muted
+    // line was waiting on its timer.
+    cancel();
+    const audio = ensureAudio();
+    const token = playTokenRef.current;
+    try {
+      audio.onended = null;
+      audio.onerror = null;
+      // The primer WAV is silent but played unmuted so mobile browsers grant
+      // audible playback permission to this reused element.
+      audio.muted = false;
+      audio.volume = 1;
+      audio.src = SILENT_WAV_DATA_URL;
+      const result = audio.play();
+      if (result && typeof result.then === "function") {
+        result
+          .then(() => {
+            if (playTokenRef.current !== token || pendingRef.current) return;
+            audio.pause();
+            audio.currentTime = 0;
+          })
+          .catch(() => {
+            // Keep the element ready; speak() silently falls back to its timer.
+          });
+      }
+    } catch {
+      // Keep the element ready; speak() silently falls back to its timer.
+    }
+    return statusRef.current;
+  }, [cancel, ensureAudio]);
+
+  /**
+   * Speak one line. Always resolves: after audio ends, on cancel, or on the
+   * silent/audio safety timer. Any TTS failure silently switches to the timer.
    */
   const speak = useCallback(
     (options: SpeakNarratorOptions): Promise<void> => {
-      const text = options.text.trim();
-      if (!text) return Promise.resolve();
+      const rawText = options.text.trim();
+      if (!rawText) return Promise.resolve();
 
-      // Stop any previous line before starting the next one.
       cancel();
+      const token = playTokenRef.current + 1;
+      playTokenRef.current = token;
 
       return new Promise<void>((resolve) => {
         let settled = false;
+        let controller: AbortController | null = null;
+
         const finish = () => {
           if (settled) return;
           settled = true;
           const pending = pendingRef.current;
-          if (pending && pending.finish === finish) {
+          if (pending && pending.token === token) {
             pendingRef.current = null;
-            for (const timer of pending.timers) clearTimeout(timer);
+            for (const timer of pending.timers) window.clearTimeout(timer);
+          }
+          const audio = audioRef.current;
+          if (audio) {
+            try {
+              if (!audio.paused) audio.pause();
+            } catch {
+              // Ignore pause errors from an unloaded element.
+            }
           }
           resolve();
         };
 
-        const waitSilently = (ms: number) => {
-          const timer = setTimeout(finish, ms);
-          pendingRef.current = { finish, timers: [timer] };
+        const queueTimer = (ms: number) => {
+          const timer = window.setTimeout(finish, ms);
+          pendingRef.current?.timers.push(timer);
         };
 
-        const synth = getSynth();
-        if (
-          options.muted ||
-          !synth ||
-          typeof SpeechSynthesisUtterance === "undefined"
-        ) {
-          waitSilently(
-            options.muted ? estimateSilentMs(text) : estimateLineMs(text),
-          );
+        pendingRef.current = {
+          token,
+          finish,
+          abort: () => controller?.abort(),
+          timers: [
+            window.setTimeout(finish, TTS_HARD_SAFETY_MS),
+          ],
+        };
+
+        const waitSilently = (text: string) => {
+          queueTimer(estimateSilentMs(text));
+        };
+
+        const isCurrent = () => !settled && playTokenRef.current === token;
+
+        if (options.muted) {
+          waitSilently(rawText);
           return;
         }
 
-        let utterance: SpeechSynthesisUtterance;
-        try {
-          utterance = new SpeechSynthesisUtterance(text);
-        } catch {
-          waitSilently(estimateLineMs(text));
+        const ttsText = normalizeTtsText(rawText);
+        if (!ttsText) {
+          waitSilently(rawText);
           return;
         }
 
-        const voices = getVoices(synth);
-        const arabicVoice = pickArabicVoice(synth);
+        const voiceRole = getVoiceRole(options.speakerId);
+        const cacheKey = `${voiceRole}:${ttsText}`;
 
-        // Voices are loaded but none is Arabic: stay silent instead of mangling the text.
-        if (!arabicVoice && voices.length > 0) {
-          waitSilently(estimateSilentMs(text));
-          return;
-        }
+        const markUnavailable = () => {
+          if (!isCurrent()) return;
+          unavailableUntilRef.current = Date.now() + TTS_BACKOFF_MS;
+          setStatus("unavailable");
+        };
 
-        const profile = getProfile(options.speakerId);
-        utterance.lang = arabicVoice?.lang || "ar-SA";
-        if (arabicVoice) utterance.voice = arabicVoice;
-        utterance.pitch = profile.pitch;
-        utterance.rate = profile.rate;
-        utterance.volume = 1;
-        utterance.onend = finish;
-        utterance.onerror = finish;
-        utteranceRef.current = utterance;
-
-        // Wait briefly after cancel() so Android Chrome keeps the new utterance.
-        const startTimer = setTimeout(() => {
-          if (settled) return;
+        const playUrl = (url: string) => {
+          if (!isCurrent()) return;
+          const audio = ensureAudio();
+          audio.muted = false;
+          audio.src = url;
+          audio.onended = () => finish();
+          audio.onerror = () => {
+            if (!isCurrent()) return;
+            try {
+              audio.pause();
+            } catch {
+              // Ignore pause errors.
+            }
+            waitSilently(ttsText);
+          };
+          queueTimer(estimateAudioSafetyMs(ttsText));
           try {
-            if (synth.paused) synth.resume();
-            synth.speak(utterance);
+            const result = audio.play();
+            if (result && typeof result.then === "function") {
+              result.catch(() => {
+                if (!isCurrent()) return;
+                waitSilently(ttsText);
+              });
+            }
           } catch {
-            finish();
+            waitSilently(ttsText);
           }
-        }, CANCEL_SETTLE_MS);
+        };
 
-        const safetyMs = arabicVoice
-          ? estimateLineMs(text)
-          : Math.min(estimateLineMs(text), estimateSilentMs(text) + 1500);
-        const safetyTimer = setTimeout(finish, safetyMs);
+        const cachedUrl = getCachedUrl(cacheKey);
+        if (cachedUrl) {
+          playUrl(cachedUrl);
+          return;
+        }
 
-        pendingRef.current = { finish, timers: [startTimer, safetyTimer] };
+        if (Date.now() < unavailableUntilRef.current) {
+          waitSilently(ttsText);
+          return;
+        }
+
+        controller = new AbortController();
+        const timeoutTimer = window.setTimeout(
+          () => controller?.abort(),
+          TTS_FETCH_TIMEOUT_MS,
+        );
+        pendingRef.current?.timers.push(timeoutTimer);
+
+        void (async () => {
+          try {
+            const response = await fetch(TTS_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                text: ttsText,
+                voiceRole,
+                ...(options.speakerId
+                  ? { speakerId: options.speakerId }
+                  : {}),
+              }),
+              signal: controller.signal,
+            });
+            if (!isCurrent()) return;
+            if (!response.ok) {
+              markUnavailable();
+              waitSilently(ttsText);
+              return;
+            }
+            const blob = await response.blob();
+            if (!isCurrent()) return;
+            if (blob.size < 100) {
+              markUnavailable();
+              waitSilently(ttsText);
+              return;
+            }
+            const url = URL.createObjectURL(blob);
+            if (!mountedRef.current || !isCurrent()) {
+              URL.revokeObjectURL(url);
+              return;
+            }
+            cacheUrl(cacheKey, url);
+            setStatus("ready");
+            playUrl(url);
+          } catch {
+            if (!isCurrent()) return;
+            markUnavailable();
+            waitSilently(ttsText);
+          }
+        })();
       });
     },
-    [cancel],
+    [cacheUrl, cancel, ensureAudio, getCachedUrl, setStatus],
   );
 
-  // Warm up voices, watch async voice loading (Android Chrome), and cancel on unmount.
+  // Cleanup on unmount: cancel audio, abort fetch, revoke every cached blob URL.
   useEffect(() => {
-    const synth = getSynth();
-    const refreshStatus = () => {
-      setVoiceStatus(computeVoiceStatus(getSynth()));
-    };
-    if (!synth) {
-      const timer = setTimeout(refreshStatus, 0);
-      return () => clearTimeout(timer);
-    }
-    getVoices(synth);
-    const loadVoices = () => {
-      getVoices(synth);
-      refreshStatus();
-    };
-    const initialTimer = setTimeout(loadVoices, 0);
-    try {
-      synth.addEventListener("voiceschanged", loadVoices);
-    } catch {
-      // Older browsers do not support the event target API here.
-    }
+    mountedRef.current = true;
+    const urlCache = urlCacheRef.current;
     return () => {
-      clearTimeout(initialTimer);
-      try {
-        synth.removeEventListener("voiceschanged", loadVoices);
-      } catch {
-        // Ignore cleanup errors.
+      mountedRef.current = false;
+      playTokenRef.current += 1;
+      const pending = pendingRef.current;
+      if (pending) {
+        pendingRef.current = null;
+        for (const timer of pending.timers) window.clearTimeout(timer);
+        pending.abort();
+        pending.finish();
       }
-      cancel();
+      const audio = audioRef.current;
+      if (audio) {
+        try {
+          audio.pause();
+          audio.onended = null;
+          audio.onerror = null;
+          audio.removeAttribute("src");
+          audio.load();
+        } catch {
+          // Ignore cleanup errors from an unloaded element.
+        }
+        audioRef.current = null;
+      }
+      for (const url of urlCache.values()) URL.revokeObjectURL(url);
+      urlCache.clear();
     };
-  }, [cancel]);
+  }, []);
 
   return useMemo(
     () => ({ speak, cancel, unlock, voiceStatus }),
