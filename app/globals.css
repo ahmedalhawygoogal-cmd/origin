@@ -1728,6 +1728,7 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
   contain: layout paint;
   --paint-rim-soft: color-mix(in srgb, var(--mode-accent-bright) 68%, transparent);
   --paint-rim-core: color-mix(in srgb, var(--mode-accent-bright) 54%, #ffffff 46%);
+  --paint-foam: color-mix(in srgb, #ffffff 74%, var(--mode-accent-bright) 26%);
   --paint-droplet: color-mix(in srgb, var(--mode-accent-bright) 72%, #ffffff 28%);
   --paint-glaze-top: color-mix(in srgb, var(--mode-accent-bright) 24%, transparent);
   --paint-glaze-mid: color-mix(in srgb, var(--mode-accent) 12%, transparent);
@@ -1735,28 +1736,73 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
 }
 
 /* Rise sheets: the primary tide leads, the softer swell trails slightly lower.
-   The vertical rush animates `transform`; the gentle sideways drift animates
-   the individual `translate` property so both compose on the compositor with
-   independent easing curves. These elements mount only while a wave is in
-   flight, so `will-change` is reserved strictly for that brief window. */
+   The vertical rush lives on the inner veil; the gentle sideways drift lives
+   on the outer sweep. Both animate transform only on the compositor, and the
+   wave mounts only while a switch is in flight, with no permanent
+   will-change layer. */
 .agent-paint-sweep {
   position: absolute;
   inset: 0;
   width: 100%;
   pointer-events: none;
-  will-change: transform, translate;
 }
 
 .agent-paint-sweep-primary {
-  animation:
-    agentPaintPrimaryRise 1320ms cubic-bezier(0.2, 0.9, 0.28, 1) both,
-    agentPaintPrimarySway 1320ms cubic-bezier(0.45, 0, 0.55, 1) both;
+  animation: agentPaintPrimarySway 1360ms cubic-bezier(0.45, 0, 0.55, 1) both;
 }
 
 .agent-paint-sweep-swell {
+  animation: agentPaintSwellSway 1440ms cubic-bezier(0.45, 0, 0.55, 1) 36ms both;
+}
+
+@keyframes agentPaintPrimarySway {
+  0% {
+    transform: translate3d(-1.8%, 0, 0);
+  }
+  46% {
+    transform: translate3d(0.8%, 0, 0);
+  }
+  82% {
+    transform: translate3d(1.4%, 0, 0);
+  }
+  100% {
+    transform: translate3d(1%, 0, 0);
+  }
+}
+
+@keyframes agentPaintSwellSway {
+  0% {
+    transform: translate3d(1.8%, 0, 0);
+  }
+  46% {
+    transform: translate3d(-0.6%, 0, 0);
+  }
+  80% {
+    transform: translate3d(-1.3%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-0.9%, 0, 0);
+  }
+}
+
+/* Opacity and vertical ascent share the inner veil, keeping one easing for
+   each property. */
+.agent-paint-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.agent-paint-veil-primary {
   animation:
-    agentPaintSwellRise 1440ms cubic-bezier(0.2, 0.9, 0.28, 1) 36ms both,
-    agentPaintSwellSway 1440ms cubic-bezier(0.45, 0, 0.55, 1) 36ms both;
+    agentPaintVeilPrimary 1360ms linear both,
+    agentPaintPrimaryRise 1360ms cubic-bezier(0.2, 0.9, 0.28, 1) both;
+}
+
+.agent-paint-veil-swell {
+  animation:
+    agentPaintVeilSwell 1440ms linear 36ms both,
+    agentPaintSwellRise 1440ms cubic-bezier(0.2, 0.9, 0.28, 1) 36ms both;
 }
 
 @keyframes agentPaintPrimaryRise {
@@ -1768,21 +1814,6 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
   }
 }
 
-@keyframes agentPaintPrimarySway {
-  0% {
-    translate: -1.8% 0;
-  }
-  46% {
-    translate: 0.8% 0;
-  }
-  82% {
-    translate: 1.4% 0;
-  }
-  100% {
-    translate: 1% 0;
-  }
-}
-
 @keyframes agentPaintSwellRise {
   0% {
     transform: translate3d(0, 110%, 0);
@@ -1790,37 +1821,6 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
   100% {
     transform: translate3d(0, -5%, 0);
   }
-}
-
-@keyframes agentPaintSwellSway {
-  0% {
-    translate: 1.8% 0;
-  }
-  46% {
-    translate: -0.6% 0;
-  }
-  80% {
-    translate: -1.3% 0;
-  }
-  100% {
-    translate: -0.9% 0;
-  }
-}
-
-/* Opacity lives on the inner veil so the ascent keeps one uninterrupted easing. */
-.agent-paint-veil {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  will-change: opacity;
-}
-
-.agent-paint-veil-primary {
-  animation: agentPaintVeilPrimary 1320ms linear both;
-}
-
-.agent-paint-veil-swell {
-  animation: agentPaintVeilSwell 1440ms linear 36ms both;
 }
 
 @keyframes agentPaintVeilPrimary {
@@ -1946,21 +1946,54 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
   pointer-events: none;
 }
 
-.agent-paint-rim {
-  fill: none;
-  stroke-width: 1.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.9;
-  pointer-events: none;
-}
-
 .agent-paint-rim-soft.agent-paint-rim-swell {
   opacity: 0.13;
 }
 
-.agent-paint-rim.agent-paint-rim-swell {
-  opacity: 0.72;
+/* Two-tier foam: soft halo above, then crisp broken ribbons with varied
+   thickness and opacity so the edge reads as liquid foam, not an outline. */
+.agent-paint-foam {
+  fill: none;
+  stroke: var(--paint-foam);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.agent-paint-foam-a {
+  stroke-width: 2.4;
+  stroke-opacity: 0.78;
+}
+
+.agent-paint-foam-b {
+  stroke-width: 1.4;
+  stroke-opacity: 0.5;
+}
+
+.agent-paint-foam-c {
+  stroke-width: 3;
+  stroke-opacity: 0.66;
+}
+
+.agent-paint-foam-d {
+  stroke-width: 1.1;
+  stroke-opacity: 0.4;
+}
+
+.agent-paint-crest-swell .agent-paint-foam-a {
+  stroke-opacity: 0.56;
+}
+
+.agent-paint-crest-swell .agent-paint-foam-b {
+  stroke-opacity: 0.36;
+}
+
+.agent-paint-crest-swell .agent-paint-foam-c {
+  stroke-opacity: 0.48;
+}
+
+.agent-paint-crest-swell .agent-paint-foam-d {
+  stroke-opacity: 0.28;
 }
 
 .agent-paint-spray {
@@ -1976,7 +2009,6 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
   transform-box: fill-box;
   transform-origin: center;
   opacity: 0;
-  will-change: transform, opacity;
   animation: agentPaintDropletLift 840ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -1992,6 +2024,26 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
   animation-delay: 110ms;
 }
 
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(4) {
+  animation-delay: 92ms;
+}
+
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(5) {
+  animation-delay: 182ms;
+}
+
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(6) {
+  animation-delay: 126ms;
+}
+
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(7) {
+  animation-delay: 206ms;
+}
+
+.agent-paint-spray-primary .agent-paint-droplet:nth-child(8) {
+  animation-delay: 160ms;
+}
+
 .agent-paint-spray-swell .agent-paint-droplet {
   animation-duration: 800ms;
 }
@@ -2002,6 +2054,93 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
 
 .agent-paint-spray-swell .agent-paint-droplet:nth-child(2) {
   animation-delay: 174ms;
+}
+
+.agent-paint-spray-swell .agent-paint-droplet:nth-child(3) {
+  animation-delay: 94ms;
+}
+
+.agent-paint-spray-swell .agent-paint-droplet:nth-child(4) {
+  animation-delay: 146ms;
+}
+
+.agent-paint-spray-swell .agent-paint-droplet:nth-child(5) {
+  animation-delay: 196ms;
+}
+
+.agent-paint-spray-swell .agent-paint-droplet:nth-child(6) {
+  animation-delay: 112ms;
+}
+
+.agent-paint-spray-swell .agent-paint-droplet:nth-child(7) {
+  animation-delay: 214ms;
+}
+
+/* Tiny airy bubbles in the valleys: stroke-only circles, no fills or filters. */
+.agent-paint-bubbles {
+  fill: none;
+  stroke: var(--paint-foam);
+  stroke-width: 0.9;
+  pointer-events: none;
+}
+
+.agent-paint-bubbles-swell {
+  stroke-width: 0.8;
+}
+
+.agent-paint-bubble {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: agentPaintBubbleFloat 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.agent-paint-bubbles-primary .agent-paint-bubble:nth-child(1) {
+  animation-delay: 98ms;
+}
+
+.agent-paint-bubbles-primary .agent-paint-bubble:nth-child(2) {
+  animation-delay: 168ms;
+}
+
+.agent-paint-bubbles-primary .agent-paint-bubble:nth-child(3) {
+  animation-delay: 132ms;
+}
+
+.agent-paint-bubbles-primary .agent-paint-bubble:nth-child(4) {
+  animation-delay: 208ms;
+}
+
+.agent-paint-bubbles-primary .agent-paint-bubble:nth-child(5) {
+  animation-delay: 86ms;
+}
+
+.agent-paint-bubbles-primary .agent-paint-bubble:nth-child(6) {
+  animation-delay: 184ms;
+}
+
+.agent-paint-bubbles-swell .agent-paint-bubble {
+  animation-duration: 880ms;
+}
+
+.agent-paint-bubbles-swell .agent-paint-bubble:nth-child(1) {
+  animation-delay: 142ms;
+}
+
+.agent-paint-bubbles-swell .agent-paint-bubble:nth-child(2) {
+  animation-delay: 214ms;
+}
+
+.agent-paint-bubbles-swell .agent-paint-bubble:nth-child(3) {
+  animation-delay: 174ms;
+}
+
+.agent-paint-bubbles-swell .agent-paint-bubble:nth-child(4) {
+  animation-delay: 246ms;
+}
+
+.agent-paint-bubbles-swell .agent-paint-bubble:nth-child(5) {
+  animation-delay: 122ms;
 }
 
 @keyframes agentPaintDropletLift {
@@ -2023,9 +2162,28 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
   }
 }
 
+@keyframes agentPaintBubbleFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.72);
+  }
+  22% {
+    opacity: 0.62;
+    transform: translate3d(0, 2px, 0) scale(0.96);
+  }
+  62% {
+    opacity: 0.42;
+    transform: translate3d(0, -9px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -20px, 0) scale(0.86);
+  }
+}
+
 /* Wet glaze: briefly lingers after the tide passes, then dissolves like water
-   soaking into warm sand. Only opacity and transform are animated, and the
-   element exists only while the wave is mounted. */
+   soaking into warm sand. Only opacity and transform are animated, with no
+   permanent will-change layer. */
 .agent-paint-glaze {
   position: absolute;
   inset: 0;
@@ -2044,7 +2202,6 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
       transparent 100%
     );
   opacity: 0;
-  will-change: opacity, transform;
   animation: agentPaintGlazeSettle 1620ms linear both;
 }
 
@@ -2075,6 +2232,7 @@ html[data-theme="dark"] .agent-composer-shell:focus-within {
 html[data-theme="dark"] .agent-paint-layer {
   --paint-rim-soft: color-mix(in srgb, var(--mode-accent-bright) 56%, transparent);
   --paint-rim-core: color-mix(in srgb, var(--mode-accent-bright) 42%, #ffffff 58%);
+  --paint-foam: color-mix(in srgb, #ffffff 62%, var(--mode-accent-bright) 38%);
   --paint-droplet: color-mix(in srgb, var(--mode-accent-bright) 62%, #ffffff 38%);
   --paint-glaze-top: color-mix(in srgb, var(--mode-accent-bright) 18%, transparent);
   --paint-glaze-mid: color-mix(in srgb, var(--mode-accent) 10%, transparent);
@@ -2111,10 +2269,6 @@ html[data-theme="dark"] .agent-paint-stop-swell-mid {
 
 html[data-theme="dark"] .agent-paint-stop-swell-fade {
   stop-opacity: 0.055;
-}
-
-html[data-theme="dark"] .agent-paint-rim {
-  opacity: 0.94;
 }
 
 html[data-theme="dark"] .agent-paint-rim-soft {
@@ -2325,6 +2479,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
   .agent-paint-veil-swell,
   .agent-paint-glaze,
   .agent-paint-droplet,
+  .agent-paint-bubble,
   .agent-mode-btn-ripple,
   .agent-mode-btn-pop,
   .agent-pill-bloom,
