@@ -266,9 +266,19 @@ async function probeAgent(id: string): Promise<DiagResult> {
   }
 }
 
+function diagAccessAllowed(email: string | undefined): boolean {
+  const allowed = (process.env.DIAG_ALLOWED_EMAILS ?? "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowed.length === 0) return process.env.NODE_ENV !== "production";
+  return Boolean(email && allowed.includes(email.trim().toLowerCase()));
+}
+
 export async function GET(request: NextRequest) {
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
+  if (!diagAccessAllowed(auth.user.email)) return jsonError("forbidden", 403);
 
   const lane = request.nextUrl.searchParams.get("lane");
   const wantText = lane !== "image" && lane !== "agent";

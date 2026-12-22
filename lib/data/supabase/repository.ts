@@ -374,16 +374,6 @@ export function createSupabaseRemote(): RemoteAdapter {
       return asQuotaResult(data);
     },
 
-    async refundQuota(surface) {
-      const supabase = getSupabaseBrowserClient();
-      const { data, error } = await supabase.rpc("refund_quota", {
-        p_surface: surface,
-      });
-      if (error) throw new Error(error.message);
-      const row = firstRow(data);
-      return row ? { used: Number(row.used ?? 0) } : null;
-    },
-
     async signOut() {
       const supabase = getSupabaseBrowserClient();
       const { error } = await supabase.auth.signOut();

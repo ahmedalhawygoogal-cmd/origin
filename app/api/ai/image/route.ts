@@ -222,7 +222,7 @@ export async function POST(request: NextRequest) {
   const fallback = async (reason: string, publicReason: string = reason) => {
     console.warn(`[origin] image fell back to the shot card: ${reason}`);
     markFailed(requestId);
-    if (!freeRetry) await refundQuota(auth.supabase, "image");
+    if (!freeRetry) await refundQuota(auth.user.id, "image");
     const payload: FallbackPayload = {
       fallback: true,
       prompt,

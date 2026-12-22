@@ -1,8 +1,9 @@
+import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { User } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isSupabaseConfigured, supabaseUrl } from "@/lib/supabase/config";
 import {
   toCharacter,
   toProject,
@@ -150,11 +151,28 @@ export async function tryConsumeQuota(
 }
 
 export async function refundQuota(
-  supabase: SupabaseClient,
+  userId: string,
   surface: QuotaSurface,
 ): Promise<void> {
-  const { error } = await supabase.rpc("refund_quota", { p_surface: surface });
-  if (error) console.error(`[origin] refund_quota failed: ${error.message}`);
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!isSupabaseConfigured || !serviceKey || !userId) {
+    console.warn("[origin] refund_quota skipped: SUPABASE_SERVICE_ROLE_KEY is not configured");
+    return;
+  }
+  try {
+    const admin = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { error } = await admin.rpc("refund_quota_for_user", {
+      p_user_id: userId,
+      p_surface: surface,
+    });
+    if (error) console.error(`[origin] refund_quota failed: ${error.message}`);
+  } catch (error) {
+    console.error(
+      `[origin] refund_quota failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 /** Schedules a non-blocking task after the response, with an inline fallback. */

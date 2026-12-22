@@ -105,13 +105,13 @@ export async function POST(request: NextRequest) {
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       console.warn(`[origin] handwriting ${response.status}: ${detail.slice(0, 200)}`);
-      await refundQuota(auth.supabase, "text");
+      await refundQuota(auth.user.id, "text");
       return jsonError(response.status === 429 ? "rate_limit" : "server", 502);
     }
 
     const payload = (await response.json()) as GeminiReply;
     if (payload.promptFeedback?.blockReason) {
-      await refundQuota(auth.supabase, "text");
+      await refundQuota(auth.user.id, "text");
       return jsonError("bad_output", 422);
     }
 
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
       .trim();
 
     if (!text) {
-      await refundQuota(auth.supabase, "text");
+      await refundQuota(auth.user.id, "text");
       return jsonError("bad_output", 422);
     }
 
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     console.warn(`[origin] handwriting failed: ${String(error)}`);
-    await refundQuota(auth.supabase, "text");
+    await refundQuota(auth.user.id, "text");
     return jsonError("server", 502);
   }
 }

@@ -287,7 +287,7 @@ export async function POST(request: NextRequest) {
       }
 
       markFailed(requestId);
-      if (!freeRetry) await refundQuota(auth.supabase, "text");
+      if (!freeRetry) await refundQuota(auth.user.id, "text");
       const providerError = error instanceof ProviderError ? error : null;
       send({
         type: "error",

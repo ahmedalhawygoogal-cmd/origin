@@ -23,7 +23,6 @@ export const metadata: Metadata = {
 interface SharedSceneRow {
   title: string | null;
   blocks: unknown;
-  summary: string | null;
   status: string | null;
 }
 
@@ -76,15 +75,13 @@ export default async function SharePage({
   }
 
   // A plain anon client: the share link must work with no session and no cookie.
-  // RLS exposes only rows with a non-null share_token.
+  // The RPC returns only the public reader fields for one matching token.
   const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
   const { data, error } = await supabase
-    .from("scenes")
-    .select("title, blocks, summary, status")
-    .eq("share_token", token)
+    .rpc("get_shared_scene", { p_token: token })
     .maybeSingle();
 
   if (error) {

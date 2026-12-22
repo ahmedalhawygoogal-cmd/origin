@@ -22,7 +22,6 @@ export interface RemoteAdapter {
     used: number;
     resetsAt: string | null;
   } | null>;
-  refundQuota: (surface: QuotaSurface) => Promise<{ used: number } | null>;
   signOut: () => Promise<void>;
   discardSceneImage?: (input: {
     imageId: string;

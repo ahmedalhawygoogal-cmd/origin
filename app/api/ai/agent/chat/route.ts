@@ -516,7 +516,7 @@ export async function POST(request: NextRequest) {
     if (error || !data) {
       console.error(`[origin] agent conversation insert failed: ${error?.message ?? "no row"}`);
       markFailed(requestId);
-      if (!freeRetry) await refundQuota(supabase, "text");
+      if (!freeRetry) await refundQuota(user.id, "text");
       return jsonError("server", 503);
     }
     conversation = data as ConversationRow;
@@ -542,7 +542,7 @@ export async function POST(request: NextRequest) {
   if (userInsert.error) {
     console.error(`[origin] agent user message insert failed: ${userInsert.error.message}`);
     markFailed(requestId);
-    if (!freeRetry) await refundQuota(supabase, "text");
+    if (!freeRetry) await refundQuota(user.id, "text");
     return jsonError("server", 503);
   }
 
@@ -1005,7 +1005,7 @@ export async function POST(request: NextRequest) {
       const providerError = error instanceof ProviderError ? error : null;
       if (streamedChars === 0 || error instanceof EmptyAgentReplyError) {
         markFailed(requestId);
-        if (!freeRetry) await refundQuota(supabase, "text");
+        if (!freeRetry) await refundQuota(user.id, "text");
       } else {
         markDone(requestId);
       }
