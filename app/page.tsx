@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -13,7 +13,7 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
-import { usesSupabase } from "@/lib/supabase/config";
+import { useStudio } from "@/lib/data";
 import { Brand } from "@/components/brand";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -56,33 +56,10 @@ const features: FeatureTrack[] = [
 ];
 
 export default function LandingPage() {
-  const [signedIn, setSignedIn] = useState(false);
+  // DataProvider already owns the browser session listener; reuse it instead
+  // of opening a second getSession()/onAuthStateChange() pair here.
+  const { signedIn } = useStudio();
   const [expandedTrack, setExpandedTrack] = useState<TrackSlug | null>(null);
-
-  useEffect(() => {
-    if (!usesSupabase) return;
-    let active = true;
-    let unsubscribe: (() => void) | undefined;
-
-    // The auth client is the heaviest module this page uses, and only two
-    // header links depend on it. It loads after the first paint.
-    void import("@/lib/supabase/client").then(({ getSupabaseBrowserClient }) => {
-      if (!active) return;
-      const supabase = getSupabaseBrowserClient();
-      void supabase.auth.getSession().then(({ data }) => {
-        if (active) setSignedIn(!!data.session);
-      });
-      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) =>
-        setSignedIn(!!session),
-      );
-      unsubscribe = () => sub.subscription.unsubscribe();
-    });
-
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
-  }, []);
 
   return (
     <div className="min-h-dvh">

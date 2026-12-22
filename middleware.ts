@@ -8,7 +8,7 @@ import {
 } from "@/lib/supabase/config";
 
 /** Routes that need a signed-in user. `/auth` stays public; `/` gates signed-out users. */
-const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/profile", "/p"];
+const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/profile", "/agent", "/p"];
 
 function isProtected(pathname: string) {
   return PROTECTED_PREFIXES.some(

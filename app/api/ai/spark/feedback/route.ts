@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { authenticate, jsonError, readJson } from "@/lib/ai/server";
+import { authenticate, jsonError, readJson, redactSecrets } from "@/lib/ai/server";
 import { recordSparkFeedback } from "@/lib/ai/writerProfile";
 
 /**
@@ -18,13 +18,13 @@ interface FeedbackBody {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await authenticate();
+  if (!auth) return jsonError("unauthenticated", 401);
+
   const body = await readJson<FeedbackBody>(request);
   if (!body || (body.feedback !== "up" && body.feedback !== "down")) {
     return jsonError("bad_request", 400);
   }
-
-  const auth = await authenticate();
-  if (!auth) return jsonError("unauthenticated", 401);
 
   try {
     await recordSparkFeedback(auth.supabase, auth.user.id, {
@@ -33,7 +33,9 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.warn(
-      `[origin] spark feedback failed: ${error instanceof Error ? error.message : String(error)}`,
+      `[origin] spark feedback failed: ${redactSecrets(
+        error instanceof Error ? error.message : String(error),
+      )}`,
     );
     return jsonError("server", 503);
   }

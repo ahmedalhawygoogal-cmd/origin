@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import {
   createContext,
   useContext,
@@ -58,6 +59,8 @@ let remoteReady = false;
 let remoteError: string | null = null;
 /** True once a load succeeded for the current session; token refreshes keep it. */
 let remoteSignedIn = false;
+/** Auth presence for public chrome; updated from the same session listener. */
+let authSignedIn = false;
 let remoteLoading: Promise<void> | null = null;
 let authEpoch = 0;
 const listeners = new Set<() => void>();
@@ -108,6 +111,10 @@ function getAuthEpoch(): number {
   return authEpoch;
 }
 
+function getSignedIn(): boolean {
+  return authSignedIn;
+}
+
 function getServerHydrated(): boolean {
   return false;
 }
@@ -129,6 +136,7 @@ async function loadRemote() {
   try {
     const loaded = await remote.load();
     remoteSignedIn = true;
+    authSignedIn = true;
     state = freshQuota({
       ...loaded,
       simulateFailure: getSnapshot().simulateFailure,
@@ -138,8 +146,10 @@ async function loadRemote() {
       // No session yet (first mount, or the cookie is still being written after
       // signup). That is a pending state, not a failure: show no banner.
       remoteSignedIn = false;
+      authSignedIn = false;
       remoteError = null;
     } else {
+      authSignedIn = true;
       remoteError = error instanceof Error ? error.message : String(error);
     }
   } finally {
@@ -169,6 +179,7 @@ function handleAuthChange(signedIn: boolean) {
   if (!signedIn) {
     const hadSession = remoteSignedIn;
     remoteSignedIn = false;
+    authSignedIn = false;
     remoteError = null;
     remoteReady = true;
     state = emptyDatabase();
@@ -176,6 +187,7 @@ function handleAuthChange(signedIn: boolean) {
     notify();
     return;
   }
+  authSignedIn = true;
   if (remoteSignedIn || remoteLoading) return; // Token refresh or a load already running.
   // A new user session must not inherit any in-memory UI state from the last one.
   authEpoch += 1;
@@ -303,6 +315,8 @@ interface StudioContextValue {
   syncError: string | null;
   /** Changes on sign-out and on a new sign-in so screens can drop user-scoped state. */
   authEpoch: number;
+  /** Session presence shared with public pages, so they skip their own auth hook. */
+  signedIn: boolean;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -959,6 +973,7 @@ const actions: StudioActions = {
       console.error("[origin] sign out failed", error);
     }
     remoteSignedIn = false;
+    authSignedIn = false;
     remoteError = null;
     state = emptyDatabase();
     authEpoch += 1;
@@ -979,7 +994,19 @@ const actions: StudioActions = {
     }),
 };
 
+function isPublicShareRoute(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return (
+    pathname === "/share" ||
+    pathname.startsWith("/share/") ||
+    pathname === "/book" ||
+    pathname.startsWith("/book/")
+  );
+}
+
 export function DataProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const skipHydration = isPublicShareRoute(pathname);
   const db = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   // Server snapshot for the flag is `false`, so every data screen renders its
   // skeleton during prerender and its real content after hydration.
@@ -989,21 +1016,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     getServerHydrated,
   );
   const authEpoch = getAuthEpoch();
+  const signedIn = getSignedIn();
 
   useEffect(() => {
-    if (!remote) return;
-    // Subscribe first: `INITIAL_SESSION` also tells us when a session exists, so a
-    // late-hydrating cookie still loads the studio without an error banner.
+    if (!remote || skipHydration) return;
+    // Public share/book readers must not load the signed-in studio snapshot.
+    // Every other route subscribes once here; `INITIAL_SESSION` also tells us
+    // when a session exists, so a late cookie still loads without a banner.
     const unsubscribe = remote.onAuthChange(handleAuthChange);
     if (!remoteReady && remoteSignedIn === false) requestRemoteLoad();
     return unsubscribe;
-  }, []);
+  }, [skipHydration]);
 
   // `actions` is a module-level constant, so it never changes identity; keeping
   // it out of the deps avoids rebuilding the object on every render.
   const value = useMemo(
-    () => ({ db, hydrated, actions, syncError: remoteError, authEpoch }),
-    [db, hydrated, authEpoch],
+    () => ({ db, hydrated, actions, syncError: remoteError, authEpoch, signedIn }),
+    [db, hydrated, authEpoch, signedIn],
   );
 
   return (

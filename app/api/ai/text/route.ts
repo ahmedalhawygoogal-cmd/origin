@@ -19,6 +19,7 @@ import {
 import {
   authenticate,
   createEventSink,
+  isUuid,
   jsonError,
   readJson,
   refundQuota,
@@ -75,13 +76,13 @@ async function activeImagePrompt(
 }
 
 export async function POST(request: NextRequest) {
-  const body = await readJson<TextBody>(request);
-  if (!body?.projectId || !body.sceneId) {
-    return jsonError("bad_request", 400);
-  }
-
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
+
+  const body = await readJson<TextBody>(request);
+  if (!body || !isUuid(body.projectId) || !isUuid(body.sceneId)) {
+    return jsonError("bad_request", 400);
+  }
 
   const task =
     body.task === "scene" ? "scene" : body.task === "bubbles" ? "bubbles" : "block";
@@ -281,18 +282,22 @@ export async function POST(request: NextRequest) {
           provider: "partial",
           switched: false,
           text: "",
-          quota: { surface: "text", charged: true, used: usedAfterCharge },
+          quota: { surface: "text", charged: !freeRetry, used: usedAfterCharge },
         });
         return;
       }
 
-      markFailed(requestId);
-      if (!freeRetry) await refundQuota(auth.user.id, "text");
+      // A successful refund settles this request: retrying must charge again,
+      // so a user can never stack a refund with a free retry. If the refund
+      // could not run, keep the failed state so the retry stays free.
+      const refunded = !freeRetry && (await refundQuota(auth.user.id, "text"));
+      if (refunded) markDone(requestId);
+      else markFailed(requestId);
       const providerError = error instanceof ProviderError ? error : null;
       send({
         type: "error",
         code: providerError?.category ?? "server",
-        refunded: !freeRetry,
+        refunded,
       });
     }
   });

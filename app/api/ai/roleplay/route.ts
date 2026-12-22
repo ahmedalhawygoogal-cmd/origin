@@ -13,8 +13,10 @@ import {
 import {
   authenticate,
   createEventSink,
+  isUuid,
   jsonError,
   readJson,
+  redactSecrets,
   refundQuota,
   safeRequestId,
   tryConsumeQuota,
@@ -91,11 +93,13 @@ function sessionTail(
 }
 
 export async function POST(request: NextRequest) {
-  const body = await readJson<RoleplayBody>(request);
-  if (!body?.projectId || !body?.sceneId) return jsonError("bad_request", 400);
-
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
+
+  const body = await readJson<RoleplayBody>(request);
+  if (!body || !isUuid(body.projectId) || !isUuid(body.sceneId)) {
+    return jsonError("bad_request", 400);
+  }
 
   const context = await buildUnifiedStoryContext(body.projectId, body.sceneId, auth.supabase);
   if (!context) return jsonError("not_found", 404);
@@ -261,9 +265,10 @@ export async function POST(request: NextRequest) {
 
       if (!text) {
         // No canned replacement: an empty answer is a failed answer.
-        markFailed(requestId);
-        if (!freeRetry) await refundQuota(auth.user.id, "text");
-        send({ type: "error", code: "bad_output", refunded: !freeRetry });
+        const refunded = !freeRetry && (await refundQuota(auth.user.id, "text"));
+        if (refunded) markDone(requestId);
+        else markFailed(requestId);
+        send({ type: "error", code: "bad_output", refunded });
         return;
       }
 
@@ -288,13 +293,13 @@ export async function POST(request: NextRequest) {
         send({
           type: "done",
           provider: "partial",
-          quota: { surface: "text", charged: true, used: usedAfterCharge },
+          quota: { surface: "text", charged: !freeRetry, used: usedAfterCharge },
         });
         return;
       }
 
       const category = error instanceof ProviderError ? error.category : "server";
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = redactSecrets(error instanceof Error ? error.message : String(error));
 
       // Logged without a key: status, category and the provider's own words.
       console.warn(
@@ -307,14 +312,15 @@ export async function POST(request: NextRequest) {
         send({
           type: "done",
           provider: "partial",
-          quota: { surface: "text", charged: true, used: usedAfterCharge },
+          quota: { surface: "text", charged: !freeRetry, used: usedAfterCharge },
         });
         return;
       }
 
-      markFailed(requestId);
-      if (!freeRetry) await refundQuota(auth.user.id, "text");
-      send({ type: "error", code: category, refunded: !freeRetry });
+      const refunded = !freeRetry && (await refundQuota(auth.user.id, "text"));
+      if (refunded) markDone(requestId);
+      else markFailed(requestId);
+      send({ type: "error", code: category, refunded });
     }
   });
 }

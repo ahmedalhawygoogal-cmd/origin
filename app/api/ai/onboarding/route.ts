@@ -112,11 +112,11 @@ const text = (value: unknown, max: number): string =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
 export async function POST(request: NextRequest) {
-  const body = await readJson<OnboardingBody>(request);
-  if (!body) return jsonError("bad_request", 400);
-
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
+
+  const body = await readJson<OnboardingBody>(request);
+  if (!body) return jsonError("bad_request", 400);
 
   const answers: OnboardingAnswers = {
     genre: isGenreKey(String(body.genre)) ? String(body.genre) : "scifi",

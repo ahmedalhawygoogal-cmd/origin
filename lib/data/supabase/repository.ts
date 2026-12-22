@@ -99,7 +99,10 @@ export async function loadStudioFromSupabase(): Promise<MockDatabase> {
       .order("created_at", { ascending: false });
     fail("scene_images", error);
     const rows = (data ?? []) as SceneImageRow[];
-    return { rows, signedUrls: await signSceneImages(supabase, rows) };
+    // Historical rows stay in the snapshot, but only the active image per
+    // scene needs a signed URL. This keeps cold loads and storage egress light.
+    const activeRows = rows.filter((row) => Boolean(row.is_active));
+    return { rows, signedUrls: await signSceneImages(supabase, activeRows) };
   }
 
   const [

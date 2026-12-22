@@ -2,9 +2,11 @@ import { NextRequest } from "next/server";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/ai/providers/gemini";
 import {
   authenticate,
+  isUuid,
   jsonError,
   loadStudioContext,
   readJson,
+  redactSecrets,
   refundQuota,
   tryConsumeQuota,
 } from "@/lib/ai/server";
@@ -20,6 +22,7 @@ export const dynamic = "force-dynamic";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_IMAGE_BYTES = 6_000_000;
+const MAX_HANDWRITING_BODY_BYTES = 8_500_000;
 
 interface HandwritingBody {
   projectId?: string;
@@ -42,8 +45,11 @@ const PROMPT = [
 ].join("\n");
 
 export async function POST(request: NextRequest) {
-  const body = await readJson<HandwritingBody>(request);
-  if (!body?.projectId || !body.sceneId || !body.image) {
+  const auth = await authenticate();
+  if (!auth) return jsonError("unauthenticated", 401);
+
+  const body = await readJson<HandwritingBody>(request, MAX_HANDWRITING_BODY_BYTES);
+  if (!body || !isUuid(body.projectId) || !isUuid(body.sceneId) || !body.image) {
     return jsonError("bad_request", 400);
   }
 
@@ -61,9 +67,6 @@ export async function POST(request: NextRequest) {
       message: "Handwriting needs GEMINI_API_KEY.",
     });
   }
-
-  const auth = await authenticate();
-  if (!auth) return jsonError("unauthenticated", 401);
 
   // Reading the scene through RLS proves the caller can edit this notebook.
   const context = await loadStudioContext(auth.supabase, body.projectId, body.sceneId);
@@ -103,7 +106,7 @@ export async function POST(request: NextRequest) {
     );
 
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
+      const detail = redactSecrets(await response.text().catch(() => ""));
       console.warn(`[origin] handwriting ${response.status}: ${detail.slice(0, 200)}`);
       await refundQuota(auth.user.id, "text");
       return jsonError(response.status === 429 ? "rate_limit" : "server", 502);
@@ -134,7 +137,11 @@ export async function POST(request: NextRequest) {
       },
     );
   } catch (error) {
-    console.warn(`[origin] handwriting failed: ${String(error)}`);
+    console.warn(
+      `[origin] handwriting failed: ${redactSecrets(
+        error instanceof Error ? error.message : String(error),
+      )}`,
+    );
     await refundQuota(auth.user.id, "text");
     return jsonError("server", 502);
   }

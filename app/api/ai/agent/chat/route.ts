@@ -368,6 +368,10 @@ function agentErrorCode(error: ProviderError | null): AgentErrorCode {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await authenticate();
+  if (!auth) return jsonError("unauthenticated", 401);
+  const { supabase, user } = auth;
+
   const body = await readJson<AgentChatBody>(request);
   const message =
     typeof body?.message === "string" ? body.message.trim().slice(0, MAX_MESSAGE_CHARS) : "";
@@ -420,10 +424,6 @@ export async function POST(request: NextRequest) {
   if (sceneIdInput && !UUID_RE.test(sceneIdInput)) {
     return jsonError("bad_request", 400, { message: "معرّف المشهد غير صالح." });
   }
-
-  const auth = await authenticate();
-  if (!auth) return jsonError("unauthenticated", 401);
-  const { supabase, user } = auth;
 
   // Short-window guard against bursts; the daily quota still applies below.
   if (!allowRequest(`agent:${user.id}`, 20, 60_000)) {
@@ -515,8 +515,9 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
     if (error || !data) {
       console.error(`[origin] agent conversation insert failed: ${error?.message ?? "no row"}`);
-      markFailed(requestId);
-      if (!freeRetry) await refundQuota(user.id, "text");
+      const refunded = !freeRetry && (await refundQuota(user.id, "text"));
+      if (refunded) markDone(requestId);
+      else markFailed(requestId);
       return jsonError("server", 503);
     }
     conversation = data as ConversationRow;
@@ -541,8 +542,9 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
   if (userInsert.error) {
     console.error(`[origin] agent user message insert failed: ${userInsert.error.message}`);
-    markFailed(requestId);
-    if (!freeRetry) await refundQuota(user.id, "text");
+    const refunded = !freeRetry && (await refundQuota(user.id, "text"));
+    if (refunded) markDone(requestId);
+    else markFailed(requestId);
     return jsonError("server", 503);
   }
 
@@ -1004,8 +1006,9 @@ export async function POST(request: NextRequest) {
 
       const providerError = error instanceof ProviderError ? error : null;
       if (streamedChars === 0 || error instanceof EmptyAgentReplyError) {
-        markFailed(requestId);
-        if (!freeRetry) await refundQuota(user.id, "text");
+        const refunded = !freeRetry && (await refundQuota(user.id, "text"));
+        if (refunded) markDone(requestId);
+        else markFailed(requestId);
       } else {
         markDone(requestId);
       }

@@ -37,20 +37,20 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const auth = await authenticate();
+  if (!auth) return jsonError("unauthenticated", 401);
+
   const { id } = await params;
+  if (!id || !UUID_RE.test(id)) {
+    return jsonError("not_found", 404, { message: "البطاقة غير موجودة." });
+  }
+
   const body = await readJson<Partial<AgentCardDecisionRequest>>(request);
   const action = body?.action;
   if (action !== "approve" && action !== "reject") {
     return jsonError("bad_request", 400, {
       message: "القرار يجب أن يكون موافقة أو رفضاً.",
     });
-  }
-
-  const auth = await authenticate();
-  if (!auth) return jsonError("unauthenticated", 401);
-
-  if (!id || !UUID_RE.test(id)) {
-    return jsonError("not_found", 404, { message: "البطاقة غير موجودة." });
   }
 
   const { data, error } = await auth.supabase.rpc("apply_agent_card", {

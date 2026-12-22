@@ -117,7 +117,15 @@ export function SceneNotebook({
     () => projectCharacters(db, project.id),
     [db, project.id],
   );
-  const proposals = sceneProposals(db, scene.id);
+  const proposals = useMemo(() => sceneProposals(db, scene.id), [db, scene.id]);
+  const charactersRef = useRef(characters);
+  const sceneBlocksRef = useRef(scene.blocks);
+  useEffect(() => {
+    charactersRef.current = characters;
+  }, [characters]);
+  useEffect(() => {
+    sceneBlocksRef.current = scene.blocks;
+  }, [scene.blocks]);
 
   const [text, setText] = useState(() => serializeNotebook(scene.blocks, characters));
   const [title, setTitle] = useState(scene.title);
@@ -179,23 +187,19 @@ export function SceneNotebook({
     if (locked || text === savedText.current) return;
     setSaveState("saving");
     const timer = window.setTimeout(() => {
-      const blocks = buildBlocks(parseNotebook(text, characters), scene.blocks);
-      if (!sameBlocks(blocks, scene.blocks)) {
+      const latestCharacters = charactersRef.current;
+      const latestBlocks = sceneBlocksRef.current;
+      const blocks = buildBlocks(parseNotebook(text, latestCharacters), latestBlocks);
+      if (!sameBlocks(blocks, latestBlocks)) {
         actions.replaceBlocks(scene.id, blocks);
       }
       savedText.current = text;
       setSaveState("saved");
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [
-    actions,
-    characters,
-    locked,
-    scene.blocks,
-    scene.id,
-    text,
-    settings.notebookAutosave,
-  ]);
+    // `characters` and `scene.blocks` are read through refs: a remote block
+    // update must not retrigger the keystroke debounce effect.
+  }, [actions, locked, scene.id, text, settings.notebookAutosave]);
 
   function enterPenMode() {
     savedScrollTopRef.current = scrollContainerRef.current?.scrollTop ?? 0;

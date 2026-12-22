@@ -16,9 +16,11 @@ import { resolveAspect } from "@/lib/ai/image/aspect";
 import {
   authenticate,
   createEventSink,
+  isUuid,
   jsonError,
   loadStudioContext,
   readJson,
+  redactSecrets,
   refundQuota,
   safeRequestId,
   tryConsumeQuota,
@@ -118,11 +120,13 @@ function sceneScript(scene: Scene): string {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await readJson<ImageBody>(request);
-  if (!body?.projectId || !body?.sceneId) return jsonError("bad_request", 400);
-
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
+
+  const body = await readJson<ImageBody>(request);
+  if (!body || !isUuid(body.projectId) || !isUuid(body.sceneId)) {
+    return jsonError("bad_request", 400);
+  }
 
   const context = await loadStudioContext(auth.supabase, body.projectId, body.sceneId);
   if (!context) return jsonError("not_found", 404);
@@ -220,9 +224,10 @@ export async function POST(request: NextRequest) {
 
   // `reason` is logged only; `publicReason` is the short safe value the client gets.
   const fallback = async (reason: string, publicReason: string = reason) => {
-    console.warn(`[origin] image fell back to the shot card: ${reason}`);
-    markFailed(requestId);
-    if (!freeRetry) await refundQuota(auth.user.id, "image");
+    console.warn(`[origin] image fell back to the shot card: ${redactSecrets(reason)}`);
+    const refunded = !freeRetry && (await refundQuota(auth.user.id, "image"));
+    if (refunded) markDone(requestId);
+    else markFailed(requestId);
     const payload: FallbackPayload = {
       fallback: true,
       prompt,
@@ -331,7 +336,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     // The router logs each provider status; this records why the panel became
     // a shot card without ever printing a key.
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = redactSecrets(error instanceof Error ? error.message : String(error));
     console.error(`[origin] image generation failed: ${detail.slice(0, 300)}`);
     return fallback(`provider: ${detail.slice(0, 160)}`, "provider");
   }

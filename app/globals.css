@@ -2419,14 +2419,18 @@ html[data-theme="dark"] .agent-aurora-bloom {
     opacity: 0;
   }
 
+  /* Keep the same soft glass look without a live backdrop blur pass while
+     scrolling or streaming tokens on phones. */
   .agent-mode-pill-btn {
-    -webkit-backdrop-filter: blur(7px) saturate(1.15);
-    backdrop-filter: blur(7px) saturate(1.15);
+    background-color: color-mix(in srgb, var(--surface) 90%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .agent-composer-shell {
-    -webkit-backdrop-filter: blur(8px) saturate(1.2);
-    backdrop-filter: blur(8px) saturate(1.2);
+    background-color: color-mix(in srgb, var(--surface) 92%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .agent-mode-circle-btn-live::after {

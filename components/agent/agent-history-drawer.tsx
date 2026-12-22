@@ -56,7 +56,7 @@ export function AgentHistoryDrawer({
       dir="rtl"
     >
       <div
-        className="animate-fade-in fixed inset-0 bg-ink/35 backdrop-blur-[1px]"
+        className="animate-fade-in fixed inset-0 bg-ink/40"
         onClick={onClose}
         aria-hidden="true"
       />

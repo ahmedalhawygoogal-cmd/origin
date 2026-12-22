@@ -13,6 +13,7 @@ import {
   createEventSink,
   jsonError,
   readJson,
+  redactSecrets,
 } from "@/lib/ai/server";
 
 /**
@@ -79,10 +80,10 @@ function pickAngle(day: string, refresh: boolean, variant: number): string {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await readJson<SparkBody>(request);
-
   const auth = await authenticate();
   if (!auth) return jsonError("unauthenticated", 401);
+
+  const body = await readJson<SparkBody>(request);
 
   const day = cairoDayKey();
   const refresh = body?.refresh === true;
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
 
   if (cached.error) {
     // The table may not be migrated yet: degrade to a fresh spark, never a 500.
-    console.warn(`[origin] daily_sparks read failed: ${cached.error.message}`);
+    console.warn(`[origin] daily_sparks read failed: ${redactSecrets(cached.error.message)}`);
   }
 
   const cachedRow = cached.data as { text?: string; provider?: string } | null;
@@ -213,10 +214,14 @@ export async function POST(request: NextRequest) {
               provider: result.provider,
             });
             if (insert.error) {
-              console.warn(`[origin] daily_sparks insert failed: ${insert.error.message}`);
+              console.warn(
+                `[origin] daily_sparks insert failed: ${redactSecrets(insert.error.message)}`,
+              );
             }
           } catch (error) {
-            console.warn(`[origin] daily_sparks insert failed: ${String(error)}`);
+            console.warn(
+              `[origin] daily_sparks insert failed: ${redactSecrets(String(error))}`,
+            );
           }
         });
       }
@@ -225,9 +230,9 @@ export async function POST(request: NextRequest) {
     return answer(idea, result.provider);
   } catch (error) {
     console.warn(
-      `[origin] spark provider failed: ${
-        error instanceof Error ? error.message.slice(0, 200) : String(error)
-      }`,
+      `[origin] spark provider failed: ${redactSecrets(
+        error instanceof Error ? error.message : String(error),
+      ).slice(0, 200)}`,
     );
     return fallback();
   }

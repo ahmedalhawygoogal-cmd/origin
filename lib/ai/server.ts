@@ -153,11 +153,11 @@ export async function tryConsumeQuota(
 export async function refundQuota(
   userId: string,
   surface: QuotaSurface,
-): Promise<void> {
+): Promise<boolean> {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!isSupabaseConfigured || !serviceKey || !userId) {
     console.warn("[origin] refund_quota skipped: SUPABASE_SERVICE_ROLE_KEY is not configured");
-    return;
+    return false;
   }
   try {
     const admin = createClient(supabaseUrl, serviceKey, {
@@ -167,11 +167,18 @@ export async function refundQuota(
       p_user_id: userId,
       p_surface: surface,
     });
-    if (error) console.error(`[origin] refund_quota failed: ${error.message}`);
+    if (error) {
+      console.error(`[origin] refund_quota failed: ${redactSecrets(error.message)}`);
+      return false;
+    }
+    return true;
   } catch (error) {
     console.error(
-      `[origin] refund_quota failed: ${error instanceof Error ? error.message : String(error)}`,
+      `[origin] refund_quota failed: ${redactSecrets(
+        error instanceof Error ? error.message : String(error),
+      )}`,
     );
+    return false;
   }
 }
 
@@ -224,12 +231,76 @@ export function jsonError(
   });
 }
 
-export async function readJson<T>(request: Request): Promise<T | null> {
+const DEFAULT_MAX_JSON_BYTES = 128 * 1024;
+
+/**
+ * Reads a JSON body with a hard byte cap. `Content-Length` is checked first,
+ * then the stream itself is counted so a missing or false header cannot bypass
+ * the limit. An oversized or malformed body becomes `null` (HTTP 400).
+ */
+export async function readJson<T>(
+  request: Request,
+  maxBytes = DEFAULT_MAX_JSON_BYTES,
+): Promise<T | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
+  if (!request.body) return null;
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
-    return (await request.json()) as T;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+    if (total === 0) return null;
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(merged)) as T;
   } catch {
     return null;
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // The stream is already closed or cancelled.
+    }
   }
+}
+
+export const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_RE.test(value);
+}
+
+/** Removes env secrets, bearer tokens and common key shapes from log text. */
+export function redactSecrets(value: string): string {
+  let out = value;
+  for (const [name, secret] of Object.entries(process.env)) {
+    if (!secret || secret.length < 8) continue;
+    if (!/(_KEY|_TOKEN|_SECRET|_PASSWORD|_CREDENTIALS)$/i.test(name)) continue;
+    out = out.split(secret).join("[redacted]");
+  }
+  return out
+    .replace(/Bearer\s+[^\s"']+/gi, "Bearer [redacted]")
+    .replace(/\b(?:sk|gsk|nvapi|xai|AIza)[-_A-Za-z0-9]{8,}\b/g, "[redacted]")
+    .replace(/\bAQ\.[A-Za-z0-9_-]{8,}/g, "[redacted]")
+    .replace(/\bhf_[A-Za-z0-9]{12,}\b/g, "[redacted]")
+    .replace(/([?&](?:key|api_key|apikey|access_token|token)=)[^&\s"']+/gi, "$1[redacted]");
 }
 
 /** A request id is client-generated; bound its size before it reaches a table. */

@@ -106,45 +106,22 @@ type TimelineTurn = {
   cards: CardEntry[];
 };
 
-/**
- * Group entries into natural turns: user message, one merged steps tracker,
- * assistant reply(s), then approval cards always below the reply.
- * Live events can arrive out of order (cards before final text), and stored
- * history sorts by timestamp, so this normalization fixes both paths.
- */
-function groupTimelineIntoTurns(entries: TimelineEntry[]): TimelineTurn[] {
-  const turns: TimelineTurn[] = [];
-  let current: TimelineTurn | null = null;
+type CachedTurn = { entries: TimelineEntry[]; turn: TimelineTurn };
+const turnGroupCache = new WeakMap<TimelineEntry, CachedTurn>();
 
-  const ensureTurn = (): TimelineTurn => {
-    if (!current) {
-      current = {
-        key: `turn-auto-${turns.length}`,
-        user: null,
-        steps: [],
-        assistants: [],
-        cards: [],
-      };
-      turns.push(current);
-    }
-    return current;
+function buildTurn(entries: TimelineEntry[], key: string): TimelineTurn {
+  const turn: TimelineTurn = {
+    key,
+    user: null,
+    steps: [],
+    assistants: [],
+    cards: [],
   };
 
   for (const entry of entries) {
     if (entry.kind === "user") {
-      current = {
-        key: entry.id,
-        user: entry,
-        steps: [],
-        assistants: [],
-        cards: [],
-      };
-      turns.push(current);
-      continue;
-    }
-
-    const turn = ensureTurn();
-    if (entry.kind === "steps") {
+      turn.user = entry;
+    } else if (entry.kind === "steps") {
       for (const step of entry.steps) {
         const idx = turn.steps.findIndex((item) => item.id === step.id);
         if (idx === -1) turn.steps.push(step);
@@ -157,6 +134,48 @@ function groupTimelineIntoTurns(entries: TimelineEntry[]): TimelineTurn[] {
     }
   }
 
+  return turn;
+}
+
+/**
+ * Group entries into natural turns: user message, one merged steps tracker,
+ * assistant reply(s), then approval cards always below the reply.
+ * Live events can arrive out of order (cards before final text), and stored
+ * history sorts by timestamp, so this normalization fixes both paths.
+ *
+ * Each turn is cached by its first entry and reused when that entry slice is
+ * unchanged. A streaming delta only rebuilds the last turn; all earlier turns
+ * keep reference equality so their memoized rows skip rendering.
+ */
+function groupTimelineIntoTurns(entries: TimelineEntry[]): TimelineTurn[] {
+  const turns: TimelineTurn[] = [];
+  let slice: TimelineEntry[] = [];
+
+  const flush = () => {
+    if (slice.length === 0) return;
+    const first = slice[0];
+    const key = first.kind === "user" ? first.id : `turn-auto-${first.id}`;
+    const cached = turnGroupCache.get(first);
+    let turn: TimelineTurn;
+    if (
+      cached &&
+      cached.entries.length === slice.length &&
+      cached.entries.every((entry, index) => entry === slice[index])
+    ) {
+      turn = cached.turn;
+    } else {
+      turn = buildTurn(slice, key);
+      turnGroupCache.set(first, { entries: slice, turn });
+    }
+    turns.push(turn);
+    slice = [];
+  };
+
+  for (const entry of entries) {
+    if (entry.kind === "user" && slice.length > 0) flush();
+    slice.push(entry);
+  }
+  flush();
   return turns;
 }
 
@@ -443,6 +462,81 @@ function buildTimelineFromHistory(
   return entries.map((item) => item.entry);
 }
 
+type AgentTurnRowProps = {
+  turn: TimelineTurn;
+  isRunningTurn: boolean;
+  cardBusy: Record<string, AgentCardAction | null>;
+  cardErrors: Record<string, string | null>;
+  onDecide: (cardId: string, action: AgentCardAction) => void;
+};
+
+const AgentTurnRow = memo(function AgentTurnRow({
+  turn,
+  isRunningTurn,
+  cardBusy,
+  cardErrors,
+  onDecide,
+}: AgentTurnRowProps) {
+  const userModeOption =
+    turn.user?.mode && turn.user.mode !== "free"
+      ? getAgentModeOption(turn.user.mode)
+      : null;
+  const UserModeIcon = userModeOption?.icon;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3.5">
+      {turn.user ? (
+        <div className="agent-msg-enter min-w-0 max-w-[85%] self-start break-words rounded-3xl rounded-ss-lg bg-paper-2 px-4 py-2.5 text-ink sm:max-w-[76%]">
+          {userModeOption && UserModeIcon ? (
+            <span
+              data-agent-mode={userModeOption.value}
+              className="mb-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--mode-text)]"
+            >
+              <UserModeIcon className="h-3 w-3 shrink-0" />
+              {userModeOption.label}
+            </span>
+          ) : null}
+          <p
+            dir="auto"
+            className="bidi whitespace-pre-wrap break-words text-[14.5px] leading-7"
+          >
+            {turn.user.content}
+          </p>
+        </div>
+      ) : null}
+
+      {turn.steps.length > 0 || isRunningTurn ? (
+        <AgentStepsTracker steps={turn.steps} running={isRunningTurn} />
+      ) : null}
+
+      {turn.assistants.map((entry) => {
+        const effectiveMode = entry.mode ?? inferAgentModeFromContent(entry.content);
+        return (
+          <AgentResponseCard
+            key={entry.id}
+            content={entry.content}
+            mode={effectiveMode}
+            streaming={entry.streaming}
+            provider={entry.provider}
+            model={entry.model}
+          />
+        );
+      })}
+
+      {turn.cards.map((entry) => (
+        <div key={entry.id} className="w-full min-w-0 max-w-full">
+          <AgentCardView
+            card={entry.card}
+            busyAction={cardBusy[entry.card.id] ?? null}
+            errorText={cardErrors[entry.card.id] ?? null}
+            onDecide={onDecide}
+          />
+        </div>
+      ))}
+    </div>
+  );
+});
+
 type AgentTimelineProps = {
   scrollRef: RefObject<HTMLElement | null>;
   onScroll: () => void;
@@ -561,75 +655,16 @@ const AgentTimeline = memo(function AgentTimeline({
             </section>
           ) : (
             <>
-              {turns.map((turn, turnIndex) => {
-                const isRunningTurn =
-                  streaming && turnIndex === turns.length - 1;
-                const userModeOption =
-                  turn.user?.mode && turn.user.mode !== "free"
-                    ? getAgentModeOption(turn.user.mode)
-                    : null;
-                const UserModeIcon = userModeOption?.icon;
-
-                return (
-                  <div key={turn.key} className="flex min-w-0 flex-col gap-3.5">
-                    {turn.user ? (
-                      <div className="agent-msg-enter min-w-0 max-w-[85%] self-start break-words rounded-3xl rounded-ss-lg bg-paper-2 px-4 py-2.5 text-ink sm:max-w-[76%]">
-                        {userModeOption && UserModeIcon ? (
-                          <span
-                            data-agent-mode={userModeOption.value}
-                            className="mb-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--mode-text)]"
-                          >
-                            <UserModeIcon className="h-3 w-3 shrink-0" />
-                            {userModeOption.label}
-                          </span>
-                        ) : null}
-                        <p
-                          dir="auto"
-                          className="bidi whitespace-pre-wrap break-words text-[14.5px] leading-7"
-                        >
-                          {turn.user.content}
-                        </p>
-                      </div>
-                    ) : null}
-
-                    {turn.steps.length > 0 || isRunningTurn ? (
-                      <AgentStepsTracker
-                        steps={turn.steps}
-                        running={isRunningTurn}
-                      />
-                    ) : null}
-
-                    {turn.assistants.map((entry) => {
-                      const effectiveMode =
-                        entry.mode ?? inferAgentModeFromContent(entry.content);
-                      return (
-                        <AgentResponseCard
-                          key={entry.id}
-                          content={entry.content}
-                          mode={effectiveMode}
-                          streaming={entry.streaming}
-                          provider={entry.provider}
-                          model={entry.model}
-                        />
-                      );
-                    })}
-
-                    {turn.cards.map((entry) => (
-                      <div
-                        key={entry.id}
-                        className="w-full min-w-0 max-w-full"
-                      >
-                        <AgentCardView
-                          card={entry.card}
-                          busyAction={cardBusy[entry.card.id] ?? null}
-                          errorText={cardErrors[entry.card.id] ?? null}
-                          onDecide={onDecide}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
+              {turns.map((turn, turnIndex) => (
+                <AgentTurnRow
+                  key={turn.key}
+                  turn={turn}
+                  isRunningTurn={streaming && turnIndex === turns.length - 1}
+                  cardBusy={cardBusy}
+                  cardErrors={cardErrors}
+                  onDecide={onDecide}
+                />
+              ))}
             </>
           )}
         </div>
@@ -1937,7 +1972,7 @@ export function AgentWorkspace() {
                 onClick={jumpToLatest}
                 aria-label="العودة للأحدث"
                 title="العودة للأحدث"
-                className="agent-mode-transition inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--mode-border)] bg-surface/80 text-[var(--mode-text)] shadow-md backdrop-blur-sm hover:bg-surface/95 active:scale-95"
+                className="agent-mode-transition inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--mode-border)] bg-surface/90 text-[var(--mode-text)] shadow-md hover:bg-surface active:scale-95"
               >
                 <ArrowDown strokeWidth={2} className="h-3.5 w-3.5 shrink-0" />
               </button>

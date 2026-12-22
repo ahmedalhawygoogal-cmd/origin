@@ -120,7 +120,12 @@ export function StudioShell({
               : "px-3 pb-28 pt-0 sm:px-4",
         )}
       >
-        <div key={activeTab} className="animate-origin-enter flex min-w-0 flex-1 flex-col">
+        {/* No key on the content wrapper: switching studio tabs should not
+            remount the page subtree or drop scroll/input state. */}
+        <div
+          data-active-tab={activeTab}
+          className="animate-origin-enter flex min-w-0 flex-1 flex-col"
+        >
           {children}
         </div>
       </main>
