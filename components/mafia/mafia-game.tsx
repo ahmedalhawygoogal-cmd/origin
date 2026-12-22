@@ -7,6 +7,8 @@ import {
   finishLastWords,
   getAiNightActors,
   getAiVoters,
+  getMafiaWhisperPartner,
+  getMafiaWhisperThread,
   getNightTargetsFor,
   getPendingAiDiscussionSpeaker,
   getValidNightTargets,
@@ -15,6 +17,7 @@ import {
   getVoteTargetsFor,
   isHumanDiscussionTurn,
   recordAiDiscussionSpeech,
+  recordMafiaWhisper,
   resolveNight,
   resolveVotes,
   skipHumanDiscussionTurn,
@@ -49,6 +52,7 @@ interface AutoPlanActions {
   resolveNightAuto: () => void;
   startDiscussion: () => void;
   aiSpeak: (speakerId: string) => void;
+  aiWhisper: (speakerId: string) => void;
   finishDiscussion: () => void;
   resolveVotesAuto: () => void;
   aiLastWords: (playerId: string) => void;
@@ -59,6 +63,7 @@ const NOOP_AUTO_ACTIONS: AutoPlanActions = {
   resolveNightAuto: () => {},
   startDiscussion: () => {},
   aiSpeak: () => {},
+  aiWhisper: () => {},
   finishDiscussion: () => {},
   resolveVotesAuto: () => {},
   aiLastWords: () => {},
@@ -106,14 +111,19 @@ async function requestMafiaTurn(
   action: MafiaTurnAction,
   signal: AbortSignal,
   timeoutMs = AI_TURN_TIMEOUT_MS,
+  whisperReply?: string,
 ): Promise<MafiaTurnApiResponse | null> {
   try {
     const timeout = AbortSignal.timeout(Math.max(300, timeoutMs));
     const combined = AbortSignal.any([signal, timeout]);
+    const payload: Record<string, unknown> = { state, playerId, action };
+    if (action === "mafia_whisper" && whisperReply?.trim()) {
+      payload.reply = whisperReply.trim();
+    }
     const response = await fetch("/api/mafia/turn", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ state, playerId, action }),
+      body: JSON.stringify(payload),
       signal: combined,
     });
     if (!response.ok) return null;
@@ -161,21 +171,48 @@ function buildAutoPlan(
         ? getValidNightTargets(state)
         : [];
     const humanHasAction = targets.length > 0;
+    const whisperPartner =
+      human &&
+      humanAlive &&
+      human.role === "mafia" &&
+      state.mode === "play"
+        ? getMafiaWhisperPartner(state, human.id)
+        : null;
+    const whisperThread =
+      whisperPartner && human
+        ? getMafiaWhisperThread(state, human.id)
+        : [];
+    const needsWhisper = Boolean(
+      whisperPartner && !isThinking && whisperThread.length === 0,
+    );
     return {
-      key: `${baseKey}:night:${humanHasAction ? "human" : isThinking ? "thinking" : "auto"}`,
+      key: `${baseKey}:night:${
+        needsWhisper
+          ? "whisper"
+          : humanHasAction
+            ? "human"
+            : isThinking
+              ? "thinking"
+              : "auto"
+      }`,
       text: card.text,
       speakerId: card.speakerId,
       eventId: card.eventId,
       isThinking: card.isThinking,
-      next:
-        humanHasAction || isThinking ? null : actions.resolveNightAuto,
-      autoControlled: !humanHasAction,
-      statusText: humanHasAction
-        ? ""
-        : isThinking
-          ? "الليل يمر ببطء…"
-          : "الراوي يروي الليل…",
-      narrate: !card.isThinking,
+      next: needsWhisper && whisperPartner
+        ? () => actions.aiWhisper(whisperPartner.id)
+        : humanHasAction || isThinking
+          ? null
+          : actions.resolveNightAuto,
+      autoControlled: needsWhisper ? true : !humanHasAction,
+      statusText: needsWhisper
+        ? "شريكك في المافيا يهمس لك…"
+        : humanHasAction
+          ? ""
+          : isThinking
+            ? "الليل يمر ببطء…"
+            : "الراوي يروي الليل…",
+      narrate: !card.isThinking && !needsWhisper,
     };
   }
 
@@ -453,6 +490,164 @@ export function MafiaGame() {
     [beginAiWork, endAiWork, setThinking],
   );
 
+  const applyAiWhisper = useCallback(
+    async (speakerId: string) => {
+      const snapshot = matchRef.current;
+      if (
+        !snapshot ||
+        snapshot.phase !== "night" ||
+        snapshot.mode !== "play" ||
+        aiBusyRef.current
+      ) {
+        return;
+      }
+      const human = snapshot.players.find((p) => p.isHuman);
+      if (!human || !human.alive || human.role !== "mafia") return;
+      const partner = getMafiaWhisperPartner(snapshot, human.id);
+      if (!partner || partner.id !== speakerId) return;
+      if (getMafiaWhisperThread(snapshot, human.id).length > 0) return;
+      const epoch = gameEpochRef.current;
+      const controller = beginAiWork();
+      setThinking(speakerId);
+      let response: MafiaTurnApiResponse | null = null;
+      try {
+        response = await requestMafiaTurn(
+          snapshot,
+          speakerId,
+          "mafia_whisper",
+          controller.signal,
+        );
+      } finally {
+        endAiWork(controller);
+      }
+      if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+        return;
+      }
+      const text =
+        typeof response?.text === "string" ? response.text.trim() : "";
+      setMatch((prev) => {
+        if (
+          !prev ||
+          prev.phase !== "night" ||
+          prev.round !== snapshot.round
+        ) {
+          return prev;
+        }
+        const line =
+          text ||
+          buildMafiaTurnFallback(
+            getVisibleGameContext(snapshot, speakerId),
+            "mafia_whisper",
+            getNightTargetsFor(snapshot, speakerId),
+          )?.text ||
+          "";
+        const next = line
+          ? recordMafiaWhisper(prev, {
+              ownerId: human.id,
+              speakerId,
+              text: line,
+            })
+          : prev;
+        if (next === prev) {
+          return prev.thinkingPlayerId
+            ? { ...prev, thinkingPlayerId: null }
+            : prev;
+        }
+        return next;
+      });
+    },
+    [beginAiWork, endAiWork, setThinking],
+  );
+
+  const applyMafiaWhisperReply = useCallback(
+    async (text: string) => {
+      const snapshot = matchRef.current;
+      const trimmed = text.trim().slice(0, 240);
+      if (
+        !snapshot ||
+        snapshot.phase !== "night" ||
+        snapshot.mode !== "play" ||
+        aiBusyRef.current ||
+        !trimmed
+      ) {
+        return;
+      }
+      const human = snapshot.players.find((p) => p.isHuman);
+      if (!human || !human.alive || human.role !== "mafia") return;
+      const partner = getMafiaWhisperPartner(snapshot, human.id);
+      if (!partner) return;
+      const thread = getMafiaWhisperThread(snapshot, human.id);
+      if (
+        thread.length === 0 ||
+        thread.some((event) => event.speakerId === human.id)
+      ) {
+        return;
+      }
+      // Show the human's quick reply at once, then fetch the partner answer.
+      setMatch((prev) =>
+        prev && prev.phase === "night" && prev.round === snapshot.round
+          ? recordMafiaWhisper(prev, {
+              ownerId: human.id,
+              speakerId: human.id,
+              text: trimmed,
+            })
+          : prev,
+      );
+      const epoch = gameEpochRef.current;
+      const controller = beginAiWork();
+      setThinking(partner.id);
+      let response: MafiaTurnApiResponse | null = null;
+      try {
+        response = await requestMafiaTurn(
+          snapshot,
+          partner.id,
+          "mafia_whisper",
+          controller.signal,
+          AI_TURN_TIMEOUT_MS,
+          trimmed,
+        );
+      } finally {
+        endAiWork(controller);
+      }
+      if (controller.signal.aborted || epoch !== gameEpochRef.current) {
+        return;
+      }
+      const replyText =
+        typeof response?.text === "string" ? response.text.trim() : "";
+      setMatch((prev) => {
+        if (
+          !prev ||
+          prev.phase !== "night" ||
+          prev.round !== snapshot.round
+        ) {
+          return prev;
+        }
+        const line =
+          replyText ||
+          buildMafiaTurnFallback(
+            getVisibleGameContext(snapshot, partner.id),
+            "mafia_whisper",
+            getNightTargetsFor(snapshot, partner.id),
+          )?.text ||
+          "";
+        const next = line
+          ? recordMafiaWhisper(prev, {
+              ownerId: human.id,
+              speakerId: partner.id,
+              text: line,
+            })
+          : prev;
+        if (next === prev) {
+          return prev.thinkingPlayerId
+            ? { ...prev, thinkingPlayerId: null }
+            : prev;
+        }
+        return next;
+      });
+    },
+    [beginAiWork, endAiWork, setThinking],
+  );
+
   const applyAiVotes = useCallback(
     async (humanVoteId: string | null) => {
       const snapshot = matchRef.current;
@@ -637,6 +832,9 @@ export function MafiaGame() {
       aiSpeak: (speakerId: string) => {
         void applyAiSpeak(speakerId);
       },
+      aiWhisper: (speakerId: string) => {
+        void applyAiWhisper(speakerId);
+      },
       finishDiscussion: applyFinishDiscussion,
       resolveVotesAuto: () => {
         void applyAiVotes(null);
@@ -648,6 +846,7 @@ export function MafiaGame() {
     }),
     [
       applyAiNight,
+      applyAiWhisper,
       applyAiVotes,
       applyAiSpeak,
       applyAiLastWords,
@@ -858,6 +1057,10 @@ export function MafiaGame() {
     void applyAiNight(targetId);
   }
 
+  function handleSendWhisperReply(text: string) {
+    void applyMafiaWhisperReply(text);
+  }
+
   function handleAdvanceDiscussion() {
     // Human "skip": move past the human seat, then auto-play calls the next AI.
     setMatch((prev) => (prev ? skipHumanDiscussionTurn(prev) : prev));
@@ -892,6 +1095,7 @@ export function MafiaGame() {
       state={match}
       onSelectTarget={handleSelectTarget}
       onConfirmNight={handleConfirmNight}
+      onSendWhisperReply={handleSendWhisperReply}
       onAdvanceDiscussion={handleAdvanceDiscussion}
       onSendSpeech={handleSendSpeech}
       onConfirmVote={handleConfirmVote}

@@ -28,9 +28,12 @@ import { PHASE_META, ROLE_META } from "@/components/mafia/mock-data";
 import { getLastWordsText } from "@/lib/mafia/placeholder-dialogue";
 import {
   getEventsFor,
+  getMafiaWhisperPartner,
+  getMafiaWhisperThread,
   getPublicEvents,
   getValidNightTargets,
   getValidVoteTargets,
+  getVisibleGameContext,
   getVisibleRoleForPlayer,
   isHumanDiscussionTurn,
 } from "@/lib/mafia/engine";
@@ -58,6 +61,7 @@ interface GameBoardProps {
   state: MafiaGameState;
   onSelectTarget: (playerId: string) => void;
   onConfirmNight: () => void;
+  onSendWhisperReply: (text: string) => void;
   onAdvanceDiscussion: () => void;
   onSendSpeech: (text: string) => void;
   onConfirmVote: () => void;
@@ -344,6 +348,7 @@ export function GameBoard({
   state,
   onSelectTarget,
   onConfirmNight,
+  onSendWhisperReply,
   onAdvanceDiscussion,
   onSendSpeech,
   onConfirmVote,
@@ -361,6 +366,8 @@ export function GameBoard({
   onSkipAuto,
 }: GameBoardProps) {
   const [speechDraft, setSpeechDraft] = useState("");
+  const [whisperDraft, setWhisperDraft] = useState("");
+  const [cluesOpen, setCluesOpen] = useState(false);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const [isLogOpen, setIsLogOpen] = useState(false);
   const [eliminationFlash, setEliminationFlash] = useState(false);
@@ -421,6 +428,33 @@ export function GameBoard({
 
   const human = state.players.find((p) => p.isHuman) ?? null;
   const humanAlive = Boolean(human?.alive);
+  const whisperPartner =
+    state.phase === "night" &&
+    state.mode === "play" &&
+    humanAlive &&
+    human?.role === "mafia"
+      ? getMafiaWhisperPartner(state, human.id)
+      : null;
+  const whisperThread =
+    whisperPartner && human
+      ? getMafiaWhisperThread(state, human.id)
+      : [];
+  const showWhisperBox =
+    Boolean(whisperPartner) &&
+    whisperThread.length > 0 &&
+    !state.thinkingPlayerId;
+  const humanWhisperReplied = whisperThread.some(
+    (event) => event.speakerId === human?.id,
+  );
+  const humanClues =
+    human && state.mode === "play" && human.role === "detective"
+      ? getVisibleGameContext(state, human.id).detectiveClues
+      : [];
+  const isHumanDoctorNight =
+    state.phase === "night" &&
+    state.mode === "play" &&
+    humanAlive &&
+    human?.role === "doctor";
 
   const validNightTargets =
     state.phase === "night" && state.mode === "play" && humanAlive
@@ -479,6 +513,14 @@ export function GameBoard({
     if (!trimmed) return;
     onSendSpeech(trimmed);
     setSpeechDraft("");
+  }
+
+  function handleWhisperSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = whisperDraft.trim();
+    if (!trimmed) return;
+    onSendWhisperReply(trimmed);
+    setWhisperDraft("");
   }
 
   const centerCard = getCenterCardContent(state);
@@ -772,6 +814,65 @@ export function GameBoard({
           </div>
         ) : null}
 
+        {/* Detective private clue history chip and expandable list */}
+        {human && state.mode === "play" && human.role === "detective" && humanClues.length > 0 ? (
+          <div className="mx-auto w-full max-w-md">
+            <button
+              type="button"
+              onClick={() => setCluesOpen((open) => !open)}
+              aria-expanded={cluesOpen}
+              aria-controls="mafia-detective-clues"
+              className={cn(
+                "mx-auto flex h-8 items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/10 px-3 text-[11.5px] font-semibold text-sky-100 transition-colors hover:border-sky-300/60 motion-reduce:transition-none",
+                FOCUS_RING,
+              )}
+            >
+              <Search strokeWidth={2} className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>فحوصاتي ({humanClues.length})</span>
+              <ChevronRight
+                strokeWidth={2}
+                aria-hidden="true"
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none",
+                  cluesOpen ? "rotate-90" : "rotate-0",
+                )}
+              />
+            </button>
+            {cluesOpen ? (
+              <ul
+                id="mafia-detective-clues"
+                className="mt-2 space-y-1 rounded-xl border border-sky-400/25 bg-[#0C1420] p-2"
+              >
+                {humanClues.map((clue, index) => (
+                  <li
+                    key={`${clue.targetId}:${clue.round}:${index}`}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-2.5 py-1.5 text-[11.5px]"
+                  >
+                    <span className="min-w-0 truncate font-semibold text-[#F3EFE6]">
+                      {clue.targetName}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "rounded-full border px-1.5 py-[1px] text-[10px] font-bold",
+                          clue.isMafia
+                            ? "border-rose-400/60 bg-rose-500/15 text-rose-200"
+                            : "border-emerald-400/60 bg-emerald-500/15 text-emerald-200",
+                        )}
+                      >
+                        {clue.isMafia ? "مافيا" : "بريء"}
+                      </span>
+                      <span className="text-[10px] text-[#94A3B8] tabular-nums">
+                        ج{clue.round}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* Game Over Winner Banner */}
         {state.phase === "game_over" && state.winner ? (
           <section
@@ -881,7 +982,94 @@ export function GameBoard({
               </div>
             </div>
 
-            {/* Centered Live Speech / Narrator (الراوي) Card inside the wooden table */}
+            {/* Compact crimson night whisper between the human mafia and AI partner */}
+            {showWhisperBox && whisperPartner ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "absolute left-1/2 z-10 w-[min(236px,78%)] -translate-x-1/2 -translate-y-1/2 rounded-xl border-[1.5px] border-rose-400/75 bg-[#180C13] px-2.5 py-2 text-right shadow-[0_10px_24px_rgba(0,0,0,0.56)] sm:w-[300px] sm:px-3.5 sm:py-2.5 md:w-[332px]",
+                  state.players.length === 7
+                    ? "top-[52.5%] sm:top-1/2"
+                    : "top-1/2",
+                )}
+              >
+                <p className="flex items-center justify-center gap-1.5 text-[10.5px] font-bold text-rose-300 sm:text-[11.5px]">
+                  <MessageSquare
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0"
+                  />
+                  <span className="truncate">
+                    همسة سرية · {whisperPartner.name}
+                  </span>
+                </p>
+                <div className="mt-1 space-y-1">
+                  {whisperThread.slice(-2).map((event) => {
+                    const isHumanWhisper = event.speakerId === human?.id;
+                    return (
+                      <p
+                        key={event.id}
+                        className={cn(
+                          "break-words text-[10.5px] leading-snug sm:text-[12px]",
+                          isHumanWhisper
+                            ? "text-[#CBD5E1]"
+                            : "font-semibold text-rose-50",
+                        )}
+                      >
+                        <span className="text-[9.5px] font-medium text-rose-300/80 sm:text-[10.5px]">
+                          {isHumanWhisper ? "أنت" : event.speakerName}:{" "}
+                        </span>
+                        {event.text}
+                      </p>
+                    );
+                  })}
+                </div>
+                {!humanWhisperReplied ? (
+                  <form
+                    onSubmit={handleWhisperSubmit}
+                    className="mt-1.5 flex items-center gap-1"
+                  >
+                    <input
+                      type="text"
+                      dir="auto"
+                      name="mafia-whisper-reply"
+                      autoComplete="off"
+                      enterKeyHint="send"
+                      maxLength={240}
+                      value={whisperDraft}
+                      onChange={(e) => setWhisperDraft(e.target.value)}
+                      placeholder="رد سريع…"
+                      aria-label="رد سريع على همسة شريكك"
+                      className={cn(
+                        "h-8 min-w-0 flex-1 rounded-full border border-rose-400/35 bg-[#0F1521] px-2.5 text-[11px] text-[#F3EFE6] placeholder:text-[#94A3B8] focus:border-rose-400",
+                        FOCUS_RING,
+                      )}
+                    />
+                    <button
+                      type="submit"
+                      disabled={!whisperDraft.trim()}
+                      aria-label="إرسال الرد السري"
+                      className={cn(
+                        "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-rose-500 text-white transition-opacity hover:bg-rose-400 disabled:opacity-40",
+                        FOCUS_RING,
+                      )}
+                    >
+                      <ArrowUp
+                        strokeWidth={2.2}
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </form>
+                ) : (
+                  <p className="mt-1 text-center text-[9.5px] text-rose-200/70">
+                    اختر ضحية واضغط تأكيد الاختيار
+                  </p>
+                )}
+              </div>
+            ) : (
+            /* Centered Live Speech / Narrator (الراوي) Card inside the wooden table */
             <div
               style={NARRATOR_CARD_STYLE}
               role="status"
@@ -938,6 +1126,7 @@ export function GameBoard({
                 {centerCard.text}
               </p>
             </div>
+            )}
 
             {/* Seated 2D Mafia Characters around the table perimeter */}
             {state.players.map((player, index) => {
@@ -1119,6 +1308,15 @@ export function GameBoard({
                         {player.dialect}
                       </span>
                     </div>
+
+                    {/* Muted Doctor repeat-save label during Night */}
+                    {isHumanDoctorNight &&
+                    player.alive &&
+                    state.lastProtectedId === player.id ? (
+                      <div className="mt-0.5 text-[8.5px] font-medium leading-tight text-[#94A3B8] sm:text-[9px]">
+                        محمي سابقاً
+                      </div>
+                    ) : null}
 
                     {/* Role Pill (preserves exact existing visibility rules) */}
                     {visibleRole ? (

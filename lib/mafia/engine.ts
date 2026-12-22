@@ -94,6 +94,7 @@ export type MafiaEventKind =
   | "vote"
   | "investigation"
   | "last_words"
+  | "whisper"
   | "verdict";
 
 export type MafiaEventVisibility = "public" | "private";
@@ -606,6 +607,111 @@ export function getAiVoters(state: MafiaGameState): string[] {
   return state.players
     .filter((player) => player.alive && !player.isHuman)
     .map((player) => player.id);
+}
+
+/**
+ * The alive AI mafia teammate of the human mafia in a 7-player Play game, or
+ * null when there is no whisper partner. Only private night whispers use it.
+ */
+export function getMafiaWhisperPartner(
+  state: MafiaGameState,
+  ownerId: string,
+): MafiaPlayer | null {
+  if (state.mode !== "play") return null;
+  const human = state.players.find((player) => player.id === ownerId);
+  if (!human || !human.isHuman || !human.alive || human.role !== "mafia") {
+    return null;
+  }
+  return (
+    state.players.find(
+      (player) =>
+        player.alive && !player.isHuman && player.role === "mafia",
+    ) ?? null
+  );
+}
+
+/** Private night whisper events between the human mafia and their AI partner. */
+export function getMafiaWhisperThread(
+  state: MafiaGameState,
+  ownerId: string,
+): MafiaEvent[] {
+  return state.events
+    .filter(
+      (event) =>
+        event.kind === "whisper" &&
+        event.round === state.round &&
+        event.phase === "night" &&
+        event.visibility === "private" &&
+        event.ownerId === ownerId,
+    )
+    .map((event) => ({ ...event }));
+}
+
+/**
+ * Record one private night whisper. The human may send only one quick reply
+ * per night; the AI partner sends the opening suggestion and at most one
+ * answer to that reply. Whisper events are private to the human mafia, so no
+ * public log, transcript or non-mafia context can ever see them.
+ */
+export function recordMafiaWhisper(
+  state: MafiaGameState,
+  input: { ownerId: string; speakerId: string; text: string },
+): MafiaGameState {
+  const cleaned = clampText(input.text, 240);
+  if (!cleaned || state.phase !== "night") return state;
+  if (state.mode !== "play") return state;
+  const human = state.players.find(
+    (player) =>
+      player.id === input.ownerId &&
+      player.isHuman &&
+      player.alive &&
+      player.role === "mafia",
+  );
+  if (!human) return state;
+  const speaker = state.players.find(
+    (player) =>
+      player.id === input.speakerId &&
+      player.alive &&
+      player.role === "mafia",
+  );
+  if (!speaker) return state;
+  if (speaker.isHuman && speaker.id !== human.id) return state;
+
+  const roundWhispers = state.events.filter(
+    (event) =>
+      event.kind === "whisper" &&
+      event.round === state.round &&
+      event.phase === "night" &&
+      event.ownerId === human.id,
+  );
+  if (speaker.isHuman) {
+    if (roundWhispers.some((event) => event.speakerId === human.id)) {
+      return state;
+    }
+  } else {
+    const aiCount = roundWhispers.filter(
+      (event) => event.speakerId !== human.id,
+    ).length;
+    const hasReply = roundWhispers.some(
+      (event) => event.speakerId === human.id,
+    );
+    if (aiCount >= (hasReply ? 2 : 1)) return state;
+  }
+
+  const log = createEventLog(state);
+  log.push({
+    round: state.round,
+    phase: "night",
+    kind: "whisper",
+    speakerId: speaker.id,
+    speakerName: speaker.name,
+    speakerColor: speaker.avatarColor,
+    speakerMeta: `${speaker.dialect} · ${speaker.style}`,
+    text: cleaned,
+    visibility: "private",
+    ownerId: human.id,
+  });
+  return { ...state, events: log.events, thinkingPlayerId: null };
 }
 
 /* -------------------------------------------------------------------------- */

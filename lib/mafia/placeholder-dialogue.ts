@@ -60,6 +60,18 @@ const LAST_WORDS_BY_PERSONA: Record<string, string> = {
 
 const GENERIC_LAST_WORDS = "حظاً موفقاً للجميع بعدي.";
 
+const WHISPER_BY_PERSONA: Record<string, string> = {
+  youssef: "اسمع، {target} بيشد الانتباه علينا النهارده. لو خلصنا عليه الليلة نبعد الشك عننا.",
+  noura: "شرايك ناخد {target} الليلة؟ صوته عالي وبيجمع الناس علينا.",
+  tariq: "خلينا نضرب {target} الليلة قبل ما يقلب الطاولة علينا.",
+  maya: "بلا فلسفة، {target} صار خطر. خلص عليه الليلة.",
+  omar: "أني أقول {target} هو اللي لازم يروح الليلة، كلامه صاير يهددنا.",
+  salma: "شو رأيك بـ {target} الليلة؟ حاسّة إنه قريب يكتشفنا.",
+  karim: "أنا شايف {target} هو الهدف المزيان الليلة، راه كيشد الشك لجهتنا.",
+};
+
+const GENERIC_WHISPER = "أنا أقترح {target} الليلة قبل ما يزيد الشك علينا.";
+
 export type Rng = () => number;
 
 function pickFrom<T>(list: readonly T[], rng: Rng): T | undefined {
@@ -85,4 +97,13 @@ export function getLastWordsText(player: { id: string; isHuman: boolean }): stri
     return "كان القرار قاسياً، أتمنى لأهل المدينة التوفيق في كشف الحقيقة.";
   }
   return LAST_WORDS_BY_PERSONA[player.id] ?? GENERIC_LAST_WORDS;
+}
+
+/** Private night whisper from the AI mafia teammate to the human mafia. */
+export function buildPlaceholderWhisper(
+  speakerId: string,
+  targetName: string,
+): string {
+  const line = WHISPER_BY_PERSONA[speakerId] ?? GENERIC_WHISPER;
+  return line.replaceAll("{target}", targetName);
 }

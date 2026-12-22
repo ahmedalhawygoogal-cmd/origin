@@ -5,6 +5,7 @@ import { completeText } from "@/lib/ai/router";
 import { stripThinking } from "@/lib/ai/sanitize";
 import { ProviderError, type TextProvider } from "@/lib/ai/types";
 import {
+  getMafiaWhisperPartner,
   getNightTargetsFor,
   getVisibleGameContext,
   getVoteTargetsFor,
@@ -22,8 +23,9 @@ import {
 /**
  * POST /api/mafia/turn — one AI decision for the local Mafia game.
  *
- * Input:  { state, playerId, action } where action is
- *         "night_choice" | "speak" | "vote" | "last_words".
+ * Input:  { state, playerId, action, reply? } where action is
+ *         "night_choice" | "speak" | "vote" | "last_words" | "mafia_whisper".
+ *         `reply` is allowed only for `mafia_whisper` (the human's quick reply).
  * Output: { text } | { targetId } | { targetId, reason } plus { fallback }.
  *
  * Security:
@@ -66,6 +68,7 @@ const actionSchema = z.enum([
   "speak",
   "vote",
   "last_words",
+  "mafia_whisper",
 ]);
 
 const configSchema = z
@@ -181,8 +184,17 @@ const turnRequestSchema = z
     state: stateSchema,
     playerId: z.string().min(1).max(80),
     action: actionSchema,
+    reply: z.string().max(240).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.action !== "mafia_whisper" && value.reply !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "reply is only allowed for mafia_whisper",
+      });
+    }
+  });
 
 /* -------------------------------------------------------------------------- */
 /*                              Turn validation                               */
@@ -214,6 +226,22 @@ function validateTurn(
   }
 
   if (!player.alive) return null;
+
+  if (action === "mafia_whisper") {
+    if (state.phase !== "night" || state.mode !== "play") return null;
+    if (player.role !== "mafia") return null;
+    const humanMafia = state.players.find(
+      (candidate) =>
+        candidate.isHuman &&
+        candidate.alive &&
+        candidate.role === "mafia",
+    );
+    if (!humanMafia) return null;
+    const partner = getMafiaWhisperPartner(state, humanMafia.id);
+    if (!partner || partner.id !== playerId) return null;
+    const legalTargetIds = getNightTargetsFor(state, playerId);
+    return legalTargetIds.length > 0 ? { legalTargetIds } : null;
+  }
 
   if (action === "night_choice") {
     if (state.phase !== "night") return null;
@@ -324,7 +352,13 @@ export async function POST(request: Request): Promise<Response> {
 
   // Strictly the viewer's legal context: zero hidden roles in the prompt.
   const context = getVisibleGameContext(state, playerId);
-  const prompt = buildMafiaTurnPrompt(context, action);
+  const prompt = buildMafiaTurnPrompt(
+    context,
+    action,
+    action === "mafia_whisper"
+      ? { whisperReply: parsed.data.reply?.trim() || undefined }
+      : undefined,
+  );
 
   let raw = "";
   const providers = buildMafiaProviders();
