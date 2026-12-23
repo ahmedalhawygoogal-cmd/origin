@@ -1197,27 +1197,35 @@ html[data-theme="dark"] .agent-shell {
 
 /* Full-bleed fixed wash behind the shell. It extends below the dynamic
    viewport and safe-area inset so no paper-colored strip shows under the
-   floating composer or the bottom system bar. */
+   floating composer or the bottom system bar. The lower stops carry the
+   active mode tint instead of a flat pale paper band. */
 .agent-aurora-bleed {
   bottom: calc(-1 * (env(safe-area-inset-bottom, 0px) + 24px));
   background:
     radial-gradient(
-      ellipse 72% 38% at 8% 102%,
-      color-mix(in srgb, var(--mode-accent-bright) 42%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent) 22%, transparent) 34%,
-      transparent 72%
+      ellipse 74% 58% at 8% 102%,
+      color-mix(in srgb, var(--mode-accent-bright) 60%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent) 34%, transparent) 38%,
+      transparent 76%
     ),
     radial-gradient(
-      ellipse 78% 42% at 92% 104%,
-      color-mix(in srgb, var(--mode-accent) 40%, var(--mode-accent-bright) 10%) 0%,
-      color-mix(in srgb, var(--mode-accent) 18%, transparent) 36%,
-      transparent 74%
+      ellipse 80% 62% at 92% 104%,
+      color-mix(in srgb, var(--mode-accent) 80%, var(--mode-accent-bright) 20%) 0%,
+      color-mix(in srgb, var(--mode-accent) 30%, transparent) 40%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 120% 66% at 50% 114%,
+      color-mix(in srgb, var(--mode-accent) 44%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent) 20%, transparent) 42%,
+      transparent 80%
     ),
     linear-gradient(
       180deg,
       color-mix(in srgb, var(--paper) 62%, #fff8ee 38%) 0%,
-      color-mix(in srgb, var(--paper) 58%, var(--mode-accent-bright) 8%) 58%,
-      color-mix(in srgb, var(--paper) 44%, var(--mode-accent) 16%) 100%
+      color-mix(in srgb, var(--paper) 94%, var(--mode-accent-bright) 6%) 44%,
+      color-mix(in srgb, var(--paper) 68%, var(--mode-accent) 22%, var(--mode-accent-bright) 10%) 76%,
+      color-mix(in srgb, var(--paper) 52%, var(--mode-accent) 34%, var(--mode-accent-bright) 14%) 100%
     );
   pointer-events: none;
 }
@@ -1225,21 +1233,22 @@ html[data-theme="dark"] .agent-shell {
 html[data-theme="dark"] .agent-aurora-bleed {
   background:
     radial-gradient(
-      ellipse 72% 38% at 8% 102%,
-      color-mix(in srgb, var(--mode-accent-bright) 26%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent) 14%, transparent) 34%,
-      transparent 72%
+      ellipse 74% 58% at 8% 102%,
+      color-mix(in srgb, var(--mode-accent-bright) 32%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent) 18%, transparent) 38%,
+      transparent 76%
     ),
     radial-gradient(
-      ellipse 78% 42% at 92% 104%,
-      color-mix(in srgb, var(--mode-accent) 28%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent) 12%, transparent) 36%,
-      transparent 74%
+      ellipse 80% 62% at 92% 104%,
+      color-mix(in srgb, var(--mode-accent) 34%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent) 16%, transparent) 40%,
+      transparent 78%
     ),
     linear-gradient(
       180deg,
       color-mix(in srgb, #09090c 84%, var(--paper) 16%) 0%,
-      color-mix(in srgb, #09090c 76%, var(--mode-accent) 12%) 100%
+      color-mix(in srgb, #09090c 78%, var(--mode-accent) 10%) 58%,
+      color-mix(in srgb, #09090c 66%, var(--mode-accent) 22%, var(--mode-accent-deep) 12%) 100%
     );
 }
 
@@ -1349,22 +1358,22 @@ html[data-theme="dark"] .agent-aurora-bleed {
 .agent-aurora-bottom {
   background:
     radial-gradient(
-      ellipse 46% 66% at 12% 108%,
-      color-mix(in srgb, var(--mode-accent-bright) 66%, #ffffff 14%) 0%,
-      color-mix(in srgb, var(--mode-accent) 32%, transparent) 44%,
-      transparent 74%
-    ),
-    radial-gradient(
-      ellipse 58% 78% at 88% 112%,
-      color-mix(in srgb, var(--mode-accent) 64%, var(--mode-accent-bright) 10%) 0%,
-      color-mix(in srgb, var(--mode-accent) 26%, transparent) 46%,
-      transparent 76%
-    ),
-    radial-gradient(
-      ellipse 94% 58% at 50% 122%,
-      color-mix(in srgb, var(--mode-accent) 46%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent) 16%, transparent) 46%,
+      ellipse 64% 92% at 8% 102%,
+      color-mix(in srgb, var(--mode-accent-bright) 68%, #ffffff 14%) 0%,
+      color-mix(in srgb, var(--mode-accent) 36%, transparent) 42%,
       transparent 78%
+    ),
+    radial-gradient(
+      ellipse 68% 96% at 92% 104%,
+      color-mix(in srgb, var(--mode-accent) 80%, var(--mode-accent-bright) 20%) 0%,
+      color-mix(in srgb, var(--mode-accent) 30%, transparent) 44%,
+      transparent 80%
+    ),
+    radial-gradient(
+      ellipse 118% 78% at 50% 114%,
+      color-mix(in srgb, var(--mode-accent) 48%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent) 22%, transparent) 44%,
+      transparent 82%
     );
   will-change: opacity;
   animation: agentAuroraBreath 8.5s ease-in-out infinite;
@@ -1417,21 +1426,21 @@ html[data-theme="dark"] .agent-aurora-plume-c {
 html[data-theme="dark"] .agent-aurora-bottom {
   background:
     radial-gradient(
-      ellipse 46% 66% at 12% 108%,
-      color-mix(in srgb, var(--mode-accent-bright) 38%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent) 24%, transparent) 46%,
-      transparent 76%
-    ),
-    radial-gradient(
-      ellipse 58% 78% at 88% 112%,
-      color-mix(in srgb, var(--mode-accent) 42%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent-deep) 24%, transparent) 48%,
+      ellipse 64% 92% at 8% 102%,
+      color-mix(in srgb, var(--mode-accent-bright) 42%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent) 26%, transparent) 44%,
       transparent 78%
     ),
     radial-gradient(
-      ellipse 94% 56% at 50% 122%,
-      color-mix(in srgb, var(--mode-accent) 32%, transparent) 0%,
-      transparent 78%
+      ellipse 68% 96% at 92% 104%,
+      color-mix(in srgb, var(--mode-accent) 46%, transparent) 0%,
+      color-mix(in srgb, var(--mode-accent-deep) 26%, transparent) 46%,
+      transparent 80%
+    ),
+    radial-gradient(
+      ellipse 118% 76% at 50% 114%,
+      color-mix(in srgb, var(--mode-accent) 36%, transparent) 0%,
+      transparent 80%
     );
 }
 
@@ -2642,7 +2651,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
 
   .agent-composer-shell {
-    background-color: color-mix(in srgb, var(--surface) 92%, transparent);
+    background-color: color-mix(in srgb, var(--surface) 70%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

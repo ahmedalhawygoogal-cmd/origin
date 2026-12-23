@@ -46,7 +46,7 @@ export const AgentBackdrop = memo(function AgentBackdrop({
       {/* Soft bottom ambient Aurora rising behind the composer */}
       <div
         aria-hidden="true"
-        className="agent-aurora-mask-bottom pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[min(34dvh,270px)] overflow-hidden"
+        className="agent-aurora-mask-bottom pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[min(38dvh,320px)] overflow-hidden"
       >
         <div className="agent-aurora-bottom absolute inset-0" />
       </div>
