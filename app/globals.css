@@ -1195,12 +1195,19 @@ html[data-theme="dark"] .agent-shell {
   background-color: color-mix(in srgb, #09090c 84%, var(--paper) 16%);
 }
 
-/* Full-bleed fixed wash behind the shell. It extends below the dynamic
-   viewport and safe-area inset so no paper-colored strip shows under the
-   floating composer or the bottom system bar. The lower stops carry the
+/* Full-bleed fixed wash behind the shell. It overdraws far below the
+   dynamic viewport and safe-area inset (plus the large viewport height), so
+   Android Chrome toolbar collapse or address-bar shifts cannot expose the
+   page canvas under the composer or gesture bar. The lower stops carry the
    active mode tint instead of a flat pale paper band. */
 .agent-aurora-bleed {
-  bottom: calc(-1 * (env(safe-area-inset-bottom, 0px) + 24px));
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  bottom: calc(-1 * (env(safe-area-inset-bottom, 0px) + 160px));
+  height: auto;
+  min-height: 100vh;
+  min-height: 100lvh;
   background:
     radial-gradient(
       ellipse 74% 58% at 8% 102%,
@@ -1250,6 +1257,65 @@ html[data-theme="dark"] .agent-aurora-bleed {
       color-mix(in srgb, #09090c 78%, var(--mode-accent) 10%) 58%,
       color-mix(in srgb, #09090c 66%, var(--mode-accent) 22%, var(--mode-accent-deep) 12%) 100%
     );
+}
+
+/* The /agent shell is a fixed-height app: its timeline scrolls inside, and
+   the document itself never scrolls. Paint the root canvas with the same
+   mode-tinted bottom color and cut overscroll chaining so a dynamic-viewport
+   or toolbar shift can never expose white or paper below the Aurora. */
+html:has(.agent-shell) {
+  --agent-root-accent: #c9a063;
+  --agent-root-bright: #e8cb95;
+  --agent-root-deep: #8b6025;
+}
+
+html:has(.agent-shell[data-agent-mode="gap_detector"]) {
+  --agent-root-accent: #b82942;
+  --agent-root-bright: #e2647b;
+  --agent-root-deep: #781224;
+}
+
+html:has(.agent-shell[data-agent-mode="opponent_move"]) {
+  --agent-root-accent: #8e44ad;
+  --agent-root-bright: #be7ddb;
+  --agent-root-deep: #541f6d;
+}
+
+html:has(.agent-shell[data-agent-mode="what_if"]) {
+  --agent-root-accent: #1b9aaa;
+  --agent-root-bright: #55cad8;
+  --agent-root-deep: #0b6470;
+}
+
+html:has(.agent-shell[data-agent-mode="reader_lens"]) {
+  --agent-root-accent: #3b82c4;
+  --agent-root-bright: #78b1e6;
+  --agent-root-deep: #1e4d7d;
+}
+
+html:has(.agent-shell[data-agent-mode="manga_director"]) {
+  --agent-root-accent: #c87a3e;
+  --agent-root-bright: #e7a46c;
+  --agent-root-deep: #7a3e13;
+}
+
+html:has(.agent-shell),
+body:has(.agent-shell) {
+  background-color: color-mix(in srgb, var(--paper) 52%, var(--agent-root-accent) 34%, var(--agent-root-bright) 14%);
+  overscroll-behavior-y: none;
+}
+
+html[data-theme="dark"]:has(.agent-shell),
+html[data-theme="dark"] body:has(.agent-shell) {
+  background-color: color-mix(in srgb, #09090c 66%, var(--agent-root-accent) 22%, var(--agent-root-deep) 12%);
+}
+
+.agent-shell {
+  overscroll-behavior-y: contain;
+}
+
+.agent-shell main {
+  overscroll-behavior-y: contain;
 }
 
 .agent-composer-footer {

@@ -127,11 +127,16 @@ const settingsBootScript = `(() => {
     root.setAttribute("data-viewport-forced", vp !== nativeVp ? "true" : "false");
     var vpMeta = document.querySelector('meta[name="viewport"]');
     if (vpMeta) {
+      // Keep viewport-fit=cover when the route asks for it (e.g. /agent), so
+      // safe-area env() values stay valid on phones with gesture bars.
+      var vpFit = /viewport-fit=cover/.test(vpMeta.getAttribute("content") || "")
+        ? ", viewport-fit=cover"
+        : "";
       if (vp === "desktop" && nativeVp === "mobile") {
         var scale = Math.min(1, window.screen.width / 1024).toFixed(3);
-        vpMeta.setAttribute("content", "width=1024, initial-scale=" + scale);
+        vpMeta.setAttribute("content", "width=1024, initial-scale=" + scale + vpFit);
       } else {
-        vpMeta.setAttribute("content", "width=device-width, initial-scale=1");
+        vpMeta.setAttribute("content", "width=device-width, initial-scale=1" + vpFit);
       }
     }
     root.removeAttribute("data-reduce-motion");
