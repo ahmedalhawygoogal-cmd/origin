@@ -2814,30 +2814,6 @@ html[data-theme="dark"] .agent-aurora-bloom {
   animation: agentFreeCastShadow 5400ms linear 0ms both;
 }
 
-/* Two ultra-subtle golden air-mist wisps sweeping out behind the book. */
-.agent-free-mist {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(88vw, 460px);
-  height: min(68vw, 350px);
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(232, 201, 145, 0.22) 0%,
-    rgba(201, 160, 99, 0.12) 30%,
-    rgba(201, 160, 99, 0.045) 54%,
-    rgba(201, 160, 99, 0.012) 72%,
-    transparent 84%
-  );
-  opacity: 0;
-  will-change: transform, opacity;
-}
-
-.agent-free-mist-a { animation: agentFreeMistA 5400ms linear 0ms both; }
-.agent-free-mist-b { animation: agentFreeMistB 5400ms linear 0ms both; }
-
 /* Natural heirloom hardcover proportions, centered in the full-screen stage. */
 .agent-free-settle {
   --u: calc(min(76vw, 330px) / 100);
@@ -3511,36 +3487,79 @@ html[data-theme="dark"] .agent-aurora-bloom {
   justify-content: center;
 }
 
-/* Golden fairy sand lives in book coordinates so the burst always starts at
-   the opening left seam and drifts into the dark space around the book. */
+/* Full-screen unclipped fairy-sand + air-stream overlay, above the veil. */
 .agent-free-dust {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 7;
-  overflow: visible;
+  z-index: 12;
+  overflow: hidden;
   pointer-events: none;
 }
 
+/* Soft diagonal golden air-stream ribbons with feathered edges. */
+.agent-free-stream {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  background: linear-gradient(
+    92deg,
+    transparent 0%,
+    rgba(246, 228, 190, 0.08) 12%,
+    rgba(255, 246, 214, 0.5) 34%,
+    rgba(217, 173, 99, 0.38) 52%,
+    rgba(246, 228, 190, 0.12) 70%,
+    transparent 90%
+  );
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 64%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 64%, transparent 100%);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.agent-free-stream-1 { width: 90vw; height: 22vh; animation: agentFreeStream1 5400ms linear 0ms both; }
+.agent-free-stream-2 { width: 78vw; height: 16vh; animation: agentFreeStream2 5400ms linear 0ms both; }
+.agent-free-stream-3 { width: 96vw; height: 18vh; animation: agentFreeStream3 5400ms linear 0ms both; }
+
 .agent-free-mote {
   position: absolute;
-  left: calc(var(--free-x) * var(--u));
-  top: calc(var(--free-y) * var(--u));
+  left: var(--free-x);
+  top: var(--free-y);
   width: var(--free-size);
   height: var(--free-size);
   border-radius: 999px;
-  background: var(--free-color);
-  box-shadow: 0 0 3px color-mix(in srgb, var(--free-color) 65%, transparent);
+  background: radial-gradient(
+    circle,
+    #fffdf4 0%,
+    var(--free-color) 46%,
+    color-mix(in srgb, var(--free-color) 55%, transparent) 78%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 6px color-mix(in srgb, var(--free-color) 75%, transparent),
+    0 0 14px color-mix(in srgb, var(--free-color) 35%, transparent);
   opacity: 0;
   will-change: transform, opacity;
-  animation: agentFreeMote var(--free-duration) cubic-bezier(0.18, 0.62, 0.3, 1) var(--free-delay) both;
+  animation: agentFreeMote var(--free-duration) cubic-bezier(0.16, 0.58, 0.28, 1) var(--free-delay) both;
 }
 
+/* Delicate 4-point diamond sparkles mixed into the sand. */
+.agent-free-mote-glint {
+  border-radius: 0;
+  background: linear-gradient(135deg, #fffbe8 0%, var(--free-color) 52%, #d9ad63 100%);
+  clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
+  box-shadow: none;
+}
+
+/* Veil opens WITH the cover at 2.85s over 1.75s so the real /agent chat
+   shows through inside the book right away. */
 @keyframes agentFreeVeil {
   0%,
-  84.259% {
-    opacity: 1;
-    animation-timing-function: cubic-bezier(0.32, 0.02, 0.24, 1);
+  52.778% {
+    opacity: 0.92;
+    animation-timing-function: cubic-bezier(0.32, 0, 0.24, 1);
   }
+  85.185%,
   100% {
     opacity: 0;
   }
@@ -3673,7 +3692,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
   66% {
     opacity: 1;
   }
-  89.815%,
+  84.259%,
   100% {
     opacity: 0;
   }
@@ -3684,7 +3703,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
   71.5% {
     opacity: 1;
   }
-  89.815%,
+  84.259%,
   100% {
     opacity: 0;
   }
@@ -3695,7 +3714,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
   81% {
     opacity: 1;
   }
-  89.815%,
+  84.259%,
   100% {
     opacity: 0;
   }
@@ -3837,72 +3856,95 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
 }
 
-/* Two golden air-mist wisps drift outward from behind the book. */
-@keyframes agentFreeMistA {
+/* Three golden air-stream ribbons sweep diagonally across the viewport. */
+@keyframes agentFreeStream1 {
   0%,
-  44.444% {
+  49.074% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale(0.72);
-    animation-timing-function: cubic-bezier(0.16, 0.6, 0.3, 1);
+    transform: translate3d(-50%, -50%, 0) rotate(-22deg) scale(0.55);
+    animation-timing-function: cubic-bezier(0.14, 0.62, 0.26, 1);
   }
-  56% {
+  55.556% {
+    opacity: 0.9;
+  }
+  78% {
     opacity: 0.55;
-  }
-  82% {
-    opacity: 0.3;
   }
   96.296%,
   100% {
     opacity: 0;
-    transform: translate3d(calc(-50% - 30%), calc(-50% - 20%), 0) scale(1.5);
+    transform: translate3d(calc(-50% - 54vw), calc(-50% - 30vh), 0) rotate(-22deg) scale(1.35);
   }
 }
 
-@keyframes agentFreeMistB {
+@keyframes agentFreeStream2 {
   0%,
-  48.148% {
+  50.926% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale(0.75);
-    animation-timing-function: cubic-bezier(0.16, 0.6, 0.3, 1);
+    transform: translate3d(-50%, -50%, 0) rotate(-32deg) scale(0.6);
+    animation-timing-function: cubic-bezier(0.14, 0.62, 0.26, 1);
   }
-  60% {
-    opacity: 0.48;
+  57% {
+    opacity: 0.78;
   }
-  85% {
-    opacity: 0.26;
+  80% {
+    opacity: 0.45;
   }
-  95.370%,
+  96.296%,
   100% {
     opacity: 0;
-    transform: translate3d(calc(-50% + 26%), calc(-50% - 8%), 0) scale(1.42);
+    transform: translate3d(calc(-50% - 42vw), calc(-50% - 38vh), 0) rotate(-32deg) scale(1.5);
   }
 }
 
-/* Wind-swept golden fairy sand: translate3d + scale + opacity only. */
+@keyframes agentFreeStream3 {
+  0%,
+  52.778% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) rotate(-14deg) scale(0.55);
+    animation-timing-function: cubic-bezier(0.14, 0.62, 0.26, 1);
+  }
+  59% {
+    opacity: 0.85;
+  }
+  82% {
+    opacity: 0.5;
+  }
+  96.296%,
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(-50% - 58vw), calc(-50% - 18vh), 0) rotate(-14deg) scale(1.28);
+  }
+}
+
+/* Wind-swept golden fairy sand: translate3d + rotate + scale + opacity only. */
 @keyframes agentFreeMote {
   0% {
     opacity: 0;
-    transform: translate3d(0, 0, 0) scale(0.35);
-    animation-timing-function: cubic-bezier(0.18, 0.62, 0.3, 1);
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.35);
+    animation-timing-function: cubic-bezier(0.16, 0.58, 0.28, 1);
   }
-  16% {
+  14% {
     opacity: var(--free-opacity);
   }
-  52% {
-    opacity: calc(var(--free-opacity) * 0.85);
+  50% {
+    opacity: var(--free-opacity);
     transform: translate3d(
-      calc(var(--free-dx) * var(--u) * 0.46),
-      calc(var(--free-dy) * var(--u) * 0.78),
+      calc(var(--free-dx) * 0.46vw),
+      calc(var(--free-dy) * 0.72vh),
       0
-    ) scale(0.9);
+    ) rotate(calc(var(--free-spin) * 0.5)) scale(1);
+  }
+  78% {
+    opacity: calc(var(--free-opacity) * 0.72);
   }
   100% {
     opacity: 0;
     transform: translate3d(
-      calc(var(--free-dx) * var(--u)),
-      calc(var(--free-dy) * var(--u)),
+      calc(var(--free-dx) * 1vw),
+      calc(var(--free-dy) * 1vh),
       0
-    ) scale(0.72);
+    ) rotate(var(--free-spin)) scale(0.72);
   }
 }
 

@@ -4,48 +4,58 @@ import { memo, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
 /**
- * Golden fairy-sand motes. x/y/dx/dy are in book units (u = book width / 100)
- * so the burst follows the centered hardcover on every screen size. All motes
- * start along the book's opening left seam and drift toward the upper-left
- * and sides between ~2.4s and ~5.1s.
+ * Full-screen golden fairy-sand burst. x/y are viewport percentages; dx/dy are
+ * viewport-relative travel (vw/vh) as the motes sweep outward from the opening
+ * book seam toward the upper-left and sides between ~2.65s and ~5.2s.
+ * "glint" motes render as delicate 4-point diamond sparkles.
  */
 type FreeMote = {
   x: string;
   y: string;
   size: string;
   color: string;
+  shape: "dot" | "glint";
   dx: string;
   dy: string;
+  spin: string;
   delay: string;
   duration: string;
   opacity: string;
 };
 
 const FREE_MOTES: FreeMote[] = [
-  { x: "2", y: "24", size: "2px", color: "#FFF3CF", dx: "-46", dy: "-20", delay: "2380ms", duration: "2100ms", opacity: "0.85" },
-  { x: "1", y: "38", size: "3px", color: "#F6E4BE", dx: "-58", dy: "-26", delay: "2450ms", duration: "2000ms", opacity: "0.8" },
-  { x: "3", y: "52", size: "1.5px", color: "#C9A063", dx: "-52", dy: "-18", delay: "2500ms", duration: "1900ms", opacity: "0.75" },
-  { x: "0", y: "66", size: "2.5px", color: "#FFF3CF", dx: "-64", dy: "-24", delay: "2420ms", duration: "2200ms", opacity: "0.85" },
-  { x: "4", y: "80", size: "2px", color: "#F6E4BE", dx: "-56", dy: "-14", delay: "2560ms", duration: "2000ms", opacity: "0.8" },
-  { x: "2", y: "94", size: "3.5px", color: "#C9A063", dx: "-68", dy: "-18", delay: "2640ms", duration: "1900ms", opacity: "0.7" },
-  { x: "5", y: "108", size: "1.5px", color: "#FFF3CF", dx: "-60", dy: "-10", delay: "2700ms", duration: "1800ms", opacity: "0.8" },
-  { x: "1", y: "120", size: "2px", color: "#F6E4BE", dx: "-50", dy: "-6", delay: "2900ms", duration: "2100ms", opacity: "0.75" },
-  { x: "6", y: "30", size: "4px", color: "#FFF3CF", dx: "-72", dy: "-32", delay: "2480ms", duration: "2300ms", opacity: "0.7" },
-  { x: "0", y: "44", size: "1.5px", color: "#F6E4BE", dx: "-44", dy: "-22", delay: "2620ms", duration: "2000ms", opacity: "0.85" },
-  { x: "3", y: "58", size: "2px", color: "#FFF3CF", dx: "-70", dy: "-20", delay: "2520ms", duration: "2100ms", opacity: "0.8" },
-  { x: "2", y: "72", size: "3px", color: "#C9A063", dx: "-62", dy: "-16", delay: "2680ms", duration: "1900ms", opacity: "0.72" },
-  { x: "5", y: "86", size: "1.5px", color: "#F6E4BE", dx: "-54", dy: "-12", delay: "2580ms", duration: "1800ms", opacity: "0.8" },
-  { x: "0", y: "100", size: "2.5px", color: "#FFF3CF", dx: "-66", dy: "-14", delay: "2740ms", duration: "1900ms", opacity: "0.75" },
-  { x: "4", y: "114", size: "2px", color: "#C9A063", dx: "-48", dy: "-8", delay: "2820ms", duration: "1700ms", opacity: "0.7" },
-  { x: "2", y: "126", size: "3px", color: "#FFF3CF", dx: "-58", dy: "-4", delay: "3000ms", duration: "2000ms", opacity: "0.75" },
-  { x: "7", y: "48", size: "1.5px", color: "#C9A063", dx: "-78", dy: "-28", delay: "2540ms", duration: "2400ms", opacity: "0.65" },
-  { x: "1", y: "62", size: "2px", color: "#F6E4BE", dx: "-36", dy: "-12", delay: "2900ms", duration: "1800ms", opacity: "0.8" },
-  { x: "4", y: "76", size: "3.5px", color: "#FFF3CF", dx: "-80", dy: "-22", delay: "2700ms", duration: "2300ms", opacity: "0.68" },
-  { x: "0", y: "90", size: "1.5px", color: "#F6E4BE", dx: "-42", dy: "-8", delay: "2780ms", duration: "1700ms", opacity: "0.8" },
-  { x: "3", y: "104", size: "2.5px", color: "#C9A063", dx: "-74", dy: "-12", delay: "2720ms", duration: "2000ms", opacity: "0.7" },
-  { x: "1", y: "118", size: "1.5px", color: "#FFF3CF", dx: "-38", dy: "-2", delay: "2840ms", duration: "1900ms", opacity: "0.75" },
-  { x: "6", y: "34", size: "2px", color: "#C9A063", dx: "-84", dy: "-34", delay: "2600ms", duration: "2400ms", opacity: "0.65" },
-  { x: "5", y: "96", size: "2px", color: "#F6E4BE", dx: "-68", dy: "-10", delay: "3000ms", duration: "2100ms", opacity: "0.72" },
+  { x: "36%", y: "62%", size: "4px", color: "#FFF6D6", shape: "dot", dx: "-54", dy: "-28", spin: "0deg", delay: "2650ms", duration: "2300ms", opacity: "0.95" },
+  { x: "42%", y: "44%", size: "3px", color: "#F6E4BE", shape: "dot", dx: "-62", dy: "-30", spin: "0deg", delay: "2720ms", duration: "2200ms", opacity: "0.9" },
+  { x: "48%", y: "70%", size: "5px", color: "#D9AD63", shape: "dot", dx: "-48", dy: "-20", spin: "0deg", delay: "2680ms", duration: "2100ms", opacity: "0.9" },
+  { x: "39%", y: "54%", size: "3.5px", color: "#FFF6D6", shape: "dot", dx: "-70", dy: "-34", spin: "0deg", delay: "2750ms", duration: "2400ms", opacity: "0.95" },
+  { x: "52%", y: "36%", size: "8px", color: "#FFF6D6", shape: "glint", dx: "-58", dy: "-42", spin: "150deg", delay: "2820ms", duration: "2300ms", opacity: "0.95" },
+  { x: "45%", y: "78%", size: "4px", color: "#F6E4BE", shape: "dot", dx: "-44", dy: "8", spin: "0deg", delay: "2900ms", duration: "2000ms", opacity: "0.9" },
+  { x: "34%", y: "40%", size: "3px", color: "#D9AD63", shape: "dot", dx: "-66", dy: "-24", spin: "0deg", delay: "2800ms", duration: "2300ms", opacity: "0.85" },
+  { x: "55%", y: "58%", size: "5px", color: "#FFF6D6", shape: "dot", dx: "-52", dy: "-18", spin: "0deg", delay: "2860ms", duration: "2200ms", opacity: "1" },
+  { x: "40%", y: "66%", size: "6px", color: "#F6E4BE", shape: "dot", dx: "-76", dy: "-30", spin: "0deg", delay: "2950ms", duration: "2300ms", opacity: "0.9" },
+  { x: "50%", y: "48%", size: "3px", color: "#FFF6D6", shape: "dot", dx: "-60", dy: "-44", spin: "0deg", delay: "2740ms", duration: "2300ms", opacity: "0.95" },
+  { x: "38%", y: "32%", size: "7px", color: "#F6E4BE", shape: "glint", dx: "-64", dy: "-30", spin: "120deg", delay: "3000ms", duration: "2200ms", opacity: "0.9" },
+  { x: "57%", y: "68%", size: "3.5px", color: "#D9AD63", shape: "dot", dx: "-46", dy: "10", spin: "0deg", delay: "3060ms", duration: "2000ms", opacity: "0.85" },
+  { x: "43%", y: "60%", size: "4px", color: "#FFF6D6", shape: "dot", dx: "-80", dy: "-36", spin: "0deg", delay: "2980ms", duration: "2300ms", opacity: "1" },
+  { x: "32%", y: "50%", size: "3px", color: "#F6E4BE", shape: "dot", dx: "-60", dy: "-20", spin: "0deg", delay: "3100ms", duration: "2100ms", opacity: "0.9" },
+  { x: "47%", y: "30%", size: "9px", color: "#FFF6D6", shape: "glint", dx: "-54", dy: "-38", spin: "170deg", delay: "3140ms", duration: "2100ms", opacity: "0.9" },
+  { x: "41%", y: "74%", size: "4.5px", color: "#D9AD63", shape: "dot", dx: "-56", dy: "12", spin: "0deg", delay: "3040ms", duration: "2100ms", opacity: "0.9" },
+  { x: "53%", y: "42%", size: "3px", color: "#FFF6D6", shape: "dot", dx: "-72", dy: "-32", spin: "0deg", delay: "3180ms", duration: "2100ms", opacity: "0.88" },
+  { x: "36%", y: "46%", size: "5px", color: "#F6E4BE", shape: "dot", dx: "-50", dy: "-26", spin: "0deg", delay: "3220ms", duration: "2000ms", opacity: "0.9" },
+  { x: "49%", y: "64%", size: "7px", color: "#FFF6D6", shape: "glint", dx: "-66", dy: "-24", spin: "135deg", delay: "3280ms", duration: "1900ms", opacity: "0.95" },
+  { x: "31%", y: "70%", size: "3.5px", color: "#D9AD63", shape: "dot", dx: "-42", dy: "14", spin: "0deg", delay: "3300ms", duration: "1900ms", opacity: "0.85" },
+  { x: "44%", y: "38%", size: "4px", color: "#FFF6D6", shape: "dot", dx: "-78", dy: "-40", spin: "0deg", delay: "3200ms", duration: "2000ms", opacity: "0.95" },
+  { x: "56%", y: "52%", size: "3px", color: "#F6E4BE", shape: "dot", dx: "-64", dy: "-22", spin: "0deg", delay: "3340ms", duration: "1900ms", opacity: "0.9" },
+  { x: "39%", y: "82%", size: "4px", color: "#FFF6D6", shape: "dot", dx: "-38", dy: "8", spin: "0deg", delay: "3380ms", duration: "1800ms", opacity: "0.85" },
+  { x: "46%", y: "56%", size: "8px", color: "#D9AD63", shape: "glint", dx: "-70", dy: "-28", spin: "160deg", delay: "3420ms", duration: "1780ms", opacity: "0.9" },
+  { x: "51%", y: "26%", size: "3px", color: "#FFF6D6", shape: "dot", dx: "-60", dy: "-34", spin: "0deg", delay: "3120ms", duration: "2100ms", opacity: "0.9" },
+  { x: "35%", y: "58%", size: "5px", color: "#F6E4BE", shape: "dot", dx: "-48", dy: "-18", spin: "0deg", delay: "3460ms", duration: "1740ms", opacity: "0.9" },
+  { x: "54%", y: "74%", size: "4px", color: "#D9AD63", shape: "dot", dx: "-50", dy: "6", spin: "0deg", delay: "3500ms", duration: "1700ms", opacity: "0.85" },
+  { x: "42%", y: "52%", size: "3.5px", color: "#FFF6D6", shape: "dot", dx: "-74", dy: "-36", spin: "0deg", delay: "3260ms", duration: "1900ms", opacity: "1" },
+  { x: "37%", y: "68%", size: "6px", color: "#FFF6D6", shape: "glint", dx: "-68", dy: "-20", spin: "140deg", delay: "3320ms", duration: "1800ms", opacity: "0.9" },
+  { x: "48%", y: "46%", size: "3px", color: "#F6E4BE", shape: "dot", dx: "-56", dy: "-30", spin: "0deg", delay: "3540ms", duration: "1620ms", opacity: "0.9" },
+  { x: "33%", y: "36%", size: "4px", color: "#FFF6D6", shape: "dot", dx: "-40", dy: "-16", spin: "0deg", delay: "3580ms", duration: "1560ms", opacity: "0.88" },
+  { x: "58%", y: "62%", size: "3px", color: "#D9AD63", shape: "dot", dx: "-62", dy: "-26", spin: "0deg", delay: "3600ms", duration: "1560ms", opacity: "0.85" },
 ];
 
 const NIB_OUTLINE =
@@ -79,6 +89,9 @@ const PAGE_THREE_PROSE = [
  * 2.85–4.85s: the hardcover swings rightward to 142deg while pages 1–3 fan
  * behind it (+150/+300/+450ms) to 130deg, 120deg and 110deg, and a golden
  * fairy-sand burst drifts out of the opening seam toward the upper-left.
+ * 2.85–4.60s: the obsidian veil fades open while the cover swings, so the real
+ * warm /agent chat is immediately visible inside the open book. A full-screen
+ * golden fairy-sand and air-stream burst sweeps out of the seam (2.65–5.2s).
  * 4.55–5.40s: soft fade-clear; AgentWorkspace unmounts at 5.5s.
  *
  * Only transform, opacity, background-position and SVG stroke-dashoffset
@@ -100,8 +113,6 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
       <div className="agent-free-stage">
         <div className="agent-free-spill" />
         <div className="agent-free-shadow" />
-        <span className="agent-free-mist agent-free-mist-a" />
-        <span className="agent-free-mist agent-free-mist-b" />
 
         <div className="agent-free-settle">
           <div className="agent-free-cover">
@@ -306,28 +317,36 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
             <div className="agent-free-page-back" />
             <span className="agent-free-page-edge" />
           </div>
+        </div>
 
-          <div className="agent-free-dust">
-            {FREE_MOTES.map((mote, index) => (
-              <span
-                key={index}
-                className="agent-free-mote"
-                style={
-                  {
-                    "--free-x": mote.x,
-                    "--free-y": mote.y,
-                    "--free-size": mote.size,
-                    "--free-color": mote.color,
-                    "--free-dx": mote.dx,
-                    "--free-dy": mote.dy,
-                    "--free-delay": mote.delay,
-                    "--free-duration": mote.duration,
-                    "--free-opacity": mote.opacity,
-                  } as CSSProperties
-                }
-              />
-            ))}
-          </div>
+        <div className="agent-free-dust">
+          <span className="agent-free-stream agent-free-stream-1" />
+          <span className="agent-free-stream agent-free-stream-2" />
+          <span className="agent-free-stream agent-free-stream-3" />
+          {FREE_MOTES.map((mote, index) => (
+            <span
+              key={index}
+              className={
+                mote.shape === "glint"
+                  ? "agent-free-mote agent-free-mote-glint"
+                  : "agent-free-mote"
+              }
+              style={
+                {
+                  "--free-x": mote.x,
+                  "--free-y": mote.y,
+                  "--free-size": mote.size,
+                  "--free-color": mote.color,
+                  "--free-dx": mote.dx,
+                  "--free-dy": mote.dy,
+                  "--free-spin": mote.spin,
+                  "--free-delay": mote.delay,
+                  "--free-duration": mote.duration,
+                  "--free-opacity": mote.opacity,
+                } as CSSProperties
+              }
+            />
+          ))}
         </div>
       </div>
     </div>,
