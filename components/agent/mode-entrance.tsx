@@ -15,35 +15,52 @@ type FreeMote = {
 };
 
 const FREE_MOTES: FreeMote[] = [
-  { x: "22%", y: "58%", size: "2px", dx: "7px", dy: "-30px", delay: "560ms", duration: "2400ms", opacity: "0.5" },
-  { x: "30%", y: "34%", size: "2.5px", dx: "-5px", dy: "-26px", delay: "760ms", duration: "2300ms", opacity: "0.44" },
-  { x: "38%", y: "72%", size: "1.5px", dx: "6px", dy: "-24px", delay: "620ms", duration: "2200ms", opacity: "0.46" },
-  { x: "47%", y: "22%", size: "2px", dx: "-4px", dy: "-28px", delay: "900ms", duration: "2500ms", opacity: "0.52" },
-  { x: "56%", y: "64%", size: "1.5px", dx: "5px", dy: "-22px", delay: "680ms", duration: "2300ms", opacity: "0.4" },
-  { x: "68%", y: "38%", size: "2.5px", dx: "-6px", dy: "-32px", delay: "820ms", duration: "2400ms", opacity: "0.48" },
-  { x: "76%", y: "60%", size: "2px", dx: "4px", dy: "-26px", delay: "1020ms", duration: "2200ms", opacity: "0.42" },
+  { x: "27%", y: "58%", size: "2px", dx: "7px", dy: "-30px", delay: "700ms", duration: "2400ms", opacity: "0.5" },
+  { x: "34%", y: "32%", size: "2.5px", dx: "-5px", dy: "-26px", delay: "860ms", duration: "2300ms", opacity: "0.44" },
+  { x: "40%", y: "70%", size: "1.5px", dx: "6px", dy: "-24px", delay: "760ms", duration: "2200ms", opacity: "0.46" },
+  { x: "47%", y: "24%", size: "2px", dx: "-4px", dy: "-28px", delay: "980ms", duration: "2400ms", opacity: "0.5" },
+  { x: "55%", y: "66%", size: "1.5px", dx: "5px", dy: "-22px", delay: "820ms", duration: "2200ms", opacity: "0.4" },
+  { x: "63%", y: "36%", size: "2.5px", dx: "-6px", dy: "-32px", delay: "940ms", duration: "2400ms", opacity: "0.48" },
+  { x: "70%", y: "62%", size: "2px", dx: "4px", dy: "-26px", delay: "1080ms", duration: "2200ms", opacity: "0.42" },
+  { x: "74%", y: "42%", size: "1.5px", dx: "-3px", dy: "-24px", delay: "1150ms", duration: "2100ms", opacity: "0.4" },
 ];
 
-const NIB_OUTER =
-  "M110 28 C124 28 136 34 145 44 C155 55 160 70 156 86 C150 110 132 150 116 198 C113 208 112 216 110 226 C108 216 107 208 104 198 C88 150 70 110 64 86 C60 70 65 55 75 44 C84 34 96 28 110 28 Z";
-const NIB_INNER =
-  "M110 44 C97 44 86 51 80 62 C74 73 75 86 80 98 C88 116 100 142 110 174 C120 142 132 116 140 98 C145 86 146 73 140 62 C134 51 123 44 110 44 Z";
+const NIB_OUTLINE =
+  "M100 152 C92 134 85 118 79 102 C75 92 69 87 61 83 L82 74 L118 74 L139 83 C131 87 125 92 121 102 C115 118 108 134 100 152 Z";
+const NIB_COLLAR =
+  "M82 74 L82 64 C82 58 88 56 100 56 C112 56 118 58 118 64 L118 74";
+const NIB_SHOULDER_L = "M71 87 C78 82 86 79 93 78";
+const NIB_SHOULDER_R = "M129 87 C122 82 114 79 107 78";
+
+const PAGE_TWO_PROSE = [
+  "في زاويةٍ هادئةٍ من المكتبة، تنتظر الحكايات من يفتح أوّل صفحةٍ منها.",
+  "كلُّ سطرٍ يحمل صوتًا، وكلُّ ورقةٍ تخبّئ عالمًا لم يُروَ بعد.",
+  "ابدأ بخيطٍ واحد، ثم دع الخيال ينسج ما حوله.",
+];
+
+const PAGE_THREE_PROSE = [
+  "للأسماء أثرها، وللمشاهد نبضها الخاص حين تلتقي في نسقٍ واحد.",
+  "اكتب ما تراه، واسأل عمّا يخفى بين السطور.",
+  "هنا تُحفظ الأفكار، وتكبر حتى تصير حكاية.",
+];
 
 /**
- * Golden Folio free-mode entrance (3.2s, one-shot).
+ * RTL 3D hardcover book opening (4.2s, one-shot).
  *
- * Beat 1 (0.00–0.65s): an opaque warm-obsidian veil with a soft radial glow
- * expands over the chat, hiding all previous content.
- * Beat 2 (0.40–2.15s): the engraved seal draws (double diamonds, corner ticks,
- * hairlines, fountain nib via stroke-dashoffset), then "حُرّ" and "ابدأ حكايتك"
- * settle while seven dust specks drift upward. The complete mark holds steady
- * with a single subtle breathing glow.
- * Beat 3 (2.15–3.20s): the seal lifts and fades first, then the veil dissolves
- * through a feathered fade and radial iris. No vertical split or curtain.
+ * 0.00–0.65s: the right-hinged walnut leather book settles from a tilted
+ * arrival pose to flat over an opaque obsidian veil.
+ * 0.35–1.40s: the engraved gold nib seal draws via stroke-dashoffset, while
+ * "حُرّ" and "ابدأ حكايتك" rise and the diagonal key-light and foil sheen
+ * sweep across the cover (0.70–1.90s).
+ * 1.90–2.25s: a calm 4deg anticipation lift with a left-edge gold seam glow.
+ * 2.25–3.90s: the hardcover swings rightward to 142deg while pages 1–3 fan
+ * behind it (+120/+240/+360ms) to 130deg, 120deg and 110deg, revealing the
+ * burgundy diamond endpaper and printed novel pages.
+ * 3.60–4.20s: soft fade-clear; AgentWorkspace unmounts at 4.3s.
  *
- * All motion uses only transform, opacity, clip-path and stroke-dashoffset.
- * The portal sits above the app shell; pointer-events stay off. AgentBackdrop
- * mounts it only for a free-mode switch and unmounts it when the beat ends.
+ * Only transform, opacity, background-position and SVG stroke-dashoffset
+ * animate. No blur filters, no feTurbulence, no canvas. pointer-events stay
+ * off. AgentBackdrop mounts it only for a free-mode switch.
  */
 export const FreeModeEntrance = memo(function FreeModeEntrance() {
   if (typeof document === "undefined") return null;
@@ -58,6 +75,214 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
       <div className="agent-free-veil" />
 
       <div className="agent-free-stage">
+        <div className="agent-free-spill" />
+        <div className="agent-free-shadow" />
+
+        <div className="agent-free-settle">
+          <div className="agent-free-cover">
+            <div className="agent-free-cover-front" dir="rtl">
+              <span className="agent-free-spine">
+                <i className="agent-free-rib agent-free-rib-1" />
+                <i className="agent-free-rib agent-free-rib-2" />
+                <i className="agent-free-rib agent-free-rib-3" />
+                <i className="agent-free-rib agent-free-rib-4" />
+              </span>
+
+              <span className="agent-free-frame">
+                <i className="agent-free-pip agent-free-pip-t" />
+                <i className="agent-free-pip agent-free-pip-b" />
+                <i className="agent-free-pip agent-free-pip-r" />
+                <i className="agent-free-pip agent-free-pip-l" />
+                <i className="agent-free-bracket agent-free-bracket-tl" />
+                <i className="agent-free-bracket agent-free-bracket-tr" />
+                <i className="agent-free-bracket agent-free-bracket-bl" />
+                <i className="agent-free-bracket agent-free-bracket-br" />
+              </span>
+
+              <span className="agent-free-guard agent-free-guard-tl" />
+              <span className="agent-free-guard agent-free-guard-bl" />
+
+              <span
+                className="agent-free-label agent-free-label-top"
+                dir="ltr"
+              >
+                ORIGIN
+              </span>
+              <span className="agent-free-label agent-free-label-bottom">
+                مكتبة الحكايات
+              </span>
+
+              <div className="agent-free-cover-main">
+                <svg
+                  className="agent-free-seal"
+                  viewBox="0 0 200 200"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <defs>
+                    <linearGradient
+                      id="agent-free-gold"
+                      x1="0"
+                      y1="0"
+                      x2="1"
+                      y2="1"
+                    >
+                      <stop offset="0%" stopColor="#E8C991" />
+                      <stop offset="52%" stopColor="#C9A063" />
+                      <stop offset="100%" stopColor="#9C7236" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Overlapping double diamond + square crest */}
+                  <path
+                    className="agent-free-stroke agent-free-dia-o"
+                    d="M100 12 L188 100 L100 188 L12 100 Z"
+                    pathLength="1"
+                  />
+                  <path
+                    className="agent-free-stroke agent-free-dia-i"
+                    d="M100 30 L170 100 L100 170 L30 100 Z"
+                    pathLength="1"
+                  />
+                  <rect
+                    className="agent-free-stroke agent-free-sq"
+                    x="48"
+                    y="48"
+                    width="104"
+                    height="104"
+                    rx="1.5"
+                    pathLength="1"
+                  />
+
+                  {/* Minimal botanical wisps */}
+                  <path
+                    className="agent-free-stroke agent-free-wisp"
+                    d="M26 142 C16 132 14 118 22 104"
+                    pathLength="1"
+                  />
+                  <path
+                    className="agent-free-stroke agent-free-wisp"
+                    d="M21 120 C15 116 11 110 10 102"
+                    pathLength="1"
+                  />
+                  <path
+                    className="agent-free-stroke agent-free-wisp"
+                    d="M174 142 C184 132 186 118 178 104"
+                    pathLength="1"
+                  />
+                  <path
+                    className="agent-free-stroke agent-free-wisp"
+                    d="M179 120 C185 116 189 110 190 102"
+                    pathLength="1"
+                  />
+
+                  {/* Classic fountain pen nib */}
+                  <path
+                    className="agent-free-nib-body"
+                    d={NIB_OUTLINE}
+                    fill="url(#agent-free-gold)"
+                  />
+                  <path
+                    className="agent-free-stroke agent-free-nib-outline"
+                    d={NIB_OUTLINE}
+                    pathLength="1"
+                    stroke="url(#agent-free-gold)"
+                  />
+                  <path
+                    className="agent-free-stroke agent-free-nib-collar"
+                    d={NIB_COLLAR}
+                    pathLength="1"
+                    stroke="url(#agent-free-gold)"
+                  />
+                  <path
+                    className="agent-free-stroke agent-free-nib-shoulder"
+                    d={NIB_SHOULDER_L}
+                    pathLength="1"
+                    stroke="url(#agent-free-gold)"
+                  />
+                  <path
+                    className="agent-free-stroke agent-free-nib-shoulder"
+                    d={NIB_SHOULDER_R}
+                    pathLength="1"
+                    stroke="url(#agent-free-gold)"
+                  />
+                  <circle
+                    className="agent-free-stroke agent-free-nib-hole"
+                    cx="100"
+                    cy="106"
+                    r="4.6"
+                    pathLength="1"
+                    stroke="url(#agent-free-gold)"
+                  />
+                  <path
+                    className="agent-free-stroke agent-free-nib-slit"
+                    d="M100 151 L100 111"
+                    pathLength="1"
+                    stroke="url(#agent-free-gold)"
+                  />
+                </svg>
+
+                <span className="agent-free-wordmark">حُرّ</span>
+                <p className="agent-free-tagline">ابدأ حكايتك</p>
+              </div>
+
+              <span className="agent-free-seam" />
+              <span className="agent-free-sheen" />
+            </div>
+
+            <div className="agent-free-endpaper" aria-hidden="true">
+              <span className="agent-free-endpaper-frame" />
+              <span className="agent-free-endpaper-crest">
+                <span>أ</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="agent-free-page agent-free-page-1">
+            <div className="agent-free-page-face agent-free-page-face-1">
+              <div className="agent-free-page-inner agent-free-page-inner-1">
+                <p className="agent-free-page-kicker">الطبعة الأولى</p>
+                <p className="agent-free-page-chapter">الفصل الأوّل</p>
+                <span className="agent-free-page-ornament" />
+                <p className="agent-free-page-serif">حكايةٌ تبدأ من هنا</p>
+              </div>
+              <span className="agent-free-page-num">١</span>
+            </div>
+            <div className="agent-free-page-back" />
+            <span className="agent-free-page-edge" />
+          </div>
+
+          <div className="agent-free-page agent-free-page-2">
+            <div className="agent-free-page-face agent-free-page-face-2">
+              <div className="agent-free-page-inner agent-free-page-inner-2">
+                {PAGE_TWO_PROSE.map((line) => (
+                  <p key={line} className="agent-free-page-prose">
+                    {line}
+                  </p>
+                ))}
+              </div>
+              <span className="agent-free-page-num">٢</span>
+            </div>
+            <div className="agent-free-page-back" />
+            <span className="agent-free-page-edge" />
+          </div>
+
+          <div className="agent-free-page agent-free-page-3">
+            <div className="agent-free-page-face agent-free-page-face-3">
+              <div className="agent-free-page-inner agent-free-page-inner-3">
+                {PAGE_THREE_PROSE.map((line) => (
+                  <p key={line} className="agent-free-page-prose">
+                    {line}
+                  </p>
+                ))}
+              </div>
+              <span className="agent-free-page-num">٣</span>
+            </div>
+            <div className="agent-free-page-back" />
+            <span className="agent-free-page-edge" />
+          </div>
+        </div>
+
         <div className="agent-free-dust">
           {FREE_MOTES.map((mote, index) => (
             <span
@@ -77,135 +302,6 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
               }
             />
           ))}
-        </div>
-
-        <div className="agent-free-seal">
-          <span className="agent-free-halo" />
-
-          <svg
-            className="agent-free-seal-svg"
-            viewBox="0 0 360 360"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <defs>
-              <linearGradient
-                id="agent-free-nib-gold"
-                x1="0"
-                y1="0"
-                x2="1"
-                y2="1"
-              >
-                <stop offset="0%" stopColor="#E8C991" />
-                <stop offset="52%" stopColor="#C9A063" />
-                <stop offset="100%" stopColor="#9C7236" />
-              </linearGradient>
-            </defs>
-
-            {/* Subtle corner ticks */}
-            <path
-              className="agent-free-stroke agent-free-tick"
-              d="M18 34 V18 H34"
-              pathLength="1"
-              stroke="#C9A063"
-            />
-            <path
-              className="agent-free-stroke agent-free-tick"
-              d="M326 18 H342 V34"
-              pathLength="1"
-              stroke="#C9A063"
-            />
-            <path
-              className="agent-free-stroke agent-free-tick"
-              d="M18 326 V342 H34"
-              pathLength="1"
-              stroke="#C9A063"
-            />
-            <path
-              className="agent-free-stroke agent-free-tick"
-              d="M326 342 H342 V326"
-              pathLength="1"
-              stroke="#C9A063"
-            />
-
-            {/* Horizontal hairline rules flanking the seal */}
-            <path
-              className="agent-free-stroke agent-free-hairline"
-              d="M2 180 H46"
-              pathLength="1"
-              stroke="#C9A063"
-            />
-            <path
-              className="agent-free-stroke agent-free-hairline"
-              d="M314 180 H358"
-              pathLength="1"
-              stroke="#C9A063"
-            />
-
-            {/* Double-diamond frame */}
-            <path
-              className="agent-free-stroke agent-free-diamond-outer"
-              d="M180 32 L328 180 L180 328 L32 180 Z"
-              pathLength="1"
-              stroke="#C9A063"
-            />
-            <path
-              className="agent-free-stroke agent-free-diamond-inner"
-              d="M180 54 L306 180 L180 306 L54 180 Z"
-              pathLength="1"
-              stroke="#E8C991"
-            />
-
-            {/* Central fountain pen nib */}
-            <g transform="translate(180 180) scale(0.58) translate(-110 -127)">
-              <path
-                className="agent-free-nib-body"
-                d={NIB_OUTER}
-                fill="url(#agent-free-nib-gold)"
-              />
-              <path
-                className="agent-free-stroke agent-free-nib-outline"
-                d={NIB_OUTER}
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
-              <path
-                className="agent-free-stroke agent-free-nib-inner"
-                d={NIB_INNER}
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
-              <path
-                className="agent-free-stroke agent-free-nib-slit"
-                d="M110 224 L110 123"
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
-              <circle
-                className="agent-free-stroke agent-free-nib-hole"
-                cx="110"
-                cy="116"
-                r="7.2"
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
-              <path
-                className="agent-free-stroke agent-free-nib-detail"
-                d="M68 76 C78 68 88 64 100 63"
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
-              <path
-                className="agent-free-stroke agent-free-nib-detail"
-                d="M152 76 C142 68 132 64 120 63"
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
-            </g>
-          </svg>
-
-          <span className="agent-free-wordmark">حُرّ</span>
-          <p className="agent-free-tagline">ابدأ حكايتك</p>
         </div>
       </div>
     </div>,

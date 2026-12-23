@@ -194,8 +194,8 @@ const TEXTAREA_MAX_HEIGHT = 160;
 /** Tide handoff lands ~41% into the 1320ms lead sheet; cleanup clears the 1620ms glaze. */
 const MODE_WAVE_THEME_DELAY_MS = 540;
 const MODE_WAVE_CLEANUP_MS = 1680;
-/** Free mode's Engraved Seal entrance runs 3200ms total; unmount right after at 3300ms. */
-const FREE_MODE_WAVE_CLEANUP_MS = 3300;
+/** Free mode's 3D hardcover book opening runs 4200ms total; unmount right after at 4300ms. */
+const FREE_MODE_WAVE_CLEANUP_MS = 4300;
 /** Reduced-motion free entrance is a quick 200ms veil fade; clear shortly after. */
 const FREE_MODE_REDUCED_CLEANUP_MS = 260;
 
@@ -854,8 +854,8 @@ export function AgentWorkspace() {
       triggerBtnPulse();
 
       if (nextMode === "free") {
-        // Sync free theme tokens behind the obsidian scrim on frame 1 so the
-        // folio curtain reveals the already-matched free Aurora workspace.
+        // Sync free theme tokens behind the dark veil on frame 1 so the book
+        // reveals the already-matched free Aurora workspace.
         setVisualMode("free");
       } else {
         // Swap the page's mode tokens during the wet handoff, then let the swell
