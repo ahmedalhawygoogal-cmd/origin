@@ -2822,7 +2822,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
   width: min(76vw, 330px);
   aspect-ratio: 0.68 / 1;
   transform-style: preserve-3d;
-  will-change: transform;
+  will-change: transform, opacity;
   animation: agentFreeSettle 5400ms linear 0ms both;
 }
 
@@ -3370,22 +3370,25 @@ html[data-theme="dark"] .agent-aurora-bloom {
 }
 
 /* Fade each page leaf's planes (not the preserve-3d root) as it sweeps
-   past ~105deg into the right edge. */
+   past ~92deg–115deg so no flat beige slab ever lingers on the right edge. */
 .agent-free-page-1 .agent-free-page-face,
 .agent-free-page-1 .agent-free-page-back,
 .agent-free-page-1 .agent-free-page-edge {
+  will-change: opacity;
   animation: agentFreePageFade1 5400ms linear 0ms both;
 }
 
 .agent-free-page-2 .agent-free-page-face,
 .agent-free-page-2 .agent-free-page-back,
 .agent-free-page-2 .agent-free-page-edge {
+  will-change: opacity;
   animation: agentFreePageFade2 5400ms linear 0ms both;
 }
 
 .agent-free-page-3 .agent-free-page-face,
 .agent-free-page-3 .agent-free-page-back,
 .agent-free-page-3 .agent-free-page-edge {
+  will-change: opacity;
   animation: agentFreePageFade3 5400ms linear 0ms both;
 }
 
@@ -3487,68 +3490,122 @@ html[data-theme="dark"] .agent-aurora-bloom {
   justify-content: center;
 }
 
-/* Full-screen unclipped fairy-sand + air-stream overlay, above the veil. */
+/* Unclipped full-screen golden sandstorm layer, sibling above the stage/veil. */
 .agent-free-dust {
   position: fixed;
   inset: 0;
-  z-index: 12;
+  z-index: 20;
   overflow: hidden;
   pointer-events: none;
 }
 
-/* Soft diagonal golden air-stream ribbons with feathered edges. */
-.agent-free-stream {
+/* 5 curved, slender feathered translucent golden wind ribbons (inline SVG). */
+.agent-free-winds {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  border-radius: 50%;
-  background: linear-gradient(
-    92deg,
-    transparent 0%,
-    rgba(246, 228, 190, 0.08) 12%,
-    rgba(255, 246, 214, 0.5) 34%,
-    rgba(217, 173, 99, 0.38) 52%,
-    rgba(246, 228, 190, 0.12) 70%,
-    transparent 90%
-  );
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 64%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 64%, transparent 100%);
-  opacity: 0;
-  will-change: transform, opacity;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
 
-.agent-free-stream-1 { width: 90vw; height: 22vh; animation: agentFreeStream1 5400ms linear 0ms both; }
-.agent-free-stream-2 { width: 78vw; height: 16vh; animation: agentFreeStream2 5400ms linear 0ms both; }
-.agent-free-stream-3 { width: 96vw; height: 18vh; animation: agentFreeStream3 5400ms linear 0ms both; }
+.agent-free-wind-halo,
+.agent-free-wind-core {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 0.44 1.45;
+  stroke-dashoffset: 0.46;
+  opacity: 0;
+  will-change: stroke-dashoffset, opacity;
+}
 
+.agent-free-wind-1 .agent-free-wind-halo {
+  animation: agentFreeWindDrawHalo 1860ms cubic-bezier(0.18, 0.56, 0.24, 1) 2480ms both;
+}
+.agent-free-wind-1 .agent-free-wind-core {
+  animation: agentFreeWindDrawCore 1860ms cubic-bezier(0.18, 0.56, 0.24, 1) 2480ms both;
+}
+
+.agent-free-wind-2 .agent-free-wind-halo {
+  animation: agentFreeWindDrawHalo 1940ms cubic-bezier(0.18, 0.56, 0.24, 1) 2620ms both;
+}
+.agent-free-wind-2 .agent-free-wind-core {
+  animation: agentFreeWindDrawCore 1940ms cubic-bezier(0.18, 0.56, 0.24, 1) 2620ms both;
+}
+
+.agent-free-wind-3 .agent-free-wind-halo {
+  animation: agentFreeWindDrawHalo 1900ms cubic-bezier(0.18, 0.56, 0.24, 1) 2740ms both;
+}
+.agent-free-wind-3 .agent-free-wind-core {
+  animation: agentFreeWindDrawCore 1900ms cubic-bezier(0.18, 0.56, 0.24, 1) 2740ms both;
+}
+
+.agent-free-wind-4 .agent-free-wind-halo {
+  animation: agentFreeWindDrawHalo 1820ms cubic-bezier(0.18, 0.56, 0.24, 1) 2860ms both;
+}
+.agent-free-wind-4 .agent-free-wind-core {
+  animation: agentFreeWindDrawCore 1820ms cubic-bezier(0.18, 0.56, 0.24, 1) 2860ms both;
+}
+
+.agent-free-wind-5 .agent-free-wind-halo {
+  animation: agentFreeWindDrawHalo 1840ms cubic-bezier(0.18, 0.56, 0.24, 1) 2790ms both;
+}
+.agent-free-wind-5 .agent-free-wind-core {
+  animation: agentFreeWindDrawCore 1840ms cubic-bezier(0.18, 0.56, 0.24, 1) 2790ms both;
+}
+
+/* Base particle placement — strictly GPU transform + opacity (zero blur filters). */
 .agent-free-mote {
   position: absolute;
   left: var(--free-x);
   top: var(--free-y);
   width: var(--free-size);
   height: var(--free-size);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* Layer 1: crisp fine golden sand specks (2.5px–4.5px). */
+.agent-free-mote-sand {
   border-radius: 999px;
   background: radial-gradient(
     circle,
-    #fffdf4 0%,
-    var(--free-color) 46%,
-    color-mix(in srgb, var(--free-color) 55%, transparent) 78%,
-    transparent 100%
+    #fff9e6 0%,
+    var(--free-color) 55%,
+    color-mix(in srgb, var(--free-color) 40%, transparent) 100%
   );
-  box-shadow:
-    0 0 6px color-mix(in srgb, var(--free-color) 75%, transparent),
-    0 0 14px color-mix(in srgb, var(--free-color) 35%, transparent);
-  opacity: 0;
-  will-change: transform, opacity;
-  animation: agentFreeMote var(--free-duration) cubic-bezier(0.16, 0.58, 0.28, 1) var(--free-delay) both;
+  animation: agentFreeSandArc var(--free-duration) linear var(--free-delay) both;
 }
 
-/* Delicate 4-point diamond sparkles mixed into the sand. */
+/* Layer 2: larger soft glowing cream-gold fairy-dust orbs (5px–8px, pure gradient). */
+.agent-free-mote-orb {
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    #fff9e6 0%,
+    color-mix(in srgb, var(--free-color) 85%, transparent) 34%,
+    color-mix(in srgb, var(--free-color) 32%, transparent) 68%,
+    transparent 100%
+  );
+  animation: agentFreeOrbArc var(--free-duration) linear var(--free-delay) both;
+}
+
+/* Layer 3: sharp twinkling 4-point star glints catching sunlight. */
 .agent-free-mote-glint {
   border-radius: 0;
-  background: linear-gradient(135deg, #fffbe8 0%, var(--free-color) 52%, #d9ad63 100%);
-  clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
-  box-shadow: none;
+  background: radial-gradient(circle, #fffdf2 0%, var(--free-color) 48%, #d9ad63 100%);
+  clip-path: polygon(
+    50% 0%,
+    60% 38%,
+    100% 50%,
+    60% 62%,
+    50% 100%,
+    40% 62%,
+    0% 50%,
+    40% 38%
+  );
+  animation: agentFreeGlintTwinkle var(--free-duration) linear var(--free-delay) both;
 }
 
 /* Veil opens WITH the cover at 2.85s over 1.75s so the real /agent chat
@@ -3559,7 +3616,11 @@ html[data-theme="dark"] .agent-aurora-bloom {
     opacity: 0.92;
     animation-timing-function: cubic-bezier(0.32, 0, 0.24, 1);
   }
-  85.185%,
+  70% {
+    opacity: 0.4;
+    animation-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+  84.5%,
   100% {
     opacity: 0;
   }
@@ -3574,7 +3635,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
     opacity: 1;
     animation-timing-function: linear;
   }
-  84.259% {
+  85% {
     opacity: 1;
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
@@ -3585,18 +3646,26 @@ html[data-theme="dark"] .agent-aurora-bloom {
 
 @keyframes agentFreeSettle {
   0% {
+    opacity: 1;
     transform: scale(0.92) rotateX(4deg) rotateY(-6deg);
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
   16.667% {
+    opacity: 1;
     transform: scale(1) rotateX(0deg) rotateY(0deg);
     animation-timing-function: linear;
   }
-  84.259% {
+  79% {
+    opacity: 1;
     transform: translate3d(0, 0, 0) scale(1) rotateX(0deg) rotateY(0deg);
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
+  95.5% {
+    opacity: 0;
+    transform: translate3d(0, -1.2%, 0) scale(1.015);
+  }
   100% {
+    opacity: 0;
     transform: translate3d(0, -1.2%, 0) scale(1.015);
   }
 }
@@ -3674,14 +3743,15 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
 }
 
-/* Cover faces dissolve once the leather swings past ~98deg–125deg so no
-   dark cover/endpaper edge is ever left behind the pages. */
+/* Cover and page planes dissolve smoothly as each leaf swings past ~92deg–115deg
+   so no flat beige slab or cover edge is ever left hanging on the right edge. */
 @keyframes agentFreeCoverFade {
   0%,
-  61.5% {
+  60.5% {
     opacity: 1;
+    animation-timing-function: ease-out;
   }
-  68.5%,
+  66.5%,
   100% {
     opacity: 0;
   }
@@ -3689,10 +3759,11 @@ html[data-theme="dark"] .agent-aurora-bloom {
 
 @keyframes agentFreePageFade1 {
   0%,
-  66% {
+  62.5% {
     opacity: 1;
+    animation-timing-function: ease-out;
   }
-  84.259%,
+  71%,
   100% {
     opacity: 0;
   }
@@ -3700,10 +3771,11 @@ html[data-theme="dark"] .agent-aurora-bloom {
 
 @keyframes agentFreePageFade2 {
   0%,
-  71.5% {
+  65.5% {
     opacity: 1;
+    animation-timing-function: ease-out;
   }
-  84.259%,
+  74.5%,
   100% {
     opacity: 0;
   }
@@ -3711,10 +3783,11 @@ html[data-theme="dark"] .agent-aurora-bloom {
 
 @keyframes agentFreePageFade3 {
   0%,
-  81% {
+  68.5% {
     opacity: 1;
+    animation-timing-function: ease-out;
   }
-  84.259%,
+  78%,
   100% {
     opacity: 0;
   }
@@ -3856,87 +3929,73 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
 }
 
-/* Three golden air-stream ribbons sweep diagonally across the viewport. */
-@keyframes agentFreeStream1 {
-  0%,
-  49.074% {
+/* Feathered golden wind ribbons whip out from the book seam via stroke-dashoffset. */
+@keyframes agentFreeWindDrawHalo {
+  0% {
+    stroke-dashoffset: 0.46;
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) rotate(-22deg) scale(0.55);
-    animation-timing-function: cubic-bezier(0.14, 0.62, 0.26, 1);
   }
-  55.556% {
-    opacity: 0.9;
+  18% {
+    opacity: 0.16;
   }
-  78% {
-    opacity: 0.55;
+  58% {
+    opacity: 0.13;
   }
-  96.296%,
   100% {
+    stroke-dashoffset: -1.04;
     opacity: 0;
-    transform: translate3d(calc(-50% - 54vw), calc(-50% - 30vh), 0) rotate(-22deg) scale(1.35);
   }
 }
 
-@keyframes agentFreeStream2 {
-  0%,
-  50.926% {
+@keyframes agentFreeWindDrawCore {
+  0% {
+    stroke-dashoffset: 0.46;
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) rotate(-32deg) scale(0.6);
-    animation-timing-function: cubic-bezier(0.14, 0.62, 0.26, 1);
   }
-  57% {
-    opacity: 0.78;
+  16% {
+    opacity: 0.62;
   }
-  80% {
-    opacity: 0.45;
+  54% {
+    opacity: 0.48;
   }
-  96.296%,
+  84% {
+    opacity: 0.22;
+  }
   100% {
+    stroke-dashoffset: -1.04;
     opacity: 0;
-    transform: translate3d(calc(-50% - 42vw), calc(-50% - 38vh), 0) rotate(-32deg) scale(1.5);
   }
 }
 
-@keyframes agentFreeStream3 {
-  0%,
-  52.778% {
-    opacity: 0;
-    transform: translate3d(-50%, -50%, 0) rotate(-14deg) scale(0.55);
-    animation-timing-function: cubic-bezier(0.14, 0.62, 0.26, 1);
-  }
-  59% {
-    opacity: 0.85;
-  }
-  82% {
-    opacity: 0.5;
-  }
-  96.296%,
-  100% {
-    opacity: 0;
-    transform: translate3d(calc(-50% - 58vw), calc(-50% - 18vh), 0) rotate(-14deg) scale(1.28);
-  }
-}
-
-/* Wind-swept golden fairy sand: translate3d + rotate + scale + opacity only. */
-@keyframes agentFreeMote {
+/* Layer 1: crisp swirling golden sand arcing outward across the viewport. */
+@keyframes agentFreeSandArc {
   0% {
     opacity: 0;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.35);
-    animation-timing-function: cubic-bezier(0.16, 0.58, 0.28, 1);
+    transform: translate3d(0, 0, 0) scale(0.4);
   }
-  14% {
-    opacity: var(--free-opacity);
-  }
-  50% {
+  12% {
     opacity: var(--free-opacity);
     transform: translate3d(
-      calc(var(--free-dx) * 0.46vw),
-      calc(var(--free-dy) * 0.72vh),
+      calc(var(--free-cx) * 0.28vw),
+      calc(var(--free-cy) * 0.28vh),
       0
-    ) rotate(calc(var(--free-spin) * 0.5)) scale(1);
+    ) scale(0.95);
   }
-  78% {
-    opacity: calc(var(--free-opacity) * 0.72);
+  44% {
+    opacity: var(--free-opacity);
+    transform: translate3d(
+      calc(var(--free-cx) * 0.95vw),
+      calc(var(--free-cy) * 0.95vh),
+      0
+    ) scale(1.05);
+  }
+  76% {
+    opacity: calc(var(--free-opacity) * 0.68);
+    transform: translate3d(
+      calc(var(--free-dx) * 0.8vw),
+      calc(var(--free-dy) * 0.82vh),
+      0
+    ) scale(0.85);
   }
   100% {
     opacity: 0;
@@ -3944,7 +4003,95 @@ html[data-theme="dark"] .agent-aurora-bloom {
       calc(var(--free-dx) * 1vw),
       calc(var(--free-dy) * 1vh),
       0
-    ) rotate(var(--free-spin)) scale(0.72);
+    ) scale(0.5);
+  }
+}
+
+/* Layer 2: slower glowing fairy-dust orbs floating in curved parallax. */
+@keyframes agentFreeOrbArc {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.35);
+  }
+  16% {
+    opacity: var(--free-opacity);
+    transform: translate3d(
+      calc(var(--free-cx) * 0.24vw),
+      calc(var(--free-cy) * 0.24vh),
+      0
+    ) scale(1);
+  }
+  48% {
+    opacity: calc(var(--free-opacity) * 0.92);
+    transform: translate3d(
+      calc(var(--free-cx) * 0.88vw),
+      calc(var(--free-cy) * 0.88vh),
+      0
+    ) scale(1.18);
+  }
+  78% {
+    opacity: calc(var(--free-opacity) * 0.56);
+    transform: translate3d(
+      calc(var(--free-dx) * 0.78vw),
+      calc(var(--free-dy) * 0.78vh),
+      0
+    ) scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+      calc(var(--free-dx) * 1vw),
+      calc(var(--free-dy) * 1vh),
+      0
+    ) scale(0.65);
+  }
+}
+
+/* Layer 3: sharp 4-point star glints that scale up, spin, and double-twinkle. */
+@keyframes agentFreeGlintTwinkle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.2);
+  }
+  15% {
+    opacity: var(--free-opacity);
+    transform: translate3d(
+      calc(var(--free-cx) * 0.26vw),
+      calc(var(--free-cy) * 0.26vh),
+      0
+    ) rotate(calc(var(--free-spin) * 0.22)) scale(1.15);
+  }
+  32% {
+    opacity: calc(var(--free-opacity) * 0.42);
+    transform: translate3d(
+      calc(var(--free-cx) * 0.62vw),
+      calc(var(--free-cy) * 0.62vh),
+      0
+    ) rotate(calc(var(--free-spin) * 0.42)) scale(0.72);
+  }
+  52% {
+    opacity: var(--free-opacity);
+    transform: translate3d(
+      calc(var(--free-cx) * 0.96vw),
+      calc(var(--free-cy) * 0.96vh),
+      0
+    ) rotate(calc(var(--free-spin) * 0.62)) scale(1.24);
+  }
+  76% {
+    opacity: calc(var(--free-opacity) * 0.6);
+    transform: translate3d(
+      calc(var(--free-dx) * 0.8vw),
+      calc(var(--free-dy) * 0.8vh),
+      0
+    ) rotate(calc(var(--free-spin) * 0.84)) scale(0.84);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+      calc(var(--free-dx) * 1vw),
+      calc(var(--free-dy) * 1vh),
+      0
+    ) rotate(var(--free-spin)) scale(0.25);
   }
 }
 
@@ -3971,7 +4118,8 @@ html[data-motion="none"] .agent-free-entrance {
     will-change: auto;
   }
 
-  .agent-free-stage {
+  .agent-free-stage,
+  .agent-free-dust {
     display: none !important;
   }
 }
