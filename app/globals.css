@@ -2599,44 +2599,28 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
 }
 
-/* ── Free Mode Entrance: "The Blank Page & First Golden Line" (~2800ms) ─
-   Compositor-only transform, opacity & SVG stroke-dashoffset. Zero heavy
-   blur filters, zero permanent will-change layers; unmounts right after finishing. */
+/* ── Free Mode Entrance: "The Golden Folio Reveal" (3200ms total) ───────
+   Full-viewport obsidian-espresso stage scrim, wide golden light blade,
+   drawn nib/diamond emblem with hairline wings, bold Arabic title/subtitle,
+   and 8 rising golden embers. Compositor-only transform, opacity & SVG
+   stroke-dashoffset; zero heavy animated blur; unmounts cleanly at 3250ms. */
 .agent-free-entrance {
   isolation: isolate;
   contain: layout paint;
-  --free-edge-core: #e5c98e;
-  --free-edge-ribbon: rgba(201, 160, 99, 0.5);
-  --free-edge-tint: rgba(201, 160, 99, 0.42);
-  --free-veil-a: rgba(229, 201, 142, 0.34);
-  --free-veil-b: rgba(201, 160, 99, 0.21);
-  --free-veil-c: rgba(201, 160, 99, 0.08);
-  --free-ink-start: #93692c;
-  --free-ink-mid: #c9a063;
-  --free-ink-end: #b28236;
-  --free-mote: #c9a063;
-  --free-mote-bright: #e5c98e;
-  animation: agentFreeDissolve 2800ms linear both;
+  animation: agentFreeCurtainFade 3200ms linear both;
 }
 
-html[data-theme="dark"] .agent-free-entrance {
-  --free-edge-core: #f1d9a4;
-  --free-edge-ribbon: rgba(201, 160, 99, 0.44);
-  --free-edge-tint: rgba(201, 160, 99, 0.36);
-  --free-veil-a: rgba(229, 201, 142, 0.21);
-  --free-veil-b: rgba(201, 160, 99, 0.13);
-  --free-veil-c: rgba(201, 160, 99, 0.045);
-  --free-ink-start: #c9a063;
-  --free-ink-mid: #e5c98e;
-  --free-ink-end: #f4e2ba;
-  --free-mote: #e5c98e;
-  --free-mote-bright: #f7e9ca;
-}
-
-/* Phase 3 (1950ms–2800ms): Smooth calm dissolve of the whole entrance */
-@keyframes agentFreeDissolve {
-  0%,
-  69.6% {
+/* 1. Scrim fade-in (0–500ms), hold (500–2250ms), graceful dissolve (2250–3200ms) */
+@keyframes agentFreeCurtainFade {
+  0% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  15.625% {
+    opacity: 1;
+    animation-timing-function: linear;
+  }
+  70.3125% {
     opacity: 1;
     animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
   }
@@ -2645,203 +2629,159 @@ html[data-theme="dark"] .agent-free-entrance {
   }
 }
 
-/* Phase 1 (0ms–900ms): Slow graceful right-to-left page turn */
-.agent-free-sweep {
+.agent-free-scrim {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  animation: agentFreePageSweep 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  background: radial-gradient(
+    ellipse 72% 64% at 50% 48%,
+    rgba(36, 26, 14, 0.92) 0%,
+    rgba(22, 16, 9, 0.94) 54%,
+    rgba(11, 9, 7, 0.96) 100%
+  );
 }
 
-@keyframes agentFreePageSweep {
+/* 2. Bold Golden Page Sweep (250ms – 1150ms, right → left across viewport) */
+.agent-free-blade-track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.agent-free-blade-wrap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(260px, 48vw);
+  animation:
+    agentFreeBladeSweep 900ms cubic-bezier(0.22, 1, 0.36, 1) 250ms both,
+    agentFreeBladeOpacity 900ms linear 250ms both;
+}
+
+@keyframes agentFreeBladeSweep {
   0% {
-    transform: translate3d(100%, 0, 0);
+    transform: translate3d(105vw, 0, 0);
   }
   100% {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(-105%, 0, 0);
   }
 }
 
-.agent-free-veil {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    270deg,
-    var(--free-veil-c) 0%,
-    var(--free-veil-b) 48%,
-    var(--free-veil-a) 100%
-  );
-  animation: agentFreeVeilFade 2800ms linear both;
-}
-
-@keyframes agentFreeVeilFade {
+@keyframes agentFreeBladeOpacity {
   0% {
     opacity: 0;
     animation-timing-function: ease-out;
   }
-  6% {
+  14% {
     opacity: 1;
     animation-timing-function: linear;
   }
-  69.6% {
+  82% {
     opacity: 0.96;
-    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
+    animation-timing-function: ease-in;
   }
   100% {
     opacity: 0;
   }
 }
 
-/* Wide soft sheer gold sheen trailing gently behind the vertical page edge */
-.agent-free-edge-trail {
+.agent-free-blade-trail {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: min(190px, 42vw);
+  inset: 0;
   background: linear-gradient(
     90deg,
-    var(--free-edge-tint) 0%,
-    color-mix(in srgb, var(--free-edge-tint) 44%, transparent) 34%,
+    rgba(247, 227, 181, 0.44) 0%,
+    rgba(201, 160, 99, 0.28) 18%,
+    rgba(201, 160, 99, 0.1) 52%,
     transparent 100%
   );
-  animation: agentFreeEdgeFade 1220ms linear both;
 }
 
-/* Subtle layered #C9A063 ribbon hugging the luminous edge core */
-.agent-free-edge-ribbon {
+.agent-free-blade-core {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: 14px;
+  width: 3px;
   background: linear-gradient(
-    90deg,
-    var(--free-edge-ribbon) 0%,
-    color-mix(in srgb, var(--free-edge-ribbon) 46%, transparent) 48%,
-    transparent 100%
-  );
-  -webkit-mask-image: linear-gradient(
     180deg,
     transparent 0%,
-    #000 12%,
-    #000 88%,
+    rgba(247, 227, 181, 0.72) 10%,
+    #f7e3b5 28%,
+    #f7e3b5 72%,
+    rgba(247, 227, 181, 0.72) 90%,
     transparent 100%
   );
-  mask-image: linear-gradient(
-    180deg,
-    transparent 0%,
-    #000 12%,
-    #000 88%,
-    transparent 100%
-  );
-  animation: agentFreeEdgeFade 1220ms linear both;
+  box-shadow:
+    0 0 22px 2px rgba(247, 227, 181, 0.54),
+    0 0 54px 5px rgba(201, 160, 99, 0.3);
 }
 
-/* Crisp 2px luminous antique-gold vertical edge core line */
-.agent-free-edge-core {
+/* 3. Center Emblem, Wings & Arabic Mode Title (850–2250ms, gentle scale out 2250–3200ms) */
+.agent-free-stage-center {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 2px;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in srgb, var(--free-edge-core) 64%, transparent) 10%,
-    var(--free-edge-core) 28%,
-    var(--free-edge-core) 72%,
-    color-mix(in srgb, var(--free-edge-core) 64%, transparent) 90%,
-    transparent 100%
-  );
-  box-shadow: 0 0 14px 1.5px var(--free-edge-tint);
-  animation: agentFreeEdgeFade 1220ms linear both;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 16px;
+  text-align: center;
+  animation: agentFreeStageZoomOut 950ms cubic-bezier(0.22, 1, 0.36, 1) 2250ms both;
 }
 
-@keyframes agentFreeEdgeFade {
+@keyframes agentFreeStageZoomOut {
   0% {
-    opacity: 0;
-    animation-timing-function: ease-out;
-  }
-  8% {
-    opacity: 1;
-    animation-timing-function: linear;
-  }
-  72% {
-    opacity: 0.94;
-    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
+    transform: scale(1);
   }
   100% {
-    opacity: 0;
+    transform: scale(1.04);
   }
 }
 
-/* Phase 2 (650ms–1950ms): Centered 220px golden ink line, draw + 450ms hold */
-.agent-free-ink-stage {
-  position: absolute;
-  left: 50%;
-  top: 47%;
-  width: min(260px, 76vw);
-  transform: translate3d(-50%, -50%, 0);
-  pointer-events: none;
-  animation: agentFreeInkLift 2800ms linear both;
+.agent-free-emblem-wrap {
+  width: min(350px, 90vw);
 }
 
-@keyframes agentFreeInkLift {
-  0%,
-  69.6% {
-    transform: translate3d(-50%, -50%, 0);
-    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
-  }
-  100% {
-    transform: translate3d(-50%, calc(-50% - 7px), 0);
-  }
-}
-
-.agent-free-ink-svg {
+.agent-free-emblem-svg {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
+  filter: drop-shadow(0 0 14px rgba(201, 160, 99, 0.28));
 }
 
-.agent-free-stop-start {
-  stop-color: var(--free-ink-start);
-}
-
-.agent-free-stop-mid {
-  stop-color: var(--free-ink-mid);
-}
-
-.agent-free-stop-end {
-  stop-color: var(--free-ink-end);
-}
-
-.agent-free-accent-fill {
-  fill: var(--free-ink-mid);
-}
-
-.agent-free-accent-soft {
-  fill: var(--free-edge-core);
-  opacity: 0.8;
-}
-
-.agent-free-line-core,
-.agent-free-line-halo {
+.agent-free-draw {
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
 }
 
-.agent-free-line-core {
-  animation: agentFreeDrawLine 850ms cubic-bezier(0.22, 1, 0.36, 1) 650ms both;
+.agent-free-draw-outer {
+  animation: agentFreeStrokeDraw 850ms cubic-bezier(0.22, 1, 0.36, 1) 850ms both;
 }
 
-.agent-free-line-halo {
-  opacity: 0.26;
-  animation: agentFreeDrawLine 850ms cubic-bezier(0.22, 1, 0.36, 1) 650ms both;
+.agent-free-draw-inner {
+  animation: agentFreeStrokeDraw 760ms cubic-bezier(0.22, 1, 0.36, 1) 960ms both;
 }
 
-@keyframes agentFreeDrawLine {
+.agent-free-draw-nib {
+  animation: agentFreeStrokeDraw 760ms cubic-bezier(0.22, 1, 0.36, 1) 1020ms both;
+}
+
+.agent-free-draw-slit {
+  animation: agentFreeStrokeDraw 420ms cubic-bezier(0.22, 1, 0.36, 1) 1260ms both;
+}
+
+.agent-free-draw-wing {
+  animation: agentFreeStrokeDraw 800ms cubic-bezier(0.22, 1, 0.36, 1) 940ms both;
+}
+
+.agent-free-draw-wing-sub {
+  animation: agentFreeStrokeDraw 600ms cubic-bezier(0.22, 1, 0.36, 1) 1060ms both;
+}
+
+@keyframes agentFreeStrokeDraw {
   0% {
     stroke-dashoffset: 100;
   }
@@ -2850,116 +2790,156 @@ html[data-theme="dark"] .agent-free-entrance {
   }
 }
 
-.agent-free-flourish {
+.agent-free-nib-dot {
   transform-box: fill-box;
   transform-origin: center;
-  opacity: 0;
+  animation: agentFreePopIn 320ms cubic-bezier(0.22, 1, 0.36, 1) 1360ms both;
 }
 
-.agent-free-flourish-start {
-  animation: agentFreeFlourishIn 280ms cubic-bezier(0.22, 1, 0.36, 1) 650ms both;
+.agent-free-finials {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: agentFreeFinialsIn 380ms cubic-bezier(0.22, 1, 0.36, 1) 1460ms both;
 }
 
-.agent-free-flourish-end {
-  animation: agentFreeFlourishIn 280ms cubic-bezier(0.22, 1, 0.36, 1) 1380ms both;
-}
-
-@keyframes agentFreeFlourishIn {
+@keyframes agentFreePopIn {
   0% {
     opacity: 0;
-    transform: scale(0.35);
+    transform: scale(0.25);
   }
   100% {
-    opacity: 0.96;
+    opacity: 1;
     transform: scale(1);
   }
 }
 
-/* 5 golden stardust specks rising slowly ~44px over ~1100ms with staggered starts */
-.agent-free-mote {
-  transform-box: fill-box;
-  transform-origin: center;
-  opacity: 0;
-  fill: var(--free-mote);
-}
-
-.agent-free-mote-1 {
-  fill: var(--free-mote-bright);
-  animation: agentFreeMoteDriftA 1100ms cubic-bezier(0.22, 1, 0.36, 1) 760ms both;
-}
-
-.agent-free-mote-2 {
-  animation: agentFreeMoteDriftB 1100ms cubic-bezier(0.22, 1, 0.36, 1) 880ms both;
-}
-
-.agent-free-mote-3 {
-  fill: var(--free-mote-bright);
-  animation: agentFreeMoteDriftA 1100ms cubic-bezier(0.22, 1, 0.36, 1) 1000ms both;
-}
-
-.agent-free-mote-4 {
-  animation: agentFreeMoteDriftB 1100ms cubic-bezier(0.22, 1, 0.36, 1) 1120ms both;
-}
-
-.agent-free-mote-5 {
-  fill: var(--free-mote-bright);
-  animation: agentFreeMoteDriftA 1100ms cubic-bezier(0.22, 1, 0.36, 1) 1240ms both;
-}
-
-@keyframes agentFreeMoteDriftA {
+@keyframes agentFreeFinialsIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 2px, 0) scale(0.68);
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+}
+
+.agent-free-title {
+  margin-top: 12px;
+  font-size: clamp(3.25rem, 11vw, 4.25rem);
+  font-weight: 700;
+  line-height: 1.05;
+  color: #f5dfb0;
+  letter-spacing: 0.01em;
+  text-shadow:
+    0 2px 26px rgba(201, 160, 99, 0.38),
+    0 0 8px rgba(247, 227, 181, 0.2);
+  animation: agentFreeTitleRise 520ms cubic-bezier(0.22, 1, 0.36, 1) 1150ms both;
+}
+
+.agent-free-subtitle {
+  margin-top: 8px;
+  font-size: clamp(0.95rem, 3.2vw, 1.08rem);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: #c9a063;
+  animation: agentFreeSubtitleRise 520ms cubic-bezier(0.22, 1, 0.36, 1) 1350ms both;
+}
+
+@keyframes agentFreeTitleRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes agentFreeSubtitleRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 8 golden ember/stardust <circle> specks rising slowly across the dark canvas */
+.agent-free-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.agent-free-ember {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  overflow: visible;
+}
+
+.agent-free-ember-drift-a {
+  animation-name: agentFreeEmberDriftA;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.agent-free-ember-drift-b {
+  animation-name: agentFreeEmberDriftB;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+@keyframes agentFreeEmberDriftA {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.6);
   }
   20% {
-    opacity: 0.92;
-    transform: translate3d(-2px, -9px, 0) scale(1);
+    opacity: 0.9;
+    transform: translate3d(-4px, -14px, 0) scale(1);
   }
-  65% {
-    opacity: 0.68;
-    transform: translate3d(-5px, -31px, 0) scale(0.9);
+  68% {
+    opacity: 0.65;
+    transform: translate3d(-9px, -62px, 0) scale(0.88);
   }
   100% {
     opacity: 0;
-    transform: translate3d(-8px, -45px, 0) scale(0.72);
+    transform: translate3d(-14px, -96px, 0) scale(0.65);
   }
 }
 
-@keyframes agentFreeMoteDriftB {
+@keyframes agentFreeEmberDriftB {
   0% {
     opacity: 0;
-    transform: translate3d(0, 2px, 0) scale(0.64);
+    transform: translate3d(0, 8px, 0) scale(0.58);
   }
   22% {
     opacity: 0.78;
-    transform: translate3d(2px, -10px, 0) scale(1);
+    transform: translate3d(5px, -16px, 0) scale(1);
   }
   68% {
     opacity: 0.56;
-    transform: translate3d(5px, -32px, 0) scale(0.88);
+    transform: translate3d(10px, -58px, 0) scale(0.86);
   }
   100% {
     opacity: 0;
-    transform: translate3d(7px, -43px, 0) scale(0.7);
+    transform: translate3d(14px, -88px, 0) scale(0.62);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agent-free-sweep {
-    animation: none !important;
-    transform: none !important;
-  }
-
-  .agent-free-edge-trail,
-  .agent-free-edge-ribbon,
-  .agent-free-edge-core,
-  .agent-free-ink-stage {
+  .agent-free-blade-track,
+  .agent-free-embers,
+  .agent-free-emblem-wrap,
+  .agent-free-title,
+  .agent-free-subtitle {
     display: none !important;
-  }
-
-  .agent-free-veil {
-    animation: none !important;
-    opacity: 1 !important;
   }
 
   .agent-free-entrance {
@@ -2972,7 +2952,7 @@ html[data-theme="dark"] .agent-free-entrance {
     opacity: 0;
   }
   45% {
-    opacity: 0.85;
+    opacity: 0.75;
   }
   100% {
     opacity: 0;
