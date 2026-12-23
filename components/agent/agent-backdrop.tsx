@@ -17,6 +17,11 @@ export const AgentBackdrop = memo(function AgentBackdrop({
 }) {
   return (
     <>
+      {/* Fixed full-bleed wash that also covers the bottom safe-area inset */}
+      <div
+        aria-hidden="true"
+        className="agent-aurora-bleed pointer-events-none fixed inset-x-0 top-0 z-0"
+      />
       {/* Silky layered top Aurora mesh with soft canvas dissolve */}
       <div
         aria-hidden="true"
