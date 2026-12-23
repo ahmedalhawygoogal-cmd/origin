@@ -2733,16 +2733,14 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
 }
 
-/* ── Golden Folio / Fountain Pen Nib Free-Mode Entrance ───────────────
-   Opaque full-screen folio that mounts only for a free-mode entrance and
-   unmounts right after the curtains open. All motion is transform, opacity,
-   clip-path or SVG stroke-dashoffset; no blur filters or canvas. */
+/* ── Golden Folio / Engraved Seal Free-Mode Entrance ───────────────────
+   3.2s one-shot. Motion uses only transform, opacity, clip-path and SVG
+   stroke-dashoffset; no blur filters and no canvas. */
 .agent-free-entrance {
-  --free-gold: color-mix(in srgb, #f7e1af 68%, var(--mode-accent-bright) 32%);
-  --free-gold-soft: color-mix(in srgb, #f9ead0 58%, var(--mode-accent-bright) 42%);
-  --free-paper: #f8edd7;
-  --free-canvas: #0c0805;
-  --free-canvas-high: #1b1209;
+  --free-gold: #c9a063;
+  --free-gold-bright: #e8c991;
+  --free-ivory: #f3dfb8;
+  --free-obsidian: #0c0a07;
   position: fixed;
   inset-inline: 0;
   top: 0;
@@ -2752,86 +2750,46 @@ html[data-theme="dark"] .agent-aurora-bloom {
   pointer-events: none;
   isolation: isolate;
   contain: layout paint;
-  color: var(--free-paper);
+  color: var(--free-ivory);
 }
 
-html[data-theme="dark"] .agent-free-entrance {
-  --free-paper: #f3e5c8;
-  --free-canvas: #080604;
-  --free-canvas-high: #130d07;
-}
-
-.agent-free-curtain {
+/* Beat 1 + Beat 3: opaque obsidian veil with one wide silky gold radial
+   glow. It fades in during the first 0.65s, then dissolves through a
+   feathered fade and radial iris from 2.35s to 3.20s. */
+.agent-free-veil {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: calc(50% + 1px);
+  inset: 0;
   pointer-events: none;
-  background-color: var(--free-canvas);
-  background-repeat: no-repeat;
+  background-color: var(--free-obsidian);
+  background-image: radial-gradient(
+    ellipse 82% 68% at 50% 47%,
+    rgba(201, 160, 99, 0.13) 0%,
+    rgba(201, 160, 99, 0.06) 32%,
+    rgba(201, 160, 99, 0.02) 60%,
+    rgba(201, 160, 99, 0) 85%
+  );
+  opacity: 0;
+  transform: scale(1.045);
+  clip-path: circle(150% at 50% 50%);
+  will-change: opacity, transform, clip-path;
+  animation: agentFreeVeil 3200ms linear 0ms both;
 }
 
-.agent-free-curtain-l {
-  left: 0;
-  background-image:
-    radial-gradient(
-      ellipse 130% 72% at 100% 46%,
-      color-mix(in srgb, var(--mode-accent) 30%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent) 12%, transparent) 34%,
-      transparent 68%
-    ),
-    linear-gradient(
-      180deg,
-      var(--free-canvas-high) 0%,
-      var(--free-canvas) 58%,
-      #050403 100%
-    );
-  animation: agentFreeCurtainL 1060ms cubic-bezier(0.76, 0, 0.24, 1) 2280ms both;
-}
-
-.agent-free-curtain-r {
-  right: 0;
-  background-image:
-    radial-gradient(
-      ellipse 130% 72% at 0% 46%,
-      color-mix(in srgb, var(--mode-accent) 30%, transparent) 0%,
-      color-mix(in srgb, var(--mode-accent) 12%, transparent) 34%,
-      transparent 68%
-    ),
-    linear-gradient(
-      180deg,
-      var(--free-canvas-high) 0%,
-      var(--free-canvas) 58%,
-      #050403 100%
-    );
-  animation: agentFreeCurtainR 1060ms cubic-bezier(0.76, 0, 0.24, 1) 2280ms both;
-}
-
-.agent-free-curtain-l::after,
-.agent-free-curtain-r::after {
+/* Static fine grain breaks up any gradient banding on phone screens. */
+.agent-free-veil::after {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in srgb, var(--free-gold) 55%, transparent) 20%,
-    color-mix(in srgb, var(--free-gold) 82%, #ffffff 18%) 50%,
-    color-mix(in srgb, var(--free-gold) 55%, transparent) 80%,
-    transparent 100%
-  );
-  opacity: 0.4;
+  inset: 0;
   pointer-events: none;
-}
-
-.agent-free-curtain-l::after {
-  right: 0;
-}
-
-.agent-free-curtain-r::after {
-  left: 0;
+  opacity: 0.5;
+  background-image:
+    radial-gradient(rgba(255, 244, 214, 0.05) 0.55px, transparent 0.65px),
+    repeating-linear-gradient(
+      118deg,
+      rgba(255, 255, 255, 0.014) 0 1px,
+      transparent 1px 5px
+    );
+  background-size: 3px 3px, auto;
 }
 
 .agent-free-stage {
@@ -2846,51 +2804,8 @@ html[data-theme="dark"] .agent-free-entrance {
     max(1rem, env(safe-area-inset-bottom, 0px))
     max(1rem, env(safe-area-inset-left, 0px));
   pointer-events: none;
-  animation: agentFreeStageExit 700ms cubic-bezier(0.4, 0, 0.2, 1) 2080ms both;
-}
-
-.agent-free-glow {
-  position: absolute;
-  inset: -12%;
-  pointer-events: none;
-  opacity: 0;
-}
-
-.agent-free-glow-a {
-  background: radial-gradient(
-    ellipse 54% 42% at 50% 38%,
-    color-mix(in srgb, #ffe9b8 22%, transparent) 0%,
-    color-mix(in srgb, var(--mode-accent-bright) 12%, transparent) 26%,
-    color-mix(in srgb, var(--mode-accent) 5%, transparent) 48%,
-    transparent 72%
-  );
-  animation: agentFreeGlowIn 1700ms ease-out 120ms both;
-}
-
-.agent-free-glow-b {
-  background: radial-gradient(
-    ellipse 80% 36% at 50% 104%,
-    color-mix(in srgb, var(--mode-accent-bright) 28%, transparent) 0%,
-    color-mix(in srgb, var(--mode-accent) 14%, transparent) 34%,
-    color-mix(in srgb, var(--mode-accent) 4%, transparent) 58%,
-    transparent 78%
-  );
-  animation: agentFreeGlowIn 1800ms ease-out 360ms both;
-}
-
-.agent-free-grain {
-  position: absolute;
-  inset: 0;
-  opacity: 0.55;
-  pointer-events: none;
-  background-image:
-    radial-gradient(rgba(255, 244, 214, 0.055) 0.55px, transparent 0.65px),
-    repeating-linear-gradient(
-      118deg,
-      rgba(255, 255, 255, 0.018) 0 1px,
-      transparent 1px 5px
-    );
-  background-size: 3px 3px, auto;
+  will-change: transform, opacity;
+  animation: agentFreeStage 3200ms linear 0ms both;
 }
 
 .agent-free-dust {
@@ -2909,438 +2824,218 @@ html[data-theme="dark"] .agent-free-entrance {
   border-radius: 999px;
   background: radial-gradient(
     circle,
-    color-mix(in srgb, #fff4d4 84%, var(--mode-accent-bright) 16%) 0%,
-    color-mix(in srgb, var(--mode-accent-bright) 66%, transparent) 42%,
-    transparent 72%
+    color-mix(in srgb, #fff4d4 84%, var(--free-gold-bright) 16%) 0%,
+    color-mix(in srgb, var(--free-gold-bright) 62%, transparent) 44%,
+    transparent 74%
   );
   opacity: 0;
   animation: agentFreeMote var(--free-duration) cubic-bezier(0.22, 0.68, 0.32, 1) var(--free-delay) both;
 }
 
-.agent-free-mote-streak {
-  width: calc(var(--free-size) * 0.55);
-  height: calc(var(--free-size) * 3.4);
-  border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in srgb, #fff4d4 72%, var(--mode-accent-bright) 28%) 46%,
-    transparent 100%
-  );
-  rotate: -24deg;
-}
-
-.agent-free-seam {
-  position: absolute;
-  z-index: 1;
-  top: 7%;
-  bottom: 7%;
-  left: 50%;
-  width: 1px;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in srgb, var(--free-gold) 48%, transparent) 18%,
-    color-mix(in srgb, #fff4d8 86%, var(--free-gold) 14%) 50%,
-    color-mix(in srgb, var(--free-gold) 48%, transparent) 82%,
-    transparent 100%
-  );
-  opacity: 0;
-  transform: translate3d(-50%, 0, 0) scaleY(0);
-  transform-origin: center;
-  animation: agentFreeSeam 2200ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
-}
-
-.agent-free-folio {
+.agent-free-seal {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: min(86vw, 372px);
-  max-width: calc(100vw - 2rem);
-  padding: clamp(1.15rem, 4.2dvh, 2.45rem) clamp(0.95rem, 5vw, 2rem);
-  border: 1px solid color-mix(in srgb, var(--free-gold) 42%, transparent);
-  border-radius: clamp(18px, 5.5vw, 28px);
-  background:
-    radial-gradient(
-      ellipse 86% 44% at 50% 18%,
-      color-mix(in srgb, #ffedc4 10%, transparent) 0%,
-      color-mix(in srgb, #ffedc4 3%, transparent) 42%,
-      transparent 72%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, #fff1d2 5%, transparent) 0%,
-      color-mix(in srgb, #fff1d2 1.5%, transparent) 54%,
-      rgba(0, 0, 0, 0.14) 100%
-    );
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #fff6dd 18%, transparent),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.28),
-    0 24px 70px -30px rgba(0, 0, 0, 0.88);
   opacity: 0;
-  transform: translate3d(0, 14px, 0) scale(0.96);
-  animation: agentFreeFolioIn 900ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  transform: translate3d(0, 10px, 0) scale(0.97);
+  animation: agentFreeSealIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 400ms both;
 }
 
-.agent-free-folio::before {
-  content: "";
+.agent-free-halo {
   position: absolute;
-  inset: 7px;
-  border: 1px solid color-mix(in srgb, var(--free-gold) 16%, transparent);
-  border-radius: clamp(12px, 4vw, 22px);
-  pointer-events: none;
-}
-
-.agent-free-corner {
-  position: absolute;
-  width: clamp(13px, 3.6vw, 18px);
-  height: clamp(13px, 3.6vw, 18px);
-  border: 0 solid color-mix(in srgb, var(--free-gold) 72%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  animation: agentFreeCornerIn 520ms ease-out 520ms both;
-}
-
-.agent-free-corner-tl {
-  top: 12px;
-  left: 12px;
-  border-top-width: 1px;
-  border-left-width: 1px;
-  border-top-left-radius: 5px;
-}
-
-.agent-free-corner-tr {
-  top: 12px;
-  right: 12px;
-  border-top-width: 1px;
-  border-right-width: 1px;
-  border-top-right-radius: 5px;
-}
-
-.agent-free-corner-bl {
-  bottom: 12px;
-  left: 12px;
-  border-bottom-width: 1px;
-  border-left-width: 1px;
-  border-bottom-left-radius: 5px;
-}
-
-.agent-free-corner-br {
-  bottom: 12px;
-  right: 12px;
-  border-bottom-width: 1px;
-  border-right-width: 1px;
-  border-bottom-right-radius: 5px;
-}
-
-.agent-free-emblem {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: clamp(106px, 19dvh, 154px);
+  z-index: 0;
+  top: 34%;
+  left: 50%;
+  width: min(122%, 360px);
   aspect-ratio: 1;
-  opacity: 0;
-  transform: translate3d(0, 10px, 0) scale(0.88);
-  animation: agentFreeEmblemIn 880ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
-}
-
-.agent-free-emblem::before {
-  content: "";
-  position: absolute;
-  inset: -20%;
+  transform: translate(-50%, -50%);
   border-radius: 50%;
+  pointer-events: none;
   background: radial-gradient(
     circle,
-    color-mix(in srgb, var(--mode-accent-bright) 24%, transparent) 0%,
-    color-mix(in srgb, var(--mode-accent) 12%, transparent) 34%,
-    color-mix(in srgb, var(--mode-accent) 4%, transparent) 54%,
-    transparent 72%
+    rgba(232, 201, 145, 0.14) 0%,
+    rgba(201, 160, 99, 0.07) 38%,
+    rgba(201, 160, 99, 0.02) 62%,
+    transparent 78%
   );
   opacity: 0;
-  transform: scale(0.72);
-  pointer-events: none;
-  animation: agentFreeHalo 1500ms ease-out 360ms both;
+  animation: agentFreeHalo 780ms ease-in-out 1320ms both;
 }
 
-.agent-free-nib-svg {
+.agent-free-seal-svg {
   position: relative;
   z-index: 1;
-  width: auto;
-  height: 100%;
+  display: block;
+  width: clamp(196px, min(72vw, 36dvh), 316px);
+  height: auto;
   overflow: visible;
 }
 
-.agent-free-nib-stop-a {
-  stop-color: color-mix(in srgb, #fff6dd 74%, var(--mode-accent-bright) 26%);
-}
-
-.agent-free-nib-stop-b {
-  stop-color: color-mix(in srgb, var(--mode-accent-bright) 72%, var(--mode-accent) 28%);
-}
-
-.agent-free-nib-stop-c {
-  stop-color: color-mix(in srgb, var(--mode-accent) 66%, #7a5220 34%);
-}
-
-.agent-free-nib-body {
-  fill-opacity: 0.16;
-  opacity: 0;
-  animation: agentFreeNibFill 1100ms ease-out 700ms both;
-}
-
-.agent-free-nib-line {
+/* All engraved strokes draw in with stroke-dashoffset, then stay crisp. */
+.agent-free-stroke {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: agentFreeDraw 1000ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: agentFreeDraw 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.agent-free-tick {
+  stroke-width: 1.8;
+  stroke: color-mix(in srgb, var(--free-gold) 78%, transparent);
+  animation-duration: 420ms;
+  animation-delay: 580ms;
+}
+
+.agent-free-hairline {
+  stroke-width: 1.8;
+  stroke: color-mix(in srgb, var(--free-gold) 82%, transparent);
+  animation-duration: 460ms;
+  animation-delay: 640ms;
+}
+
+.agent-free-diamond-outer {
+  stroke-width: 2.2;
+  stroke: var(--free-gold);
+  animation-duration: 680ms;
+  animation-delay: 400ms;
+}
+
+.agent-free-diamond-inner {
+  stroke-width: 2;
+  stroke: var(--free-gold-bright);
+  opacity: 0.86;
+  animation-duration: 620ms;
+  animation-delay: 500ms;
+}
+
+.agent-free-nib-body {
+  fill-opacity: 0.12;
+  opacity: 0;
+  animation: agentFreeFadeIn 520ms ease-out 620ms both;
 }
 
 .agent-free-nib-outline {
-  stroke-width: 1.5;
-  animation-duration: 1200ms;
-  animation-delay: 180ms;
+  stroke-width: 3.1;
+  stroke: url(#agent-free-nib-gold);
+  animation-duration: 720ms;
+  animation-delay: 560ms;
 }
 
 .agent-free-nib-inner {
-  stroke-width: 1.05;
-  opacity: 0.82;
-  animation-duration: 900ms;
-  animation-delay: 520ms;
+  stroke-width: 2.8;
+  stroke: url(#agent-free-nib-gold);
+  opacity: 0.84;
+  animation-duration: 460ms;
+  animation-delay: 780ms;
 }
 
 .agent-free-nib-slit {
-  stroke-width: 1.25;
-  animation-duration: 620ms;
-  animation-delay: 760ms;
+  stroke-width: 3;
+  stroke: url(#agent-free-nib-gold);
+  animation-duration: 320ms;
+  animation-delay: 920ms;
 }
 
 .agent-free-nib-hole {
-  stroke-width: 1.3;
-  animation-duration: 420ms;
-  animation-delay: 900ms;
-}
-
-.agent-free-nib-detail {
-  stroke-width: 0.9;
-  opacity: 0.72;
-  animation-duration: 620ms;
+  stroke-width: 2.9;
+  stroke: url(#agent-free-nib-gold);
+  animation-duration: 260ms;
   animation-delay: 980ms;
 }
 
-.agent-free-ring {
-  fill: none;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: agentFreeDraw 1300ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.agent-free-ring-outer {
-  stroke-width: 0.85;
-  opacity: 0.42;
-  animation-delay: 160ms;
-}
-
-.agent-free-ring-inner {
-  stroke-width: 0.55;
-  opacity: 0.24;
-  animation-delay: 420ms;
-}
-
-.agent-free-spark {
-  position: absolute;
-  z-index: 2;
-  width: clamp(7px, 1.8vw, 10px);
-  aspect-ratio: 1;
-  background: linear-gradient(
-    135deg,
-    #fff8e6 0%,
-    var(--mode-accent-bright) 52%,
-    transparent 100%
-  );
-  clip-path: polygon(
-    50% 0%,
-    61% 39%,
-    100% 50%,
-    61% 61%,
-    50% 100%,
-    39% 61%,
-    0% 50%,
-    39% 39%
-  );
-  opacity: 0;
-  pointer-events: none;
-}
-
-.agent-free-spark-a {
-  top: 9%;
-  right: 12%;
-  animation: agentFreeSpark 1600ms ease-in-out 920ms both;
-}
-
-.agent-free-spark-b {
-  bottom: 13%;
-  left: 10%;
-  width: clamp(5px, 1.4vw, 7px);
-  animation: agentFreeSpark 1400ms ease-in-out 1240ms both;
-}
-
-.agent-free-kicker {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  margin-top: clamp(0.1rem, 1dvh, 0.5rem);
-  font-family: var(--font-modern);
-  font-size: clamp(0.68rem, 1.7dvh, 0.78rem);
-  font-weight: 600;
-  color: color-mix(in srgb, var(--free-gold) 86%, #ffffff 14%);
-  opacity: 0;
-  transform: translate3d(0, 6px, 0);
-  animation: agentFreeKickerIn 680ms cubic-bezier(0.22, 1, 0.36, 1) 620ms both;
-}
-
-.agent-free-kicker-line {
-  display: block;
-  width: clamp(14px, 4vw, 26px);
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--free-gold) 72%, transparent),
-    transparent
-  );
-  transform: scaleX(0);
-  transform-origin: center;
-  animation: agentFreeLineGrow 700ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both;
-}
-
-.agent-free-wordmark-wrap {
-  display: block;
-  margin-top: clamp(0.1rem, 1.4dvh, 0.55rem);
-  padding-inline: 0.08em;
-  line-height: 1;
+.agent-free-nib-detail {
+  stroke-width: 2.4;
+  stroke: url(#agent-free-nib-gold);
+  opacity: 0.74;
+  animation-duration: 340ms;
+  animation-delay: 1020ms;
 }
 
 .agent-free-wordmark {
+  position: relative;
+  z-index: 1;
   display: block;
-  font-family: var(--font-ruqaa);
-  font-size: clamp(4.3rem, min(27vw, 16.5dvh), 8.6rem);
-  font-weight: 400;
-  line-height: 0.95;
-  background: linear-gradient(
-    108deg,
-    #f4dca6 0%,
-    #c9924a 20%,
-    #fff3d5 38%,
-    #d5a45b 55%,
-    #f7e4b8 73%,
-    #b37e33 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  margin-top: -0.15rem;
+  font-family: var(--font-modern);
+  font-size: clamp(3.7rem, min(23vw, 13.5dvh), 7rem);
+  font-weight: 600;
+  line-height: 1.05;
+  color: #f3dfb8;
+  text-shadow:
+    0 0 20px rgba(232, 201, 145, 0.34),
+    0 1px 0 rgba(255, 244, 224, 0.16);
   opacity: 0;
-  clip-path: inset(0 0 106% 0);
-  transform: translate3d(0, 0.12em, 0) scale(0.96);
-  animation: agentFreeWordmarkIn 1080ms cubic-bezier(0.16, 1, 0.3, 1) 700ms both;
-}
-
-.agent-free-rule {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  width: min(62%, 170px);
-  margin-top: clamp(0.15rem, 1.1dvh, 0.5rem);
-}
-
-.agent-free-rule-line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--free-gold) 78%, transparent),
-    transparent
-  );
-  transform: scaleX(0);
-  transform-origin: center;
-  animation: agentFreeRuleGrow 760ms cubic-bezier(0.22, 1, 0.36, 1) 1120ms both;
-}
-
-.agent-free-rule-diamond {
-  width: 6px;
-  height: 6px;
-  border: 1px solid color-mix(in srgb, var(--free-gold) 78%, transparent);
-  background: color-mix(in srgb, var(--free-gold) 34%, transparent);
-  opacity: 0;
-  transform: rotate(45deg) scale(0);
-  animation: agentFreeDiamondIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 1320ms both;
+  clip-path: inset(0 0 104% 0);
+  transform: translate3d(0, 0.08em, 0) scale(0.97);
+  animation: agentFreeWordmarkIn 620ms cubic-bezier(0.22, 1, 0.36, 1) 820ms both;
 }
 
 .agent-free-tagline {
-  margin: clamp(0.35rem, 1.1dvh, 0.65rem) 0 0;
+  position: relative;
+  z-index: 1;
+  margin: clamp(0.35rem, 1dvh, 0.6rem) 0 0;
   font-family: var(--font-literary);
-  font-size: clamp(1rem, 3.2dvh, 1.55rem);
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--free-paper);
-  text-shadow: 0 0 22px color-mix(in srgb, var(--mode-accent-bright) 38%, transparent);
+  font-size: clamp(1.02rem, 2.6dvh, 1.32rem);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  color: rgba(201, 160, 99, 0.85);
   opacity: 0;
-  transform: translate3d(0, 8px, 0);
-  animation: agentFreeTaglineIn 780ms cubic-bezier(0.22, 1, 0.36, 1) 1280ms both;
+  transform: translate3d(0, 6px, 0);
+  animation: agentFreeTaglineIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 980ms both;
 }
 
-@keyframes agentFreeCurtainL {
+@keyframes agentFreeVeil {
   0% {
-    transform: translate3d(0, 0, 0);
+    opacity: 0;
+    transform: scale(1.045);
+    clip-path: circle(150% at 50% 50%);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  20.3125% {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: circle(150% at 50% 50%);
+    animation-timing-function: linear;
+  }
+  73.4375% {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: circle(150% at 50% 50%);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
   100% {
-    transform: translate3d(-102%, 0, 0);
+    opacity: 0;
+    transform: scale(1.02);
+    clip-path: circle(0% at 50% 50%);
   }
 }
 
-@keyframes agentFreeCurtainR {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(102%, 0, 0);
-  }
-}
-
-@keyframes agentFreeStageExit {
-  0% {
+@keyframes agentFreeStage {
+  0%,
+  67.1875% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  79.6875% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(1.03);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -1.8%, 0) scale(1.035);
+    transform: translate3d(0, -10px, 0) scale(1.03);
   }
 }
 
-@keyframes agentFreeFolioIn {
+@keyframes agentFreeSealIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.96);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes agentFreeEmblemIn {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.88);
+    transform: translate3d(0, 10px, 0) scale(0.97);
   }
   100% {
     opacity: 1;
@@ -3350,76 +3045,13 @@ html[data-theme="dark"] .agent-free-entrance {
 
 @keyframes agentFreeHalo {
   0% {
-    opacity: 0;
-    transform: scale(0.72);
+    opacity: 0.58;
   }
-  40% {
-    opacity: 0.86;
-    transform: scale(1);
+  52% {
+    opacity: 0.9;
   }
   100% {
-    opacity: 0.68;
-    transform: scale(1.08);
-  }
-}
-
-@keyframes agentFreeGlowIn {
-  0% {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-  45% {
-    opacity: 0.92;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0.74;
-    transform: scale(1.03);
-  }
-}
-
-@keyframes agentFreeMote {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.45);
-  }
-  20% {
-    opacity: var(--free-opacity);
-  }
-  64% {
-    opacity: 0.22;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--free-dx), var(--free-dy), 0) scale(1.08);
-  }
-}
-
-@keyframes agentFreeSeam {
-  0% {
-    opacity: 0;
-    transform: translate3d(-50%, 0, 0) scaleY(0);
-  }
-  18% {
-    opacity: 0.48;
-    transform: translate3d(-50%, 0, 0) scaleY(1);
-  }
-  78% {
-    opacity: 0.26;
-    transform: translate3d(-50%, 0, 0) scaleY(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(-50%, 0, 0) scaleY(1.04);
-  }
-}
-
-@keyframes agentFreeCornerIn {
-  0% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
+    opacity: 0.66;
   }
 }
 
@@ -3432,7 +3064,7 @@ html[data-theme="dark"] .agent-free-entrance {
   }
 }
 
-@keyframes agentFreeNibFill {
+@keyframes agentFreeFadeIn {
   0% {
     opacity: 0;
   }
@@ -3441,26 +3073,23 @@ html[data-theme="dark"] .agent-free-entrance {
   }
 }
 
-@keyframes agentFreeSpark {
+@keyframes agentFreeWordmarkIn {
   0% {
     opacity: 0;
-    transform: scale(0.2);
+    clip-path: inset(0 0 104% 0);
+    transform: translate3d(0, 0.08em, 0) scale(0.97);
   }
-  35% {
-    opacity: 0.95;
-    transform: scale(1.12);
-  }
-  65% {
-    opacity: 0.5;
-    transform: scale(0.82);
+  36% {
+    opacity: 1;
   }
   100% {
-    opacity: 0;
-    transform: scale(0.3);
+    opacity: 1;
+    clip-path: inset(-10% -8% -10% -8%);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-@keyframes agentFreeKickerIn {
+@keyframes agentFreeTaglineIn {
   0% {
     opacity: 0;
     transform: translate3d(0, 6px, 0);
@@ -3471,78 +3100,46 @@ html[data-theme="dark"] .agent-free-entrance {
   }
 }
 
-@keyframes agentFreeLineGrow {
+@keyframes agentFreeMote {
   0% {
-    transform: scaleX(0);
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.5);
+  }
+  18% {
+    opacity: var(--free-opacity);
+  }
+  68% {
+    opacity: 0.16;
   }
   100% {
-    transform: scaleX(1);
+    opacity: 0;
+    transform: translate3d(var(--free-dx), var(--free-dy), 0) scale(1);
   }
 }
 
-@keyframes agentFreeWordmarkIn {
+@keyframes agentFreeReducedFade {
   0% {
     opacity: 0;
-    clip-path: inset(0 0 106% 0);
-    transform: translate3d(0, 0.12em, 0) scale(0.96);
   }
   38% {
     opacity: 1;
   }
   100% {
-    opacity: 1;
-    clip-path: inset(-10% -8% -10% -8%);
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes agentFreeRuleGrow {
-  0% {
-    transform: scaleX(0);
-  }
-  100% {
-    transform: scaleX(1);
-  }
-}
-
-@keyframes agentFreeDiamondIn {
-  0% {
     opacity: 0;
-    transform: rotate(45deg) scale(0);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(45deg) scale(1);
-  }
-}
-
-@keyframes agentFreeTaglineIn {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
 @media (max-height: 620px) {
-  .agent-free-folio {
-    padding-top: 1rem;
-    padding-bottom: 1rem;
-  }
-
-  .agent-free-emblem {
-    width: clamp(86px, 17dvh, 120px);
+  .agent-free-seal-svg {
+    width: clamp(168px, min(66vw, 32dvh), 250px);
   }
 
   .agent-free-wordmark {
-    font-size: clamp(3.6rem, min(24vw, 14dvh), 6rem);
+    font-size: clamp(3.2rem, min(21vw, 12.5dvh), 5.5rem);
   }
 
   .agent-free-tagline {
-    font-size: clamp(0.95rem, 3dvh, 1.25rem);
+    font-size: clamp(0.98rem, 2.4dvh, 1.15rem);
   }
 }
 
@@ -3550,8 +3147,14 @@ html[data-motion="none"] .agent-free-entrance {
   display: none !important;
 }
 
+/* Reduced motion: no draw, no drift, no iris. A quick 0.2s veil fade only. */
 @media (prefers-reduced-motion: reduce) {
-  .agent-free-entrance {
+  .agent-free-veil {
+    animation: agentFreeReducedFade 220ms ease-out 0ms both !important;
+    will-change: auto;
+  }
+
+  .agent-free-stage {
     display: none !important;
   }
 }

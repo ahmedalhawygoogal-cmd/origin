@@ -194,8 +194,10 @@ const TEXTAREA_MAX_HEIGHT = 160;
 /** Tide handoff lands ~41% into the 1320ms lead sheet; cleanup clears the 1620ms glaze. */
 const MODE_WAVE_THEME_DELAY_MS = 540;
 const MODE_WAVE_CLEANUP_MS = 1680;
-/** Free mode's Golden Folio Reveal runs 3400ms total; unmount cleanly at 3450ms. */
-const FREE_MODE_WAVE_CLEANUP_MS = 3450;
+/** Free mode's Engraved Seal entrance runs 3200ms total; unmount right after at 3300ms. */
+const FREE_MODE_WAVE_CLEANUP_MS = 3300;
+/** Reduced-motion free entrance is a quick 200ms veil fade; clear shortly after. */
+const FREE_MODE_REDUCED_CLEANUP_MS = 260;
 
 const PROJECT_STARTERS: StarterItem[] = [
   {
@@ -832,7 +834,7 @@ export function AgentWorkspace() {
       const reduce =
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce) {
+      if (reduce && nextMode !== "free") {
         setVisualMode(nextMode);
         return;
       }
@@ -865,7 +867,11 @@ export function AgentWorkspace() {
       }
 
       const cleanupMs =
-        nextMode === "free" ? FREE_MODE_WAVE_CLEANUP_MS : MODE_WAVE_CLEANUP_MS;
+        nextMode === "free"
+          ? reduce
+            ? FREE_MODE_REDUCED_CLEANUP_MS
+            : FREE_MODE_WAVE_CLEANUP_MS
+          : MODE_WAVE_CLEANUP_MS;
       waveTimerRef.current = window.setTimeout(() => {
         waveTimerRef.current = null;
         setModeWave((prev) => (prev?.key === key ? null : prev));

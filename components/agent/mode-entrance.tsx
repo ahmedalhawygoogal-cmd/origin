@@ -12,28 +12,16 @@ type FreeMote = {
   delay: string;
   duration: string;
   opacity: string;
-  streak?: boolean;
 };
 
 const FREE_MOTES: FreeMote[] = [
-  { x: "12%", y: "24%", size: "3px", dx: "8px", dy: "-22px", delay: "120ms", duration: "2100ms", opacity: "0.72" },
-  { x: "20%", y: "58%", size: "2px", dx: "-6px", dy: "-16px", delay: "480ms", duration: "1900ms", opacity: "0.46" },
-  { x: "27%", y: "34%", size: "5px", dx: "10px", dy: "-28px", delay: "760ms", duration: "2300ms", opacity: "0.34", streak: true },
-  { x: "33%", y: "74%", size: "2px", dx: "5px", dy: "-18px", delay: "240ms", duration: "2000ms", opacity: "0.5" },
-  { x: "39%", y: "17%", size: "2px", dx: "-4px", dy: "-14px", delay: "610ms", duration: "1800ms", opacity: "0.42" },
-  { x: "45%", y: "44%", size: "1.5px", dx: "6px", dy: "-20px", delay: "940ms", duration: "2200ms", opacity: "0.62" },
-  { x: "51%", y: "28%", size: "4px", dx: "-8px", dy: "-26px", delay: "360ms", duration: "2400ms", opacity: "0.36", streak: true },
-  { x: "56%", y: "68%", size: "2px", dx: "7px", dy: "-15px", delay: "820ms", duration: "1900ms", opacity: "0.52" },
-  { x: "62%", y: "21%", size: "2.5px", dx: "-5px", dy: "-24px", delay: "180ms", duration: "2200ms", opacity: "0.58" },
-  { x: "68%", y: "52%", size: "1.5px", dx: "8px", dy: "-18px", delay: "700ms", duration: "1800ms", opacity: "0.44" },
-  { x: "74%", y: "80%", size: "4px", dx: "-10px", dy: "-20px", delay: "520ms", duration: "2300ms", opacity: "0.3", streak: true },
-  { x: "79%", y: "36%", size: "2px", dx: "5px", dy: "-16px", delay: "1020ms", duration: "2000ms", opacity: "0.5" },
-  { x: "84%", y: "63%", size: "2.5px", dx: "-7px", dy: "-24px", delay: "300ms", duration: "2100ms", opacity: "0.62" },
-  { x: "90%", y: "26%", size: "1.5px", dx: "4px", dy: "-14px", delay: "880ms", duration: "1900ms", opacity: "0.4" },
-  { x: "93%", y: "49%", size: "3px", dx: "-6px", dy: "-22px", delay: "560ms", duration: "2200ms", opacity: "0.5" },
-  { x: "16%", y: "84%", size: "1.5px", dx: "6px", dy: "-18px", delay: "1140ms", duration: "1900ms", opacity: "0.36" },
-  { x: "48%", y: "88%", size: "2px", dx: "-5px", dy: "-20px", delay: "1280ms", duration: "1800ms", opacity: "0.34" },
-  { x: "86%", y: "86%", size: "1.5px", dx: "7px", dy: "-16px", delay: "1060ms", duration: "1900ms", opacity: "0.32" },
+  { x: "22%", y: "58%", size: "2px", dx: "7px", dy: "-30px", delay: "560ms", duration: "2400ms", opacity: "0.5" },
+  { x: "30%", y: "34%", size: "2.5px", dx: "-5px", dy: "-26px", delay: "760ms", duration: "2300ms", opacity: "0.44" },
+  { x: "38%", y: "72%", size: "1.5px", dx: "6px", dy: "-24px", delay: "620ms", duration: "2200ms", opacity: "0.46" },
+  { x: "47%", y: "22%", size: "2px", dx: "-4px", dy: "-28px", delay: "900ms", duration: "2500ms", opacity: "0.52" },
+  { x: "56%", y: "64%", size: "1.5px", dx: "5px", dy: "-22px", delay: "680ms", duration: "2300ms", opacity: "0.4" },
+  { x: "68%", y: "38%", size: "2.5px", dx: "-6px", dy: "-32px", delay: "820ms", duration: "2400ms", opacity: "0.48" },
+  { x: "76%", y: "60%", size: "2px", dx: "4px", dy: "-26px", delay: "1020ms", duration: "2200ms", opacity: "0.42" },
 ];
 
 const NIB_OUTER =
@@ -42,13 +30,20 @@ const NIB_INNER =
   "M110 44 C97 44 86 51 80 62 C74 73 75 86 80 98 C88 116 100 142 110 174 C120 142 132 116 140 98 C145 86 146 73 140 62 C134 51 123 44 110 44 Z";
 
 /**
- * Full-screen Golden Folio opening for the free writing mode.
+ * Golden Folio free-mode entrance (3.2s, one-shot).
  *
- * The opaque curtains fully veil the workspace during the hero reveal. The
- * nib, rings and details draw with SVG stroke-dashoffset; typography, dust and
- * halos animate only transform/opacity/clip-path. AgentBackdrop mounts this
- * only for a free-mode switch, and the workspace unmounts it right after the
- * curtains open. Portal keeps it viewport-fixed above the app shell.
+ * Beat 1 (0.00–0.65s): an opaque warm-obsidian veil with a soft radial glow
+ * expands over the chat, hiding all previous content.
+ * Beat 2 (0.40–2.15s): the engraved seal draws (double diamonds, corner ticks,
+ * hairlines, fountain nib via stroke-dashoffset), then "حُرّ" and "ابدأ حكايتك"
+ * settle while seven dust specks drift upward. The complete mark holds steady
+ * with a single subtle breathing glow.
+ * Beat 3 (2.15–3.20s): the seal lifts and fades first, then the veil dissolves
+ * through a feathered fade and radial iris. No vertical split or curtain.
+ *
+ * All motion uses only transform, opacity, clip-path and stroke-dashoffset.
+ * The portal sits above the app shell; pointer-events stay off. AgentBackdrop
+ * mounts it only for a free-mode switch and unmounts it when the beat ends.
  */
 export const FreeModeEntrance = memo(function FreeModeEntrance() {
   if (typeof document === "undefined") return null;
@@ -60,23 +55,14 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
       data-agent-mode="free"
       aria-hidden="true"
     >
-      <div className="agent-free-curtain agent-free-curtain-l" />
-      <div className="agent-free-curtain agent-free-curtain-r" />
+      <div className="agent-free-veil" />
 
       <div className="agent-free-stage">
-        <div className="agent-free-glow agent-free-glow-a" />
-        <div className="agent-free-glow agent-free-glow-b" />
-        <div className="agent-free-grain" />
-
         <div className="agent-free-dust">
           {FREE_MOTES.map((mote, index) => (
             <span
               key={index}
-              className={
-                mote.streak
-                  ? "agent-free-mote agent-free-mote-streak"
-                  : "agent-free-mote"
-              }
+              className="agent-free-mote"
               style={
                 {
                   "--free-x": mote.x,
@@ -93,79 +79,110 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
           ))}
         </div>
 
-        <span className="agent-free-seam" />
+        <div className="agent-free-seal">
+          <span className="agent-free-halo" />
 
-        <div className="agent-free-folio">
-          <span className="agent-free-corner agent-free-corner-tl" />
-          <span className="agent-free-corner agent-free-corner-tr" />
-          <span className="agent-free-corner agent-free-corner-bl" />
-          <span className="agent-free-corner agent-free-corner-br" />
+          <svg
+            className="agent-free-seal-svg"
+            viewBox="0 0 360 360"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <defs>
+              <linearGradient
+                id="agent-free-nib-gold"
+                x1="0"
+                y1="0"
+                x2="1"
+                y2="1"
+              >
+                <stop offset="0%" stopColor="#E8C991" />
+                <stop offset="52%" stopColor="#C9A063" />
+                <stop offset="100%" stopColor="#9C7236" />
+              </linearGradient>
+            </defs>
 
-          <div className="agent-free-emblem">
-            <span className="agent-free-spark agent-free-spark-a" />
-            <span className="agent-free-spark agent-free-spark-b" />
-            <svg
-              className="agent-free-nib-svg"
-              viewBox="0 0 220 260"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <defs>
-                <linearGradient
-                  id="agent-free-nib-gold"
-                  x1="0"
-                  y1="0"
-                  x2="1"
-                  y2="1"
-                >
-                  <stop offset="0%" className="agent-free-nib-stop-a" />
-                  <stop offset="52%" className="agent-free-nib-stop-b" />
-                  <stop offset="100%" className="agent-free-nib-stop-c" />
-                </linearGradient>
-              </defs>
+            {/* Subtle corner ticks */}
+            <path
+              className="agent-free-stroke agent-free-tick"
+              d="M18 34 V18 H34"
+              pathLength="1"
+              stroke="#C9A063"
+            />
+            <path
+              className="agent-free-stroke agent-free-tick"
+              d="M326 18 H342 V34"
+              pathLength="1"
+              stroke="#C9A063"
+            />
+            <path
+              className="agent-free-stroke agent-free-tick"
+              d="M18 326 V342 H34"
+              pathLength="1"
+              stroke="#C9A063"
+            />
+            <path
+              className="agent-free-stroke agent-free-tick"
+              d="M326 342 H342 V326"
+              pathLength="1"
+              stroke="#C9A063"
+            />
 
-              <circle
-                className="agent-free-ring agent-free-ring-outer"
-                cx="110"
-                cy="130"
-                r="104"
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
-              <circle
-                className="agent-free-ring agent-free-ring-inner"
-                cx="110"
-                cy="130"
-                r="96"
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
+            {/* Horizontal hairline rules flanking the seal */}
+            <path
+              className="agent-free-stroke agent-free-hairline"
+              d="M2 180 H46"
+              pathLength="1"
+              stroke="#C9A063"
+            />
+            <path
+              className="agent-free-stroke agent-free-hairline"
+              d="M314 180 H358"
+              pathLength="1"
+              stroke="#C9A063"
+            />
 
+            {/* Double-diamond frame */}
+            <path
+              className="agent-free-stroke agent-free-diamond-outer"
+              d="M180 32 L328 180 L180 328 L32 180 Z"
+              pathLength="1"
+              stroke="#C9A063"
+            />
+            <path
+              className="agent-free-stroke agent-free-diamond-inner"
+              d="M180 54 L306 180 L180 306 L54 180 Z"
+              pathLength="1"
+              stroke="#E8C991"
+            />
+
+            {/* Central fountain pen nib */}
+            <g transform="translate(180 180) scale(0.58) translate(-110 -127)">
               <path
                 className="agent-free-nib-body"
                 d={NIB_OUTER}
                 fill="url(#agent-free-nib-gold)"
               />
               <path
-                className="agent-free-nib-line agent-free-nib-outline"
+                className="agent-free-stroke agent-free-nib-outline"
                 d={NIB_OUTER}
                 pathLength="1"
                 stroke="url(#agent-free-nib-gold)"
               />
               <path
-                className="agent-free-nib-line agent-free-nib-inner"
+                className="agent-free-stroke agent-free-nib-inner"
                 d={NIB_INNER}
                 pathLength="1"
                 stroke="url(#agent-free-nib-gold)"
               />
               <path
-                className="agent-free-nib-line agent-free-nib-slit"
+                className="agent-free-stroke agent-free-nib-slit"
                 d="M110 224 L110 123"
                 pathLength="1"
                 stroke="url(#agent-free-nib-gold)"
               />
               <circle
-                className="agent-free-nib-line agent-free-nib-hole"
+                className="agent-free-stroke agent-free-nib-hole"
                 cx="110"
                 cy="116"
                 r="7.2"
@@ -173,48 +190,21 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
                 stroke="url(#agent-free-nib-gold)"
               />
               <path
-                className="agent-free-nib-line agent-free-nib-detail"
+                className="agent-free-stroke agent-free-nib-detail"
                 d="M68 76 C78 68 88 64 100 63"
                 pathLength="1"
                 stroke="url(#agent-free-nib-gold)"
               />
               <path
-                className="agent-free-nib-line agent-free-nib-detail"
+                className="agent-free-stroke agent-free-nib-detail"
                 d="M152 76 C142 68 132 64 120 63"
                 pathLength="1"
                 stroke="url(#agent-free-nib-gold)"
               />
-              <path
-                className="agent-free-nib-line agent-free-nib-detail"
-                d="M78 120 C86 127 94 131 102 133"
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
-              <path
-                className="agent-free-nib-line agent-free-nib-detail"
-                d="M142 120 C134 127 126 131 118 133"
-                pathLength="1"
-                stroke="url(#agent-free-nib-gold)"
-              />
-            </svg>
-          </div>
+            </g>
+          </svg>
 
-          <div className="agent-free-kicker">
-            <span className="agent-free-kicker-line" />
-            <span>القلم الحر</span>
-            <span className="agent-free-kicker-line" />
-          </div>
-
-          <span className="agent-free-wordmark-wrap">
-            <span className="agent-free-wordmark">حُرّ</span>
-          </span>
-
-          <div className="agent-free-rule">
-            <span className="agent-free-rule-line" />
-            <span className="agent-free-rule-diamond" />
-            <span className="agent-free-rule-line" />
-          </div>
-
+          <span className="agent-free-wordmark">حُرّ</span>
           <p className="agent-free-tagline">ابدأ حكايتك</p>
         </div>
       </div>
