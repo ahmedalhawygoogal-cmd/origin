@@ -194,8 +194,8 @@ const TEXTAREA_MAX_HEIGHT = 160;
 /** Tide handoff lands ~41% into the 1320ms lead sheet; cleanup clears the 1620ms glaze. */
 const MODE_WAVE_THEME_DELAY_MS = 540;
 const MODE_WAVE_CLEANUP_MS = 1680;
-/** Free mode's Golden Folio Reveal runs 3200ms total; unmount cleanly at 3250ms. */
-const FREE_MODE_WAVE_CLEANUP_MS = 3250;
+/** Free mode's Golden Folio Reveal runs 3400ms total; unmount cleanly at 3450ms. */
+const FREE_MODE_WAVE_CLEANUP_MS = 3450;
 
 const PROJECT_STARTERS: StarterItem[] = [
   {
@@ -851,12 +851,18 @@ export function AgentWorkspace() {
       setModeWave({ key, mode: nextMode });
       triggerBtnPulse();
 
-      // Swap the page's mode tokens during the wet handoff, then let the swell
-      // and wet glaze finish dissolving before the layer is removed.
-      waveThemeTimerRef.current = window.setTimeout(() => {
-        waveThemeTimerRef.current = null;
-        setVisualMode(nextMode);
-      }, MODE_WAVE_THEME_DELAY_MS);
+      if (nextMode === "free") {
+        // Sync free theme tokens behind the obsidian scrim on frame 1 so the
+        // folio curtain reveals the already-matched free Aurora workspace.
+        setVisualMode("free");
+      } else {
+        // Swap the page's mode tokens during the wet handoff, then let the swell
+        // and wet glaze finish dissolving before the layer is removed.
+        waveThemeTimerRef.current = window.setTimeout(() => {
+          waveThemeTimerRef.current = null;
+          setVisualMode(nextMode);
+        }, MODE_WAVE_THEME_DELAY_MS);
+      }
 
       const cleanupMs =
         nextMode === "free" ? FREE_MODE_WAVE_CLEANUP_MS : MODE_WAVE_CLEANUP_MS;
