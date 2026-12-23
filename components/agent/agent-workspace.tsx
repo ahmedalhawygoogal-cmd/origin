@@ -194,6 +194,8 @@ const TEXTAREA_MAX_HEIGHT = 160;
 /** Tide handoff lands ~41% into the 1320ms lead sheet; cleanup clears the 1620ms glaze. */
 const MODE_WAVE_THEME_DELAY_MS = 540;
 const MODE_WAVE_CLEANUP_MS = 1680;
+/** Free mode's unhurried page-turn + first golden line runs ~2800ms. */
+const FREE_MODE_WAVE_CLEANUP_MS = 2850;
 
 const PROJECT_STARTERS: StarterItem[] = [
   {
@@ -856,10 +858,12 @@ export function AgentWorkspace() {
         setVisualMode(nextMode);
       }, MODE_WAVE_THEME_DELAY_MS);
 
+      const cleanupMs =
+        nextMode === "free" ? FREE_MODE_WAVE_CLEANUP_MS : MODE_WAVE_CLEANUP_MS;
       waveTimerRef.current = window.setTimeout(() => {
         waveTimerRef.current = null;
         setModeWave((prev) => (prev?.key === key ? null : prev));
-      }, MODE_WAVE_CLEANUP_MS);
+      }, cleanupMs);
     },
     [triggerBtnPulse],
   );
