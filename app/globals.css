@@ -2598,3 +2598,337 @@ html[data-theme="dark"] .agent-aurora-bloom {
     backdrop-filter: none;
   }
 }
+
+/* ── Free Mode Entrance: "The Blank Page & First Golden Line" (~1500ms) ─
+   Compositor-only transform, opacity & SVG stroke-dashoffset. Zero blur
+   filters, zero permanent will-change layers; unmounts right after finishing. */
+.agent-free-entrance {
+  isolation: isolate;
+  contain: layout paint;
+  --free-edge-core: #e5c98e;
+  --free-edge-tint: rgba(201, 160, 99, 0.34);
+  --free-veil-a: rgba(229, 201, 142, 0.24);
+  --free-veil-b: rgba(201, 160, 99, 0.14);
+  --free-veil-c: rgba(201, 160, 99, 0.05);
+  --free-ink-start: #9e7434;
+  --free-ink-mid: #c9a063;
+  --free-ink-end: #b5873e;
+  --free-mote: #c9a063;
+  --free-mote-bright: #e5c98e;
+  animation: agentFreeDissolve 1500ms linear both;
+}
+
+html[data-theme="dark"] .agent-free-entrance {
+  --free-edge-core: #f0d7a1;
+  --free-edge-tint: rgba(201, 160, 99, 0.28);
+  --free-veil-a: rgba(229, 201, 142, 0.14);
+  --free-veil-b: rgba(201, 160, 99, 0.08);
+  --free-veil-c: rgba(201, 160, 99, 0.025);
+  --free-ink-start: #c9a063;
+  --free-ink-mid: #e5c98e;
+  --free-ink-end: #f2dfb6;
+  --free-mote: #e5c98e;
+  --free-mote-bright: #f5e6c4;
+}
+
+/* Phase 3 (1000ms–1500ms): Graceful dissolve of entire entrance in unison */
+@keyframes agentFreeDissolve {
+  0%,
+  66% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Phase 1 (0ms–420ms): Page-turn sweep moving right edge -> left edge (RTL) */
+.agent-free-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: agentFreePageSweep 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes agentFreePageSweep {
+  0% {
+    transform: translate3d(100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.agent-free-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    270deg,
+    var(--free-veil-c) 0%,
+    var(--free-veil-b) 48%,
+    var(--free-veil-a) 100%
+  );
+  animation: agentFreeVeilFade 1500ms linear both;
+}
+
+@keyframes agentFreeVeilFade {
+  0% {
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  10% {
+    opacity: 1;
+    animation-timing-function: linear;
+  }
+  68% {
+    opacity: 0.92;
+    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Soft trailing sheer gold sheen directly behind the vertical page edge */
+.agent-free-edge-trail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(140px, 34vw);
+  background: linear-gradient(
+    90deg,
+    var(--free-edge-tint) 0%,
+    color-mix(in srgb, var(--free-edge-tint) 42%, transparent) 38%,
+    transparent 100%
+  );
+  animation: agentFreeEdgeFade 620ms linear both;
+}
+
+/* Luminous delicate antique-gold vertical edge core line */
+.agent-free-edge-core {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--free-edge-core) 60%, transparent) 10%,
+    var(--free-edge-core) 30%,
+    var(--free-edge-core) 70%,
+    color-mix(in srgb, var(--free-edge-core) 60%, transparent) 90%,
+    transparent 100%
+  );
+  box-shadow: 0 0 12px 1px var(--free-edge-tint);
+  animation: agentFreeEdgeFade 620ms linear both;
+}
+
+@keyframes agentFreeEdgeFade {
+  0% {
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  12% {
+    opacity: 1;
+    animation-timing-function: linear;
+  }
+  64% {
+    opacity: 0.92;
+    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Phase 2 (380ms–1020ms): Centered first golden ink line & flourishes */
+.agent-free-ink-stage {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(220px, 68vw);
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+  animation: agentFreeInkLift 1500ms linear both;
+}
+
+@keyframes agentFreeInkLift {
+  0%,
+  66% {
+    transform: translate3d(-50%, -50%, 0);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
+  }
+  100% {
+    transform: translate3d(-50%, calc(-50% - 5px), 0);
+  }
+}
+
+.agent-free-ink-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.agent-free-stop-start {
+  stop-color: var(--free-ink-start);
+}
+
+.agent-free-stop-mid {
+  stop-color: var(--free-ink-mid);
+}
+
+.agent-free-stop-end {
+  stop-color: var(--free-ink-end);
+}
+
+.agent-free-accent-fill {
+  fill: var(--free-ink-mid);
+}
+
+.agent-free-accent-soft {
+  fill: var(--free-edge-core);
+  opacity: 0.72;
+}
+
+.agent-free-line-core,
+.agent-free-line-halo {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.agent-free-line-core {
+  animation: agentFreeDrawLine 540ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both;
+}
+
+.agent-free-line-halo {
+  opacity: 0.22;
+  animation: agentFreeDrawLine 540ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both;
+}
+
+@keyframes agentFreeDrawLine {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.agent-free-flourish {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+
+.agent-free-flourish-start {
+  animation: agentFreeFlourishIn 220ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both;
+}
+
+.agent-free-flourish-end {
+  animation: agentFreeFlourishIn 220ms cubic-bezier(0.22, 1, 0.36, 1) 820ms both;
+}
+
+@keyframes agentFreeFlourishIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0.94;
+    transform: scale(1);
+  }
+}
+
+/* 4 tiny soft golden stardust motes drifting gently upward ~28px and fading */
+.agent-free-mote {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  fill: var(--free-mote);
+}
+
+.agent-free-mote-1 {
+  fill: var(--free-mote-bright);
+  animation: agentFreeMoteDriftA 560ms cubic-bezier(0.22, 1, 0.36, 1) 460ms both;
+}
+
+.agent-free-mote-2 {
+  animation: agentFreeMoteDriftB 540ms cubic-bezier(0.22, 1, 0.36, 1) 520ms both;
+}
+
+.agent-free-mote-3 {
+  fill: var(--free-mote-bright);
+  animation: agentFreeMoteDriftA 560ms cubic-bezier(0.22, 1, 0.36, 1) 600ms both;
+}
+
+.agent-free-mote-4 {
+  animation: agentFreeMoteDriftB 500ms cubic-bezier(0.22, 1, 0.36, 1) 660ms both;
+}
+
+@keyframes agentFreeMoteDriftA {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 2px, 0) scale(0.65);
+  }
+  24% {
+    opacity: 0.84;
+    transform: translate3d(-2px, -6px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-6px, -28px, 0) scale(0.72);
+  }
+}
+
+@keyframes agentFreeMoteDriftB {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 2px, 0) scale(0.6);
+  }
+  28% {
+    opacity: 0.62;
+    transform: translate3d(2px, -7px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(5px, -26px, 0) scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-free-sweep {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .agent-free-edge-trail,
+  .agent-free-edge-core,
+  .agent-free-ink-stage {
+    display: none !important;
+  }
+
+  .agent-free-veil {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+
+  .agent-free-entrance {
+    animation: agentFreeReducedFade 200ms ease-out both !important;
+  }
+}
+
+@keyframes agentFreeReducedFade {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
