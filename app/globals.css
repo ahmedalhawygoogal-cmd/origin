@@ -2822,14 +2822,15 @@ html[data-theme="dark"] .agent-aurora-bloom {
   width: min(76vw, 330px);
   aspect-ratio: 0.68 / 1;
   transform-style: preserve-3d;
-  will-change: transform, opacity;
+  will-change: transform;
   animation: agentFreeSettle 5400ms linear 0ms both;
 }
 
-/* Right-hinged book; the spine stays anchored. */
+/* Right-hinged book; the spine stays anchored. Cover sits on TOP (z-index 4, translateZ 0). */
 .agent-free-cover {
   position: absolute;
   inset: 0;
+  z-index: 4;
   transform-style: preserve-3d;
   transform-origin: right center;
   will-change: transform;
@@ -3311,9 +3312,9 @@ html[data-theme="dark"] .agent-aurora-bloom {
   will-change: transform;
 }
 
-.agent-free-page-1 { animation: agentFreePage1 5400ms linear 0ms both; }
-.agent-free-page-2 { animation: agentFreePage2 5400ms linear 0ms both; }
-.agent-free-page-3 { animation: agentFreePage3 5400ms linear 0ms both; }
+.agent-free-page-1 { z-index: 3; animation: agentFreePage1 5400ms linear 0ms both; }
+.agent-free-page-2 { z-index: 2; animation: agentFreePage2 5400ms linear 0ms both; }
+.agent-free-page-3 { z-index: 1; animation: agentFreePage3 5400ms linear 0ms both; }
 
 .agent-free-page-face {
   position: absolute;
@@ -3646,26 +3647,18 @@ html[data-theme="dark"] .agent-aurora-bloom {
 
 @keyframes agentFreeSettle {
   0% {
-    opacity: 1;
     transform: scale(0.92) rotateX(4deg) rotateY(-6deg);
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
   16.667% {
-    opacity: 1;
     transform: scale(1) rotateX(0deg) rotateY(0deg);
     animation-timing-function: linear;
   }
-  79% {
-    opacity: 1;
+  84.259% {
     transform: translate3d(0, 0, 0) scale(1) rotateX(0deg) rotateY(0deg);
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
-  95.5% {
-    opacity: 0;
-    transform: translate3d(0, -1.2%, 0) scale(1.015);
-  }
   100% {
-    opacity: 0;
     transform: translate3d(0, -1.2%, 0) scale(1.015);
   }
 }
@@ -3730,16 +3723,16 @@ html[data-theme="dark"] .agent-aurora-bloom {
 @keyframes agentFreeCover {
   0%,
   43.519% {
-    transform: rotateY(0deg);
+    transform: translateZ(0px) rotateY(0deg);
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
   52.778% {
-    transform: rotateY(4deg);
+    transform: translateZ(0px) rotateY(4deg);
     animation-timing-function: cubic-bezier(0.24, 0.76, 0.22, 1);
   }
   89.815%,
   100% {
-    transform: rotateY(142deg);
+    transform: translateZ(0px) rotateY(142deg);
   }
 }
 
@@ -3796,36 +3789,36 @@ html[data-theme="dark"] .agent-aurora-bloom {
 @keyframes agentFreePage1 {
   0%,
   55.556% {
-    transform: translateZ(-12px) rotateY(0deg);
+    transform: translateZ(-10px) rotateY(0deg);
     animation-timing-function: cubic-bezier(0.24, 0.76, 0.22, 1);
   }
   89.815%,
   100% {
-    transform: translateZ(-12px) rotateY(130deg);
+    transform: translateZ(-10px) rotateY(130deg);
   }
 }
 
 @keyframes agentFreePage2 {
   0%,
   58.333% {
-    transform: translateZ(-22px) rotateY(0deg);
+    transform: translateZ(-20px) rotateY(0deg);
     animation-timing-function: cubic-bezier(0.24, 0.76, 0.22, 1);
   }
   89.815%,
   100% {
-    transform: translateZ(-22px) rotateY(120deg);
+    transform: translateZ(-20px) rotateY(120deg);
   }
 }
 
 @keyframes agentFreePage3 {
   0%,
   61.111% {
-    transform: translateZ(-32px) rotateY(0deg);
+    transform: translateZ(-30px) rotateY(0deg);
     animation-timing-function: cubic-bezier(0.24, 0.76, 0.22, 1);
   }
   89.815%,
   100% {
-    transform: translateZ(-32px) rotateY(110deg);
+    transform: translateZ(-30px) rotateY(110deg);
   }
 }
 

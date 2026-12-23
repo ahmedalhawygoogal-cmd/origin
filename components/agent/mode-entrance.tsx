@@ -207,6 +207,50 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
         <div className="agent-free-shadow" />
 
         <div className="agent-free-settle">
+          <div className="agent-free-page agent-free-page-3">
+            <div className="agent-free-page-face agent-free-page-face-3">
+              <div className="agent-free-page-inner agent-free-page-inner-3">
+                {PAGE_THREE_PROSE.map((line) => (
+                  <p key={line} className="agent-free-page-prose">
+                    {line}
+                  </p>
+                ))}
+              </div>
+              <span className="agent-free-page-num">٣</span>
+            </div>
+            <div className="agent-free-page-back" />
+            <span className="agent-free-page-edge" />
+          </div>
+
+          <div className="agent-free-page agent-free-page-2">
+            <div className="agent-free-page-face agent-free-page-face-2">
+              <div className="agent-free-page-inner agent-free-page-inner-2">
+                {PAGE_TWO_PROSE.map((line) => (
+                  <p key={line} className="agent-free-page-prose">
+                    {line}
+                  </p>
+                ))}
+              </div>
+              <span className="agent-free-page-num">٢</span>
+            </div>
+            <div className="agent-free-page-back" />
+            <span className="agent-free-page-edge" />
+          </div>
+
+          <div className="agent-free-page agent-free-page-1">
+            <div className="agent-free-page-face agent-free-page-face-1">
+              <div className="agent-free-page-inner agent-free-page-inner-1">
+                <p className="agent-free-page-kicker">الطبعة الأولى</p>
+                <p className="agent-free-page-chapter">الفصل الأوّل</p>
+                <span className="agent-free-page-ornament" />
+                <p className="agent-free-page-serif">حكايةٌ تبدأ من هنا</p>
+              </div>
+              <span className="agent-free-page-num">١</span>
+            </div>
+            <div className="agent-free-page-back" />
+            <span className="agent-free-page-edge" />
+          </div>
+
           <div className="agent-free-cover">
             <div className="agent-free-cover-front" dir="rtl">
               <span className="agent-free-spine">
@@ -364,50 +408,6 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
                 <span>أ</span>
               </span>
             </div>
-          </div>
-
-          <div className="agent-free-page agent-free-page-1">
-            <div className="agent-free-page-face agent-free-page-face-1">
-              <div className="agent-free-page-inner agent-free-page-inner-1">
-                <p className="agent-free-page-kicker">الطبعة الأولى</p>
-                <p className="agent-free-page-chapter">الفصل الأوّل</p>
-                <span className="agent-free-page-ornament" />
-                <p className="agent-free-page-serif">حكايةٌ تبدأ من هنا</p>
-              </div>
-              <span className="agent-free-page-num">١</span>
-            </div>
-            <div className="agent-free-page-back" />
-            <span className="agent-free-page-edge" />
-          </div>
-
-          <div className="agent-free-page agent-free-page-2">
-            <div className="agent-free-page-face agent-free-page-face-2">
-              <div className="agent-free-page-inner agent-free-page-inner-2">
-                {PAGE_TWO_PROSE.map((line) => (
-                  <p key={line} className="agent-free-page-prose">
-                    {line}
-                  </p>
-                ))}
-              </div>
-              <span className="agent-free-page-num">٢</span>
-            </div>
-            <div className="agent-free-page-back" />
-            <span className="agent-free-page-edge" />
-          </div>
-
-          <div className="agent-free-page agent-free-page-3">
-            <div className="agent-free-page-face agent-free-page-face-3">
-              <div className="agent-free-page-inner agent-free-page-inner-3">
-                {PAGE_THREE_PROSE.map((line) => (
-                  <p key={line} className="agent-free-page-prose">
-                    {line}
-                  </p>
-                ))}
-              </div>
-              <span className="agent-free-page-num">٣</span>
-            </div>
-            <div className="agent-free-page-back" />
-            <span className="agent-free-page-edge" />
           </div>
         </div>
       </div>
