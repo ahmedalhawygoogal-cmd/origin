@@ -43,10 +43,6 @@ import {
 } from "@/lib/ai/agent/client";
 import { AgentBackdrop, type AgentModeWave } from "@/components/agent/agent-backdrop";
 import {
-  AgentFreeEntrance,
-  FREE_ENTRANCE_TOTAL_MS,
-} from "@/components/agent/agent-free-entrance";
-import {
   agentCacheScope,
   getConversationDetailCache,
   getConversationListCache,
@@ -198,6 +194,8 @@ const TEXTAREA_MAX_HEIGHT = 160;
 /** Tide handoff lands ~41% into the 1320ms lead sheet; cleanup clears the 1620ms glaze. */
 const MODE_WAVE_THEME_DELAY_MS = 540;
 const MODE_WAVE_CLEANUP_MS = 1680;
+/** Free mode's Golden Folio Reveal runs 3400ms total; unmount cleanly at 3450ms. */
+const FREE_MODE_WAVE_CLEANUP_MS = 3450;
 
 const PROJECT_STARTERS: StarterItem[] = [
   {
@@ -748,16 +746,12 @@ export function AgentWorkspace() {
 
   const shellRef = useRef<HTMLDivElement>(null);
   const [modeWave, setModeWave] = useState<AgentModeWave | null>(null);
-  const [freeEntranceKey, setFreeEntranceKey] = useState(0);
   const [ambientPaused, setAmbientPaused] = useState(false);
   const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
-  const freeEntranceSeqRef = useRef(0);
-  const initialEntranceCheckedRef = useRef(false);
   const btnPulseSeqRef = useRef(0);
   const waveTimerRef = useRef<number | null>(null);
   const waveThemeTimerRef = useRef<number | null>(null);
-  const freeEntranceTimerRef = useRef<number | null>(null);
   const btnPulseTimerRef = useRef<number | null>(null);
 
   const activeConversation = useMemo(
@@ -835,11 +829,6 @@ export function AgentWorkspace() {
   const triggerModeWave = useCallback(
     (nextMode: AgentMode) => {
       if (typeof window === "undefined") return;
-      if (freeEntranceTimerRef.current !== null) {
-        window.clearTimeout(freeEntranceTimerRef.current);
-        freeEntranceTimerRef.current = null;
-      }
-      setFreeEntranceKey(0);
       const reduce =
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -862,57 +851,28 @@ export function AgentWorkspace() {
       setModeWave({ key, mode: nextMode });
       triggerBtnPulse();
 
-      // Swap the page's mode tokens during the wet handoff, then let the swell
-      // and wet glaze finish dissolving before the layer is removed.
-      waveThemeTimerRef.current = window.setTimeout(() => {
-        waveThemeTimerRef.current = null;
-        setVisualMode(nextMode);
-      }, MODE_WAVE_THEME_DELAY_MS);
+      if (nextMode === "free") {
+        // Sync free theme tokens behind the obsidian scrim on frame 1 so the
+        // folio curtain reveals the already-matched free Aurora workspace.
+        setVisualMode("free");
+      } else {
+        // Swap the page's mode tokens during the wet handoff, then let the swell
+        // and wet glaze finish dissolving before the layer is removed.
+        waveThemeTimerRef.current = window.setTimeout(() => {
+          waveThemeTimerRef.current = null;
+          setVisualMode(nextMode);
+        }, MODE_WAVE_THEME_DELAY_MS);
+      }
 
+      const cleanupMs =
+        nextMode === "free" ? FREE_MODE_WAVE_CLEANUP_MS : MODE_WAVE_CLEANUP_MS;
       waveTimerRef.current = window.setTimeout(() => {
         waveTimerRef.current = null;
         setModeWave((prev) => (prev?.key === key ? null : prev));
-      }, MODE_WAVE_CLEANUP_MS);
+      }, cleanupMs);
     },
     [triggerBtnPulse],
   );
-
-  const triggerFreeEntrance = useCallback(() => {
-    if (typeof window === "undefined") return;
-    const skip =
-      document.documentElement.getAttribute("data-motion") === "none" ||
-      (typeof window.matchMedia === "function" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    if (skip) {
-      setVisualMode("free");
-      return;
-    }
-
-    // The free folio replaces any in-flight tide, and syncs the page tokens
-    // immediately so the colors behind the scrim match on the opening frame.
-    if (waveTimerRef.current !== null) {
-      window.clearTimeout(waveTimerRef.current);
-      waveTimerRef.current = null;
-    }
-    if (waveThemeTimerRef.current !== null) {
-      window.clearTimeout(waveThemeTimerRef.current);
-      waveThemeTimerRef.current = null;
-    }
-    if (freeEntranceTimerRef.current !== null) {
-      window.clearTimeout(freeEntranceTimerRef.current);
-      freeEntranceTimerRef.current = null;
-    }
-    waveSeqRef.current += 1;
-    setModeWave(null);
-    setVisualMode("free");
-
-    const key = ++freeEntranceSeqRef.current;
-    setFreeEntranceKey(key);
-    freeEntranceTimerRef.current = window.setTimeout(() => {
-      freeEntranceTimerRef.current = null;
-      setFreeEntranceKey((prev) => (prev === key ? 0 : prev));
-    }, FREE_ENTRANCE_TOTAL_MS);
-  }, []);
 
   // Keep the visual tokens in sync when the mode changes without a wave.
   useEffect(() => {
@@ -921,30 +881,16 @@ export function AgentWorkspace() {
     }
   }, [quickMode]);
 
-  // Play the free folio once on a settled, empty free-mode landing.
-  useEffect(() => {
-    if (initialEntranceCheckedRef.current) return;
-    if (restoringConversation || loadingConversation) return;
-    initialEntranceCheckedRef.current = true;
-    if (quickMode !== "free" || timeline.length !== 0) return;
-    const timer = window.setTimeout(triggerFreeEntrance, 0);
-    return () => window.clearTimeout(timer);
-  }, [loadingConversation, quickMode, restoringConversation, timeline.length, triggerFreeEntrance]);
-
   const selectModeWithWave = useCallback(
     (nextMode: AgentMode) => {
       if (nextMode !== quickMode) {
-        if (nextMode === "free") {
-          triggerFreeEntrance();
-        } else {
-          triggerModeWave(nextMode);
-        }
+        triggerModeWave(nextMode);
       }
       setQuickMode(nextMode);
       const cid = conversationIdRef.current;
       if (cid) writeStoredMode(cid, nextMode);
     },
-    [quickMode, triggerFreeEntrance, triggerModeWave],
+    [quickMode, triggerModeWave],
   );
 
   const activeSceneInfo = useMemo(() => {
@@ -1052,10 +998,6 @@ export function AgentWorkspace() {
       if (waveThemeTimerRef.current !== null) {
         window.clearTimeout(waveThemeTimerRef.current);
         waveThemeTimerRef.current = null;
-      }
-      if (freeEntranceTimerRef.current !== null) {
-        window.clearTimeout(freeEntranceTimerRef.current);
-        freeEntranceTimerRef.current = null;
       }
       if (btnPulseTimerRef.current !== null) {
         window.clearTimeout(btnPulseTimerRef.current);
@@ -2298,8 +2240,6 @@ export function AgentWorkspace() {
         onDelete={(id) => void handleDeleteConversation(id)}
         onRetry={() => void loadHistory()}
       />
-
-      {freeEntranceKey ? <AgentFreeEntrance key={freeEntranceKey} /> : null}
     </div>
   );
 }

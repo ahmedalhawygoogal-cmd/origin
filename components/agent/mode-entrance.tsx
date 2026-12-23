@@ -1,8 +1,7 @@
 "use client";
 
 import { memo, type CSSProperties } from "react";
-
-export const FREE_ENTRANCE_TOTAL_MS = 3360;
+import { createPortal } from "react-dom";
 
 type FreeMote = {
   x: string;
@@ -47,12 +46,16 @@ const NIB_INNER =
  *
  * The opaque curtains fully veil the workspace during the hero reveal. The
  * nib, rings and details draw with SVG stroke-dashoffset; typography, dust and
- * halos animate only transform/opacity/clip-path. The parent mounts this only
- * for a free-mode entrance and unmounts it right after the curtains open.
+ * halos animate only transform/opacity/clip-path. AgentBackdrop mounts this
+ * only for a free-mode switch, and the workspace unmounts it right after the
+ * curtains open. Portal keeps it viewport-fixed above the app shell.
  */
-export const AgentFreeEntrance = memo(function AgentFreeEntrance() {
-  return (
+export const FreeModeEntrance = memo(function FreeModeEntrance() {
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
+      dir="rtl"
       className="agent-free-entrance"
       data-agent-mode="free"
       aria-hidden="true"
@@ -215,6 +218,7 @@ export const AgentFreeEntrance = memo(function AgentFreeEntrance() {
           <p className="agent-free-tagline">ابدأ حكايتك</p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 });

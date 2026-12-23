@@ -2711,7 +2711,7 @@ html[data-theme="dark"] .agent-free-entrance {
       var(--free-canvas) 58%,
       #050403 100%
     );
-  animation: agentFreeCurtainL 1040ms cubic-bezier(0.76, 0, 0.24, 1) 2180ms both;
+  animation: agentFreeCurtainL 1060ms cubic-bezier(0.76, 0, 0.24, 1) 2280ms both;
 }
 
 .agent-free-curtain-r {
@@ -2729,7 +2729,7 @@ html[data-theme="dark"] .agent-free-entrance {
       var(--free-canvas) 58%,
       #050403 100%
     );
-  animation: agentFreeCurtainR 1040ms cubic-bezier(0.76, 0, 0.24, 1) 2180ms both;
+  animation: agentFreeCurtainR 1060ms cubic-bezier(0.76, 0, 0.24, 1) 2280ms both;
 }
 
 .agent-free-curtain-l::after,
@@ -2771,7 +2771,7 @@ html[data-theme="dark"] .agent-free-entrance {
     max(1rem, env(safe-area-inset-bottom, 0px))
     max(1rem, env(safe-area-inset-left, 0px));
   pointer-events: none;
-  animation: agentFreeStageExit 680ms cubic-bezier(0.4, 0, 0.2, 1) 2040ms both;
+  animation: agentFreeStageExit 700ms cubic-bezier(0.4, 0, 0.2, 1) 2080ms both;
 }
 
 .agent-free-glow {
