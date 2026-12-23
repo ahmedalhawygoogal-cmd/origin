@@ -3,10 +3,17 @@
 import { memo, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
+/**
+ * Golden fairy-sand motes. x/y/dx/dy are in book units (u = book width / 100)
+ * so the burst follows the centered hardcover on every screen size. All motes
+ * start along the book's opening left seam and drift toward the upper-left
+ * and sides between ~2.4s and ~5.1s.
+ */
 type FreeMote = {
   x: string;
   y: string;
   size: string;
+  color: string;
   dx: string;
   dy: string;
   delay: string;
@@ -15,14 +22,30 @@ type FreeMote = {
 };
 
 const FREE_MOTES: FreeMote[] = [
-  { x: "27%", y: "58%", size: "2px", dx: "7px", dy: "-30px", delay: "700ms", duration: "2400ms", opacity: "0.5" },
-  { x: "34%", y: "32%", size: "2.5px", dx: "-5px", dy: "-26px", delay: "860ms", duration: "2300ms", opacity: "0.44" },
-  { x: "40%", y: "70%", size: "1.5px", dx: "6px", dy: "-24px", delay: "760ms", duration: "2200ms", opacity: "0.46" },
-  { x: "47%", y: "24%", size: "2px", dx: "-4px", dy: "-28px", delay: "980ms", duration: "2400ms", opacity: "0.5" },
-  { x: "55%", y: "66%", size: "1.5px", dx: "5px", dy: "-22px", delay: "820ms", duration: "2200ms", opacity: "0.4" },
-  { x: "63%", y: "36%", size: "2.5px", dx: "-6px", dy: "-32px", delay: "940ms", duration: "2400ms", opacity: "0.48" },
-  { x: "70%", y: "62%", size: "2px", dx: "4px", dy: "-26px", delay: "1080ms", duration: "2200ms", opacity: "0.42" },
-  { x: "74%", y: "42%", size: "1.5px", dx: "-3px", dy: "-24px", delay: "1150ms", duration: "2100ms", opacity: "0.4" },
+  { x: "2", y: "24", size: "2px", color: "#FFF3CF", dx: "-46", dy: "-20", delay: "2380ms", duration: "2100ms", opacity: "0.85" },
+  { x: "1", y: "38", size: "3px", color: "#F6E4BE", dx: "-58", dy: "-26", delay: "2450ms", duration: "2000ms", opacity: "0.8" },
+  { x: "3", y: "52", size: "1.5px", color: "#C9A063", dx: "-52", dy: "-18", delay: "2500ms", duration: "1900ms", opacity: "0.75" },
+  { x: "0", y: "66", size: "2.5px", color: "#FFF3CF", dx: "-64", dy: "-24", delay: "2420ms", duration: "2200ms", opacity: "0.85" },
+  { x: "4", y: "80", size: "2px", color: "#F6E4BE", dx: "-56", dy: "-14", delay: "2560ms", duration: "2000ms", opacity: "0.8" },
+  { x: "2", y: "94", size: "3.5px", color: "#C9A063", dx: "-68", dy: "-18", delay: "2640ms", duration: "1900ms", opacity: "0.7" },
+  { x: "5", y: "108", size: "1.5px", color: "#FFF3CF", dx: "-60", dy: "-10", delay: "2700ms", duration: "1800ms", opacity: "0.8" },
+  { x: "1", y: "120", size: "2px", color: "#F6E4BE", dx: "-50", dy: "-6", delay: "2900ms", duration: "2100ms", opacity: "0.75" },
+  { x: "6", y: "30", size: "4px", color: "#FFF3CF", dx: "-72", dy: "-32", delay: "2480ms", duration: "2300ms", opacity: "0.7" },
+  { x: "0", y: "44", size: "1.5px", color: "#F6E4BE", dx: "-44", dy: "-22", delay: "2620ms", duration: "2000ms", opacity: "0.85" },
+  { x: "3", y: "58", size: "2px", color: "#FFF3CF", dx: "-70", dy: "-20", delay: "2520ms", duration: "2100ms", opacity: "0.8" },
+  { x: "2", y: "72", size: "3px", color: "#C9A063", dx: "-62", dy: "-16", delay: "2680ms", duration: "1900ms", opacity: "0.72" },
+  { x: "5", y: "86", size: "1.5px", color: "#F6E4BE", dx: "-54", dy: "-12", delay: "2580ms", duration: "1800ms", opacity: "0.8" },
+  { x: "0", y: "100", size: "2.5px", color: "#FFF3CF", dx: "-66", dy: "-14", delay: "2740ms", duration: "1900ms", opacity: "0.75" },
+  { x: "4", y: "114", size: "2px", color: "#C9A063", dx: "-48", dy: "-8", delay: "2820ms", duration: "1700ms", opacity: "0.7" },
+  { x: "2", y: "126", size: "3px", color: "#FFF3CF", dx: "-58", dy: "-4", delay: "3000ms", duration: "2000ms", opacity: "0.75" },
+  { x: "7", y: "48", size: "1.5px", color: "#C9A063", dx: "-78", dy: "-28", delay: "2540ms", duration: "2400ms", opacity: "0.65" },
+  { x: "1", y: "62", size: "2px", color: "#F6E4BE", dx: "-36", dy: "-12", delay: "2900ms", duration: "1800ms", opacity: "0.8" },
+  { x: "4", y: "76", size: "3.5px", color: "#FFF3CF", dx: "-80", dy: "-22", delay: "2700ms", duration: "2300ms", opacity: "0.68" },
+  { x: "0", y: "90", size: "1.5px", color: "#F6E4BE", dx: "-42", dy: "-8", delay: "2780ms", duration: "1700ms", opacity: "0.8" },
+  { x: "3", y: "104", size: "2.5px", color: "#C9A063", dx: "-74", dy: "-12", delay: "2720ms", duration: "2000ms", opacity: "0.7" },
+  { x: "1", y: "118", size: "1.5px", color: "#FFF3CF", dx: "-38", dy: "-2", delay: "2840ms", duration: "1900ms", opacity: "0.75" },
+  { x: "6", y: "34", size: "2px", color: "#C9A063", dx: "-84", dy: "-34", delay: "2600ms", duration: "2400ms", opacity: "0.65" },
+  { x: "5", y: "96", size: "2px", color: "#F6E4BE", dx: "-68", dy: "-10", delay: "3000ms", duration: "2100ms", opacity: "0.72" },
 ];
 
 const NIB_OUTLINE =
@@ -45,22 +68,22 @@ const PAGE_THREE_PROSE = [
 ];
 
 /**
- * RTL 3D hardcover book opening (4.2s, one-shot).
+ * RTL 3D hardcover book opening (5.4s, one-shot).
  *
- * 0.00–0.65s: the right-hinged walnut leather book settles from a tilted
- * arrival pose to flat over an opaque obsidian veil.
- * 0.35–1.40s: the engraved gold nib seal draws via stroke-dashoffset, while
- * "حُرّ" and "ابدأ حكايتك" rise and the diagonal key-light and foil sheen
- * sweep across the cover (0.70–1.90s).
- * 1.90–2.25s: a calm 4deg anticipation lift with a left-edge gold seam glow.
- * 2.25–3.90s: the hardcover swings rightward to 142deg while pages 1–3 fan
- * behind it (+120/+240/+360ms) to 130deg, 120deg and 110deg, revealing the
- * burgundy diamond endpaper and printed novel pages.
- * 3.60–4.20s: soft fade-clear; AgentWorkspace unmounts at 4.3s.
+ * 0.00–0.90s: the centered hardcover-proportion book settles from a tilted
+ * arrival pose to flat over a rich espresso-obsidian veil.
+ * 0.50–1.75s: the engraved gold nib seal draws via stroke-dashoffset, while
+ * "حُرّ" and "ابدأ حكايتك" rise (0.95–2.00s) and the diagonal key-light and
+ * foil sheen sweep across the cover (0.95–2.35s).
+ * 2.35–2.85s: a calm 4deg anticipation lift with a left-edge gold seam glow.
+ * 2.85–4.85s: the hardcover swings rightward to 142deg while pages 1–3 fan
+ * behind it (+150/+300/+450ms) to 130deg, 120deg and 110deg, and a golden
+ * fairy-sand burst drifts out of the opening seam toward the upper-left.
+ * 4.55–5.40s: soft fade-clear; AgentWorkspace unmounts at 5.5s.
  *
  * Only transform, opacity, background-position and SVG stroke-dashoffset
- * animate. No blur filters, no feTurbulence, no canvas. pointer-events stay
- * off. AgentBackdrop mounts it only for a free-mode switch.
+ * animate. No blur filters, no canvas. pointer-events stay off.
+ * AgentBackdrop mounts it only for a free-mode switch.
  */
 export const FreeModeEntrance = memo(function FreeModeEntrance() {
   if (typeof document === "undefined") return null;
@@ -77,6 +100,8 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
       <div className="agent-free-stage">
         <div className="agent-free-spill" />
         <div className="agent-free-shadow" />
+        <span className="agent-free-mist agent-free-mist-a" />
+        <span className="agent-free-mist agent-free-mist-b" />
 
         <div className="agent-free-settle">
           <div className="agent-free-cover">
@@ -281,27 +306,28 @@ export const FreeModeEntrance = memo(function FreeModeEntrance() {
             <div className="agent-free-page-back" />
             <span className="agent-free-page-edge" />
           </div>
-        </div>
 
-        <div className="agent-free-dust">
-          {FREE_MOTES.map((mote, index) => (
-            <span
-              key={index}
-              className="agent-free-mote"
-              style={
-                {
-                  "--free-x": mote.x,
-                  "--free-y": mote.y,
-                  "--free-size": mote.size,
-                  "--free-dx": mote.dx,
-                  "--free-dy": mote.dy,
-                  "--free-delay": mote.delay,
-                  "--free-duration": mote.duration,
-                  "--free-opacity": mote.opacity,
-                } as CSSProperties
-              }
-            />
-          ))}
+          <div className="agent-free-dust">
+            {FREE_MOTES.map((mote, index) => (
+              <span
+                key={index}
+                className="agent-free-mote"
+                style={
+                  {
+                    "--free-x": mote.x,
+                    "--free-y": mote.y,
+                    "--free-size": mote.size,
+                    "--free-color": mote.color,
+                    "--free-dx": mote.dx,
+                    "--free-dy": mote.dy,
+                    "--free-delay": mote.delay,
+                    "--free-duration": mote.duration,
+                    "--free-opacity": mote.opacity,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
         </div>
       </div>
     </div>,
