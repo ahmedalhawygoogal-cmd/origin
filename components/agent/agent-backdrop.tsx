@@ -2,14 +2,12 @@
 
 import { memo } from "react";
 import { AgentPaintWave, type AgentModeWave } from "@/components/agent/agent-paint-wave";
-import { FreeModeEntrance } from "@/components/agent/mode-entrance";
 
 export type { AgentModeWave };
 
 /**
  * Static decorative backdrop: silky top Aurora mesh, bottom Aurora wash and
- * the mode-switch transition. `free` mode uses the refined page-turn and first
- * golden line entrance; the other 5 modes keep their existing liquid tide.
+ * the mode-switch transition.
  * Memoized so typing and streaming deltas never diff or re-render this layer.
  */
 export const AgentBackdrop = memo(function AgentBackdrop({
@@ -17,8 +15,6 @@ export const AgentBackdrop = memo(function AgentBackdrop({
 }: {
   modeWave: AgentModeWave | null;
 }) {
-  const isFreeEntrance = modeWave?.mode === "free";
-
   return (
     <>
       {/* Fixed full-bleed wash that also covers the bottom safe-area inset */}
@@ -35,7 +31,7 @@ export const AgentBackdrop = memo(function AgentBackdrop({
         <div className="agent-aurora-plume-a absolute inset-0" />
         <div className="agent-aurora-plume-b absolute inset-0" />
         <div className="agent-aurora-plume-c absolute inset-0" />
-        {modeWave && !isFreeEntrance ? (
+        {modeWave ? (
           <div
             key={`aurora-bloom-${modeWave.key}`}
             data-agent-mode={modeWave.mode}
@@ -50,13 +46,7 @@ export const AgentBackdrop = memo(function AgentBackdrop({
       >
         <div className="agent-aurora-bottom absolute inset-0" />
       </div>
-      {modeWave ? (
-        isFreeEntrance ? (
-          <FreeModeEntrance key={`free-entrance-${modeWave.key}`} />
-        ) : (
-          <AgentPaintWave wave={modeWave} />
-        )
-      ) : null}
+      {modeWave ? <AgentPaintWave wave={modeWave} /> : null}
     </>
   );
 });

@@ -194,10 +194,7 @@ const TEXTAREA_MAX_HEIGHT = 160;
 /** Tide handoff lands ~41% into the 1320ms lead sheet; cleanup clears the 1620ms glaze. */
 const MODE_WAVE_THEME_DELAY_MS = 540;
 const MODE_WAVE_CLEANUP_MS = 1680;
-/** Free mode's 3D hardcover book opening runs 5400ms total; unmount right after at 5500ms. */
-const FREE_MODE_WAVE_CLEANUP_MS = 5500;
-/** Reduced-motion free entrance is a quick 200ms veil fade; clear shortly after. */
-const FREE_MODE_REDUCED_CLEANUP_MS = 260;
+
 
 const PROJECT_STARTERS: StarterItem[] = [
   {
@@ -834,7 +831,7 @@ export function AgentWorkspace() {
       const reduce =
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce && nextMode !== "free") {
+      if (reduce) {
         setVisualMode(nextMode);
         return;
       }
@@ -853,29 +850,17 @@ export function AgentWorkspace() {
       setModeWave({ key, mode: nextMode });
       triggerBtnPulse();
 
-      if (nextMode === "free") {
-        // Sync free theme tokens behind the dark veil on frame 1 so the book
-        // reveals the already-matched free Aurora workspace.
-        setVisualMode("free");
-      } else {
-        // Swap the page's mode tokens during the wet handoff, then let the swell
-        // and wet glaze finish dissolving before the layer is removed.
-        waveThemeTimerRef.current = window.setTimeout(() => {
-          waveThemeTimerRef.current = null;
-          setVisualMode(nextMode);
-        }, MODE_WAVE_THEME_DELAY_MS);
-      }
+      // Swap the page's mode tokens during the wet handoff, then let the swell
+      // and wet glaze finish dissolving before the layer is removed.
+      waveThemeTimerRef.current = window.setTimeout(() => {
+        waveThemeTimerRef.current = null;
+        setVisualMode(nextMode);
+      }, MODE_WAVE_THEME_DELAY_MS);
 
-      const cleanupMs =
-        nextMode === "free"
-          ? reduce
-            ? FREE_MODE_REDUCED_CLEANUP_MS
-            : FREE_MODE_WAVE_CLEANUP_MS
-          : MODE_WAVE_CLEANUP_MS;
       waveTimerRef.current = window.setTimeout(() => {
         waveTimerRef.current = null;
         setModeWave((prev) => (prev?.key === key ? null : prev));
-      }, cleanupMs);
+      }, MODE_WAVE_CLEANUP_MS);
     },
     [triggerBtnPulse],
   );
