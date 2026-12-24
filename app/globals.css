@@ -3613,15 +3613,15 @@ html[data-theme="dark"] .agent-aurora-bloom {
    shows through inside the book right away. */
 @keyframes agentFreeVeil {
   0%,
-  52.778% {
+  47.22% {
     opacity: 0.92;
     animation-timing-function: cubic-bezier(0.32, 0, 0.24, 1);
   }
-  70% {
-    opacity: 0.4;
+  65% {
+    opacity: 0.35;
     animation-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
   }
-  84.5%,
+  78.7%,
   100% {
     opacity: 0;
   }
@@ -3652,14 +3652,18 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
   16.667% {
     transform: scale(1) rotateX(0deg) rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.28, 0.72, 0.2, 1);
+  }
+  47.22% {
+    transform: scale(1) rotateX(0deg) rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.28, 0.72, 0.2, 1);
+  }
+  80.56% {
+    transform: scale(1.75) rotateX(0deg) rotateY(0deg);
     animation-timing-function: linear;
   }
-  84.259% {
-    transform: translate3d(0, 0, 0) scale(1) rotateX(0deg) rotateY(0deg);
-    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  }
   100% {
-    transform: translate3d(0, -1.2%, 0) scale(1.015);
+    transform: scale(1.75) rotateX(0deg) rotateY(0deg);
   }
 }
 
@@ -3727,12 +3731,12 @@ html[data-theme="dark"] .agent-aurora-bloom {
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
   52.778% {
-    transform: translateZ(0px) rotateY(4deg);
-    animation-timing-function: cubic-bezier(0.24, 0.76, 0.22, 1);
+    transform: translateZ(0px) rotateY(6deg);
+    animation-timing-function: cubic-bezier(0.28, 0.72, 0.2, 1);
   }
-  89.815%,
+  80.56%,
   100% {
-    transform: translateZ(0px) rotateY(142deg);
+    transform: translateZ(0px) rotateY(58deg);
   }
 }
 
@@ -3740,11 +3744,11 @@ html[data-theme="dark"] .agent-aurora-bloom {
    so no flat beige slab or cover edge is ever left hanging on the right edge. */
 @keyframes agentFreeCoverFade {
   0%,
-  60.5% {
+  55% {
     opacity: 1;
     animation-timing-function: ease-out;
   }
-  66.5%,
+  74%,
   100% {
     opacity: 0;
   }
@@ -3752,11 +3756,11 @@ html[data-theme="dark"] .agent-aurora-bloom {
 
 @keyframes agentFreePageFade1 {
   0%,
-  62.5% {
+  57% {
     opacity: 1;
     animation-timing-function: ease-out;
   }
-  71%,
+  76%,
   100% {
     opacity: 0;
   }
@@ -3764,19 +3768,7 @@ html[data-theme="dark"] .agent-aurora-bloom {
 
 @keyframes agentFreePageFade2 {
   0%,
-  65.5% {
-    opacity: 1;
-    animation-timing-function: ease-out;
-  }
-  74.5%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes agentFreePageFade3 {
-  0%,
-  68.5% {
+  59% {
     opacity: 1;
     animation-timing-function: ease-out;
   }
@@ -3786,15 +3778,27 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
 }
 
+@keyframes agentFreePageFade3 {
+  0%,
+  61% {
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+
 @keyframes agentFreePage1 {
   0%,
   55.556% {
     transform: translateZ(-10px) rotateY(0deg);
-    animation-timing-function: cubic-bezier(0.24, 0.76, 0.22, 1);
+    animation-timing-function: cubic-bezier(0.28, 0.72, 0.2, 1);
   }
-  89.815%,
+  80.56%,
   100% {
-    transform: translateZ(-10px) rotateY(130deg);
+    transform: translateZ(-10px) rotateY(48deg);
   }
 }
 
@@ -3802,11 +3806,11 @@ html[data-theme="dark"] .agent-aurora-bloom {
   0%,
   58.333% {
     transform: translateZ(-20px) rotateY(0deg);
-    animation-timing-function: cubic-bezier(0.24, 0.76, 0.22, 1);
+    animation-timing-function: cubic-bezier(0.28, 0.72, 0.2, 1);
   }
-  89.815%,
+  80.56%,
   100% {
-    transform: translateZ(-20px) rotateY(120deg);
+    transform: translateZ(-20px) rotateY(38deg);
   }
 }
 
@@ -3814,11 +3818,11 @@ html[data-theme="dark"] .agent-aurora-bloom {
   0%,
   61.111% {
     transform: translateZ(-30px) rotateY(0deg);
-    animation-timing-function: cubic-bezier(0.24, 0.76, 0.22, 1);
+    animation-timing-function: cubic-bezier(0.28, 0.72, 0.2, 1);
   }
-  89.815%,
+  80.56%,
   100% {
-    transform: translateZ(-30px) rotateY(110deg);
+    transform: translateZ(-30px) rotateY(28deg);
   }
 }
 
