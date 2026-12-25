@@ -45,6 +45,7 @@ import { AgentBackdrop, type AgentModeWave } from "@/components/agent/agent-back
 import { FreeModeEntrance } from "@/components/agent/mode-entrance";
 import { GapDetectorEntrance } from "@/components/agent/gap-detector-entrance";
 import { OpponentMoveEntrance } from "@/components/agent/opponent-move-entrance";
+import { WhatIfEntrance } from "@/components/agent/what-if-entrance";
 import {
   agentCacheScope,
   getConversationDetailCache,
@@ -751,12 +752,14 @@ export function AgentWorkspace() {
   const [freeEntranceKey, setFreeEntranceKey] = useState<number | null>(null);
   const [gapEntranceKey, setGapEntranceKey] = useState<number | null>(null);
   const [opponentEntranceKey, setOpponentEntranceKey] = useState<number | null>(null);
+  const [whatIfEntranceKey, setWhatIfEntranceKey] = useState<number | null>(null);
   const [ambientPaused, setAmbientPaused] = useState(false);
   const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
   const freeEntranceSeqRef = useRef(0);
   const gapEntranceSeqRef = useRef(0);
   const opponentEntranceSeqRef = useRef(0);
+  const whatIfEntranceSeqRef = useRef(0);
   const btnPulseSeqRef = useRef(0);
   const waveTimerRef = useRef<number | null>(null);
   const waveThemeTimerRef = useRef<number | null>(null);
@@ -772,6 +775,10 @@ export function AgentWorkspace() {
 
   const handleOpponentEntranceComplete = useCallback(() => {
     setOpponentEntranceKey(null);
+  }, []);
+
+  const handleWhatIfEntranceComplete = useCallback(() => {
+    setWhatIfEntranceKey(null);
   }, []);
 
   const activeConversation = useMemo(
@@ -868,6 +875,7 @@ export function AgentWorkspace() {
 
       setGapEntranceKey(null);
       setOpponentEntranceKey(null);
+      setWhatIfEntranceKey(null);
       if (nextMode === "free") {
         // Sync free theme tokens immediately on frame 1 beneath the obsidian title card.
         setModeWave(null);
@@ -902,6 +910,18 @@ export function AgentWorkspace() {
           return;
         }
         setOpponentEntranceKey(++opponentEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      if (nextMode === "what_if") {
+        setModeWave(null);
+        setVisualMode("what_if");
+        if (motionDisabled) {
+          setWhatIfEntranceKey(null);
+          return;
+        }
+        setWhatIfEntranceKey(++whatIfEntranceSeqRef.current);
         triggerBtnPulse();
         return;
       }
@@ -1873,6 +1893,12 @@ export function AgentWorkspace() {
         <OpponentMoveEntrance
           key={opponentEntranceKey}
           onComplete={handleOpponentEntranceComplete}
+        />
+      ) : null}
+      {whatIfEntranceKey !== null ? (
+        <WhatIfEntrance
+          key={whatIfEntranceKey}
+          onComplete={handleWhatIfEntranceComplete}
         />
       ) : null}
 
