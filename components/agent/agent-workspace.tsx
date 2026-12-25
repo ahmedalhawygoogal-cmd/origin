@@ -46,6 +46,7 @@ import { FreeModeEntrance } from "@/components/agent/mode-entrance";
 import { GapDetectorEntrance } from "@/components/agent/gap-detector-entrance";
 import { OpponentMoveEntrance } from "@/components/agent/opponent-move-entrance";
 import { WhatIfEntrance } from "@/components/agent/what-if-entrance";
+import { ReaderLensEntrance } from "@/components/agent/reader-lens-entrance";
 import {
   agentCacheScope,
   getConversationDetailCache,
@@ -753,6 +754,7 @@ export function AgentWorkspace() {
   const [gapEntranceKey, setGapEntranceKey] = useState<number | null>(null);
   const [opponentEntranceKey, setOpponentEntranceKey] = useState<number | null>(null);
   const [whatIfEntranceKey, setWhatIfEntranceKey] = useState<number | null>(null);
+  const [readerLensEntranceKey, setReaderLensEntranceKey] = useState<number | null>(null);
   const [ambientPaused, setAmbientPaused] = useState(false);
   const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
@@ -760,6 +762,7 @@ export function AgentWorkspace() {
   const gapEntranceSeqRef = useRef(0);
   const opponentEntranceSeqRef = useRef(0);
   const whatIfEntranceSeqRef = useRef(0);
+  const readerLensEntranceSeqRef = useRef(0);
   const btnPulseSeqRef = useRef(0);
   const waveTimerRef = useRef<number | null>(null);
   const waveThemeTimerRef = useRef<number | null>(null);
@@ -779,6 +782,10 @@ export function AgentWorkspace() {
 
   const handleWhatIfEntranceComplete = useCallback(() => {
     setWhatIfEntranceKey(null);
+  }, []);
+
+  const handleReaderLensEntranceComplete = useCallback(() => {
+    setReaderLensEntranceKey(null);
   }, []);
 
   const activeConversation = useMemo(
@@ -876,6 +883,7 @@ export function AgentWorkspace() {
       setGapEntranceKey(null);
       setOpponentEntranceKey(null);
       setWhatIfEntranceKey(null);
+      setReaderLensEntranceKey(null);
       if (nextMode === "free") {
         // Sync free theme tokens immediately on frame 1 beneath the obsidian title card.
         setModeWave(null);
@@ -922,6 +930,18 @@ export function AgentWorkspace() {
           return;
         }
         setWhatIfEntranceKey(++whatIfEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      if (nextMode === "reader_lens") {
+        setModeWave(null);
+        setVisualMode("reader_lens");
+        if (motionDisabled) {
+          setReaderLensEntranceKey(null);
+          return;
+        }
+        setReaderLensEntranceKey(++readerLensEntranceSeqRef.current);
         triggerBtnPulse();
         return;
       }
@@ -1899,6 +1919,12 @@ export function AgentWorkspace() {
         <WhatIfEntrance
           key={whatIfEntranceKey}
           onComplete={handleWhatIfEntranceComplete}
+        />
+      ) : null}
+      {readerLensEntranceKey !== null ? (
+        <ReaderLensEntrance
+          key={readerLensEntranceKey}
+          onComplete={handleReaderLensEntranceComplete}
         />
       ) : null}
 
