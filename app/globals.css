@@ -2733,4 +2733,273 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
 }
 
+/* ── Dual-Canvas Golden Sandstorm Title Card (`free` / "حُرّ" entrance) ──────
+   Zero filter:blur, zero backdrop-filter, zero mix-blend-mode, zero 3D flips,
+   zero exit zoom. Composited transform, opacity, mask-position & background-position. */
+.agent-free-entrance {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  contain: layout paint;
+  color: #f6e4be;
+}
+
+.agent-free-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(168deg, #171008 0%, #0c0906 48%, #080503 100%);
+  opacity: 0;
+  will-change: opacity, mask-position, -webkit-mask-position;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 36%,
+    rgba(0, 0, 0, 0.7) 44%,
+    rgba(0, 0, 0, 0.2) 52%,
+    transparent 58%,
+    transparent 100%
+  );
+  -webkit-mask-size: 320% 100%;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: 0% 0%;
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 36%,
+    rgba(0, 0, 0, 0.7) 44%,
+    rgba(0, 0, 0, 0.2) 52%,
+    transparent 58%,
+    transparent 100%
+  );
+  mask-size: 320% 100%;
+  mask-repeat: no-repeat;
+  mask-position: 0% 0%;
+}
+
+.agent-free-sand-back {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Smooth multi-stop radial champagne halo (zero filter:blur). */
+.agent-free-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 52% 40% at 50% 49%,
+    rgba(232, 194, 122, 0.2) 0%,
+    rgba(232, 194, 122, 0.11) 24%,
+    rgba(201, 160, 99, 0.045) 48%,
+    rgba(201, 160, 99, 0.012) 68%,
+    rgba(201, 160, 99, 0) 84%
+  );
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* Top & bottom gold hairline framing rails with traveling glint. */
+.agent-free-rail {
+  position: absolute;
+  left: min(8vw, 64px);
+  right: min(8vw, 64px);
+  z-index: 4;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: center;
+  background: linear-gradient(
+    90deg,
+    rgba(201, 160, 99, 0) 0%,
+    rgba(201, 160, 99, 0.42) 18%,
+    rgba(246, 228, 190, 0.65) 50%,
+    rgba(201, 160, 99, 0.42) 82%,
+    rgba(201, 160, 99, 0) 100%
+  );
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.agent-free-rail-top {
+  top: clamp(28px, 8vh, 72px);
+}
+
+.agent-free-rail-bottom {
+  bottom: clamp(28px, 8vh, 72px);
+}
+
+.agent-free-rail-glint {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 110%;
+  width: min(26vw, 180px);
+  transform: translateX(-50%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 253, 242, 0) 0%,
+    rgba(255, 249, 230, 0.92) 50%,
+    rgba(255, 253, 242, 0) 100%
+  );
+  opacity: 0;
+  will-change: left, opacity;
+}
+
+.agent-free-stack {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-inline: 24px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.agent-free-crest {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 4px;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.agent-free-crest svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.agent-free-title-wrap {
+  display: inline-block;
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* Monumental Amiri title with generous line-height & padding so shadda + damma never clip. */
+.agent-free-title {
+  margin: 0;
+  padding: 0.24em 0.18em 0.14em;
+  font-family: "Amiri", "Tajawal", serif;
+  font-size: clamp(68px, 21vw, 128px);
+  font-weight: 700;
+  line-height: 1.62;
+  letter-spacing: 0;
+  color: transparent;
+  background-image: linear-gradient(
+    110deg,
+    #c9a063 0%,
+    #c9a063 26%,
+    #f6e4be 42%,
+    #ffffff 50%,
+    #f6e4be 58%,
+    #c9a063 74%,
+    #c9a063 100%
+  );
+  background-size: 260% 100%;
+  background-position: 115% 0%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  will-change: background-position;
+}
+
+.agent-free-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(56vw, 236px);
+  margin-top: -8px;
+  opacity: 0;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.agent-free-rule-line {
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(201, 160, 99, 0.22) 0%,
+    rgba(246, 228, 190, 0.82) 50%,
+    rgba(201, 160, 99, 0.22) 100%
+  );
+}
+
+.agent-free-rule-cap {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  background: #f6e4be;
+  transform: rotate(45deg);
+}
+
+/* Word-spacing only on Arabic so connected ligatures remain intact. */
+.agent-free-subtitle {
+  margin: 18px 0 0;
+  font-family: "Amiri", "Tajawal", serif;
+  font-size: clamp(19px, 5vw, 26px);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  word-spacing: 0.36em;
+  color: rgba(246, 228, 190, 0.88);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.agent-free-sand-front {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Reduced motion: clean static composition fade (~900ms), zero canvas. */
+.agent-free-reduced .agent-free-bg,
+.agent-free-reduced .agent-free-glow,
+.agent-free-reduced .agent-free-rail,
+.agent-free-reduced .agent-free-stack,
+.agent-free-reduced .agent-free-crest,
+.agent-free-reduced .agent-free-title-wrap,
+.agent-free-reduced .agent-free-rule,
+.agent-free-reduced .agent-free-subtitle {
+  opacity: 1;
+}
+
+.agent-free-reduced {
+  animation: agentFreeReducedStatic 900ms ease-out 0ms both;
+}
+
+@keyframes agentFreeReducedStatic {
+  0% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 

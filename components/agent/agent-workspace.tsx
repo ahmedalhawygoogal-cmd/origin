@@ -42,6 +42,7 @@ import {
   type AgentConversationDetail,
 } from "@/lib/ai/agent/client";
 import { AgentBackdrop, type AgentModeWave } from "@/components/agent/agent-backdrop";
+import { FreeModeEntrance } from "@/components/agent/mode-entrance";
 import {
   agentCacheScope,
   getConversationDetailCache,
@@ -745,13 +746,19 @@ export function AgentWorkspace() {
 
   const shellRef = useRef<HTMLDivElement>(null);
   const [modeWave, setModeWave] = useState<AgentModeWave | null>(null);
+  const [freeEntranceKey, setFreeEntranceKey] = useState<number | null>(null);
   const [ambientPaused, setAmbientPaused] = useState(false);
   const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
+  const freeEntranceSeqRef = useRef(0);
   const btnPulseSeqRef = useRef(0);
   const waveTimerRef = useRef<number | null>(null);
   const waveThemeTimerRef = useRef<number | null>(null);
   const btnPulseTimerRef = useRef<number | null>(null);
+
+  const handleFreeEntranceComplete = useCallback(() => {
+    setFreeEntranceKey(null);
+  }, []);
 
   const activeConversation = useMemo(
     () =>
@@ -831,10 +838,9 @@ export function AgentWorkspace() {
       const reduce =
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce) {
-        setVisualMode(nextMode);
-        return;
-      }
+      const motionDisabled =
+        typeof document !== "undefined" &&
+        document.documentElement.getAttribute("data-motion") === "none";
 
       // Cancel and replace any in-flight wave cleanly so rapid switches never stack.
       if (waveTimerRef.current !== null) {
@@ -844,6 +850,25 @@ export function AgentWorkspace() {
       if (waveThemeTimerRef.current !== null) {
         window.clearTimeout(waveThemeTimerRef.current);
         waveThemeTimerRef.current = null;
+      }
+
+      if (nextMode === "free") {
+        // Sync free theme tokens immediately on frame 1 beneath the obsidian title card.
+        setModeWave(null);
+        setVisualMode("free");
+        if (motionDisabled) {
+          setFreeEntranceKey(null);
+          return;
+        }
+        setFreeEntranceKey(++freeEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      setFreeEntranceKey(null);
+      if (reduce) {
+        setVisualMode(nextMode);
+        return;
       }
 
       const key = ++waveSeqRef.current;
@@ -1792,6 +1817,12 @@ export function AgentWorkspace() {
     >
       {/* Memoized aurora + mode-switch tide: skipped on typing and streaming */}
       <AgentBackdrop modeWave={modeWave} />
+      {freeEntranceKey !== null ? (
+        <FreeModeEntrance
+          key={freeEntranceKey}
+          onComplete={handleFreeEntranceComplete}
+        />
+      ) : null}
 
       {/* Integrated Borderless Header over Aurora */}
       <header className="relative z-30 shrink-0">
