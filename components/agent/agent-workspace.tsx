@@ -43,6 +43,7 @@ import {
 } from "@/lib/ai/agent/client";
 import { AgentBackdrop, type AgentModeWave } from "@/components/agent/agent-backdrop";
 import { FreeModeEntrance } from "@/components/agent/mode-entrance";
+import { GapDetectorEntrance } from "@/components/agent/gap-detector-entrance";
 import {
   agentCacheScope,
   getConversationDetailCache,
@@ -747,10 +748,12 @@ export function AgentWorkspace() {
   const shellRef = useRef<HTMLDivElement>(null);
   const [modeWave, setModeWave] = useState<AgentModeWave | null>(null);
   const [freeEntranceKey, setFreeEntranceKey] = useState<number | null>(null);
+  const [gapEntranceKey, setGapEntranceKey] = useState<number | null>(null);
   const [ambientPaused, setAmbientPaused] = useState(false);
   const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
   const freeEntranceSeqRef = useRef(0);
+  const gapEntranceSeqRef = useRef(0);
   const btnPulseSeqRef = useRef(0);
   const waveTimerRef = useRef<number | null>(null);
   const waveThemeTimerRef = useRef<number | null>(null);
@@ -758,6 +761,10 @@ export function AgentWorkspace() {
 
   const handleFreeEntranceComplete = useCallback(() => {
     setFreeEntranceKey(null);
+  }, []);
+
+  const handleGapEntranceComplete = useCallback(() => {
+    setGapEntranceKey(null);
   }, []);
 
   const activeConversation = useMemo(
@@ -852,6 +859,7 @@ export function AgentWorkspace() {
         waveThemeTimerRef.current = null;
       }
 
+      setGapEntranceKey(null);
       if (nextMode === "free") {
         // Sync free theme tokens immediately on frame 1 beneath the obsidian title card.
         setModeWave(null);
@@ -866,6 +874,18 @@ export function AgentWorkspace() {
       }
 
       setFreeEntranceKey(null);
+      if (nextMode === "gap_detector") {
+        setModeWave(null);
+        setVisualMode("gap_detector");
+        if (motionDisabled) {
+          setGapEntranceKey(null);
+          return;
+        }
+        setGapEntranceKey(++gapEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
       if (reduce) {
         setVisualMode(nextMode);
         return;
@@ -1821,6 +1841,12 @@ export function AgentWorkspace() {
         <FreeModeEntrance
           key={freeEntranceKey}
           onComplete={handleFreeEntranceComplete}
+        />
+      ) : null}
+      {gapEntranceKey !== null ? (
+        <GapDetectorEntrance
+          key={gapEntranceKey}
+          onComplete={handleGapEntranceComplete}
         />
       ) : null}
 
