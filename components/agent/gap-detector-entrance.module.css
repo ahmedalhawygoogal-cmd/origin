@@ -1,0 +1,380 @@
+.card {
+  --crimson: #b82942;
+  --rose: #f26b83;
+  --bone: #fff0f3;
+  --ruby: #6e1626;
+  --obsidian: #0a0406;
+  --obsidian-2: #16060b;
+
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card[hidden] {
+  display: none;
+}
+
+.stageBg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  background:
+    linear-gradient(
+      118deg,
+      rgba(184, 41, 66, 0.12) 0%,
+      transparent 36%,
+      transparent 68%,
+      rgba(110, 22, 38, 0.14) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(184, 41, 66, 0.08) 0%,
+      transparent 28%,
+      transparent 72%,
+      rgba(184, 41, 66, 0.12) 100%
+    ),
+    linear-gradient(
+      166deg,
+      #210810 0%,
+      var(--obsidian-2) 38%,
+      var(--obsidian) 76%,
+      #050203 100%
+    );
+  box-shadow: inset 0 0 110px rgba(0, 0, 0, 0.72);
+  clip-path: inset(0 0 0 0);
+  will-change: opacity, clip-path;
+}
+
+.gridOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  background-image:
+    linear-gradient(rgba(242, 107, 131, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(242, 107, 131, 0.055) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 76% 62% at 50% 50%,
+    #000 0%,
+    rgba(0, 0, 0, 0.62) 64%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 76% 62% at 50% 50%,
+    #000 0%,
+    rgba(0, 0, 0, 0.62) 64%,
+    transparent 100%
+  );
+  will-change: opacity;
+}
+
+.fxCanvas {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.scanner {
+  position: absolute;
+  z-index: 7;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1.5px;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(184, 41, 66, 0.88) 18%,
+    var(--bone) 50%,
+    rgba(184, 41, 66, 0.88) 82%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+}
+
+.scanner::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -64px;
+  height: 64px;
+  background: linear-gradient(
+    to top,
+    rgba(184, 41, 66, 0.16) 0%,
+    rgba(184, 41, 66, 0.05) 52%,
+    transparent 100%
+  );
+}
+
+.hud {
+  position: absolute;
+  z-index: 6;
+  left: 8%;
+  right: 8%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: rgba(242, 107, 131, 0.72);
+  font: 500 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.14em;
+  opacity: 0;
+  white-space: nowrap;
+  will-change: opacity;
+}
+
+.hudTop {
+  top: calc(26px + env(safe-area-inset-top));
+}
+
+.hudBottom {
+  bottom: calc(26px + env(safe-area-inset-bottom));
+}
+
+.hudLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hudDot {
+  width: 5px;
+  height: 5px;
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--rose);
+}
+
+.pct {
+  min-width: 3.5em;
+  text-align: left;
+  color: var(--bone);
+  font-variant-numeric: tabular-nums;
+}
+
+.heroStack {
+  position: relative;
+  z-index: 6;
+  width: min(88%, 390px);
+  padding: 32px 22px 28px;
+  text-align: center;
+  will-change: opacity, transform;
+}
+
+.bracket {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-color: rgba(242, 107, 131, 0.82);
+  border-style: solid;
+  border-width: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.bracketTl {
+  top: 0;
+  left: 0;
+  border-top-width: 1.5px;
+  border-left-width: 1.5px;
+}
+
+.bracketTr {
+  top: 0;
+  right: 0;
+  border-top-width: 1.5px;
+  border-right-width: 1.5px;
+}
+
+.bracketBl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 1.5px;
+  border-left-width: 1.5px;
+}
+
+.bracketBr {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 1.5px;
+  border-right-width: 1.5px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  padding: 4px 13px;
+  border-radius: 99px;
+  border: 1px solid rgba(242, 107, 131, 0.42);
+  background: rgba(184, 41, 66, 0.16);
+  color: var(--bone);
+  font: 500 12px Tajawal, var(--font-cairo), var(--font-plex), sans-serif;
+  opacity: 0;
+  transform-origin: center;
+  will-change: opacity, transform;
+}
+
+.badgeIcon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  display: block;
+}
+
+.titleWrap {
+  position: relative;
+  overflow: visible;
+  clip-path: inset(0 0 100% 0);
+  padding: 1px 0 6px;
+  will-change: clip-path;
+}
+
+.title {
+  display: block;
+  margin: 0;
+  font: 700 clamp(42px, 12.4vw, 62px)/1.48 var(--font-amiri), Amiri, "Geeza Pro", serif;
+  color: transparent;
+  background-image: linear-gradient(
+    105deg,
+    var(--crimson) 0%,
+    var(--rose) 34%,
+    var(--bone) 50%,
+    var(--rose) 66%,
+    var(--crimson) 100%
+  );
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding: 0.02em 0.08em 0.08em;
+  white-space: nowrap;
+  will-change: background-position;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 76%;
+  margin: 4px auto 14px;
+  opacity: 0;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.ruleLine {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--crimson) 24%,
+    var(--bone) 50%,
+    var(--crimson) 76%,
+    transparent
+  );
+}
+
+.ruleDiamond {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  transform: rotate(45deg);
+  background: var(--rose);
+}
+
+.sub {
+  margin: 0;
+  color: rgba(255, 240, 243, 0.88);
+  font-family: Tajawal, var(--font-cairo), var(--font-plex), sans-serif;
+  font-size: clamp(15px, 4.2vw, 18px);
+  font-weight: 400;
+  line-height: 1.8;
+  letter-spacing: 0;
+  word-spacing: 0.35em;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+@media (max-height: 620px) {
+  .heroStack {
+    padding-top: 22px;
+    padding-bottom: 20px;
+  }
+
+  .title {
+    font-size: clamp(38px, 10.5vw, 52px);
+    line-height: 1.38;
+  }
+
+  .badge {
+    margin-bottom: 5px;
+  }
+
+  .rule {
+    margin-bottom: 8px;
+  }
+}
+
+/* Reduced motion: clean static fade (~900ms), zero canvas / RAF / ResizeObserver. */
+.reduced {
+  animation: gapDetectorReducedFade 900ms ease-out 0ms both;
+}
+
+.reduced .stageBg,
+.reduced .hud,
+.reduced .bracket,
+.reduced .badge,
+.reduced .rule,
+.reduced .sub,
+.reduced .heroStack {
+  opacity: 1;
+  transform: none;
+}
+
+.reduced .gridOverlay {
+  opacity: 0.85;
+}
+
+.reduced .titleWrap {
+  clip-path: inset(0 0 0 0);
+}
+
+.reduced .title {
+  background-position: 50% 0;
+}
+
+@keyframes gapDetectorReducedFade {
+  0% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,327 @@
+.card {
+  --teal: #1b9aaa;
+  --cyan: #4fd1de;
+  --pale: #b9f1f5;
+  --ice: #e8fbfc;
+  --deep: #0e5a66;
+  --obsidian: #03090c;
+  --obsidian-2: #071820;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card[hidden] {
+  display: none;
+}
+
+/* Pure, ultra-clean obsidian-teal stage (zero clutter shapes). */
+.stageBg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  --w: 0%;
+  background:
+    radial-gradient(
+      ellipse 76% 52% at 50% 60%,
+      rgba(27, 154, 170, 0.16) 0%,
+      rgba(14, 90, 102, 0.07) 42%,
+      rgba(3, 9, 12, 0) 76%
+    ),
+    linear-gradient(170deg, var(--obsidian-2) 0%, var(--obsidian) 52%, #020608 100%);
+  will-change: opacity;
+}
+
+.masking {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 calc(100% - var(--w)),
+    transparent calc(100% - var(--w) + 28%),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 calc(100% - var(--w)),
+    transparent calc(100% - var(--w) + 28%),
+    transparent 100%
+  );
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.fxBack {
+  z-index: 2;
+}
+
+.fxFront {
+  z-index: 8;
+}
+
+.contentWrap {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  --w: 0%;
+  will-change: opacity, transform;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.corner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-color: rgba(185, 241, 245, 0.26);
+}
+
+.cTl {
+  top: calc(18px + env(safe-area-inset-top));
+  left: 18px;
+  border-top: 1px solid;
+  border-left: 1px solid;
+}
+
+.cTr {
+  top: calc(18px + env(safe-area-inset-top));
+  right: 18px;
+  border-top: 1px solid;
+  border-right: 1px solid;
+}
+
+.cBl {
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 18px;
+  border-bottom: 1px solid;
+  border-left: 1px solid;
+}
+
+.cBr {
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  right: 18px;
+  border-bottom: 1px solid;
+  border-right: 1px solid;
+}
+
+.hudTop {
+  position: absolute;
+  top: calc(22px + env(safe-area-inset-top));
+  left: 44px;
+  right: 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 500 9.5px/1 var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(185, 241, 245, 0.62);
+  white-space: nowrap;
+  direction: ltr;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.hero {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(11% + env(safe-area-inset-top));
+  text-align: center;
+  padding: 0 24px;
+  z-index: 6;
+}
+
+.titleBox {
+  position: relative;
+  display: inline-block;
+  font: 700 clamp(54px, 15vw, 78px)/1.35 var(--font-amiri), Amiri, "Geeza Pro", serif;
+  padding: 0.05em 0.18em;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.titleText {
+  margin: 0;
+  font: inherit;
+  color: transparent;
+  background-image: linear-gradient(
+    100deg,
+    var(--pale) 0%,
+    var(--cyan) 32%,
+    var(--ice) 48%,
+    #ffffff 51%,
+    var(--ice) 54%,
+    var(--cyan) 68%,
+    var(--teal) 100%
+  );
+  background-size: 280% 100%;
+  background-position: 0% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  will-change: background-position;
+}
+
+.ruleWrap {
+  position: relative;
+  margin: 2px auto 0;
+  width: min(240px, 62%);
+  height: 1px;
+}
+
+.ruleLine {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+  transform: scaleX(0);
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(79, 209, 222, 0.85) 50%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+}
+
+.rulePip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: var(--cyan);
+  transform: rotate(45deg) scale(0);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.subtitle {
+  margin: 12px 0 0;
+  font: 400 clamp(14px, 3.8vw, 16.5px)/1.6 Tajawal, var(--font-cairo), var(--font-plex), sans-serif;
+  letter-spacing: 0;
+  color: rgba(228, 252, 255, 0.82);
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.treeLayer {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12.8% + env(safe-area-inset-bottom));
+  width: min(86%, 392px);
+  aspect-ratio: 420 / 508;
+  transform: translate3d(-50%, 0, 0);
+  pointer-events: none;
+}
+
+.treeImg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  clip-path: inset(100% 0 0 0);
+  opacity: 0;
+  will-change: clip-path, opacity;
+}
+
+.hudBottom {
+  position: absolute;
+  left: 50%;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(82%, 380px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  direction: ltr;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.barMeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 500 9.5px/1 var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(185, 241, 245, 0.72);
+  white-space: nowrap;
+}
+
+.barPct {
+  color: var(--ice);
+  font-variant-numeric: tabular-nums;
+}
+
+.barTrack {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  border: 1px solid rgba(185, 241, 245, 0.28);
+  background: rgba(4, 16, 22, 0.72);
+  overflow: hidden;
+}
+
+.barFill {
+  position: absolute;
+  inset: 1px;
+  border-radius: 99px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(
+    90deg,
+    var(--deep) 0%,
+    var(--teal) 48%,
+    var(--cyan) 84%,
+    var(--ice) 100%
+  );
+  will-change: transform;
+}
+
+/* Reduced motion: static composed frame faded smoothly out, zero RAF loop. */
+.reduced {
+  animation: whatIfReducedFade 900ms ease-out 0ms both;
+}
+
+@keyframes whatIfReducedFade {
+  0% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

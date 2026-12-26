@@ -42,6 +42,13 @@ import {
   type AgentConversationDetail,
 } from "@/lib/ai/agent/client";
 import { AgentBackdrop, type AgentModeWave } from "@/components/agent/agent-backdrop";
+import { FreeModeEntrance } from "@/components/agent/mode-entrance";
+import { GapDetectorEntrance } from "@/components/agent/gap-detector-entrance";
+import { OpponentMoveEntrance } from "@/components/agent/opponent-move-entrance";
+import { WhatIfEntrance } from "@/components/agent/what-if-entrance";
+import { ReaderLensEntrance } from "@/components/agent/reader-lens-entrance";
+import { MangaDirectorEntrance } from "@/components/agent/manga-director-entrance";
+import { getModeEntrancesEnabled } from "@/lib/mode-entrances-pref";
 import {
   agentCacheScope,
   getConversationDetailCache,
@@ -194,10 +201,7 @@ const TEXTAREA_MAX_HEIGHT = 160;
 /** Tide handoff lands ~41% into the 1320ms lead sheet; cleanup clears the 1620ms glaze. */
 const MODE_WAVE_THEME_DELAY_MS = 540;
 const MODE_WAVE_CLEANUP_MS = 1680;
-/** Free mode's 3D hardcover book opening runs 5400ms total; unmount right after at 5500ms. */
-const FREE_MODE_WAVE_CLEANUP_MS = 5500;
-/** Reduced-motion free entrance is a quick 200ms veil fade; clear shortly after. */
-const FREE_MODE_REDUCED_CLEANUP_MS = 260;
+
 
 const PROJECT_STARTERS: StarterItem[] = [
   {
@@ -748,13 +752,49 @@ export function AgentWorkspace() {
 
   const shellRef = useRef<HTMLDivElement>(null);
   const [modeWave, setModeWave] = useState<AgentModeWave | null>(null);
+  const [freeEntranceKey, setFreeEntranceKey] = useState<number | null>(null);
+  const [gapEntranceKey, setGapEntranceKey] = useState<number | null>(null);
+  const [opponentEntranceKey, setOpponentEntranceKey] = useState<number | null>(null);
+  const [whatIfEntranceKey, setWhatIfEntranceKey] = useState<number | null>(null);
+  const [readerLensEntranceKey, setReaderLensEntranceKey] = useState<number | null>(null);
+  const [mangaDirectorEntranceKey, setMangaDirectorEntranceKey] = useState<number | null>(null);
   const [ambientPaused, setAmbientPaused] = useState(false);
   const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
+  const freeEntranceSeqRef = useRef(0);
+  const gapEntranceSeqRef = useRef(0);
+  const opponentEntranceSeqRef = useRef(0);
+  const whatIfEntranceSeqRef = useRef(0);
+  const readerLensEntranceSeqRef = useRef(0);
+  const mangaDirectorEntranceSeqRef = useRef(0);
   const btnPulseSeqRef = useRef(0);
   const waveTimerRef = useRef<number | null>(null);
   const waveThemeTimerRef = useRef<number | null>(null);
   const btnPulseTimerRef = useRef<number | null>(null);
+
+  const handleFreeEntranceComplete = useCallback(() => {
+    setFreeEntranceKey(null);
+  }, []);
+
+  const handleGapEntranceComplete = useCallback(() => {
+    setGapEntranceKey(null);
+  }, []);
+
+  const handleOpponentEntranceComplete = useCallback(() => {
+    setOpponentEntranceKey(null);
+  }, []);
+
+  const handleWhatIfEntranceComplete = useCallback(() => {
+    setWhatIfEntranceKey(null);
+  }, []);
+
+  const handleReaderLensEntranceComplete = useCallback(() => {
+    setReaderLensEntranceKey(null);
+  }, []);
+
+  const handleMangaDirectorEntranceComplete = useCallback(() => {
+    setMangaDirectorEntranceKey(null);
+  }, []);
 
   const activeConversation = useMemo(
     () =>
@@ -834,10 +874,11 @@ export function AgentWorkspace() {
       const reduce =
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce && nextMode !== "free") {
-        setVisualMode(nextMode);
-        return;
-      }
+      const motionDisabled =
+        typeof document !== "undefined" &&
+        document.documentElement.getAttribute("data-motion") === "none";
+      const skipEntrance =
+        motionDisabled || reduce || !getModeEntrancesEnabled();
 
       // Cancel and replace any in-flight wave cleanly so rapid switches never stack.
       if (waveTimerRef.current !== null) {
@@ -849,33 +890,88 @@ export function AgentWorkspace() {
         waveThemeTimerRef.current = null;
       }
 
+      setFreeEntranceKey(null);
+      setGapEntranceKey(null);
+      setOpponentEntranceKey(null);
+      setWhatIfEntranceKey(null);
+      setReaderLensEntranceKey(null);
+      setMangaDirectorEntranceKey(null);
+
+      if (nextMode === "free") {
+        // Sync free theme tokens immediately on frame 1 beneath the obsidian title card.
+        setModeWave(null);
+        setVisualMode("free");
+        if (skipEntrance) return;
+        setFreeEntranceKey(++freeEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      if (nextMode === "gap_detector") {
+        setModeWave(null);
+        setVisualMode("gap_detector");
+        if (skipEntrance) return;
+        setGapEntranceKey(++gapEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      if (nextMode === "opponent_move") {
+        setModeWave(null);
+        setVisualMode("opponent_move");
+        if (skipEntrance) return;
+        setOpponentEntranceKey(++opponentEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      if (nextMode === "what_if") {
+        setModeWave(null);
+        setVisualMode("what_if");
+        if (skipEntrance) return;
+        setWhatIfEntranceKey(++whatIfEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      if (nextMode === "reader_lens") {
+        setModeWave(null);
+        setVisualMode("reader_lens");
+        if (skipEntrance) return;
+        setReaderLensEntranceKey(++readerLensEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      if (nextMode === "manga_director") {
+        setModeWave(null);
+        setVisualMode("manga_director");
+        if (skipEntrance) return;
+        setMangaDirectorEntranceKey(++mangaDirectorEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      if (reduce) {
+        setVisualMode(nextMode);
+        return;
+      }
+
       const key = ++waveSeqRef.current;
       setModeWave({ key, mode: nextMode });
       triggerBtnPulse();
 
-      if (nextMode === "free") {
-        // Sync free theme tokens behind the dark veil on frame 1 so the book
-        // reveals the already-matched free Aurora workspace.
-        setVisualMode("free");
-      } else {
-        // Swap the page's mode tokens during the wet handoff, then let the swell
-        // and wet glaze finish dissolving before the layer is removed.
-        waveThemeTimerRef.current = window.setTimeout(() => {
-          waveThemeTimerRef.current = null;
-          setVisualMode(nextMode);
-        }, MODE_WAVE_THEME_DELAY_MS);
-      }
+      // Swap the page's mode tokens during the wet handoff, then let the swell
+      // and wet glaze finish dissolving before the layer is removed.
+      waveThemeTimerRef.current = window.setTimeout(() => {
+        waveThemeTimerRef.current = null;
+        setVisualMode(nextMode);
+      }, MODE_WAVE_THEME_DELAY_MS);
 
-      const cleanupMs =
-        nextMode === "free"
-          ? reduce
-            ? FREE_MODE_REDUCED_CLEANUP_MS
-            : FREE_MODE_WAVE_CLEANUP_MS
-          : MODE_WAVE_CLEANUP_MS;
       waveTimerRef.current = window.setTimeout(() => {
         waveTimerRef.current = null;
         setModeWave((prev) => (prev?.key === key ? null : prev));
-      }, cleanupMs);
+      }, MODE_WAVE_CLEANUP_MS);
     },
     [triggerBtnPulse],
   );
@@ -1807,6 +1903,42 @@ export function AgentWorkspace() {
     >
       {/* Memoized aurora + mode-switch tide: skipped on typing and streaming */}
       <AgentBackdrop modeWave={modeWave} />
+      {freeEntranceKey !== null ? (
+        <FreeModeEntrance
+          key={freeEntranceKey}
+          onComplete={handleFreeEntranceComplete}
+        />
+      ) : null}
+      {gapEntranceKey !== null ? (
+        <GapDetectorEntrance
+          key={gapEntranceKey}
+          onComplete={handleGapEntranceComplete}
+        />
+      ) : null}
+      {opponentEntranceKey !== null ? (
+        <OpponentMoveEntrance
+          key={opponentEntranceKey}
+          onComplete={handleOpponentEntranceComplete}
+        />
+      ) : null}
+      {whatIfEntranceKey !== null ? (
+        <WhatIfEntrance
+          key={whatIfEntranceKey}
+          onComplete={handleWhatIfEntranceComplete}
+        />
+      ) : null}
+      {readerLensEntranceKey !== null ? (
+        <ReaderLensEntrance
+          key={readerLensEntranceKey}
+          onComplete={handleReaderLensEntranceComplete}
+        />
+      ) : null}
+      {mangaDirectorEntranceKey !== null ? (
+        <MangaDirectorEntrance
+          key={mangaDirectorEntranceKey}
+          onComplete={handleMangaDirectorEntranceComplete}
+        />
+      ) : null}
 
       {/* Integrated Borderless Header over Aurora */}
       <header className="relative z-30 shrink-0">
