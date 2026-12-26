@@ -47,6 +47,7 @@ import { GapDetectorEntrance } from "@/components/agent/gap-detector-entrance";
 import { OpponentMoveEntrance } from "@/components/agent/opponent-move-entrance";
 import { WhatIfEntrance } from "@/components/agent/what-if-entrance";
 import { ReaderLensEntrance } from "@/components/agent/reader-lens-entrance";
+import { MangaDirectorEntrance } from "@/components/agent/manga-director-entrance";
 import {
   agentCacheScope,
   getConversationDetailCache,
@@ -755,6 +756,7 @@ export function AgentWorkspace() {
   const [opponentEntranceKey, setOpponentEntranceKey] = useState<number | null>(null);
   const [whatIfEntranceKey, setWhatIfEntranceKey] = useState<number | null>(null);
   const [readerLensEntranceKey, setReaderLensEntranceKey] = useState<number | null>(null);
+  const [mangaDirectorEntranceKey, setMangaDirectorEntranceKey] = useState<number | null>(null);
   const [ambientPaused, setAmbientPaused] = useState(false);
   const [btnPulseKey, setBtnPulseKey] = useState<number>(0);
   const waveSeqRef = useRef(0);
@@ -763,6 +765,7 @@ export function AgentWorkspace() {
   const opponentEntranceSeqRef = useRef(0);
   const whatIfEntranceSeqRef = useRef(0);
   const readerLensEntranceSeqRef = useRef(0);
+  const mangaDirectorEntranceSeqRef = useRef(0);
   const btnPulseSeqRef = useRef(0);
   const waveTimerRef = useRef<number | null>(null);
   const waveThemeTimerRef = useRef<number | null>(null);
@@ -786,6 +789,10 @@ export function AgentWorkspace() {
 
   const handleReaderLensEntranceComplete = useCallback(() => {
     setReaderLensEntranceKey(null);
+  }, []);
+
+  const handleMangaDirectorEntranceComplete = useCallback(() => {
+    setMangaDirectorEntranceKey(null);
   }, []);
 
   const activeConversation = useMemo(
@@ -884,6 +891,7 @@ export function AgentWorkspace() {
       setOpponentEntranceKey(null);
       setWhatIfEntranceKey(null);
       setReaderLensEntranceKey(null);
+      setMangaDirectorEntranceKey(null);
       if (nextMode === "free") {
         // Sync free theme tokens immediately on frame 1 beneath the obsidian title card.
         setModeWave(null);
@@ -942,6 +950,18 @@ export function AgentWorkspace() {
           return;
         }
         setReaderLensEntranceKey(++readerLensEntranceSeqRef.current);
+        triggerBtnPulse();
+        return;
+      }
+
+      if (nextMode === "manga_director") {
+        setModeWave(null);
+        setVisualMode("manga_director");
+        if (motionDisabled) {
+          setMangaDirectorEntranceKey(null);
+          return;
+        }
+        setMangaDirectorEntranceKey(++mangaDirectorEntranceSeqRef.current);
         triggerBtnPulse();
         return;
       }
@@ -1925,6 +1945,12 @@ export function AgentWorkspace() {
         <ReaderLensEntrance
           key={readerLensEntranceKey}
           onComplete={handleReaderLensEntranceComplete}
+        />
+      ) : null}
+      {mangaDirectorEntranceKey !== null ? (
+        <MangaDirectorEntrance
+          key={mangaDirectorEntranceKey}
+          onComplete={handleMangaDirectorEntranceComplete}
         />
       ) : null}
 
