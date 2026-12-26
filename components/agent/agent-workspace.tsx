@@ -17,6 +17,7 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  CheckCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -480,7 +481,8 @@ type AgentTurnRowProps = {
   cardBusy: Record<string, AgentCardAction | null>;
   cardErrors: Record<string, string | null>;
   onFollowUp: (prompt: string, mode: AgentMode) => void;
-  onDecide: (cardId: string, action: AgentCardAction) => void;
+  onDecide: (cardId: string, action: AgentCardAction) => Promise<boolean>;
+  onRequestEdit: (card: AgentCard) => void;
 };
 
 const AgentTurnRow = memo(function AgentTurnRow({
@@ -491,6 +493,7 @@ const AgentTurnRow = memo(function AgentTurnRow({
   cardErrors,
   onFollowUp,
   onDecide,
+  onRequestEdit,
 }: AgentTurnRowProps) {
   const userModeOption =
     turn.user?.mode && turn.user.mode !== "free"
@@ -508,6 +511,38 @@ const AgentTurnRow = memo(function AgentTurnRow({
       followUpMode &&
       hasVisibleAssistantContent(lastAssistant.content),
   );
+
+  const pendingCards = turn.cards.filter(
+    (entry) => entry.card.status === "pending",
+  );
+  const pendingCount = pendingCards.length;
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const showBatchBar = batchBusy || pendingCount >= 2;
+
+  async function handleApproveAll() {
+    if (batchBusy || pendingCount < 2) return;
+    const batch = pendingCards.slice();
+    const total = batch.length;
+    setBatchBusy(true);
+    setBatchProgress({ done: 0, total });
+    let done = 0;
+    try {
+      for (const entry of batch) {
+        const ok = await onDecide(entry.card.id, "approve");
+        // Stop at the first failure so the failed card stays inspectable.
+        if (!ok) break;
+        done += 1;
+        setBatchProgress({ done, total });
+      }
+    } finally {
+      setBatchBusy(false);
+      setBatchProgress(null);
+    }
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-3.5">
@@ -549,6 +584,38 @@ const AgentTurnRow = memo(function AgentTurnRow({
         );
       })}
 
+      {showBatchBar && pendingCount > 0 ? (
+        <div
+          role="group"
+          aria-label="اعتماد اقتراحات الدفعة"
+          className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--mode-border)] bg-[var(--mode-soft)] px-3 py-2"
+        >
+          <span className="min-w-0 text-[12px] font-semibold leading-snug text-[var(--mode-text)]">
+            {batchBusy && batchProgress
+              ? `جارٍ اعتماد الاقتراحات… ${batchProgress.done}/${batchProgress.total}`
+              : `${pendingCount} اقتراحات بانتظار قرارك`}
+          </span>
+          <button
+            type="button"
+            disabled={
+              batchBusy ||
+              pendingCards.some((entry) => Boolean(cardBusy[entry.card.id]))
+            }
+            onClick={() => void handleApproveAll()}
+            className="inline-flex h-10 min-w-0 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--mode-accent)] px-3.5 text-[12.5px] font-semibold text-[var(--mode-accent-fg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
+          >
+            {batchBusy ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+            ) : (
+              <CheckCheck className="h-4 w-4 shrink-0" />
+            )}
+            <span>
+              {batchBusy ? "جارٍ الاعتماد…" : `اعتماد الكل (${pendingCount})`}
+            </span>
+          </button>
+        </div>
+      ) : null}
+
       {turn.cards.map((entry) => (
         <div key={entry.id} className="w-full min-w-0 max-w-full">
           <AgentCardView
@@ -556,6 +623,7 @@ const AgentTurnRow = memo(function AgentTurnRow({
             busyAction={cardBusy[entry.card.id] ?? null}
             errorText={cardErrors[entry.card.id] ?? null}
             onDecide={onDecide}
+            onRequestEdit={onRequestEdit}
           />
         </div>
       ))}
@@ -600,7 +668,8 @@ type AgentTimelineProps = {
   cardErrors: Record<string, string | null>;
   onStarter: (prompt: string, mode: AgentMode) => void;
   onFollowUp: (prompt: string, mode: AgentMode) => void;
-  onDecide: (cardId: string, action: AgentCardAction) => void;
+  onDecide: (cardId: string, action: AgentCardAction) => Promise<boolean>;
+  onRequestEdit: (card: AgentCard) => void;
 };
 
 /**
@@ -626,6 +695,7 @@ const AgentTimeline = memo(function AgentTimeline({
   onStarter,
   onFollowUp,
   onDecide,
+  onRequestEdit,
 }: AgentTimelineProps) {
   const showFollowUps = !streaming && !loadingConversation && !restoringConversation;
   return (
@@ -713,6 +783,7 @@ const AgentTimeline = memo(function AgentTimeline({
                   cardErrors={cardErrors}
                   onFollowUp={onFollowUp}
                   onDecide={onDecide}
+                  onRequestEdit={onRequestEdit}
                 />
               ))}
             </>
@@ -775,6 +846,7 @@ export function AgentWorkspace() {
   const nearBottomRef = useRef(true);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const selectedProjectIdRef = useRef<string | null>(urlProjectId);
   const mountedRef = useRef(true);
   const historyAbortRef = useRef<AbortController | null>(null);
   const historySeqRef = useRef(0);
@@ -1116,6 +1188,10 @@ export function AgentWorkspace() {
   useEffect(() => {
     conversationIdRef.current = conversationId;
   }, [conversationId]);
+
+  useEffect(() => {
+    selectedProjectIdRef.current = selectedProjectId;
+  }, [selectedProjectId]);
 
   useEffect(() => {
     if (!draftReadyRef.current) return;
@@ -1887,8 +1963,8 @@ export function AgentWorkspace() {
   }
 
   const handleCardDecision = useCallback(
-    async (cardId: string, action: AgentCardAction) => {
-      if (cardBusyRef.current.has(cardId)) return;
+    async (cardId: string, action: AgentCardAction): Promise<boolean> => {
+      if (cardBusyRef.current.has(cardId)) return false;
       cardBusyRef.current.add(cardId);
       setCardBusy((prev) => ({ ...prev, [cardId]: action }));
       setCardErrors((prev) => ({ ...prev, [cardId]: null }));
@@ -1896,7 +1972,7 @@ export function AgentWorkspace() {
 
       try {
         const response = await decideAgentCard(cardId, action, { signal });
-        if (!mountedRef.current || signal.aborted) return;
+        if (!mountedRef.current || signal.aborted) return false;
         setTimeline((prev) =>
           prev.map((item) =>
             item.kind === "card" && item.card.id === cardId
@@ -1917,18 +1993,48 @@ export function AgentWorkspace() {
             ...prev,
             [cardId]: response.error || formatAgentError("server"),
           }));
+          return false;
         }
-        if (response.ok && response.card.status === "applied") {
+        if (response.card.status === "applied") {
+          if (response.card.tool === "create_world") {
+            const raw =
+              response.card.result.project_id ??
+              response.card.result.projectId;
+            const newWorldId =
+              typeof raw === "string" && UUID_RE.test(raw.trim())
+                ? raw.trim()
+                : null;
+            // Auto-bind an unbound chat so the header chip and the next
+            // message adopt the world that was just created.
+            if (newWorldId && !selectedProjectIdRef.current) {
+              selectedProjectIdRef.current = newWorldId;
+              setSelectedProjectId(newWorldId);
+              writeStoredWorldId(newWorldId);
+              setSceneContextActive(
+                Boolean(newWorldId === urlProjectId && urlSceneId),
+              );
+              const cid = conversationIdRef.current;
+              if (cid) {
+                setConversations((prev) =>
+                  prev.map((conv) =>
+                    conv.id === cid ? { ...conv, projectId: newWorldId } : conv,
+                  ),
+                );
+              }
+            }
+          }
           void actions.refreshRemote();
         }
+        return true;
       } catch (error) {
-        if (!mountedRef.current || signal.aborted) return;
-        if (error instanceof Error && error.name === "AbortError") return;
+        if (!mountedRef.current || signal.aborted) return false;
+        if (error instanceof Error && error.name === "AbortError") return false;
         const message =
           error instanceof AgentClientError
             ? error.message || formatAgentError(error.code)
             : "تعذّر حفظ القرار على البطاقة، حاول مرة أخرى.";
         setCardErrors((prev) => ({ ...prev, [cardId]: message }));
+        return false;
       } finally {
         cardBusyRef.current.delete(cardId);
         if (mountedRef.current) {
@@ -1936,8 +2042,32 @@ export function AgentWorkspace() {
         }
       }
     },
-    [actions, lifecycleSignal],
+    [actions, lifecycleSignal, urlProjectId, urlSceneId],
   );
+
+  const handleRequestEdit = useCallback((card: AgentCard) => {
+    const title = card.title.trim();
+    setDraft(
+      title
+        ? `عدّل اقتراح "${title}" كالتالي: `
+        : "عدّل الاقتراح كالتالي: ",
+    );
+    setScopeOpen(false);
+    setModeMenuOpen(false);
+    const el = textareaRef.current;
+    el?.focus();
+    if (typeof window === "undefined") return;
+    window.requestAnimationFrame(() => {
+      const current = textareaRef.current;
+      if (!current) return;
+      const end = current.value.length;
+      try {
+        current.setSelectionRange(end, end);
+      } catch {
+        // Some mobile WebViews restrict selection on textareas.
+      }
+    });
+  }, []);
 
   const displayTurns = useMemo(() => groupTimelineIntoTurns(timeline), [timeline]);
 
@@ -2218,6 +2348,7 @@ export function AgentWorkspace() {
         onStarter={handleStarter}
         onFollowUp={handleStarter}
         onDecide={handleCardDecision}
+        onRequestEdit={handleRequestEdit}
       />
 
       {/* Single Sleek Floating Composer Area */}

@@ -12,6 +12,7 @@ import {
   type AgentCardStatus,
   type AgentMode,
   type AgentToolName,
+  type AgentWriteToolName,
 } from "@/lib/ai/agent/types";
 import { agentErrorMessage } from "@/lib/ai/agent/messages";
 
@@ -310,7 +311,7 @@ export const CARD_STATUS_META: Record<
 > = {
   pending: {
     label: "قيد الانتظار",
-    className: "border-accent/30 bg-accent/10 text-accent",
+    className: "border-[var(--mode-border)] bg-[var(--mode-soft)] text-[var(--mode-text)]",
   },
   applied: {
     label: "مكتملة",
@@ -325,6 +326,22 @@ export const CARD_STATUS_META: Record<
     className: "border-danger/30 bg-danger/10 text-danger",
   },
 };
+
+export const CARD_APPROVE_FALLBACK_LABEL = "تنفيذ في القصة";
+
+/** Context-aware approve button labels per write tool. */
+export const CARD_APPROVE_LABEL: Partial<Record<AgentWriteToolName, string>> = {
+  create_world: "إنشاء العالم وربطه",
+  create_scene: "إنشاء المشهد",
+  update_scene: "اعتماد التعديل",
+  upsert_character: "حفظ الشخصية",
+  upsert_world_rule: "حفظ القانون",
+  upsert_secret: "حفظ السر",
+};
+
+export function getCardApproveLabel(tool: AgentWriteToolName): string {
+  return CARD_APPROVE_LABEL[tool] ?? CARD_APPROVE_FALLBACK_LABEL;
+}
 
 export function formatAgentError(code: string): string {
   return agentErrorMessage(code);
