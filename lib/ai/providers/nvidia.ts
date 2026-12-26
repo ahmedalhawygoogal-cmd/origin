@@ -19,6 +19,20 @@ import type { TextProvider } from "../types";
 export const NVIDIA_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
 export const DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
+/**
+ * Agent fallback lanes on the shared NVIDIA NIM endpoint.
+ *
+ * Checked against GET /v1/models on 2026-12-26: the older Qwen2.5/Qwen3,
+ * DeepSeek-R1, Llama-3.1-405B and Nemotron-Ultra-253B slugs are no longer in
+ * the catalog. The two live chat-capable slugs below replace them, and Jarvis
+ * (`gpt-6.1-sol`) stays first in the agent chain so it resumes automatically.
+ *   - lane 1: fast Qwen MoE with natural Arabic prose and tool calling.
+ *   - lane 2: GLM flash from a different family for reasoning diversity,
+ *     fast enough for the 9s first-token window.
+ */
+export const DEFAULT_NVIDIA_CHAT_1_MODEL = "qwen/qwen4-35b-a3b";
+export const DEFAULT_NVIDIA_CHAT_2_MODEL = "z-ai/glm-5.3-flash";
+
 export function createNvidiaProvider(
   name: string,
   apiKey: string,

@@ -10,7 +10,12 @@ import {
   DEFAULT_CLOUDFLARE_IMAGE_MODEL,
 } from "./cloudflare";
 import { createPollinationsProvider } from "./pollinations";
-import { createNvidiaProvider, DEFAULT_NVIDIA_MODEL } from "./nvidia";
+import {
+  createNvidiaProvider,
+  DEFAULT_NVIDIA_CHAT_1_MODEL,
+  DEFAULT_NVIDIA_CHAT_2_MODEL,
+  DEFAULT_NVIDIA_MODEL,
+} from "./nvidia";
 import {
   createJarvisTextProvider,
   DEFAULT_JARVIS_BASE_URL,
@@ -168,7 +173,7 @@ export function buildTextProvider(
       return createNvidiaProvider(
         "nvidia_chat_1",
         key,
-        process.env.NVIDIA_TEXT_MODEL,
+        DEFAULT_NVIDIA_CHAT_1_MODEL,
         options?.reasoningFallback === true,
       );
     }
@@ -178,7 +183,7 @@ export function buildTextProvider(
       return createNvidiaProvider(
         "nvidia_chat_2",
         key,
-        process.env.NVIDIA_TEXT_MODEL,
+        DEFAULT_NVIDIA_CHAT_2_MODEL,
         options?.reasoningFallback === true,
       );
     }
@@ -261,8 +266,8 @@ export function providerModels() {
       process.env.GROQ_ROLEPLAY_MODEL || process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
     nvidia: process.env.NVIDIA_TEXT_MODEL || DEFAULT_NVIDIA_MODEL,
     nvidia_spark: process.env.NVIDIA_SPARK_MODEL || DEFAULT_NVIDIA_MODEL,
-    nvidia_chat_1: process.env.NVIDIA_TEXT_MODEL || DEFAULT_NVIDIA_MODEL,
-    nvidia_chat_2: process.env.NVIDIA_TEXT_MODEL || DEFAULT_NVIDIA_MODEL,
+    nvidia_chat_1: DEFAULT_NVIDIA_CHAT_1_MODEL,
+    nvidia_chat_2: DEFAULT_NVIDIA_CHAT_2_MODEL,
     jarvis: process.env.JARVIS_MODEL || DEFAULT_JARVIS_MODEL,
     gemini: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
     gemini_orchestrator:

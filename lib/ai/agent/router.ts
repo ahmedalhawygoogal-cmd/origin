@@ -6,7 +6,10 @@ import {
 import { coolDown, orderForAttempt } from "../router";
 import { ThinkingStreamFilter } from "../sanitize";
 import { DEFAULT_OPENROUTER_MODEL } from "../providers/openrouter";
-import { DEFAULT_NVIDIA_MODEL } from "../providers/nvidia";
+import {
+  DEFAULT_NVIDIA_CHAT_1_MODEL,
+  DEFAULT_NVIDIA_CHAT_2_MODEL,
+} from "../providers/nvidia";
 import { createChatToolsProvider } from "../providers/chatTools";
 import {
   createJarvisProvider,
@@ -34,8 +37,9 @@ import {
  *
  * The agent lane never borrows the text provider order: it has its own names
  * (`jarvis`, `nvidia_chat_1`, `nvidia_chat_2`, `openrouter`) so cooldowns
- * stay independent from the writing, roleplay and spark lanes. Groq/Qwen is
- * left out on purpose: it leaks Chinese/Spanish tokens into Arabic replies.
+ * stay independent from the writing, roleplay and spark lanes. Groq is left
+ * out on purpose: its Qwen model leaks Chinese/Spanish tokens into Arabic
+ * replies.
  *
  * `ThinkingStreamFilter` runs on `text_delta` only. Tool-call arguments are
  * passed through verbatim so valid JSON is never altered.
@@ -59,8 +63,8 @@ const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 export function agentProviderModels(): Record<string, string> {
   return {
     jarvis: process.env.JARVIS_MODEL || DEFAULT_JARVIS_MODEL,
-    nvidia_chat_1: DEFAULT_NVIDIA_MODEL,
-    nvidia_chat_2: DEFAULT_NVIDIA_MODEL,
+    nvidia_chat_1: DEFAULT_NVIDIA_CHAT_1_MODEL,
+    nvidia_chat_2: DEFAULT_NVIDIA_CHAT_2_MODEL,
     openrouter: process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
   };
 }
@@ -86,7 +90,7 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         name: "nvidia_chat_1",
         endpoint: NVIDIA_ENDPOINT,
         apiKey: key,
-        model: DEFAULT_NVIDIA_MODEL,
+        model: DEFAULT_NVIDIA_CHAT_1_MODEL,
         timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
         firstTokenTimeoutMs: AGENT_FIRST_TOKEN_TIMEOUT_MS,
         idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
@@ -99,7 +103,7 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         name: "nvidia_chat_2",
         endpoint: NVIDIA_ENDPOINT,
         apiKey: key,
-        model: DEFAULT_NVIDIA_MODEL,
+        model: DEFAULT_NVIDIA_CHAT_2_MODEL,
         timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
         firstTokenTimeoutMs: AGENT_FIRST_TOKEN_TIMEOUT_MS,
         idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
