@@ -264,6 +264,16 @@ export const QUICK_MODE_OPTIONS: AgentModeOption[] = [
   },
 ];
 
+/** Compact follow-up prompts shown under the latest completed reply, per mode. */
+export const AGENT_FOLLOW_UPS: Record<AgentMode, readonly string[]> = {
+  free: ["وسّع الفكرة", "اكتبها كمشهد", "أعطني 3 بدائل", "لخّص في سطرين"],
+  gap_detector: ["أقوى ثغرة هنا؟", "اقترح حل لكل ثغرة", "اختبر المنطق", "قارن بالحافز"],
+  opponent_move: ["الرد الأذكى للخصم", "خطة بديلة مفاجئة", "نقطة ضعفه الآن", "صعّد التوتر"],
+  what_if: ["مسار أكثر ظلاماً", "تأثيره على النهاية", "تفرّع غير متوقع", "أرجع للقرار السابق"],
+  reader_lens: ["أين يمل القارئ؟", "أقوى لحظة شعورية", "تحسين الإيقاع", "قوّي الخاتمة"],
+  manga_director: ["أضف كادر كلوز-أب", "اقترح زاوية درامية", "حوّلها لحوار قصير", "صفحة مزدوجة حاسمة"],
+};
+
 export function getAgentModeOption(mode: AgentMode): AgentModeOption {
   return QUICK_MODE_OPTIONS.find((option) => option.value === mode) ?? QUICK_MODE_OPTIONS[0];
 }

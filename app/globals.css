@@ -3002,4 +3002,53 @@ html[data-theme="dark"] .agent-aurora-bloom {
   }
 }
 
+/* ── Agent follow-up quick action chips ─────────────────────────────── */
+.agent-followup-row {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+
+.agent-followup-row::-webkit-scrollbar {
+  display: none;
+}
+
+.agent-followup-chip {
+  border-color: var(--mode-border);
+  background-color: var(--mode-soft);
+  color: var(--mode-text);
+  scroll-snap-align: start;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.agent-followup-chip:hover {
+  border-color: var(--mode-accent);
+  background-color: var(--mode-soft-hover);
+}
+
+.agent-followup-chip:active {
+  transform: scale(0.97);
+}
+
+.agent-followup-chip:focus-visible {
+  outline: 2px solid var(--mode-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-followup-chip {
+    transition: none;
+  }
+  .agent-followup-chip:active {
+    transform: none;
+  }
+  .agent-followup-row {
+    scroll-behavior: auto;
+  }
+}
+
 

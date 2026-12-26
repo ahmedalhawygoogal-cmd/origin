@@ -29,6 +29,7 @@ import {
   ScanSearch,
   Square,
   Swords,
+  Unlink,
   UserRound,
   X,
   Zap,
@@ -80,6 +81,7 @@ import {
 } from "@/components/agent/agent-response-card";
 import { hasVisibleAssistantContent } from "@/components/agent/agent-layout-blocks";
 import {
+  AGENT_FOLLOW_UPS,
   QUICK_MODE_OPTIONS,
   formatAgentError,
   formatStepLabel,
@@ -371,16 +373,17 @@ function validProjectId(
   return projects.some((project) => project.id === id) ? id : null;
 }
 
+/** Returns the first valid candidate; never falls back to the only world, so
+ * a new chat can start unbound. */
 function pickWorldId(
   projects: { id: string }[],
   candidates: Array<string | null | undefined>,
 ): string | null {
-  if (projects.length === 0) return null;
   for (const candidate of candidates) {
     const valid = validProjectId(projects, candidate);
     if (valid) return valid;
   }
-  return projects[0]?.id ?? null;
+  return null;
 }
 
 /** Fallback mode restore when sessionStorage has no saved mode for this tab. */
@@ -473,16 +476,20 @@ function buildTimelineFromHistory(
 type AgentTurnRowProps = {
   turn: TimelineTurn;
   isRunningTurn: boolean;
+  showFollowUps: boolean;
   cardBusy: Record<string, AgentCardAction | null>;
   cardErrors: Record<string, string | null>;
+  onFollowUp: (prompt: string, mode: AgentMode) => void;
   onDecide: (cardId: string, action: AgentCardAction) => void;
 };
 
 const AgentTurnRow = memo(function AgentTurnRow({
   turn,
   isRunningTurn,
+  showFollowUps,
   cardBusy,
   cardErrors,
+  onFollowUp,
   onDecide,
 }: AgentTurnRowProps) {
   const userModeOption =
@@ -490,6 +497,17 @@ const AgentTurnRow = memo(function AgentTurnRow({
       ? getAgentModeOption(turn.user.mode)
       : null;
   const UserModeIcon = userModeOption?.icon;
+  const lastAssistant = turn.assistants[turn.assistants.length - 1] ?? null;
+  const followUpMode = lastAssistant
+    ? lastAssistant.mode ?? inferAgentModeFromContent(lastAssistant.content)
+    : null;
+  const canFollowUp = Boolean(
+    showFollowUps &&
+      lastAssistant &&
+      !lastAssistant.streaming &&
+      followUpMode &&
+      hasVisibleAssistantContent(lastAssistant.content),
+  );
 
   return (
     <div className="flex min-w-0 flex-col gap-3.5">
@@ -541,6 +559,25 @@ const AgentTurnRow = memo(function AgentTurnRow({
           />
         </div>
       ))}
+
+      {canFollowUp && followUpMode ? (
+        <div
+          data-agent-mode={followUpMode}
+          className="agent-followup-row -mt-1 flex min-w-0 flex-wrap gap-2 sm:flex-nowrap sm:overflow-x-auto"
+          aria-label="أفعال متابعة سريعة"
+        >
+          {AGENT_FOLLOW_UPS[followUpMode].map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => onFollowUp(prompt, followUpMode)}
+              className="agent-followup-chip inline-flex min-h-[40px] min-w-0 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-3.5 text-[12px] font-semibold leading-none"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 });
@@ -562,6 +599,7 @@ type AgentTimelineProps = {
   cardBusy: Record<string, AgentCardAction | null>;
   cardErrors: Record<string, string | null>;
   onStarter: (prompt: string, mode: AgentMode) => void;
+  onFollowUp: (prompt: string, mode: AgentMode) => void;
   onDecide: (cardId: string, action: AgentCardAction) => void;
 };
 
@@ -586,8 +624,10 @@ const AgentTimeline = memo(function AgentTimeline({
   cardBusy,
   cardErrors,
   onStarter,
+  onFollowUp,
   onDecide,
 }: AgentTimelineProps) {
+  const showFollowUps = !streaming && !loadingConversation && !restoringConversation;
   return (
     <div className="relative z-10 flex min-h-0 flex-1 flex-col">
       <main
@@ -668,8 +708,10 @@ const AgentTimeline = memo(function AgentTimeline({
                   key={turn.key}
                   turn={turn}
                   isRunningTurn={streaming && turnIndex === turns.length - 1}
+                  showFollowUps={showFollowUps && turnIndex === turns.length - 1}
                   cardBusy={cardBusy}
                   cardErrors={cardErrors}
+                  onFollowUp={onFollowUp}
                   onDecide={onDecide}
                 />
               ))}
@@ -815,7 +857,6 @@ export function AgentWorkspace() {
       const found = db.projects.find((p) => p.id === id);
       if (found) return found;
     }
-    if (db.projects.length === 1) return db.projects[0];
     return null;
   }, [activeConversation?.projectId, db.projects, selectedProjectId, urlProjectId]);
 
@@ -1181,12 +1222,8 @@ export function AgentWorkspace() {
     setShowScrollButton(false);
     draftReadyRef.current = true;
     setDraft(readStoredDraft(null));
-    const targetWorld = pickWorldId(db.projects, [
-      nextProjectId,
-      selectedProjectId,
-      readStoredWorldId(),
-      urlProjectId,
-    ]);
+    // New chats start unbound unless a world is passed explicitly (switchWorld).
+    const targetWorld = validProjectId(db.projects, nextProjectId);
     setSelectedProjectId(targetWorld);
     writeStoredWorldId(targetWorld);
     setSceneContextActive(Boolean(targetWorld && targetWorld === urlProjectId && urlSceneId));
@@ -1207,9 +1244,7 @@ export function AgentWorkspace() {
         conversationIdRef.current = incoming.id;
         setConversationId(incoming.id);
         syncConversationParam(incoming.id);
-        const boundProjectId =
-          validProjectId(db.projects, incoming.projectId) ??
-          pickWorldId(db.projects, [readStoredWorldId(), urlProjectId]);
+        const boundProjectId = validProjectId(db.projects, incoming.projectId);
         setSelectedProjectId(boundProjectId);
         writeStoredWorldId(boundProjectId);
         setSceneContextActive(
@@ -1486,6 +1521,36 @@ export function AgentWorkspace() {
     } else {
       startNewConversation(targetWorld);
     }
+  }
+
+  function linkWorld(nextProjectId: string) {
+    const targetWorld = validProjectId(db.projects, nextProjectId);
+    setScopeOpen(false);
+    if (!targetWorld) return;
+    if (conversationIdRef.current) {
+      // Keep the open unbound thread; the next send binds it on the server.
+      const cid = conversationIdRef.current;
+      setSelectedProjectId(targetWorld);
+      writeStoredWorldId(targetWorld);
+      setSceneContextActive(Boolean(targetWorld === urlProjectId && urlSceneId));
+      setConversations((prev) =>
+        prev.map((conv) => (conv.id === cid ? { ...conv, projectId: targetWorld } : conv)),
+      );
+      return;
+    }
+    startNewConversation(targetWorld);
+  }
+
+  function unlinkWorld() {
+    setScopeOpen(false);
+    if (conversationIdRef.current) {
+      // Saved chats keep their binding; the next chat starts unbound.
+      startNewConversation(null);
+      return;
+    }
+    setSelectedProjectId(null);
+    writeStoredWorldId(null);
+    setSceneContextActive(false);
   }
 
   function retryLastAttempt() {
@@ -1884,6 +1949,7 @@ export function AgentWorkspace() {
     }));
   }, [activeModeOption, activeProject, quickMode]);
   const ActiveModeIcon = activeModeOption.icon;
+  const modeSubtitle = quickMode === "free" ? "وضع حر" : activeModeOption.label;
 
   // Keep the stable starter callback pointed at the latest sendMessage closure.
   useEffect(() => {
@@ -1953,7 +2019,7 @@ export function AgentWorkspace() {
             <ChevronRight strokeWidth={1.65} className="h-[23px] w-[23px] shrink-0" />
           </Link>
 
-          {/* Center-right (start-aligned in RTL): Borderless world title + mode subtitle */}
+          {/* Center-right (start-aligned in RTL): world link chip + mode subtitle */}
           <div className="relative flex min-w-0 flex-1 items-center">
             {!hydrated || ((restoringConversation || loadingConversation) && !activeProject) ? (
               <div className="flex flex-col items-start">
@@ -1962,10 +2028,10 @@ export function AgentWorkspace() {
                   <span className="truncate">جارٍ التحميل…</span>
                 </span>
                 <span className="agent-header-subtitle mt-0.5 text-[12px] font-medium leading-tight">
-                  {quickMode === "free" ? "وضع حر" : activeModeOption.label}
+                  {modeSubtitle}
                 </span>
               </div>
-            ) : db.projects.length > 0 || activeProject ? (
+            ) : activeProject ? (
               <button
                 type="button"
                 onClick={() => {
@@ -1974,11 +2040,13 @@ export function AgentWorkspace() {
                 }}
                 aria-expanded={scopeOpen}
                 aria-haspopup="listbox"
-                className="group flex max-w-full flex-col items-start rounded-xl px-1.5 py-1 text-right outline-none transition-colors hover:bg-white/10 focus:outline-none focus-visible:outline-none active:bg-white/15"
+                aria-label="تبديل العالم أو إلغاء الربط"
+                className="group flex min-h-[44px] max-w-full flex-col items-start rounded-xl px-1.5 py-1 text-right outline-none transition-colors hover:bg-white/10 focus:outline-none focus-visible:outline-none active:bg-white/15"
               >
                 <span className="agent-header-title-shadow flex max-w-full items-center gap-2 text-[16.5px] font-bold leading-tight text-white">
+                  <BookOpen strokeWidth={1.8} className="h-[15px] w-[15px] shrink-0" />
                   <span dir="auto" className="truncate">
-                    {activeProject ? activeProject.title : "اختر عالماً"}
+                    {activeProject.title}
                   </span>
                   {conversationId ? (
                     <span
@@ -1993,24 +2061,48 @@ export function AgentWorkspace() {
                         aria-label="عالم مرتبط"
                       />
                     </span>
-                  ) : db.projects.length > 1 ? (
-                    <ChevronDown className="h-4 w-4 shrink-0 text-white/85" />
                   ) : null}
+                  <ChevronDown className="h-4 w-4 shrink-0 text-white/85" />
                 </span>
                 <span className="agent-header-subtitle mt-0.5 text-[12px] font-medium leading-tight">
-                  {quickMode === "free" ? "وضع حر" : activeModeOption.label}
+                  {modeSubtitle}
+                </span>
+              </button>
+            ) : db.projects.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setScopeOpen((open) => !open);
+                  setModeMenuOpen(false);
+                }}
+                aria-expanded={scopeOpen}
+                aria-haspopup="listbox"
+                aria-label="ربط المحادثة بعالم"
+                className="group flex min-h-[44px] max-w-full flex-col items-start gap-0.5 rounded-xl px-1 py-0.5 text-right outline-none transition-colors hover:bg-white/10 focus:outline-none focus-visible:outline-none active:bg-white/15"
+              >
+                <span className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-white/35 bg-white/10 px-3 text-[12.5px] font-bold leading-none text-white">
+                  <Globe2 strokeWidth={1.8} className="h-4 w-4 shrink-0" />
+                  <span className="whitespace-nowrap">ربط بعالم</span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/85" />
+                </span>
+                <span className="agent-header-subtitle mt-0.5 text-[12px] font-medium leading-tight">
+                  {modeSubtitle}
                 </span>
               </button>
             ) : (
-              <div className="flex flex-col items-start px-1.5">
-                <span className="agent-header-title-shadow inline-flex items-center gap-2 text-[16.5px] font-bold leading-tight text-white">
-                  <Globe2 className="agent-header-lock agent-mode-transition h-[15px] w-[15px] shrink-0" />
-                  <span>الوكيل الإبداعي</span>
+              <Link
+                href="/dashboard"
+                aria-label="ربط بعالم: أنشئ عالماً أولاً"
+                className="group flex min-h-[44px] max-w-full flex-col items-start gap-0.5 rounded-xl px-1 py-0.5 outline-none transition-colors hover:bg-white/10 focus:outline-none focus-visible:outline-none active:bg-white/15"
+              >
+                <span className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-white/35 bg-white/10 px-3 text-[12.5px] font-bold leading-none text-white">
+                  <Globe2 strokeWidth={1.8} className="h-4 w-4 shrink-0" />
+                  <span className="whitespace-nowrap">ربط بعالم</span>
                 </span>
                 <span className="agent-header-subtitle mt-0.5 text-[12px] font-medium leading-tight">
-                  {quickMode === "free" ? "وضع حر" : activeModeOption.label}
+                  {modeSubtitle}
                 </span>
-              </div>
+              </Link>
             )}
 
             {scopeOpen && db.projects.length > 0 ? (
@@ -2020,20 +2112,22 @@ export function AgentWorkspace() {
                 className="animate-fade-in absolute start-0 top-full z-40 mt-1.5 w-[min(280px,84vw)] rounded-2xl border border-line bg-surface p-1.5 shadow-xl"
               >
                 <p className="px-2.5 py-1.5 text-[11px] font-medium text-muted">
-                  عالم المحادثة
+                  {activeProject ? "عالم المحادثة" : "اختر عالماً لربط المحادثة"}
                 </p>
                 <div className="max-h-56 space-y-0.5 overflow-y-auto">
                   {db.projects.map((project) => {
-                    const active = selectedProjectId === project.id;
+                    const active = activeProject?.id === project.id;
                     return (
                       <button
                         key={project.id}
                         type="button"
                         role="option"
                         aria-selected={active}
-                        onClick={() => void switchWorld(project.id)}
+                        onClick={() =>
+                          activeProject ? void switchWorld(project.id) : linkWorld(project.id)
+                        }
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-right text-[12.5px] font-medium outline-none transition-colors focus:outline-none focus-visible:outline-none",
+                          "flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-right text-[12.5px] font-medium outline-none transition-colors focus:outline-none focus-visible:outline-none",
                           active
                             ? "bg-[var(--mode-soft)] text-ink"
                             : "text-ink-soft hover:bg-paper-2 hover:text-ink",
@@ -2050,6 +2144,21 @@ export function AgentWorkspace() {
                     );
                   })}
                 </div>
+                {activeProject ? (
+                  <div className="mt-1 border-t border-line pt-1">
+                    <button
+                      type="button"
+                      onClick={unlinkWorld}
+                      className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-soft outline-none transition-colors hover:bg-paper-2 hover:text-ink focus:outline-none focus-visible:outline-none"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Unlink className="h-3.5 w-3.5 shrink-0 text-muted" />
+                        <span>إلغاء الربط</span>
+                      </span>
+                      <span className="shrink-0 text-[10.5px] text-muted">محادثة بدون عالم</span>
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -2107,6 +2216,7 @@ export function AgentWorkspace() {
         cardBusy={cardBusy}
         cardErrors={cardErrors}
         onStarter={handleStarter}
+        onFollowUp={handleStarter}
         onDecide={handleCardDecision}
       />
 
