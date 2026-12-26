@@ -48,6 +48,7 @@ import { OpponentMoveEntrance } from "@/components/agent/opponent-move-entrance"
 import { WhatIfEntrance } from "@/components/agent/what-if-entrance";
 import { ReaderLensEntrance } from "@/components/agent/reader-lens-entrance";
 import { MangaDirectorEntrance } from "@/components/agent/manga-director-entrance";
+import { getModeEntrancesEnabled } from "@/lib/mode-entrances-pref";
 import {
   agentCacheScope,
   getConversationDetailCache,
@@ -876,6 +877,8 @@ export function AgentWorkspace() {
       const motionDisabled =
         typeof document !== "undefined" &&
         document.documentElement.getAttribute("data-motion") === "none";
+      const skipEntrance =
+        motionDisabled || reduce || !getModeEntrancesEnabled();
 
       // Cancel and replace any in-flight wave cleanly so rapid switches never stack.
       if (waveTimerRef.current !== null) {
@@ -887,32 +890,27 @@ export function AgentWorkspace() {
         waveThemeTimerRef.current = null;
       }
 
+      setFreeEntranceKey(null);
       setGapEntranceKey(null);
       setOpponentEntranceKey(null);
       setWhatIfEntranceKey(null);
       setReaderLensEntranceKey(null);
       setMangaDirectorEntranceKey(null);
+
       if (nextMode === "free") {
         // Sync free theme tokens immediately on frame 1 beneath the obsidian title card.
         setModeWave(null);
         setVisualMode("free");
-        if (motionDisabled) {
-          setFreeEntranceKey(null);
-          return;
-        }
+        if (skipEntrance) return;
         setFreeEntranceKey(++freeEntranceSeqRef.current);
         triggerBtnPulse();
         return;
       }
 
-      setFreeEntranceKey(null);
       if (nextMode === "gap_detector") {
         setModeWave(null);
         setVisualMode("gap_detector");
-        if (motionDisabled) {
-          setGapEntranceKey(null);
-          return;
-        }
+        if (skipEntrance) return;
         setGapEntranceKey(++gapEntranceSeqRef.current);
         triggerBtnPulse();
         return;
@@ -921,10 +919,7 @@ export function AgentWorkspace() {
       if (nextMode === "opponent_move") {
         setModeWave(null);
         setVisualMode("opponent_move");
-        if (motionDisabled) {
-          setOpponentEntranceKey(null);
-          return;
-        }
+        if (skipEntrance) return;
         setOpponentEntranceKey(++opponentEntranceSeqRef.current);
         triggerBtnPulse();
         return;
@@ -933,10 +928,7 @@ export function AgentWorkspace() {
       if (nextMode === "what_if") {
         setModeWave(null);
         setVisualMode("what_if");
-        if (motionDisabled) {
-          setWhatIfEntranceKey(null);
-          return;
-        }
+        if (skipEntrance) return;
         setWhatIfEntranceKey(++whatIfEntranceSeqRef.current);
         triggerBtnPulse();
         return;
@@ -945,10 +937,7 @@ export function AgentWorkspace() {
       if (nextMode === "reader_lens") {
         setModeWave(null);
         setVisualMode("reader_lens");
-        if (motionDisabled) {
-          setReaderLensEntranceKey(null);
-          return;
-        }
+        if (skipEntrance) return;
         setReaderLensEntranceKey(++readerLensEntranceSeqRef.current);
         triggerBtnPulse();
         return;
@@ -957,10 +946,7 @@ export function AgentWorkspace() {
       if (nextMode === "manga_director") {
         setModeWave(null);
         setVisualMode("manga_director");
-        if (motionDisabled) {
-          setMangaDirectorEntranceKey(null);
-          return;
-        }
+        if (skipEntrance) return;
         setMangaDirectorEntranceKey(++mangaDirectorEntranceSeqRef.current);
         triggerBtnPulse();
         return;

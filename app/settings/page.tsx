@@ -17,6 +17,7 @@ import {
   useNativeDeviceViewport,
 } from "@/lib/settings";
 import type { AppSettings, Theme, UiStyle } from "@/lib/settings";
+import { useModeEntrancesEnabled } from "@/lib/mode-entrances-pref";
 
 const THEME_OPTIONS: {
   value: Theme;
@@ -101,19 +102,26 @@ function Toggle({
   label,
   hint,
   disabled = false,
+  role,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
   hint?: string;
   disabled?: boolean;
+  role?: "switch";
 }) {
+  const ariaState =
+    role === "switch"
+      ? { role: "switch" as const, "aria-checked": checked }
+      : { "aria-pressed": checked };
+
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      aria-pressed={checked}
+      {...ariaState}
       className={
         "flex w-full items-center justify-between gap-3 rounded-xl border border-ink/10 bg-paper-2/60 px-3 py-2.5 text-right text-[13px] font-bold outline-none transition-opacity focus:outline-none focus-visible:outline-none " +
         (disabled ? "cursor-not-allowed opacity-45" : "")
@@ -147,6 +155,7 @@ function Toggle({
 export default function SettingsPage() {
   const router = useRouter();
   const { settings, update, reset } = useAppSettings();
+  const [modeEntrancesEnabled, setModeEntrancesEnabled] = useModeEntrancesEnabled();
   const nativeViewport = useNativeDeviceViewport();
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -378,6 +387,13 @@ export default function SettingsPage() {
         {/* 5. تخصيص الواجهة */}
         <Card title="تخصيص الواجهة">
           <Toggle
+            role="switch"
+            label="دخوليات تبديل الأوضاع"
+            hint="عرض الحركة السينمائية عند التبديل بين أوضاع الوكيل في /agent"
+            checked={modeEntrancesEnabled}
+            onChange={setModeEntrancesEnabled}
+          />
+          <Toggle
             label="إظهار جيب الذكاء الاصطناعي"
             hint="يعرض أو يخفي زر AI العائم في صفحات التطبيق"
             checked={settings.showAiPocket}
@@ -426,6 +442,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => {
                   reset();
+                  setModeEntrancesEnabled(true);
                   setLandscapeOrientationLock(false);
                   setConfirmReset(false);
                 }}
