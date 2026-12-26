@@ -54,6 +54,12 @@ export const DEFAULT_AGENT_ORDER = [
 
 export const AGENT_PROVIDER_TIMEOUT_MS = 45_000;
 const AGENT_FIRST_TOKEN_TIMEOUT_MS = 9_000;
+/**
+ * Qwen on lane 1 keeps the best Arabic prose but often needs 10-12s before its
+ * first useful token, so it gets a wider first-token window. Both live chat
+ * and `/api/ai/diag` build this lane here, and the diag probe aborts at 25s.
+ */
+const AGENT_QWEN_FIRST_TOKEN_TIMEOUT_MS = 15_000;
 const AGENT_FINAL_FIRST_TOKEN_TIMEOUT_MS = 10_000;
 const AGENT_IDLE_TIMEOUT_MS = 15_000;
 
@@ -92,7 +98,7 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         apiKey: key,
         model: DEFAULT_NVIDIA_CHAT_1_MODEL,
         timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
-        firstTokenTimeoutMs: AGENT_FIRST_TOKEN_TIMEOUT_MS,
+        firstTokenTimeoutMs: AGENT_QWEN_FIRST_TOKEN_TIMEOUT_MS,
         idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
       });
     }
