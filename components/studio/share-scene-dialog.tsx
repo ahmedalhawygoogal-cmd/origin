@@ -9,10 +9,16 @@ import { useStudio, type Scene } from "@/lib/data";
 
 /** 32 lowercase hex characters: matches the SQL check on `scenes.share_token`. */
 function newShareToken() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID().replaceAll("-", "");
+  const webCrypto = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+  if (webCrypto && typeof webCrypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(16);
+    webCrypto.getRandomValues(bytes);
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   }
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`.slice(0, 32);
+  if (webCrypto && typeof webCrypto.randomUUID === "function") {
+    return webCrypto.randomUUID().replaceAll("-", "");
+  }
+  throw new Error("Secure random number generator is unavailable.");
 }
 
 export function ShareSceneDialog({
