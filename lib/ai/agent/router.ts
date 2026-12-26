@@ -3,7 +3,7 @@ import {
   type AiEvent,
   type AiSurface,
 } from "../types";
-import { coolDown, orderForAttempt } from "../router";
+import { coolDown, isCooling, orderForAttempt } from "../router";
 import { ThinkingStreamFilter } from "../sanitize";
 import { DEFAULT_OPENROUTER_MODEL } from "../providers/openrouter";
 import {
@@ -151,6 +151,16 @@ export function buildAgentProviders(): AgentProvider[] {
 
 const KNOWN_TOOLS = new Set<string>([...AGENT_READ_TOOLS, ...AGENT_WRITE_TOOLS]);
 
+/** Strips token-like strings from a provider error before it is logged. */
+function redactErrorText(value: string): string {
+  return value
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(?:sk|gsk|nvapi|xai|AIza)[-_A-Za-z0-9]{8,}\b/g, "[redacted]")
+    .replace(/\bAQ\.[A-Za-z0-9_-]{8,}/g, "[redacted]")
+    .slice(0, 240);
+}
+
+
 function normalizeToolCall(call: AgentToolCall): AgentToolCall | null {
   if (!call || typeof call !== "object") return null;
   const name = typeof call.name === "string" ? call.name.trim() : "";
@@ -239,6 +249,16 @@ export async function runAgentStream(
   }
 
   const timeoutMs = run.timeoutMs ?? AGENT_PROVIDER_TIMEOUT_MS;
+  const cooling = run.providers
+    .filter((provider) => isCooling(surface, provider.name))
+    .map((provider) => provider.name);
+  if (cooling.length > 0) {
+    // A recent timeout or error parks a lane for a short window; surface it so
+    // a skipped provider is never a silent mystery in the server log.
+    console.info(
+      `[origin-agent] request_id=${run.requestId} attempt_order=${ordered.map((provider) => provider.name).join(",")} cooling=${cooling.join(",")}`,
+    );
+  }
   let attempts = 0;
   let switched = false;
   let lastError: ProviderError | null = null;
@@ -412,7 +432,7 @@ export async function runAgentStream(
         },
       });
       console.warn(
-        `[origin-agent] provider=${provider.name} model=${provider.model} outcome=${received === 0 ? "fallback" : "retry"} category=${providerError.category} status=${providerError.status ?? 0} elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} next=${nextProvider}`,
+        `[origin-agent] provider=${provider.name} model=${provider.model} outcome=${received === 0 ? "fallback" : "retry"} category=${providerError.category} status=${providerError.status ?? 0} elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} next=${nextProvider} reason="${redactErrorText(providerError.message)}"`,
       );
 
       if (received > 0) {

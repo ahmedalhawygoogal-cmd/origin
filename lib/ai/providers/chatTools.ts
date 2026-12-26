@@ -29,7 +29,7 @@ export interface ChatToolsProviderOptions {
   extraBody?: Record<string, unknown>;
   /** Whole-attempt cap, including connect and streaming. */
   timeoutMs?: number;
-  /** Abort when no first text or tool-call token arrives within this window. */
+  /** Abort when no first text, reasoning or tool-call token arrives within this window. */
   firstTokenTimeoutMs?: number;
   /** Abort a stream that goes silent between SSE chunks for this long. */
   idleTimeoutMs?: number;
@@ -235,6 +235,7 @@ export function createChatToolsProvider(
         });
       }
 
+      const startedAt = Date.now();
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       const pending = new Map<number, PendingToolCall>();
@@ -242,7 +243,14 @@ export function createChatToolsProvider(
       let finishReason: AgentFinishReason | null = null;
       let usage: AgentUsage | undefined;
       let firstTokenSeen = false;
-      const firstTokenDeadline = Date.now() + firstTokenTimeoutMs;
+      // Reasoning models (Qwen, Nemotron) stream `reasoning_content` for many
+      // seconds before the first `content` token on creative Arabic prompts.
+      // Those deltas prove the stream is alive, so each one re-arms the
+      // first-token deadline. The whole-attempt timer still caps the stream.
+      let reasoningChars = 0;
+      let firstTokenDeadline = Date.now() + firstTokenTimeoutMs;
+      let contentChars = 0;
+      let toolCallDeltas = 0;
 
       const readChunk = async () => {
         const firstRemaining = firstTokenDeadline - Date.now();
@@ -252,7 +260,7 @@ export function createChatToolsProvider(
           throw new ProviderError({
             provider: options.name,
             category: "timeout",
-            message: `${options.name}: no token within ${firstTokenTimeoutMs}ms.`,
+            message: `${options.name}: no answer token within ${firstTokenTimeoutMs}ms (reasoning_chars=${reasoningChars}).`,
           });
         }
         const budgetMs = firstTokenSeen
@@ -272,7 +280,7 @@ export function createChatToolsProvider(
                     category: "timeout",
                     message: firstTokenSeen
                       ? `${options.name}: stream stalled for ${idleTimeoutMs}ms.`
-                      : `${options.name}: no token within ${firstTokenTimeoutMs}ms.`,
+                      : `${options.name}: no answer token within ${firstTokenTimeoutMs}ms (reasoning_chars=${reasoningChars}).`,
                   }),
                 );
               }, budgetMs);
@@ -325,6 +333,8 @@ export function createChatToolsProvider(
               choices?: {
                 delta?: {
                   content?: string | null;
+                  reasoning?: string | null;
+                  reasoning_content?: string | null;
                   tool_calls?: {
                     index?: number;
                     id?: string;
@@ -350,12 +360,21 @@ export function createChatToolsProvider(
             if (!choice) continue;
 
             const delta = choice.delta;
+            const reasoning = delta?.reasoning_content ?? delta?.reasoning;
+            if (reasoning) {
+              reasoningChars += reasoning.length;
+              if (!firstTokenSeen) {
+                firstTokenDeadline = Date.now() + firstTokenTimeoutMs;
+              }
+            }
             if (delta?.content) {
               firstTokenSeen = true;
+              contentChars += delta.content.length;
               yield { type: "text_delta", text: delta.content };
             }
             for (const deltaCall of delta?.tool_calls ?? []) {
               firstTokenSeen = true;
+              toolCallDeltas += 1;
               const index =
                 typeof deltaCall.index === "number" ? deltaCall.index : 0;
               let entry = pending.get(index);
@@ -382,6 +401,13 @@ export function createChatToolsProvider(
           }
         }
 
+        const elapsedMs = Date.now() - startedAt;
+        // Lightweight diagnostics: separates an API error, a timeout and an
+        // empty-content stream (for example reasoning that used the whole
+        // token budget) without printing prompt or answer text.
+        console.info(
+          `[origin-chat-tools] provider=${options.name} model=${options.model} outcome=stream_closed reasoning_chars=${reasoningChars} content_chars=${contentChars} tool_call_deltas=${toolCallDeltas} tool_calls=${pending.size} finish=${finishReason ?? "none"} elapsed_ms=${elapsedMs}`,
+        );
         for (const event of emitPending()) yield event;
         yield {
           type: "finish",
