@@ -76,6 +76,7 @@ import { readSettings } from "@/lib/settings";
 import { AgentCardView } from "@/components/agent/agent-card-view";
 import { AgentHistoryDrawer } from "@/components/agent/agent-history-drawer";
 import { AgentStepsTracker } from "@/components/agent/agent-steps-tracker";
+import { FreeModeThinkingTracker } from "@/components/agent/free-thinking-indicator";
 import {
   AgentResponseCard,
   inferAgentModeFromContent,
@@ -567,7 +568,11 @@ const AgentTurnRow = memo(function AgentTurnRow({
       ) : null}
 
       {turn.steps.length > 0 || isRunningTurn ? (
-        <AgentStepsTracker steps={turn.steps} running={isRunningTurn} />
+        (turn.user?.mode ?? followUpMode) === "free" ? (
+          <FreeModeThinkingTracker steps={turn.steps} running={isRunningTurn} />
+        ) : (
+          <AgentStepsTracker steps={turn.steps} running={isRunningTurn} />
+        )
       ) : null}
 
       {turn.assistants.map((entry) => {
