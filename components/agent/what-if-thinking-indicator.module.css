@@ -1,0 +1,514 @@
+/* =======================================================
+   ORIGIN WHAT-IF — FINAL POLISHED COMPONENT
+   Ported verbatim from origin-whatif-thinking-only.html
+   Coupled 2-segment spring tree + soft root grounding glow
+   2-layer parallax tapered silk wind w/ crisp core spine
+   Model #3 soft feathered upward glow reveal (no pop hit)
+   Zero filter: blur(), zero backdrop-filter, zero overlay blend.
+   ======================================================= */
+
+.wiInline,
+.wiInline[data-theme="night"] {
+  --wi-ink: #EBF7F8;
+  --wi-ink-2: #B9F1F5;
+  --wi-ink-3: #6DA3AB;
+  --wi-teal-deep: #0E5A66;
+  --wi-teal: #1B9AAA;
+  --wi-cyan: #4FD1DE;
+  --wi-ice: #E4FCFF;
+  --wi-sheen-base: #76A8B0;
+  --wi-sheen-mid: #4FD1DE;
+  --wi-sheen-hi: #E4FCFF;
+  --wi-rail-base: rgba(27, 154, 170, 0.28);
+  --wi-dot-idle: rgba(185, 241, 245, 0.26);
+  --wi-aura-in: rgba(79, 209, 222, 0.38);
+  --wi-aura-mid: rgba(14, 90, 102, 0.14);
+  --wi-ground-glow: rgba(79, 209, 222, 0.32);
+}
+
+.wiInline[data-theme="day"] {
+  --wi-ink: #0D272D;
+  --wi-ink-2: #26545E;
+  --wi-ink-3: #5A858E;
+  --wi-teal-deep: #0E5A66;
+  --wi-teal: #138494;
+  --wi-cyan: #1B9AAA;
+  --wi-ice: #FFFFFF;
+  --wi-sheen-base: #396A73;
+  --wi-sheen-mid: #138494;
+  --wi-sheen-hi: #4FD1DE;
+  --wi-rail-base: rgba(14, 90, 102, 0.22);
+  --wi-dot-idle: rgba(13, 39, 45, 0.24);
+  --wi-aura-in: rgba(27, 154, 170, 0.22);
+  --wi-aura-mid: rgba(14, 90, 102, 0.06);
+  --wi-ground-glow: rgba(14, 90, 102, 0.22);
+}
+
+.wiInline {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wiInline *,
+.wiInline *::before,
+.wiInline *::after {
+  box-sizing: border-box;
+}
+
+.wiTrigger {
+  width: 100%;
+  height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--wi-ink-2);
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: right;
+  transition: opacity 0.16s ease;
+}
+
+.wiTrigger:active {
+  opacity: 0.78;
+}
+
+.wiTrigger:focus-visible {
+  outline: 2px solid var(--wi-cyan);
+  outline-offset: 2px;
+}
+
+.wiEmblem {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.wiAura {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--wi-aura-in) 0%,
+    var(--wi-aura-mid) 54%,
+    transparent 74%
+  );
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Subtle grounding contact glow under anchored roots */
+.wiGround {
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  width: 20px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    var(--wi-ground-glow) 0%,
+    transparent 72%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Parallax wind canvases (back behind tree, front sweeping across canopy) */
+.wiWindCanvas {
+  position: absolute;
+  top: -6px;
+  left: -16px;
+  width: 68px;
+  height: 48px;
+  pointer-events: none;
+}
+
+.wiWindBack {
+  z-index: 1;
+}
+
+.wiWindFront {
+  z-index: 3;
+}
+
+/* Nested 2-segment flexible tree anchored solidly at roots (50% 94%) */
+.wiTreeRig {
+  position: relative;
+  z-index: 2;
+  width: 30px;
+  height: 36px;
+  pointer-events: none;
+}
+
+.wiSegBase {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 94%;
+  will-change: transform;
+}
+
+.wiSegCrown {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 56%;
+  will-change: transform;
+}
+
+/* Seamless feathered split: base holds roots/lower trunk, crown holds flexible canopy */
+.wiMaskBase {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(
+    to top,
+    #000 0%,
+    #000 44%,
+    transparent 62%
+  );
+  mask-image: linear-gradient(to top, #000 0%, #000 44%, transparent 62%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.wiMaskCrown {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(
+    to top,
+    transparent 32%,
+    #000 50%,
+    #000 100%
+  );
+  mask-image: linear-gradient(to top, transparent 32%, #000 50%, #000 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.wiTreeDim,
+.wiTreeLit {
+  position: absolute;
+  inset: 0;
+  width: 30px;
+  height: 36px;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+.wiTreeDim {
+  opacity: 0.24;
+}
+
+/* Model #3 soft feathered upward glow mask */
+.wiTreeLit {
+  opacity: 1;
+  -webkit-mask-image: linear-gradient(
+    to top,
+    #000 0%,
+    #000 var(--p, 0%),
+    transparent calc(var(--p, 0%) + 36%)
+  );
+  mask-image: linear-gradient(
+    to top,
+    #000 0%,
+    #000 var(--p, 0%),
+    transparent calc(var(--p, 0%) + 36%)
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  will-change: opacity;
+}
+
+.wiLabelWrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.wiLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: transparent;
+  background-image: linear-gradient(
+    105deg,
+    var(--wi-sheen-base) 20%,
+    var(--wi-sheen-mid) 44%,
+    var(--wi-sheen-hi) 50%,
+    var(--wi-sheen-mid) 56%,
+    var(--wi-sheen-base) 80%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: wiSheen 2.4s linear infinite;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.wiInline[data-phase="done"] .wiLabel {
+  animation: none;
+  background-image: none;
+  color: var(--wi-ink-2);
+}
+
+@keyframes wiSheen {
+  0% {
+    background-position: -60% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+.wiMicrobar {
+  width: 100%;
+  height: 1.5px;
+  border-radius: 99px;
+  background: var(--wi-rail-base);
+  overflow: hidden;
+  transition: opacity 0.28s ease;
+}
+
+.wiInline[data-phase="done"] .wiMicrobar {
+  opacity: 0;
+}
+
+.wiMicrobarFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--wi-teal-deep) 0%,
+    var(--wi-teal) 55%,
+    var(--wi-cyan) 100%
+  );
+  transform-origin: right center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.wiMeta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wiTime {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--wi-ink-3);
+  min-width: 32px;
+  text-align: left;
+}
+
+.wiChev {
+  width: 14px;
+  height: 14px;
+  color: var(--wi-ink-3);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wiInline[data-open="true"] .wiChev {
+  transform: rotate(180deg);
+}
+
+/* Fixed-height drawer aligned under center of 36×36 emblem */
+.wiDrawer {
+  width: 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.wiInline[data-open="true"] .wiDrawer {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.wiDrawerInner {
+  overflow: hidden;
+}
+
+.wiStepsWrap {
+  position: relative;
+  height: 106px;
+  margin: 4px 19px 2px 2px;
+  padding: 6px 26px 6px 0;
+  display: flex;
+  align-items: center;
+}
+
+.wiRail {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  right: 0;
+  width: 1.5px;
+  border-radius: 99px;
+  background: var(--wi-rail-base);
+  overflow: hidden;
+}
+
+.wiRailFill {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: linear-gradient(
+    180deg,
+    var(--wi-teal-deep) 0%,
+    var(--wi-teal) 58%,
+    var(--wi-cyan) 100%
+  );
+  transform-origin: top center;
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+.wiSteps {
+  width: 100%;
+  max-height: 94px;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: none;
+}
+
+.wiSteps::-webkit-scrollbar {
+  display: none;
+}
+
+.wiStep {
+  flex: 0 0 20px;
+  height: 20px;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 34px;
+  align-items: center;
+  column-gap: 10px;
+  font-size: 12px;
+  color: var(--wi-ink-3);
+  opacity: 0.46;
+  overflow: hidden;
+  transition: opacity 0.22s ease, color 0.22s ease;
+}
+
+.wiStep[data-state="active"] {
+  opacity: 1;
+  color: var(--wi-ink);
+  font-weight: 600;
+}
+
+.wiStep[data-state="done"] {
+  opacity: 0.92;
+  color: var(--wi-ink-2);
+}
+
+/* Uniform 7×7 mini timeline node marker (matches tree's circled-diamond nodes ◈) */
+.wiMark {
+  width: 7px;
+  height: 7px;
+  margin: 0 auto;
+  border-radius: 999px;
+  border: 1.25px solid var(--wi-dot-idle);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.wiMark::after {
+  content: "";
+  width: 2.5px;
+  height: 2.5px;
+  transform: rotate(45deg);
+  background: transparent;
+  transition: background-color 0.18s ease;
+}
+
+.wiStep[data-state="active"] .wiMark {
+  border-color: var(--wi-cyan);
+  animation: wiNodePulse 1.25s ease-in-out infinite;
+}
+
+.wiStep[data-state="active"] .wiMark::after {
+  background: var(--wi-ice);
+}
+
+.wiStep[data-state="done"] .wiMark {
+  border-color: var(--wi-teal);
+  background: rgba(27, 154, 170, 0.22);
+}
+
+.wiStep[data-state="done"] .wiMark::after {
+  background: var(--wi-cyan);
+}
+
+@keyframes wiNodePulse {
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+}
+
+.wiStepTitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wiStepDur {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--wi-ink-3);
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiLabel,
+  .wiStep[data-state="active"] .wiMark {
+    animation: none !important;
+  }
+  .wiLabel {
+    background-image: none;
+    color: var(--wi-ink-2);
+  }
+  .wiDrawer,
+  .wiChev {
+    transition-duration: 0.01ms !important;
+  }
+}

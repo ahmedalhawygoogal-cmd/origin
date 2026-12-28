@@ -1,0 +1,351 @@
+/* =======================================================
+   ORIGIN OPPONENT MOVE — CLEAN 36×36 MINI CHESSBOARD
+   Ported verbatim from origin-opponent-thinking-only.html
+   3 disciplined layers: aura + 3×3 board + knight/diamond
+   Zero filter: blur(), zero backdrop-filter, zero overlay blend.
+   ======================================================= */
+
+.opInline,
+.opInline[data-theme="night"] {
+  --op-ink: #F4E8FC;
+  --op-ink-2: #D4BCE2;
+  --op-ink-3: #8F74A0;
+  --op-violet: #8E44AD;
+  --op-orchid: #C38EE0;
+  --op-lilac: #F4E8FC;
+  --op-plum: #4B1D61;
+  --op-sheen-base: #A88CB8;
+  --op-sheen-mid: #C38EE0;
+  --op-sheen-hi: #F4E8FC;
+  --op-rail-base: rgba(142, 68, 173, 0.28);
+  --op-dot-idle: rgba(244, 232, 252, 0.24);
+}
+
+.opInline[data-theme="day"] {
+  --op-ink: #22162B;
+  --op-ink-2: #4B335C;
+  --op-ink-3: #7E6591;
+  --op-violet: #8E44AD;
+  --op-orchid: #A569C7;
+  --op-lilac: #FFFFFF;
+  --op-plum: #4B1D61;
+  --op-sheen-base: #5E4470;
+  --op-sheen-mid: #8E44AD;
+  --op-sheen-hi: #C38EE0;
+  --op-rail-base: rgba(142, 68, 173, 0.22);
+  --op-dot-idle: rgba(34, 22, 43, 0.24);
+}
+
+.opInline {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.opInline *,
+.opInline *::before,
+.opInline *::after {
+  box-sizing: border-box;
+}
+
+.opTrigger {
+  width: 100%;
+  height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--op-ink-2);
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: right;
+  transition: opacity 0.16s ease;
+}
+
+.opTrigger:active {
+  opacity: 0.78;
+}
+
+.opTrigger:focus-visible {
+  outline: 2px solid var(--op-orchid);
+  outline-offset: 2px;
+}
+
+.opCanvas {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: block;
+}
+
+.opLabelWrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.opLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: transparent;
+  background-image: linear-gradient(
+    105deg,
+    var(--op-sheen-base) 20%,
+    var(--op-sheen-mid) 44%,
+    var(--op-sheen-hi) 50%,
+    var(--op-sheen-mid) 56%,
+    var(--op-sheen-base) 80%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: opSheen 2.4s linear infinite;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.opInline[data-phase="done"] .opLabel {
+  animation: none;
+  background-image: none;
+  color: var(--op-ink-2);
+}
+
+@keyframes opSheen {
+  0% {
+    background-position: -60% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+.opMicrobar {
+  width: 100%;
+  height: 1.5px;
+  border-radius: 99px;
+  background: var(--op-rail-base);
+  overflow: hidden;
+  transition: opacity 0.28s ease;
+}
+
+.opInline[data-phase="done"] .opMicrobar {
+  opacity: 0;
+}
+
+.opMicrobarFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--op-plum) 0%,
+    var(--op-violet) 55%,
+    var(--op-orchid) 100%
+  );
+  transform-origin: right center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.opMeta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.opTime {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--op-ink-3);
+  min-width: 32px;
+  text-align: left;
+}
+
+.opChev {
+  width: 14px;
+  height: 14px;
+  color: var(--op-ink-3);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.opInline[data-open="true"] .opChev {
+  transform: rotate(180deg);
+}
+
+/* Drawer rail aligned strictly under center of 36×36 emblem */
+.opDrawer {
+  width: 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.opInline[data-open="true"] .opDrawer {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.opDrawerInner {
+  overflow: hidden;
+}
+
+.opStepsWrap {
+  position: relative;
+  height: 106px;
+  margin: 4px 19px 2px 2px;
+  padding: 6px 26px 6px 0;
+  display: flex;
+  align-items: center;
+}
+
+.opRail {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  right: 0;
+  width: 1.5px;
+  border-radius: 99px;
+  background: var(--op-rail-base);
+  overflow: hidden;
+}
+
+.opRailFill {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: linear-gradient(
+    180deg,
+    var(--op-plum) 0%,
+    var(--op-violet) 60%,
+    var(--op-orchid) 100%
+  );
+  transform-origin: top center;
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+.opSteps {
+  width: 100%;
+  max-height: 94px;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: none;
+}
+
+.opSteps::-webkit-scrollbar {
+  display: none;
+}
+
+.opStep {
+  flex: 0 0 20px;
+  height: 20px;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 34px;
+  align-items: center;
+  column-gap: 10px;
+  font-size: 12px;
+  color: var(--op-ink-3);
+  opacity: 0.46;
+  overflow: hidden;
+  transition: opacity 0.22s ease, color 0.22s ease;
+}
+
+.opStep[data-state="active"] {
+  opacity: 1;
+  color: var(--op-ink);
+  font-weight: 600;
+}
+
+.opStep[data-state="done"] {
+  opacity: 0.92;
+  color: var(--op-ink-2);
+}
+
+/* Uniform 6.5×6.5 rotated diamond marker matching opponent_move entrance motif */
+.opMark {
+  width: 6.5px;
+  height: 6.5px;
+  margin: 0 auto;
+  border: 1.25px solid var(--op-dot-idle);
+  background: transparent;
+  transform: rotate(45deg);
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.opStep[data-state="active"] .opMark {
+  border-color: var(--op-orchid);
+  background: var(--op-violet);
+  animation: opActivePulse 1.25s ease-in-out infinite;
+}
+
+.opStep[data-state="done"] .opMark {
+  border-color: var(--op-violet);
+  background: var(--op-violet);
+}
+
+@keyframes opActivePulse {
+  0%,
+  100% {
+    transform: rotate(45deg) scale(0.95);
+    opacity: 0.72;
+  }
+  50% {
+    transform: rotate(45deg) scale(1.12);
+    opacity: 1;
+  }
+}
+
+.opStepTitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.opStepDur {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--op-ink-3);
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opLabel,
+  .opStep[data-state="active"] .opMark {
+    animation: none !important;
+  }
+  .opLabel {
+    background-image: none;
+    color: var(--op-ink-2);
+  }
+  .opDrawer,
+  .opChev {
+    transition-duration: 0.01ms !important;
+  }
+}

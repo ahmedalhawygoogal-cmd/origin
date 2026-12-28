@@ -1,0 +1,354 @@
+/* =======================================================
+   ORIGIN GAP DETECTOR — CLEAN & BALANCED 36×36 CALIPERS
+   Ported verbatim from origin-gap-thinking-only.html
+   3 disciplined layers only: aura + square rail + jaws/seal
+   Zero filter: blur(), zero backdrop-filter, zero overlay blend.
+   ======================================================= */
+
+.gdInline,
+.gdInline[data-theme="night"] {
+  --gd-ink: #FFF0F3;
+  --gd-ink-2: #D8BCC2;
+  --gd-ink-3: #96777E;
+  --gd-crimson: #D93855;
+  --gd-rose: #FF7B95;
+  --gd-rose-hi: #FFD4DE;
+  --gd-bone: #FFF8F9;
+  --gd-ruby: #6E1626;
+  --gd-sheen-base: #B99EA4;
+  --gd-sheen-mid: #E8627C;
+  --gd-sheen-hi: #FFF0F3;
+  --gd-rail-base: rgba(217, 56, 85, 0.22);
+  --gd-dot-idle: rgba(255, 240, 243, 0.24);
+}
+
+.gdInline[data-theme="day"] {
+  --gd-ink: #2C161B;
+  --gd-ink-2: #5E3B43;
+  --gd-ink-3: #926F77;
+  --gd-crimson: #B82942;
+  --gd-rose: #E0536F;
+  --gd-rose-hi: #F294A7;
+  --gd-bone: #FFF9FA;
+  --gd-ruby: #58101C;
+  --gd-sheen-base: #6B4951;
+  --gd-sheen-mid: #B82942;
+  --gd-sheen-hi: #E36B81;
+  --gd-rail-base: rgba(184, 41, 66, 0.20);
+  --gd-dot-idle: rgba(44, 22, 27, 0.24);
+}
+
+.gdInline {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gdInline *,
+.gdInline *::before,
+.gdInline *::after {
+  box-sizing: border-box;
+}
+
+/* Clean frameless full-width row (zero awkward floating pill) */
+.gdTrigger {
+  width: 100%;
+  height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gd-ink-2);
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: right;
+  transition: opacity 0.16s ease;
+}
+
+.gdTrigger:active {
+  opacity: 0.78;
+}
+
+.gdTrigger:focus-visible {
+  outline: 2px solid var(--gd-crimson);
+  outline-offset: 2px;
+}
+
+.gdCanvas {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: block;
+}
+
+.gdLabelWrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.gdLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: transparent;
+  background-image: linear-gradient(
+    105deg,
+    var(--gd-sheen-base) 20%,
+    var(--gd-sheen-mid) 44%,
+    var(--gd-sheen-hi) 50%,
+    var(--gd-sheen-mid) 56%,
+    var(--gd-sheen-base) 80%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: gdSheen 2.4s linear infinite;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.gdInline[data-phase="done"] .gdLabel {
+  animation: none;
+  background-image: none;
+  color: var(--gd-ink-2);
+}
+
+@keyframes gdSheen {
+  0% {
+    background-position: -60% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+.gdMicrobar {
+  width: 100%;
+  height: 1.5px;
+  border-radius: 99px;
+  background: var(--gd-rail-base);
+  overflow: hidden;
+  transition: opacity 0.28s ease;
+}
+
+.gdInline[data-phase="done"] .gdMicrobar {
+  opacity: 0;
+}
+
+.gdMicrobarFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--gd-ruby) 0%,
+    var(--gd-crimson) 60%,
+    var(--gd-rose-hi) 100%
+  );
+  transform-origin: right center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.gdMeta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gdTime {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gd-ink-3);
+  min-width: 32px;
+  text-align: left;
+}
+
+.gdChev {
+  width: 14px;
+  height: 14px;
+  color: var(--gd-ink-3);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gdInline[data-open="true"] .gdChev {
+  transform: rotate(180deg);
+}
+
+/* Drawer rail aligned strictly under center of 36×36 emblem (2px pad + 18px half = 20px) */
+.gdDrawer {
+  width: 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.gdInline[data-open="true"] .gdDrawer {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.gdDrawerInner {
+  overflow: hidden;
+}
+
+.gdStepsWrap {
+  position: relative;
+  height: 106px;
+  margin: 4px 19px 2px 2px;
+  padding: 6px 26px 6px 0;
+  display: flex;
+  align-items: center;
+}
+
+.gdRail {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  right: 0;
+  width: 1.5px;
+  border-radius: 99px;
+  background: var(--gd-rail-base);
+  overflow: hidden;
+}
+
+.gdRailFill {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: linear-gradient(
+    180deg,
+    var(--gd-ruby) 0%,
+    var(--gd-crimson) 62%,
+    var(--gd-rose-hi) 100%
+  );
+  transform-origin: top center;
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+.gdSteps {
+  width: 100%;
+  max-height: 94px;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: none;
+}
+
+.gdSteps::-webkit-scrollbar {
+  display: none;
+}
+
+.gdStep {
+  flex: 0 0 20px;
+  height: 20px;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 34px;
+  align-items: center;
+  column-gap: 10px;
+  font-size: 12px;
+  color: var(--gd-ink-3);
+  opacity: 0.46;
+  overflow: hidden;
+  transition: opacity 0.22s ease, color 0.22s ease;
+}
+
+.gdStep[data-state="active"] {
+  opacity: 1;
+  color: var(--gd-ink);
+  font-weight: 600;
+}
+
+.gdStep[data-state="done"] {
+  opacity: 0.92;
+  color: var(--gd-ink-2);
+}
+
+/* Disciplined, uniform 7×7 square marker (NO oversized inflation!) */
+.gdMark {
+  width: 7px;
+  height: 7px;
+  margin: 0 auto;
+  border: 1.25px solid var(--gd-dot-idle);
+  border-radius: 1.5px;
+  background: transparent;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.gdStep[data-state="active"] .gdMark {
+  border-color: var(--gd-rose);
+  background: var(--gd-crimson);
+  animation: gdActivePulse 1.25s ease-in-out infinite;
+}
+
+.gdStep[data-state="done"] .gdMark {
+  border-color: var(--gd-crimson);
+  background: var(--gd-crimson);
+}
+
+@keyframes gdActivePulse {
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+.gdStepTitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gdStepDur {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gd-ink-3);
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gdLabel,
+  .gdStep[data-state="active"] .gdMark {
+    animation: none !important;
+  }
+  .gdLabel {
+    background-image: none;
+    color: var(--gd-ink-2);
+  }
+  .gdDrawer,
+  .gdChev {
+    transition-duration: 0.01ms !important;
+  }
+}

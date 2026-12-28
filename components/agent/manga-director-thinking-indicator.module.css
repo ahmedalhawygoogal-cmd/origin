@@ -1,0 +1,372 @@
+/* =======================================================
+   ORIGIN MANGA DIRECTOR — 36×36 CINEMA APERTURE IRIS
+   Quiet precision ending: smooth damped lens lock to a
+   balanced octagonal opening, single soft glass sheen,
+   warm resting center diamond glint (0% CPU settle).
+   Scoped CSS Module (zero blur / backdrop-filter / blend)
+   ======================================================= */
+
+.mdInline {
+  --md-ink: #fff4e6;
+  --md-ink-2: #f4c892;
+  --md-ink-3: #a97b56;
+  --md-deep: #6e3914;
+  --md-copper: #c87a3e;
+  --md-amber: #e8a86c;
+  --md-gold: #f4c892;
+  --md-cream: #fff4e6;
+  --md-sheen-base: #a97b56;
+  --md-sheen-mid: #e8a86c;
+  --md-sheen-hi: #fff4e6;
+  --md-rail-base: rgba(232, 168, 108, 0.22);
+  --md-dot-idle: rgba(244, 200, 146, 0.26);
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  direction: rtl;
+  font-family: "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mdInline[data-theme="day"] {
+  --md-ink: #2c1b10;
+  --md-ink-2: #6e3914;
+  --md-ink-3: #8f6442;
+  --md-deep: #5c2f0f;
+  --md-copper: #a85e26;
+  --md-amber: #c87a3e;
+  --md-gold: #e4a360;
+  --md-cream: #fff9f0;
+  --md-sheen-base: #7e5636;
+  --md-sheen-mid: #a85e26;
+  --md-sheen-hi: #e8a86c;
+  --md-rail-base: rgba(110, 57, 20, 0.18);
+  --md-dot-idle: rgba(44, 27, 16, 0.24);
+}
+
+.mdTrigger {
+  width: 100%;
+  height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--md-ink-2);
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: right;
+  transition: opacity 0.16s ease;
+}
+
+.mdTrigger:active {
+  opacity: 0.78;
+}
+
+.mdTrigger:focus-visible {
+  outline: 2px solid var(--md-amber);
+  outline-offset: 2px;
+}
+
+.mdEmblem {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+}
+
+.mdCanvas {
+  width: 36px;
+  height: 36px;
+  display: block;
+}
+
+.mdLabelWrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.mdLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: transparent;
+  background-image: linear-gradient(
+    105deg,
+    var(--md-sheen-base) 20%,
+    var(--md-sheen-mid) 44%,
+    var(--md-sheen-hi) 50%,
+    var(--md-sheen-mid) 56%,
+    var(--md-sheen-base) 80%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: md-sheen 2.4s linear infinite;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.mdInline[data-phase="done"] .mdLabel {
+  animation: none;
+  background-image: none;
+  color: var(--md-ink-2);
+}
+
+@keyframes md-sheen {
+  0% {
+    background-position: -60% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+.mdMicrobar {
+  width: 100%;
+  height: 1.5px;
+  border-radius: 99px;
+  background: var(--md-rail-base);
+  overflow: hidden;
+  transition: opacity 0.28s ease;
+}
+
+.mdInline[data-phase="done"] .mdMicrobar {
+  opacity: 0;
+}
+
+.mdMicrobarFill {
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--md-deep) 0%,
+    var(--md-copper) 50%,
+    var(--md-gold) 100%
+  );
+  transform-origin: right center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.mdMeta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mdTime {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--md-ink-3);
+  min-width: 32px;
+  text-align: left;
+}
+
+.mdChev {
+  width: 14px;
+  height: 14px;
+  color: var(--md-ink-3);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mdInline[data-open="true"] .mdChev {
+  transform: rotate(180deg);
+}
+
+/* Fixed-height 106px drawer aligned exactly under center of 36×36 lens */
+.mdDrawer {
+  width: 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.mdInline[data-open="true"] .mdDrawer {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.mdDrawerInner {
+  overflow: hidden;
+}
+
+.mdStepsWrap {
+  position: relative;
+  height: 106px;
+  margin: 4px 19.5px 2px 2px;
+  padding: 6px 26px 6px 0;
+  display: flex;
+  align-items: center;
+}
+
+.mdRail {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  right: 0;
+  width: 1.5px;
+  border-radius: 99px;
+  background: var(--md-rail-base);
+  overflow: hidden;
+}
+
+.mdRailFill {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: linear-gradient(
+    180deg,
+    var(--md-deep) 0%,
+    var(--md-copper) 54%,
+    var(--md-gold) 100%
+  );
+  transform-origin: top center;
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+.mdSteps {
+  width: 100%;
+  max-height: 94px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mdSteps::-webkit-scrollbar {
+  display: none;
+}
+
+.mdStep {
+  height: 20px;
+  flex: 0 0 20px;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 34px;
+  align-items: center;
+  column-gap: 10px;
+  font-size: 12px;
+  color: var(--md-ink-3);
+  opacity: 0.46;
+  overflow: hidden;
+  transition:
+    opacity 0.22s ease,
+    color 0.22s ease;
+}
+
+.mdStep[data-state="active"] {
+  opacity: 1;
+  color: var(--md-ink);
+  font-weight: 600;
+}
+
+.mdStep[data-state="done"] {
+  opacity: 0.92;
+  color: var(--md-ink-2);
+}
+
+/* Uniform mini aperture-ring dot marker */
+.mdMark {
+  width: 7px;
+  height: 7px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 1.25px solid var(--md-dot-idle);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.mdMark::after {
+  content: "";
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: transparent;
+  transition: background-color 0.18s ease;
+}
+
+.mdStep[data-state="active"] .mdMark {
+  border-color: var(--md-gold);
+  animation: md-iris-pulse 1.25s ease-in-out infinite;
+}
+
+.mdStep[data-state="active"] .mdMark::after {
+  background: var(--md-cream);
+}
+
+.mdStep[data-state="done"] .mdMark {
+  border-color: var(--md-amber);
+  background: rgba(232, 168, 108, 0.24);
+}
+
+.mdStep[data-state="done"] .mdMark::after {
+  background: var(--md-gold);
+}
+
+@keyframes md-iris-pulse {
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+}
+
+.mdStepTitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mdStepDur {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--md-ink-3);
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mdLabel,
+  .mdStep[data-state="active"] .mdMark {
+    animation: none !important;
+  }
+  .mdLabel {
+    background-image: none;
+    color: var(--md-ink-2);
+  }
+  .mdDrawer,
+  .mdChev {
+    transition-duration: 0.01ms !important;
+  }
+}

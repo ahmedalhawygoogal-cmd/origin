@@ -1,0 +1,874 @@
+Integrate the approved Origin Opponent Move mode (`opponent_move` / حركة الخصم) waiting & thinking indicator below into `/agent` — replacing the current Opponent Move waiting/thinking UI while keeping Day/Night themes wired to the app's existing theme state/tokens.
+
+REAL STATE & DATA INTEGRATION (replace demo timers):
+- Decouple the `requestAnimationFrame` Canvas loop completely from React/DOM step re-renders so step/label updates NEVER reset or stutter the chessboard animation.
+- Wire real props/state from the `/agent` response lifecycle:
+  - `steps`: array of `{ id, title, durationSec, state: 'pending' | 'active' | 'done' }`
+  - `activeLabel`: current Arabic thinking status shown in `.op-label`
+  - `progress`: `0..1` driving the progressive `3×3` chessboard tile-illumination wave (corners → edges → center) AND the GPU `scaleX`/`scaleY` bars (smoothly interpolated; fallback to gentle eased pacing if backend sends no explicit progress)
+  - `elapsedSec`: live tabular timer (`X.Xث`) displayed **only once** in `.op-time` (completed label must read strictly `تم حساب الرد` — NEVER duplicate elapsed seconds inside the label).
+  - `isDone`: snaps the leaping knight piece onto the center square and reveals the sculpted 4-facet violet/lilac diamond crest (`◆`) with a single gentle diamond ripple, then cleanly stops the animation loop (`0% CPU`) once settled.
+- Keep the drawer collapsed by default (`data-open="false"`) and toggleable anytime, with fixed `106px` internal height (`.op-steps-wrap`) and vertical violet rail aligned strictly under the center of the `36×36` emblem (`margin-right: 19px`).
+
+STRICT VISUAL & PERFORMANCE GUARDRAILS (keep verbatim from the reference code below):
+- Keep the exact `opponent_move` dark violet/plum palette (`#8E44AD` / `#C38EE0` / `#F4E8FC` / `#4B1D61` / `#08030C` Night, `#F8F4FB` Day).
+- Keep the clean frameless full-width row (`height: 44px`, `36×36` DPR-capped Canvas, NO floating pill box or outer borders).
+- Keep the **3-layer disciplined emblem** (soft violet radial aura + `3×3` shadow chessboard whose tiles illuminate progressively with 4 static corner ticks + leaping L-move knight token locking onto the faceted diamond crest `◆`). Do NOT add a spinning perimeter border line around the board.
+- Keep all 4 rotated-diamond step markers uniform (`6.5×6.5` px, subtle active pulse `scale 0.95..1.12` — NEVER oversized).
+- Zero `ctx.shadowBlur`, zero `filter: blur()`, zero `backdrop-filter`, zero `mix-blend-mode: overlay`.
+- Keep `dt` clamped to `<= 0.028`, DOM writes skipped when values haven't changed, `visibilitychange` auto-pause, full `prefers-reduced-motion` support, and RTL layout (`dir="rtl"`).
+- Remove `.preview-bar` (`إعادة` / `نهاري`) when embedding in Origin. Do NOT add chat inputs, copy/save/regenerate buttons, FPS meters, or any extra chrome around the component.
+
+After integrating, verify:
+1. No animation reset/stutter when switching steps.
+2. Elapsed time shown **only once** (never duplicated in the done label).
+3. Vertical drawer rail aligned cleanly under the center of the `36×36` emblem, and all diamond step markers uniform.
+4. Smooth Day & Night contrast, zero console errors, and `rAF` loop fully stops (`0% CPU`) after completion settles.
+
+REFERENCE CODE (`origin-opponent-thinking-only.html` — port verbatim):
+```html
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Origin · حركة الخصم — رقعة الشطرنج (36×36)</title>
+  <style>
+    :root,
+    [data-theme="night"] {
+      --page-bg: #08030C;
+      --ink: #F4E8FC;
+      --ink-2: #D4BCE2;
+      --ink-3: #8F74A0;
+      --violet: #8E44AD;
+      --orchid: #C38EE0;
+      --lilac: #F4E8FC;
+      --plum: #4B1D61;
+      --sheen-base: #A88CB8;
+      --sheen-mid: #C38EE0;
+      --sheen-hi: #F4E8FC;
+      --rail-base: rgba(142, 68, 173, 0.28);
+      --dot-idle: rgba(244, 232, 252, 0.24);
+      --pill-bg: rgba(244, 232, 252, 0.06);
+      --pill-border: rgba(195, 142, 224, 0.22);
+    }
+
+    [data-theme="day"] {
+      --page-bg: #F8F4FB;
+      --ink: #22162B;
+      --ink-2: #4B335C;
+      --ink-3: #7E6591;
+      --violet: #8E44AD;
+      --orchid: #A569C7;
+      --lilac: #FFFFFF;
+      --plum: #4B1D61;
+      --sheen-base: #5E4470;
+      --sheen-mid: #8E44AD;
+      --sheen-hi: #C38EE0;
+      --rail-base: rgba(142, 68, 173, 0.22);
+      --dot-idle: rgba(34, 22, 43, 0.24);
+      --pill-bg: rgba(75, 29, 97, 0.05);
+      --pill-border: rgba(142, 68, 173, 0.22);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--page-bg);
+      color: var(--ink);
+      font-family: "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      display: grid;
+      place-items: center;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .stage {
+      width: min(100%, 360px);
+      padding: 24px 18px;
+    }
+
+    /* =======================================================
+       ORIGIN OPPONENT MOVE — CLEAN 36×36 MINI CHESSBOARD
+       Exact palette from origin-opponent-entrance.html
+       3 disciplined layers: aura + 3×3 board + knight/diamond
+       ======================================================= */
+    .op-inline {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .op-trigger {
+      width: 100%;
+      height: 44px;
+      padding: 0 2px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: right;
+      transition: opacity 0.16s ease;
+    }
+
+    .op-trigger:active { opacity: 0.78; }
+    .op-trigger:focus-visible { outline: 2px solid var(--orchid); outline-offset: 2px; }
+
+    .op-canvas {
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      display: block;
+    }
+
+    .op-label-wrap {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .op-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: transparent;
+      background-image: linear-gradient(
+        105deg,
+        var(--sheen-base) 20%,
+        var(--sheen-mid) 44%,
+        var(--sheen-hi) 50%,
+        var(--sheen-mid) 56%,
+        var(--sheen-base) 80%
+      );
+      background-size: 300% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: op-sheen 2.4s linear infinite;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.2s ease;
+    }
+
+    .op-inline[data-phase="done"] .op-label {
+      animation: none;
+      background-image: none;
+      color: var(--ink-2);
+    }
+
+    @keyframes op-sheen {
+      0%   { background-position: -60% 0; }
+      100% { background-position: 180% 0; }
+    }
+
+    .op-microbar {
+      width: 100%;
+      height: 1.5px;
+      border-radius: 99px;
+      background: var(--rail-base);
+      overflow: hidden;
+      transition: opacity 0.28s ease;
+    }
+
+    .op-inline[data-phase="done"] .op-microbar { opacity: 0; }
+
+    .op-microbar__fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--plum) 0%, var(--violet) 55%, var(--orchid) 100%);
+      transform-origin: right center;
+      transform: scaleX(0);
+      will-change: transform;
+    }
+
+    .op-meta {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .op-time {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-3);
+      min-width: 32px;
+      text-align: left;
+    }
+
+    .op-chev {
+      width: 14px;
+      height: 14px;
+      color: var(--ink-3);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .op-inline[data-open="true"] .op-chev { transform: rotate(180deg); }
+
+    /* Drawer rail aligned strictly under center of 36×36 emblem */
+    .op-drawer {
+      width: 100%;
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition:
+        grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s ease;
+    }
+
+    .op-inline[data-open="true"] .op-drawer {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .op-drawer__inner { overflow: hidden; }
+
+    .op-steps-wrap {
+      position: relative;
+      height: 106px;
+      margin: 4px 19px 2px 2px;
+      padding: 6px 26px 6px 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .op-rail {
+      position: absolute;
+      top: 10px;
+      bottom: 10px;
+      right: 0;
+      width: 1.5px;
+      border-radius: 99px;
+      background: var(--rail-base);
+      overflow: hidden;
+    }
+
+    .op-rail-fill {
+      position: absolute;
+      inset: 0;
+      border-radius: 99px;
+      background: linear-gradient(180deg, var(--plum) 0%, var(--violet) 60%, var(--orchid) 100%);
+      transform-origin: top center;
+      transform: scaleY(0);
+      will-change: transform;
+    }
+
+    .op-steps {
+      width: 100%;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .op-step {
+      height: 20px;
+      display: grid;
+      grid-template-columns: 10px minmax(0, 1fr) 34px;
+      align-items: center;
+      column-gap: 10px;
+      font-size: 12px;
+      color: var(--ink-3);
+      opacity: 0.46;
+      overflow: hidden;
+      transition: opacity 0.22s ease, color 0.22s ease;
+    }
+
+    .op-step[data-state="active"] { opacity: 1; color: var(--ink); font-weight: 600; }
+    .op-step[data-state="done"]   { opacity: 0.92; color: var(--ink-2); }
+
+    /* Uniform 7×7 rotated diamond marker matching opponent_move entrance motif */
+    .op-mark {
+      width: 6.5px;
+      height: 6.5px;
+      margin: 0 auto;
+      border: 1.25px solid var(--dot-idle);
+      background: transparent;
+      transform: rotate(45deg);
+      transition: background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    }
+
+    .op-step[data-state="active"] .op-mark {
+      border-color: var(--orchid);
+      background: var(--violet);
+      animation: op-active-pulse 1.25s ease-in-out infinite;
+    }
+
+    .op-step[data-state="done"] .op-mark {
+      border-color: var(--violet);
+      background: var(--violet);
+    }
+
+    @keyframes op-active-pulse {
+      0%, 100% { transform: rotate(45deg) scale(0.95); opacity: 0.72; }
+      50%      { transform: rotate(45deg) scale(1.12); opacity: 1; }
+    }
+
+    .op-step__title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .op-step__dur {
+      font-size: 10.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-3);
+      text-align: left;
+    }
+
+    /* Preview controls (remove when embedding in Origin) */
+    .preview-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      gap: 6px;
+      opacity: 0.72;
+      transition: opacity 0.2s ease;
+    }
+    .preview-bar:hover { opacity: 1; }
+
+    .preview-btn {
+      appearance: none;
+      border: 1px solid var(--pill-border);
+      background: var(--pill-bg);
+      color: var(--ink-2);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .op-label, .op-step[data-state="active"] .op-mark { animation: none !important; }
+      .op-label { background-image: none; color: var(--ink-2); }
+      .op-drawer, .op-chev { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="op-inline" id="opInline" data-open="false" data-phase="thinking">
+      <button
+        type="button"
+        class="op-trigger"
+        id="opTrigger"
+        aria-expanded="false"
+        aria-controls="opDrawer"
+      >
+        <canvas class="op-canvas" id="boardCanvas" width="72" height="72" aria-hidden="true"></canvas>
+        <span class="op-label-wrap">
+          <span class="op-label" id="opLabel">يقرأ نية الخصم…</span>
+          <span class="op-microbar" aria-hidden="true">
+            <span class="op-microbar__fill" id="opMicroFill"></span>
+          </span>
+        </span>
+        <span class="op-meta">
+          <span class="op-time" id="opTime">0.0ث</span>
+          <svg class="op-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </span>
+      </button>
+
+      <div class="op-drawer" id="opDrawer">
+        <div class="op-drawer__inner">
+          <div class="op-steps-wrap">
+            <div class="op-rail" aria-hidden="true">
+              <div class="op-rail-fill" id="opRailFill"></div>
+            </div>
+            <ol class="op-steps" id="opSteps"></ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="preview-bar" aria-label="أزرار معاينة">
+    <button type="button" class="preview-btn" id="btnReplay">إعادة</button>
+    <button type="button" class="preview-btn" id="btnTheme">نهاري</button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STEPS = [
+        { label: 'يقرأ نية الخصم…',       title: 'قراءة نية الخصم وموقعه',      dur: 2.2 },
+        { label: 'يحسب الرد الأقرب…',     title: 'حساب أقرب رد تكتيكي مضاد',    dur: 2.3 },
+        { label: 'يزن الفخاخ المحتملة…',  title: 'تقييم الفخاخ ونقاط الضغط',    dur: 2.4 },
+        { label: 'يُجهّز النقلة المضادة…', title: 'تثبيت النقلة الحاسمة التالية', dur: 2.0 }
+      ];
+
+      var TOTAL_DUR = 0;
+      for (var sIdx = 0; sIdx < STEPS.length; sIdx++) TOTAL_DUR += STEPS[sIdx].dur;
+
+      var PALETTES = {
+        night: {
+          lilac: '#F4E8FC',
+          orchid: '#C38EE0',
+          violet: '#8E44AD',
+          plum: '#4B1D61',
+          tileDark: 'rgba(142, 68, 173, 0.36)',
+          tileLight: 'rgba(195, 142, 224, 0.12)',
+          border: 'rgba(195, 142, 224, 0.42)',
+          auraIn: 'rgba(142, 68, 173, 0.34)',
+          auraMid: 'rgba(75, 29, 97, 0.12)'
+        },
+        day: {
+          lilac: '#FFFFFF',
+          orchid: '#B175D3',
+          violet: '#8E44AD',
+          plum: '#4B1D61',
+          tileDark: 'rgba(142, 68, 173, 0.28)',
+          tileLight: 'rgba(75, 29, 97, 0.08)',
+          border: 'rgba(142, 68, 173, 0.36)',
+          auraIn: 'rgba(142, 68, 173, 0.20)',
+          auraMid: 'rgba(142, 68, 173, 0.05)'
+        }
+      };
+
+      var SIZE = 36;
+      var C = SIZE / 2;
+      var R = SIZE * 0.42;
+      var TWO_PI = Math.PI * 2;
+      var mediaReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+      var TILE = R * 0.50;
+      var HALF_BOARD = TILE * 1.5;
+
+      // Knight L-move tour around the 3x3 board outer ring (col, row in -1..1)
+      var KNIGHT_PATH = [
+        [-1,  1],
+        [ 0, -1],
+        [ 1,  1],
+        [-1,  0],
+        [ 1, -1],
+        [ 0,  1],
+        [-1, -1],
+        [ 1,  0]
+      ];
+
+      var st = {
+        theme: 'night',
+        phase: 'thinking',
+        open: false,
+        reduced: mediaReduced.matches,
+        elapsed: 0,
+        stepIdx: 0,
+        stepLocal: 0,
+        settleP: 0,
+        sealP: 0,
+        rippleAge: 99,
+        t: 0,
+        lastTs: 0,
+        running: false,
+        rafId: 0
+      };
+
+      var elRoot = document.documentElement;
+      var elInline = document.getElementById('opInline');
+      var elTrigger = document.getElementById('opTrigger');
+      var elLabel = document.getElementById('opLabel');
+      var elTime = document.getElementById('opTime');
+      var elMicroFill = document.getElementById('opMicroFill');
+      var elRailFill = document.getElementById('opRailFill');
+      var elSteps = document.getElementById('opSteps');
+      var btnReplay = document.getElementById('btnReplay');
+      var btnTheme = document.getElementById('btnTheme');
+      var canvas = document.getElementById('boardCanvas');
+      var ctx = canvas.getContext('2d', { alpha: true });
+
+      function setupCanvas() {
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        var px = Math.round(SIZE * dpr);
+        if (canvas.width !== px || canvas.height !== px) {
+          canvas.width = px;
+          canvas.height = px;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      setupCanvas();
+
+      var stepEls = [];
+      var durEls = [];
+      var lastLabel = '';
+      var lastTime = '';
+      var lastDur = ['', '', '', ''];
+
+      function buildSteps() {
+        elSteps.innerHTML = '';
+        stepEls = [];
+        durEls = [];
+        STEPS.forEach(function (step, idx) {
+          var li = document.createElement('li');
+          li.className = 'op-step';
+          li.dataset.state = idx === 0 ? 'active' : 'pending';
+
+          var mark = document.createElement('span');
+          mark.className = 'op-mark';
+          mark.setAttribute('aria-hidden', 'true');
+
+          var title = document.createElement('span');
+          title.className = 'op-step__title';
+          title.textContent = step.title;
+
+          var dur = document.createElement('span');
+          dur.className = 'op-step__dur';
+
+          li.appendChild(mark);
+          li.appendChild(title);
+          li.appendChild(dur);
+          elSteps.appendChild(li);
+
+          stepEls.push(li);
+          durEls.push(dur);
+        });
+      }
+
+      function fmtSec(v) { return v.toFixed(1) + 'ث'; }
+      function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+
+      function computeStep() {
+        var acc = 0;
+        for (var i = 0; i < STEPS.length; i++) {
+          if (st.elapsed < acc + STEPS[i].dur) {
+            st.stepIdx = i;
+            st.stepLocal = st.elapsed - acc;
+            return;
+          }
+          acc += STEPS[i].dur;
+        }
+        st.stepIdx = STEPS.length - 1;
+        st.stepLocal = STEPS[st.stepIdx].dur;
+      }
+
+      function updateUI() {
+        var overall = Math.min(1, st.elapsed / TOTAL_DUR);
+        var done = st.phase === 'done';
+
+        elMicroFill.style.transform = 'scaleX(' + overall.toFixed(4) + ')';
+        elRailFill.style.transform = 'scaleY(' + overall.toFixed(4) + ')';
+
+        // Single clean time display — completed label reads strictly تم حساب الرد
+        var lbl = done ? 'تم حساب الرد' : STEPS[st.stepIdx].label;
+        if (lbl !== lastLabel) {
+          lastLabel = lbl;
+          elLabel.textContent = lbl;
+        }
+
+        var tTxt = fmtSec(st.elapsed);
+        if (tTxt !== lastTime) {
+          lastTime = tTxt;
+          elTime.textContent = tTxt;
+        }
+
+        for (var i = 0; i < STEPS.length; i++) {
+          var ds = (done || i < st.stepIdx) ? 'done' : (i === st.stepIdx ? 'active' : 'pending');
+          if (stepEls[i].dataset.state !== ds) stepEls[i].dataset.state = ds;
+
+          var dTxt = ds === 'done'
+            ? fmtSec(STEPS[i].dur)
+            : (ds === 'active' ? fmtSec(Math.max(0.1, st.stepLocal)) : '—');
+          if (lastDur[i] !== dTxt) {
+            lastDur[i] = dTxt;
+            durEls[i].textContent = dTxt;
+          }
+        }
+      }
+
+      function render() {
+        var pal = PALETTES[st.theme];
+        var t = st.t;
+        var s = st.phase === 'done' ? easeOutCubic(st.settleP) : 0;
+        var live = 1 - s;
+        var overall = Math.min(1, st.elapsed / TOTAL_DUR);
+
+        ctx.clearRect(0, 0, SIZE, SIZE);
+        ctx.save();
+        ctx.translate(C, C);
+
+        // Layer 1: Calm violet radial aura
+        var auraR = R * (1.22 + (st.reduced ? 0 : Math.sin(t * 2.2) * 0.06 * live));
+        var aura = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, auraR);
+        aura.addColorStop(0, pal.auraIn);
+        aura.addColorStop(0.55, pal.auraMid);
+        aura.addColorStop(1, 'rgba(142, 68, 173, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, auraR, 0, TWO_PI);
+        ctx.fill();
+
+        // Layer 2: Crisp 3×3 shadow chessboard — tiles themselves illuminate to show progress
+        // (Zero perimeter border chase line — distinct from Free & Gap Detector!)
+        var order = [
+          [0, 0], [0, 2], [2, 2], [2, 0],
+          [0, 1], [1, 2], [2, 1], [1, 0],
+          [1, 1]
+        ];
+        var litCount = overall * order.length;
+        ctx.save();
+        for (var oi = 0; oi < order.length; oi++) {
+          var row = order[oi][0];
+          var col = order[oi][1];
+          var x = -HALF_BOARD + col * TILE;
+          var y = -HALF_BOARD + row * TILE;
+          var isDark = (row + col) % 2 === 0;
+          var tileP = Math.max(0, Math.min(1, litCount - oi));
+
+          // Base resting chessboard tile
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = isDark ? pal.tileDark : pal.tileLight;
+          ctx.fillRect(x + 0.65, y + 0.65, TILE - 1.3, TILE - 1.3);
+
+          // Progressive chess control glow (fills square-by-square diagonally to center)
+          if (tileP > 0.02) {
+            ctx.globalAlpha = tileP * (isDark ? 0.62 : 0.40) * (0.85 + 0.15 * s);
+            ctx.fillStyle = tileP > 0.85 && s > 0.2 ? pal.orchid : pal.violet;
+            ctx.fillRect(x + 0.65, y + 0.65, TILE - 1.3, TILE - 1.3);
+          }
+        }
+
+        // Quiet static corner ticks instead of a spinning border line
+        var tick = 3.2;
+        ctx.globalAlpha = 0.55 + s * 0.25;
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1.05;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        // Top-left
+        ctx.moveTo(-HALF_BOARD - 1, -HALF_BOARD - 1 + tick); ctx.lineTo(-HALF_BOARD - 1, -HALF_BOARD - 1); ctx.lineTo(-HALF_BOARD - 1 + tick, -HALF_BOARD - 1);
+        // Top-right
+        ctx.moveTo(HALF_BOARD + 1 - tick, -HALF_BOARD - 1); ctx.lineTo(HALF_BOARD + 1, -HALF_BOARD - 1); ctx.lineTo(HALF_BOARD + 1, -HALF_BOARD - 1 + tick);
+        // Bottom-right
+        ctx.moveTo(HALF_BOARD + 1, HALF_BOARD + 1 - tick); ctx.lineTo(HALF_BOARD + 1, HALF_BOARD + 1); ctx.lineTo(HALF_BOARD + 1 - tick, HALF_BOARD + 1);
+        // Bottom-left
+        ctx.moveTo(-HALF_BOARD - 1 + tick, HALF_BOARD + 1); ctx.lineTo(-HALF_BOARD - 1, HALF_BOARD + 1); ctx.lineTo(-HALF_BOARD - 1, HALF_BOARD + 1 - tick);
+        ctx.stroke();
+        ctx.restore();
+
+        // Layer 3: Knight piece leaping L-moves -> snaps to center lilac diamond crest ◆
+        if (live > 0.04) {
+          var stepPos = st.reduced ? 0 : (t * 1.85) % KNIGHT_PATH.length;
+          var idx = Math.floor(stepPos);
+          var rawFrac = stepPos - idx;
+          var frac = rawFrac < 0.72 ? easeOutCubic(rawFrac / 0.72) : 1;
+          var from = KNIGHT_PATH[idx];
+          var to = KNIGHT_PATH[(idx + 1) % KNIGHT_PATH.length];
+          var fx = from[0] * TILE;
+          var fy = from[1] * TILE;
+          var tx = to[0] * TILE;
+          var ty = to[1] * TILE;
+          var px = fx + (tx - fx) * frac;
+          var py = fy + (ty - fy) * frac;
+
+          // Subtle destination square highlight
+          ctx.save();
+          ctx.fillStyle = pal.orchid;
+          ctx.globalAlpha = 0.34 * live;
+          ctx.fillRect(tx - TILE / 2 + 0.9, ty - TILE / 2 + 0.9, TILE - 1.8, TILE - 1.8);
+
+          // Delicate origin fade dot showing the move just made
+          ctx.globalAlpha = (1 - frac) * 0.42 * live;
+          ctx.fillStyle = pal.lilac;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 1.5, 0, TWO_PI);
+          ctx.fill();
+
+          // Leaping piece lift (tiny scale pop mid-jump)
+          var lift = st.reduced ? 1 : (1 + Math.sin(frac * Math.PI) * 0.28);
+          ctx.globalAlpha = live;
+          ctx.fillStyle = pal.lilac;
+          ctx.beginPath();
+          ctx.arc(px, py, 2.7 * lift, 0, TWO_PI);
+          ctx.fill();
+          ctx.strokeStyle = pal.violet;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Single calm expanding diamond ripple on completion lock-in
+        if (st.rippleAge < 0.85 && !st.reduced) {
+          var rp = st.rippleAge / 0.85;
+          var rr = R * (0.38 + rp * 0.62);
+          ctx.save();
+          ctx.globalAlpha = (1 - rp) * 0.56;
+          ctx.strokeStyle = pal.orchid;
+          ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.moveTo(0, -rr);
+          ctx.lineTo(rr, 0);
+          ctx.lineTo(0, rr);
+          ctx.lineTo(-rr, 0);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Sculpted violet-and-lilac center diamond crest ◆ on lock-in
+        if (st.sealP > 0.02) {
+          var e = easeOutCubic(st.sealP);
+          var dr = R * 0.36 * (0.55 + 0.45 * e);
+          ctx.save();
+          ctx.globalAlpha = e;
+          // Top-left bright facet
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-dr, 0); ctx.lineTo(0, -dr); ctx.closePath();
+          ctx.fillStyle = pal.lilac; ctx.fill();
+          // Top-right orchid facet
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -dr); ctx.lineTo(dr, 0); ctx.closePath();
+          ctx.fillStyle = pal.orchid; ctx.fill();
+          // Bottom-left violet facet
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-dr, 0); ctx.lineTo(0, dr); ctx.closePath();
+          ctx.fillStyle = pal.violet; ctx.fill();
+          // Bottom-right deep plum facet
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dr, 0); ctx.lineTo(0, dr); ctx.closePath();
+          ctx.fillStyle = pal.plum; ctx.fill();
+
+          ctx.strokeStyle = pal.lilac;
+          ctx.lineWidth = 0.7;
+          ctx.globalAlpha = e * 0.8;
+          ctx.beginPath();
+          ctx.moveTo(0, -dr); ctx.lineTo(dr, 0); ctx.lineTo(0, dr); ctx.lineTo(-dr, 0); ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      var lastDomTick = 0;
+      function tick(ts) {
+        if (!st.lastTs) st.lastTs = ts;
+        var dt = Math.min(0.028, Math.max(0, (ts - st.lastTs) / 1000));
+        st.lastTs = ts;
+        st.t += dt;
+
+        if (st.phase === 'thinking') {
+          st.elapsed += dt;
+          computeStep();
+          if (st.elapsed >= TOTAL_DUR) {
+            st.elapsed = TOTAL_DUR;
+            st.phase = 'done';
+            st.rippleAge = 0;
+            elInline.dataset.phase = 'done';
+            updateUI();
+          } else if (ts - lastDomTick > 75) {
+            lastDomTick = ts;
+            updateUI();
+          }
+        } else {
+          st.settleP = Math.min(1, st.settleP + dt * (st.reduced ? 8 : 2.6));
+          st.sealP = Math.min(1, st.sealP + dt * (st.reduced ? 8 : 2.8));
+          st.rippleAge += dt;
+        }
+
+        render();
+
+        var settled =
+          st.phase === 'done' &&
+          st.settleP >= 1 &&
+          st.sealP >= 1 &&
+          (st.reduced || st.rippleAge >= 0.85);
+
+        if (settled) {
+          st.running = false;
+          st.rafId = 0;
+          return;
+        }
+
+        st.rafId = requestAnimationFrame(tick);
+      }
+
+      function startLoop() {
+        if (st.running || document.hidden) return;
+        st.running = true;
+        st.lastTs = 0;
+        st.rafId = requestAnimationFrame(tick);
+      }
+
+      function stopLoop() {
+        if (!st.running) return;
+        cancelAnimationFrame(st.rafId);
+        st.running = false;
+        st.rafId = 0;
+      }
+
+      function resetShow() {
+        st.phase = 'thinking';
+        st.elapsed = 0;
+        st.stepIdx = 0;
+        st.stepLocal = 0;
+        st.settleP = 0;
+        st.sealP = 0;
+        st.rippleAge = 99;
+        st.t = 0;
+        lastLabel = '';
+        lastTime = '';
+        lastDur = ['', '', '', ''];
+        elInline.dataset.phase = 'thinking';
+        updateUI();
+        startLoop();
+      }
+
+      elTrigger.addEventListener('click', function () {
+        st.open = !st.open;
+        elInline.dataset.open = st.open ? 'true' : 'false';
+        elTrigger.setAttribute('aria-expanded', st.open ? 'true' : 'false');
+      });
+
+      btnReplay.addEventListener('click', resetShow);
+      btnTheme.addEventListener('click', function () {
+        st.theme = st.theme === 'night' ? 'day' : 'night';
+        elRoot.dataset.theme = st.theme;
+        btnTheme.textContent = st.theme === 'night' ? 'نهاري' : 'ليلي';
+        render();
+      });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stopLoop();
+        else if (st.phase === 'thinking' || st.sealP < 1 || st.rippleAge < 0.85) startLoop();
+      });
+
+      if (mediaReduced.addEventListener) {
+        mediaReduced.addEventListener('change', function (e) {
+          st.reduced = e.matches;
+          render();
+        });
+      }
+
+      window.addEventListener('resize', function () {
+        setupCanvas();
+        render();
+      });
+
+      buildSteps();
+      resetShow();
+    })();
+  </script>
+</body>
+</html>
+
+```

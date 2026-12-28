@@ -77,6 +77,11 @@ import { AgentCardView } from "@/components/agent/agent-card-view";
 import { AgentHistoryDrawer } from "@/components/agent/agent-history-drawer";
 import { AgentStepsTracker } from "@/components/agent/agent-steps-tracker";
 import { FreeModeThinkingTracker } from "@/components/agent/free-thinking-indicator";
+import { GapDetectorThinkingTracker } from "@/components/agent/gap-detector-thinking-indicator";
+import { OpponentMoveThinkingTracker } from "@/components/agent/opponent-move-thinking-indicator";
+import { WhatIfThinkingTracker } from "@/components/agent/what-if-thinking-indicator";
+import { ReaderLensThinkingTracker } from "@/components/agent/reader-lens-thinking-indicator";
+import { MangaDirectorThinkingTracker } from "@/components/agent/manga-director-thinking-indicator";
 import {
   AgentResponseCard,
   inferAgentModeFromContent,
@@ -570,6 +575,28 @@ const AgentTurnRow = memo(function AgentTurnRow({
       {turn.steps.length > 0 || isRunningTurn ? (
         (turn.user?.mode ?? followUpMode) === "free" ? (
           <FreeModeThinkingTracker steps={turn.steps} running={isRunningTurn} />
+        ) : (turn.user?.mode ?? followUpMode) === "gap_detector" ? (
+          <GapDetectorThinkingTracker
+            steps={turn.steps}
+            running={isRunningTurn}
+          />
+        ) : (turn.user?.mode ?? followUpMode) === "opponent_move" ? (
+          <OpponentMoveThinkingTracker
+            steps={turn.steps}
+            running={isRunningTurn}
+          />
+        ) : (turn.user?.mode ?? followUpMode) === "what_if" ? (
+          <WhatIfThinkingTracker steps={turn.steps} running={isRunningTurn} />
+        ) : (turn.user?.mode ?? followUpMode) === "reader_lens" ? (
+          <ReaderLensThinkingTracker
+            steps={turn.steps}
+            running={isRunningTurn}
+          />
+        ) : (turn.user?.mode ?? followUpMode) === "manga_director" ? (
+          <MangaDirectorThinkingTracker
+            steps={turn.steps}
+            running={isRunningTurn}
+          />
         ) : (
           <AgentStepsTracker steps={turn.steps} running={isRunningTurn} />
         )
