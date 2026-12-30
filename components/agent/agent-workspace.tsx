@@ -72,6 +72,7 @@ import { OpponentMoveThinkingTracker } from "@/components/agent/opponent-move-th
 import { AgentModeComposer } from "@/components/agent/mode-composer";
 import { AgentModeEmptyState } from "@/components/agent/mode-empty-state";
 import { AgentModePickerSheet } from "@/components/agent/mode-picker-sheet";
+import { AgentUserMessageBubble } from "@/components/agent/user-message-bubble";
 import { WhatIfThinkingTracker } from "@/components/agent/what-if-thinking-indicator";
 import { ReaderLensThinkingTracker } from "@/components/agent/reader-lens-thinking-indicator";
 import { MangaDirectorThinkingTracker } from "@/components/agent/manga-director-thinking-indicator";
@@ -447,11 +448,6 @@ const AgentTurnRow = memo(function AgentTurnRow({
   onDecide,
   onRequestEdit,
 }: AgentTurnRowProps) {
-  const userModeOption =
-    turn.user?.mode && turn.user.mode !== "free"
-      ? getAgentModeOption(turn.user.mode)
-      : null;
-  const UserModeIcon = userModeOption?.icon;
   const lastAssistant = turn.assistants[turn.assistants.length - 1] ?? null;
   const followUpMode = lastAssistant
     ? lastAssistant.mode ?? inferAgentModeFromContent(lastAssistant.content)
@@ -499,23 +495,10 @@ const AgentTurnRow = memo(function AgentTurnRow({
   return (
     <div className="flex min-w-0 flex-col gap-3.5">
       {turn.user ? (
-        <div className="agent-msg-enter min-w-0 max-w-[85%] self-start break-words rounded-3xl rounded-ss-lg bg-paper-2 px-4 py-2.5 text-ink sm:max-w-[76%]">
-          {userModeOption && UserModeIcon ? (
-            <span
-              data-agent-mode={userModeOption.value}
-              className="mb-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--mode-text)]"
-            >
-              <UserModeIcon className="h-3 w-3 shrink-0" />
-              {userModeOption.label}
-            </span>
-          ) : null}
-          <p
-            dir="auto"
-            className="bidi whitespace-pre-wrap break-words text-[14.5px] leading-7"
-          >
-            {turn.user.content}
-          </p>
-        </div>
+        <AgentUserMessageBubble
+          content={turn.user.content}
+          mode={turn.user.mode}
+        />
       ) : null}
 
       {turn.steps.length > 0 || isRunningTurn ? (
