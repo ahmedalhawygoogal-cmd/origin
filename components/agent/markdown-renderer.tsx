@@ -1,4 +1,5 @@
 import React, { memo } from "react";
+import { inkStreamStyles, wrapInkTokens } from "@/components/agent/ink-stream";
 import { cn } from "@/lib/utils";
 
 const ARABIC_LEAD_LABEL_RE =
@@ -13,15 +14,15 @@ interface ListItemNode {
   subItems: string[];
 }
 
-function renderSubPointLine(text: string): React.ReactNode {
+function renderSubPointLine(text: string, inkReveal: boolean): React.ReactNode {
   const boldMatch = text.match(BOLD_LEAD_LABEL_RE) ?? text.match(BOLD_COLON_INSIDE_RE);
   if (boldMatch) {
     return (
       <>
         <strong className="me-1.5 font-bold tracking-[-0.005em] text-[var(--mode-text,var(--ink))]">
-          {renderTextWithBidi(boldMatch[1].trim())}:
+          {renderTextWithBidi(boldMatch[1].trim(), inkReveal, "lbl")}:
         </strong>
-        <InlineMarkdown text={boldMatch[2].trim()} />
+        <InlineMarkdown text={boldMatch[2].trim()} inkReveal={inkReveal} />
       </>
     );
   }
@@ -30,13 +31,13 @@ function renderSubPointLine(text: string): React.ReactNode {
     return (
       <>
         <strong className="me-1.5 font-bold tracking-[-0.005em] text-[var(--mode-text,var(--ink))]">
-          {arabicMatch[1]}:
+          {inkReveal ? wrapInkTokens(arabicMatch[1], "albl") : arabicMatch[1]}:
         </strong>
-        <InlineMarkdown text={arabicMatch[2].trim()} />
+        <InlineMarkdown text={arabicMatch[2].trim()} inkReveal={inkReveal} />
       </>
     );
   }
-  return <InlineMarkdown text={text} />;
+  return <InlineMarkdown text={text} inkReveal={inkReveal} />;
 }
 
 /**
@@ -52,10 +53,12 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   content,
   trailing,
   className,
+  inkReveal = false,
 }: {
   content: string;
   trailing?: React.ReactNode;
   className?: string;
+  inkReveal?: boolean;
 }) {
   const lines = content.split("\n");
   const elements: React.ReactNode[] = [];
@@ -81,16 +84,21 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
         {items.map((item, idx) => (
           <li key={idx} className="agent-block-enter flex items-start gap-2.5">
             {/* Inline-start (right in RTL): circular badge beside the item start */}
-            <span className="agent-editorial-num mt-1 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums">
+            <span
+              className={cn(
+                "agent-editorial-num mt-1 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none tabular-nums",
+                inkReveal && inkStreamStyles.dotBloomEnter,
+              )}
+            >
               {item.marker}
             </span>
             <div className="min-w-0 flex-1 space-y-3 break-words leading-8">
-              <div className="text-ink">{renderSubPointLine(item.text)}</div>
+              <div className="text-ink">{renderSubPointLine(item.text, inkReveal)}</div>
               {item.subItems.length > 0 ? (
                 <div className="space-y-4 text-[14px] leading-8 text-ink-soft">
                   {item.subItems.map((sub, subIdx) => (
                     <div key={subIdx} className="break-words">
-                      {renderSubPointLine(sub)}
+                      {renderSubPointLine(sub, inkReveal)}
                     </div>
                   ))}
                 </div>
@@ -126,7 +134,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
         <div className="min-w-0 flex-1 space-y-1.5">
           {quoteLines.map((line, idx) => (
             <p key={idx} className="break-words leading-8">
-              {renderSubPointLine(line)}
+              {renderSubPointLine(line, inkReveal)}
             </p>
           ))}
         </div>
@@ -167,7 +175,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
           }
         >
           <span className="min-w-0 break-words">
-            <InlineMarkdown text={text} />
+            <InlineMarkdown text={text} inkReveal={inkReveal} />
           </span>
         </h3>,
       );
@@ -261,7 +269,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
         dir="auto"
         className="agent-block-enter break-words px-1 leading-8 first:mt-0 last:mb-0 sm:px-1.5"
       >
-        {renderSubPointLine(trimmed)}
+        {renderSubPointLine(trimmed, inkReveal)}
       </p>,
     );
   }
@@ -289,7 +297,11 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   );
 });
 
-function renderTextWithBidi(text: string): React.ReactNode {
+function renderTextWithBidi(
+  text: string,
+  inkReveal = false,
+  keyPrefix = "b",
+): React.ReactNode {
   if (!text) return null;
   // Isolate Arabic/English runs so inline Latin words never collide with
   // Arabic text or flip punctuation.
@@ -301,23 +313,36 @@ function renderTextWithBidi(text: string): React.ReactNode {
 
   while ((match = latinRun.exec(text)) !== null) {
     if (match.index > lastIndex) {
-      parts.push(<React.Fragment key={`t-${idx++}`}>{text.slice(lastIndex, match.index)}</React.Fragment>);
+      const seg = text.slice(lastIndex, match.index);
+      const key = `${keyPrefix}-t-${idx++}`;
+      parts.push(
+        <React.Fragment key={key}>
+          {inkReveal ? wrapInkTokens(seg, key) : seg}
+        </React.Fragment>,
+      );
     }
+    const lKey = `${keyPrefix}-l-${idx++}`;
     parts.push(
       <span
-        key={`l-${idx++}`}
+        key={lKey}
         dir="ltr"
         lang="en"
         className="bidi-isolate mx-[0.06em]"
       >
-        {match[0]}
+        {inkReveal ? wrapInkTokens(match[0], lKey) : match[0]}
       </span>,
     );
     lastIndex = match.index + match[0].length;
   }
 
   if (lastIndex < text.length) {
-    parts.push(<React.Fragment key={`t-${idx++}`}>{text.slice(lastIndex)}</React.Fragment>);
+    const tail = text.slice(lastIndex);
+    const key = `${keyPrefix}-t-${idx++}`;
+    parts.push(
+      <React.Fragment key={key}>
+        {inkReveal ? wrapInkTokens(tail, key) : tail}
+      </React.Fragment>,
+    );
   }
 
   return parts;
@@ -345,7 +370,13 @@ function stripUnpairedBold(text: string): string {
   return result;
 }
 
-function InlineMarkdown({ text }: { text: string }) {
+function InlineMarkdown({
+  text,
+  inkReveal = false,
+}: {
+  text: string;
+  inkReveal?: boolean;
+}) {
   // Never leak raw orphaned `**` bold markers into the UI.
   const safeText = stripUnpairedBold(text);
   // Split by bold, inline code, and ==highlight==.
@@ -361,7 +392,7 @@ function InlineMarkdown({ text }: { text: string }) {
               key={index}
               className="break-words font-bold text-ink"
             >
-              {renderTextWithBidi(inner)}
+              {renderTextWithBidi(inner, inkReveal, `b${index}`)}
             </strong>
           );
         }
@@ -372,7 +403,7 @@ function InlineMarkdown({ text }: { text: string }) {
               key={index}
               className="break-words rounded-[4px] bg-[var(--mode-soft,color-mix(in_srgb,var(--accent)_15%,transparent))] px-1 py-0.5 text-ink"
             >
-              {renderTextWithBidi(inner)}
+              {renderTextWithBidi(inner, inkReveal, `m${index}`)}
             </mark>
           );
         }
@@ -382,13 +413,20 @@ function InlineMarkdown({ text }: { text: string }) {
             <code
               key={index}
               dir="ltr"
-              className="bidi-isolate mx-[0.08em] rounded-md bg-paper-2 px-1.5 py-0.5 font-mono text-[0.88em] font-medium text-ink"
+              className={cn(
+                "bidi-isolate mx-[0.08em] rounded-md bg-paper-2 px-1.5 py-0.5 font-mono text-[0.88em] font-medium text-ink",
+                inkReveal && inkStreamStyles.inkW,
+              )}
             >
               {inner}
             </code>
           );
         }
-        return <React.Fragment key={index}>{renderTextWithBidi(part)}</React.Fragment>;
+        return (
+          <React.Fragment key={index}>
+            {renderTextWithBidi(part, inkReveal, `p${index}`)}
+          </React.Fragment>
+        );
       })}
     </>
   );

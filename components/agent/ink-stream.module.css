@@ -1,0 +1,262 @@
+/* =======================================================
+   ORIGIN INK STREAM — FINAL POLISHED RESPONSE REVEAL
+   Exact verified Origin 6-mode × Day/Night palettes,
+   RTL handoff hairline, soft per-word ink fade, bullet
+   dot bloom, and slim mode-tinted streaming caret.
+   Scoped CSS Module (zero blur / backdrop-filter / blend)
+   ======================================================= */
+
+.scope,
+.scope[data-ink-mode="free"][data-ink-theme="night"] {
+  --ink-bg: #0e131d;
+  --ink-text: #fbf6ea;
+  --ink-text-2: #fce4a2;
+  --ink-text-3: #a99870;
+  --ink-accent: #dfb059;
+  --ink-accent-hi: #fce4a2;
+  --ink-accent-soft: rgba(223, 176, 89, 0.14);
+  --ink-border: rgba(223, 176, 89, 0.2);
+}
+
+.scope[data-ink-mode="free"][data-ink-theme="day"] {
+  --ink-bg: #faf4e8;
+  --ink-text: #241d11;
+  --ink-text-2: #8c641d;
+  --ink-text-3: #7a6b52;
+  --ink-accent: #b8872b;
+  --ink-accent-hi: #dfb059;
+  --ink-accent-soft: rgba(184, 135, 43, 0.12);
+  --ink-border: rgba(140, 100, 29, 0.2);
+}
+
+.scope[data-ink-mode="gap_detector"][data-ink-theme="night"] {
+  --ink-bg: #0d0507;
+  --ink-text: #fff0f3;
+  --ink-text-2: #ff9eb1;
+  --ink-text-3: #b07280;
+  --ink-accent: #d93855;
+  --ink-accent-hi: #ff7b95;
+  --ink-accent-soft: rgba(217, 56, 85, 0.14);
+  --ink-border: rgba(255, 123, 149, 0.22);
+}
+
+.scope[data-ink-mode="gap_detector"][data-ink-theme="day"] {
+  --ink-bg: #fcf5f6;
+  --ink-text: #2b1217;
+  --ink-text-2: #9e1f37;
+  --ink-text-3: #855661;
+  --ink-accent: #b82942;
+  --ink-accent-hi: #e0536f;
+  --ink-accent-soft: rgba(184, 41, 66, 0.11);
+  --ink-border: rgba(184, 41, 66, 0.2);
+}
+
+.scope[data-ink-mode="opponent_move"][data-ink-theme="night"] {
+  --ink-bg: #08030c;
+  --ink-text: #f4e8fc;
+  --ink-text-2: #c38ee0;
+  --ink-text-3: #8a6b9e;
+  --ink-accent: #8e44ad;
+  --ink-accent-hi: #c38ee0;
+  --ink-accent-soft: rgba(142, 68, 173, 0.16);
+  --ink-border: rgba(195, 142, 224, 0.22);
+}
+
+.scope[data-ink-mode="opponent_move"][data-ink-theme="day"] {
+  --ink-bg: #f8f4fb;
+  --ink-text: #22162b;
+  --ink-text-2: #682d85;
+  --ink-text-3: #756185;
+  --ink-accent: #7a3699;
+  --ink-accent-hi: #a563c7;
+  --ink-accent-soft: rgba(122, 54, 153, 0.11);
+  --ink-border: rgba(122, 54, 153, 0.2);
+}
+
+.scope[data-ink-mode="what_if"][data-ink-theme="night"] {
+  --ink-bg: #03090c;
+  --ink-text: #ebf7f8;
+  --ink-text-2: #b9f1f5;
+  --ink-text-3: #649ca3;
+  --ink-accent: #1b9aaa;
+  --ink-accent-hi: #4fd1de;
+  --ink-accent-soft: rgba(27, 154, 170, 0.15);
+  --ink-border: rgba(79, 209, 222, 0.22);
+}
+
+.scope[data-ink-mode="what_if"][data-ink-theme="day"] {
+  --ink-bg: #f2fafb;
+  --ink-text: #0d272d;
+  --ink-text-2: #0e5a66;
+  --ink-text-3: #4b7980;
+  --ink-accent: #127987;
+  --ink-accent-hi: #29a6b5;
+  --ink-accent-soft: rgba(18, 121, 135, 0.11);
+  --ink-border: rgba(14, 90, 102, 0.2);
+}
+
+.scope[data-ink-mode="reader_lens"][data-ink-theme="night"] {
+  --ink-bg: #030810;
+  --ink-text: #ecf5ff;
+  --ink-text-2: #c4e0fb;
+  --ink-text-3: #6c92b8;
+  --ink-accent: #3b82c4;
+  --ink-accent-hi: #6fb3f2;
+  --ink-accent-soft: rgba(59, 130, 196, 0.15);
+  --ink-border: rgba(111, 179, 242, 0.22);
+}
+
+.scope[data-ink-mode="reader_lens"][data-ink-theme="day"] {
+  --ink-bg: #f2f7fc;
+  --ink-text: #13263b;
+  --ink-text-2: #1c4b78;
+  --ink-text-3: #577899;
+  --ink-accent: #2f6faa;
+  --ink-accent-hi: #3b82c4;
+  --ink-accent-soft: rgba(47, 111, 170, 0.11);
+  --ink-border: rgba(28, 75, 120, 0.2);
+}
+
+.scope[data-ink-mode="manga_director"][data-ink-theme="night"] {
+  --ink-bg: #090502;
+  --ink-text: #fff4e6;
+  --ink-text-2: #f4c892;
+  --ink-text-3: #a97b56;
+  --ink-accent: #c87a3e;
+  --ink-accent-hi: #e8a86c;
+  --ink-accent-soft: rgba(232, 168, 108, 0.14);
+  --ink-border: rgba(232, 168, 108, 0.22);
+}
+
+.scope[data-ink-mode="manga_director"][data-ink-theme="day"] {
+  --ink-bg: #fcf6ee;
+  --ink-text: #2c1b10;
+  --ink-text-2: #6e3914;
+  --ink-text-3: #8f6442;
+  --ink-accent: #a85e26;
+  --ink-accent-hi: #c87a3e;
+  --ink-accent-soft: rgba(168, 94, 38, 0.11);
+  --ink-border: rgba(110, 57, 20, 0.2);
+}
+
+/* Subtle RTL hairline expanding on handoff beneath the 44px thinking row */
+.handoffLine {
+  height: 1px;
+  margin: 2px 2px 14px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--ink-accent) 45%,
+    var(--ink-border) 100%
+  );
+  transform-origin: right center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease;
+}
+
+.handoffLineShow {
+  transform: scaleX(1);
+  opacity: 0.72;
+}
+
+/* Liquid ink word soft fade-in */
+.inkW {
+  display: inline;
+  opacity: 0;
+  animation: ink-settle 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ink-settle {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Bullet marker dot bloom */
+.inkDotBloom {
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.showDot {
+  opacity: 0.88;
+  transform: scale(1);
+}
+
+@keyframes dot-bloom-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0.88;
+    transform: scale(1);
+  }
+}
+
+.dotBloomEnter {
+  animation: dot-bloom-enter 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Slim mode-colored streaming caret */
+.inkCaret {
+  display: inline-block;
+  width: 2px;
+  height: 15px;
+  margin-right: 4px;
+  vertical-align: -3px;
+  border-radius: 2px;
+  background: var(--ink-accent-hi);
+  transform-origin: center center;
+  transition:
+    opacity 0.28s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: caret-breathe 0.95s ease-in-out infinite;
+}
+
+.inkCaretDone {
+  animation: none;
+  opacity: 0;
+  transform: scaleY(0.15);
+}
+
+@keyframes caret-breathe {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.28;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inkW {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  .inkCaret {
+    display: none !important;
+  }
+  .handoffLine {
+    transition: none !important;
+    transform: scaleX(1) !important;
+    opacity: 0.72 !important;
+  }
+  .inkDotBloom,
+  .dotBloomEnter {
+    animation: none !important;
+    transition: none !important;
+    opacity: 0.88 !important;
+    transform: scale(1) !important;
+  }
+}

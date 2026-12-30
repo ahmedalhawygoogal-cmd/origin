@@ -12,9 +12,7 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  AlertCircle,
   ArrowDown,
-  ArrowUp,
   BookOpen,
   Check,
   CheckCheck,
@@ -28,7 +26,6 @@ import {
   Lock,
   Plus,
   ScanSearch,
-  Square,
   Swords,
   Unlink,
   UserRound,
@@ -79,9 +76,14 @@ import { AgentStepsTracker } from "@/components/agent/agent-steps-tracker";
 import { FreeModeThinkingTracker } from "@/components/agent/free-thinking-indicator";
 import { GapDetectorThinkingTracker } from "@/components/agent/gap-detector-thinking-indicator";
 import { OpponentMoveThinkingTracker } from "@/components/agent/opponent-move-thinking-indicator";
+import { AgentModeComposer } from "@/components/agent/mode-composer";
 import { WhatIfThinkingTracker } from "@/components/agent/what-if-thinking-indicator";
 import { ReaderLensThinkingTracker } from "@/components/agent/reader-lens-thinking-indicator";
 import { MangaDirectorThinkingTracker } from "@/components/agent/manga-director-thinking-indicator";
+import {
+  AgentErrorRetryRow,
+  type AgentErrorRetryKind,
+} from "@/components/agent/error-retry-row";
 import {
   AgentResponseCard,
   inferAgentModeFromContent,
@@ -612,6 +614,7 @@ const AgentTurnRow = memo(function AgentTurnRow({
             streaming={entry.streaming}
             provider={entry.provider}
             model={entry.model}
+            hasThinkingRow={turn.steps.length > 0 || isRunningTurn}
           />
         );
       })}
@@ -853,7 +856,9 @@ export function AgentWorkspace() {
   const [errorBanner, setErrorBanner] = useState<{
     code: string;
     message: string;
+    kind?: AgentErrorRetryKind;
   } | null>(null);
+  const [retryingError, setRetryingError] = useState(false);
 
   const [cardBusy, setCardBusy] = useState<Record<string, AgentCardAction | null>>({});
   const [cardErrors, setCardErrors] = useState<Record<string, string | null>>({});
@@ -865,6 +870,7 @@ export function AgentWorkspace() {
   const [deletingConvId, setDeletingConvId] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const manualStopRef = useRef(false);
   const streamingRef = useRef(false);
   const activeTurnRef = useRef<string | null>(null);
   const loadAbortRef = useRef<AbortController | null>(null);
@@ -1663,7 +1669,12 @@ export function AgentWorkspace() {
 
   function retryLastAttempt() {
     const attempt = lastAttemptRef.current;
-    if (!attempt || streamingRef.current || loadAbortRef.current) return;
+    if (!attempt || streamingRef.current || loadAbortRef.current) {
+      setRetryingError(false);
+      setErrorBanner(null);
+      return;
+    }
+    setRetryingError(true);
     void sendMessage(attempt.text, attempt.mode);
   }
 
@@ -1720,6 +1731,7 @@ export function AgentWorkspace() {
     lastAttemptRef.current = { text: trimmed, mode: effectiveMode };
 
     setDraft("");
+    setRetryingError(false);
     setErrorBanner(null);
     setScopeOpen(false);
     nearBottomRef.current = true;
@@ -1943,6 +1955,8 @@ export function AgentWorkspace() {
       if (!isActiveTurn()) return;
       flushPendingDelta();
       if (error instanceof Error && error.name === "AbortError") {
+        const wasManualStop = manualStopRef.current;
+        manualStopRef.current = false;
         setTimeline((prev) =>
           prev.map((item) =>
             item.id === assistantEntryId && item.kind === "assistant"
@@ -1950,17 +1964,30 @@ export function AgentWorkspace() {
               : item,
           ),
         );
+        if (wasManualStop) {
+          setErrorBanner({
+            code: "stopped",
+            kind: "stopped",
+            message: "تم إيقاف الرد",
+          });
+        }
       } else if (error instanceof AgentClientError) {
+        const isOffline =
+          error.code === "network" ||
+          (typeof navigator !== "undefined" && !navigator.onLine);
         setErrorBanner({
           code: error.code,
+          kind: isOffline ? "offline" : "error",
           message: error.message || formatAgentError(error.code),
         });
       } else {
         setErrorBanner({
           code: "network",
+          kind: "offline",
           message: formatAgentError("network"),
         });
       }
+      setRetryingError(false);
     } finally {
       flushPendingDelta();
       if (activeTurnRef.current === turnId) {
@@ -2401,42 +2428,34 @@ export function AgentWorkspace() {
           ) : null}
 
           {errorBanner ? (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] font-medium text-danger"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span className="min-w-0 break-words">{errorBanner.message}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {errorBanner.code === "unauthenticated" ? (
-                  <Link
-                    href="/auth"
-                    className="rounded-lg border border-danger/30 bg-surface px-2.5 py-1 text-[11px] font-semibold text-danger"
-                  >
-                    تسجيل الدخول
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={retryLastAttempt}
-                    disabled={streaming || loadingConversation}
-                    className="rounded-lg border border-danger/30 bg-surface px-2.5 py-1 text-[11px] font-semibold text-danger disabled:opacity-50"
-                  >
-                    إعادة المحاولة
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setErrorBanner(null)}
-                  aria-label="إغلاق التنبيه"
-                  className="rounded-lg p-1 hover:bg-ink/5"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
+            <AgentErrorRetryRow
+              kind={
+                errorBanner.kind ??
+                (errorBanner.code === "network"
+                  ? "offline"
+                  : errorBanner.code === "stopped"
+                    ? "stopped"
+                    : "error")
+              }
+              mode={visualMode}
+              subtitle={
+                errorBanner.code === "unauthenticated" ||
+                errorBanner.code === "history"
+                  ? errorBanner.message
+                  : undefined
+              }
+              retrying={retryingError}
+              disabled={streaming || loadingConversation}
+              actionLabel={
+                errorBanner.code === "unauthenticated"
+                  ? "تسجيل الدخول"
+                  : undefined
+              }
+              actionHref={
+                errorBanner.code === "unauthenticated" ? "/auth" : undefined
+              }
+              onRetry={retryLastAttempt}
+            />
           ) : null}
 
           {/* Compact quick-launch pill tinted with active mode accent */}
@@ -2540,100 +2559,41 @@ export function AgentWorkspace() {
               </div>
             ) : null}
 
-            {/* Frosted-glass bottom composer capsule */}
-            <div className="agent-composer-shell flex items-end gap-1.5 rounded-[32px] border p-2">
-              <div className="relative h-11 w-11 shrink-0">
-                {btnPulseKey ? (
-                  <span
-                    key={`btn-ripple-${btnPulseKey}`}
-                    aria-hidden="true"
-                    className="agent-mode-btn-ripple pointer-events-none absolute inset-0 rounded-full"
-                  />
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerBtnPulse();
-                    setModeMenuOpen((open) => !open);
-                    setScopeOpen(false);
-                  }}
-                  aria-expanded={modeMenuOpen}
-                  aria-label="اختيار وضع الوكيل"
-                  title={`الوضع الحالي: ${activeModeOption.label}`}
-                  className="agent-mode-circle-btn agent-mode-circle-btn-live relative z-10 grid h-11 w-11 place-items-center rounded-full outline-none focus:outline-none focus-visible:outline-none active:scale-95"
-                >
-                  <span
-                    key={btnPulseKey ? `icon-pop-${btnPulseKey}` : "icon-rest"}
-                    className={cn(
-                      "inline-flex items-center justify-center",
-                      btnPulseKey > 0 && "agent-mode-btn-pop",
-                    )}
-                  >
-                    <ActiveModeIcon strokeWidth={1.9} className="h-[19px] w-[19px] shrink-0 text-white" />
-                  </span>
-                </button>
-              </div>
-
-              <textarea
-                ref={textareaRef}
-                dir="auto"
-                rows={1}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  // Never send while an IME is composing (Arabic/other keyboards).
-                  if (event.nativeEvent.isComposing) return;
-                  // Space always types a space; it never submits the form.
-                  if (event.key === " " || event.code === "Space") return;
-                  if (event.key !== "Enter") return;
-                  if (event.ctrlKey || event.metaKey) {
-                    event.preventDefault();
-                    if (streamingRef.current || loadAbortRef.current) return;
-                    void sendMessage(draft);
-                  }
-                  // Plain Enter and Shift+Enter keep the native newline behavior.
-                }}
-                placeholder={activeModeOption.placeholder}
-                aria-label="رسالتك للوكيل الإبداعي"
-                className="agent-composer-input bidi max-h-40 min-h-[44px] min-w-0 flex-1 resize-none overflow-x-hidden overflow-y-hidden border-0 bg-transparent px-1.5 py-[11px] text-[13.5px] leading-[1.6] text-ink outline-none [scrollbar-width:none] placeholder:whitespace-nowrap placeholder:text-ellipsis placeholder:text-muted/80 focus:outline-none focus-visible:outline-none sm:px-2 sm:text-[14px] [&::-webkit-scrollbar]:hidden"
-              />
-
-              {streaming ? (
-                <button
-                  type="button"
-                  onClick={() => abortRef.current?.abort()}
-                  aria-label="إيقاف التوليد"
-                  title="إيقاف التوليد"
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-danger/15 text-danger outline-none transition-colors hover:bg-danger/25 focus:outline-none focus-visible:outline-none active:scale-95"
-                >
-                  <Square className="h-3.5 w-3.5 fill-current" />
-                </button>
-              ) : (
-                <div className="relative h-11 w-11 shrink-0">
-                  {modeWave ? (
-                    <span
-                      key={`send-bloom-${modeWave.key}`}
-                      data-agent-mode={modeWave.mode}
-                      aria-hidden="true"
-                      className="agent-send-bloom pointer-events-none absolute inset-0 rounded-full"
-                    />
-                  ) : null}
-                  <button
-                    type="submit"
-                    disabled={!draft.trim() || loadingConversation}
-                    aria-label="إرسال"
-                    className={cn(
-                      "agent-mode-circle-btn relative z-10 grid h-11 w-11 place-items-center rounded-full outline-none hover:opacity-95 focus:outline-none focus-visible:outline-none active:scale-95",
-                      draft.trim() && !loadingConversation
-                        ? "agent-mode-circle-btn-live"
-                        : "agent-send-btn-idle",
-                    )}
-                  >
-                    <ArrowUp className="h-[19px] w-[19px] stroke-[2.4] text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.5)]" />
-                  </button>
-                </div>
-              )}
-            </div>
+            {/* Animated 6-mode composer */}
+            <AgentModeComposer
+              mode={quickMode}
+              modeLabel={activeModeOption.label}
+              modeMenuOpen={modeMenuOpen}
+              btnPulseKey={btnPulseKey}
+              draft={draft}
+              placeholder={activeModeOption.placeholder}
+              streaming={streaming}
+              loadingConversation={loadingConversation}
+              textareaRef={textareaRef}
+              onToggleModeMenu={() => {
+                triggerBtnPulse();
+                setModeMenuOpen((open) => !open);
+                setScopeOpen(false);
+              }}
+              onDraftChange={setDraft}
+              onKeyDown={(event) => {
+                // Never send while an IME is composing (Arabic/other keyboards).
+                if (event.nativeEvent.isComposing) return;
+                // Space always types a space; it never submits the form.
+                if (event.key === " " || event.code === "Space") return;
+                if (event.key !== "Enter") return;
+                if (event.ctrlKey || event.metaKey) {
+                  event.preventDefault();
+                  if (streamingRef.current || loadAbortRef.current) return;
+                  void sendMessage(draft);
+                }
+                // Plain Enter and Shift+Enter keep the native newline behavior.
+              }}
+              onStop={() => {
+                manualStopRef.current = true;
+                abortRef.current?.abort();
+              }}
+            />
           </form>
         </div>
       </footer>

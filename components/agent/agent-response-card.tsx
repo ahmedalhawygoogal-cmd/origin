@@ -10,6 +10,13 @@ import {
   hasOriginLayout,
   parseSegments,
 } from "@/components/agent/agent-layout-blocks";
+import {
+  InkCaret,
+  InkHandoffLine,
+  inkStreamStyles,
+  useInkSettling,
+  useInkStreamTheme,
+} from "@/components/agent/ink-stream";
 import { cn } from "@/lib/utils";
 
 type TemplateMode = Exclude<AgentMode, "free">;
@@ -198,14 +205,20 @@ function ReplyHeader({ title }: { title?: string }) {
 function SectionBody({
   body,
   trailing,
+  inkReveal,
 }: {
   body: string;
   trailing?: ReactNode;
+  inkReveal?: boolean;
 }) {
   if (!body && !trailing) return null;
   return (
     <div dir="auto" className="mt-1 min-w-0 break-words text-[14.5px] leading-8 text-ink-soft">
-      {body ? <MarkdownRenderer content={body} trailing={trailing} /> : trailing}
+      {body ? (
+        <MarkdownRenderer content={body} trailing={trailing} inkReveal={inkReveal} />
+      ) : (
+        trailing
+      )}
     </div>
   );
 }
@@ -215,6 +228,7 @@ function renderSection(
   section: ParsedSection,
   index: number,
   trailing?: ReactNode,
+  inkReveal?: boolean,
 ) {
   const key = `${mode}-${index}`;
 
@@ -225,7 +239,7 @@ function renderSection(
           <p dir="auto" className="bidi text-[15px] font-semibold leading-7 text-ink">
             {section.heading}
           </p>
-          <SectionBody body={section.body} trailing={trailing} />
+          <SectionBody body={section.body} trailing={trailing} inkReveal={inkReveal} />
         </div>
       );
 
@@ -235,7 +249,7 @@ function renderSection(
           <p dir="auto" className="bidi min-w-0 text-[15px] font-semibold leading-7 text-ink">
             {section.heading}
           </p>
-          <SectionBody body={section.body} trailing={trailing} />
+          <SectionBody body={section.body} trailing={trailing} inkReveal={inkReveal} />
         </div>
       );
 
@@ -254,7 +268,7 @@ function renderSection(
             <p dir="auto" className="bidi text-[15px] font-semibold leading-7 text-ink">
               {section.heading}
             </p>
-            <SectionBody body={section.body} trailing={trailing} />
+            <SectionBody body={section.body} trailing={trailing} inkReveal={inkReveal} />
           </div>
         </div>
       );
@@ -266,7 +280,7 @@ function renderSection(
           <p dir="auto" className="bidi text-[15px] font-semibold leading-7 text-ink">
             {section.heading}
           </p>
-          <SectionBody body={section.body} trailing={trailing} />
+          <SectionBody body={section.body} trailing={trailing} inkReveal={inkReveal} />
         </div>
       );
 
@@ -279,7 +293,7 @@ function renderSection(
           >
             {section.heading}
           </p>
-          <SectionBody body={section.body} trailing={trailing} />
+          <SectionBody body={section.body} trailing={trailing} inkReveal={inkReveal} />
         </div>
       );
   }
@@ -291,14 +305,20 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   streaming,
   provider,
   model,
+  hasThinkingRow = false,
 }: {
   content: string;
   mode: AgentMode;
   streaming?: boolean;
   provider?: string | null;
   model?: string | null;
+  hasThinkingRow?: boolean;
 }) {
   const streamingActive = Boolean(streaming);
+  const inkTheme = useInkStreamTheme();
+  const inkActive = useInkSettling(streamingActive);
+  const [animateHandoff] = useState(() => streamingActive);
+
   // Parse once per content change instead of once per parent or cursor render.
   const hasLayout = useMemo(() => hasOriginLayout(content), [content]);
   const copyText = useMemo(
@@ -316,16 +336,20 @@ export const AgentResponseCard = memo(function AgentResponseCard({
     [templateMode, content],
   );
 
-  const cursor = streaming ? (
-    <span aria-hidden="true" className="agent-stream-cursor" />
+  const cursor = inkActive ? <InkCaret streaming={streamingActive} /> : null;
+  const handoff = hasThinkingRow ? (
+    <InkHandoffLine animate={animateHandoff} />
   ) : null;
 
   if (hasLayout) {
     return (
       <div
         data-agent-mode={mode}
-        className="agent-msg-enter min-w-0 w-full"
+        data-ink-mode={mode}
+        data-ink-theme={inkTheme}
+        className={cn(inkStreamStyles.scope, "agent-msg-enter min-w-0 w-full")}
       >
+        {handoff}
         <ReplyHeader />
         <div
           dir="auto"
@@ -337,14 +361,15 @@ export const AgentResponseCard = memo(function AgentResponseCard({
                 <MarkdownRenderer
                   key={idx}
                   content={seg.value}
-                  trailing={streaming && idx === segments.length - 1 ? cursor : null}
+                  inkReveal={inkActive}
+                  trailing={inkActive && idx === segments.length - 1 ? cursor : null}
                 />
               ) : null
             ) : (
               <AgentLayoutBlocks key={idx} blocks={seg.blocks ?? []} />
             ),
           )}
-          {streaming && (segments.length === 0 || segments[segments.length - 1]?.type === "layout") ? cursor : null}
+          {inkActive && (segments.length === 0 || segments[segments.length - 1]?.type === "layout") ? cursor : null}
         </div>
         <ReplyFooter
           text={copyText}
@@ -360,14 +385,22 @@ export const AgentResponseCard = memo(function AgentResponseCard({
     return (
       <div
         data-agent-mode="free"
-        className="agent-msg-enter min-w-0 w-full"
+        data-ink-mode="free"
+        data-ink-theme={inkTheme}
+        className={cn(inkStreamStyles.scope, "agent-msg-enter min-w-0 w-full")}
       >
+        {handoff}
         <ReplyHeader />
         <div
           dir="auto"
           className="bidi break-words text-[14.5px] leading-8 text-ink"
         >
-          <MarkdownRenderer content={content} trailing={cursor} className="space-y-4" />
+          <MarkdownRenderer
+            content={content}
+            trailing={cursor}
+            inkReveal={inkActive}
+            className="space-y-4"
+          />
         </div>
         <ReplyFooter
           text={content}
@@ -385,8 +418,11 @@ export const AgentResponseCard = memo(function AgentResponseCard({
   return (
     <div
       data-agent-mode={templateMode}
-      className="agent-msg-enter w-full min-w-0"
+      data-ink-mode={templateMode}
+      data-ink-theme={inkTheme}
+      className={cn(inkStreamStyles.scope, "agent-msg-enter w-full min-w-0")}
     >
+      {handoff}
       <ReplyHeader title={meta.title} />
 
       <div
@@ -403,7 +439,11 @@ export const AgentResponseCard = memo(function AgentResponseCard({
               isReader && "md:col-span-2",
             )}
           >
-            <MarkdownRenderer content={content} trailing={cursor} />
+            <MarkdownRenderer
+              content={content}
+              trailing={cursor}
+              inkReveal={inkActive}
+            />
           </div>
         ) : (
           <>
@@ -414,7 +454,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
                   isReader && "md:col-span-2",
                 )}
               >
-                <MarkdownRenderer content={parsed.intro} />
+                <MarkdownRenderer content={parsed.intro} inkReveal={inkActive} />
               </div>
             ) : null}
             {parsed.sections.map((section, index) =>
@@ -423,6 +463,7 @@ export const AgentResponseCard = memo(function AgentResponseCard({
                 section,
                 index,
                 index === parsed.sections.length - 1 ? cursor : undefined,
+                inkActive,
               ),
             )}
           </>

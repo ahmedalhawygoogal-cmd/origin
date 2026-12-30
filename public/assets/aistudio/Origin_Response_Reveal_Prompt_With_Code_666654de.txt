@@ -1,0 +1,533 @@
+You are integrating the APPROVED **Response Reveal (`Ink Stream` — تدفّق الحبر)** component for the **Origin** mobile `/agent` interface (Arabic, RTL, Day/Night themes, all 6 modes).
+
+INTEGRATION REQUIREMENTS
+1. Mount right beneath the settled `44px` `اكتمل التفكير` row.
+2. When streaming starts, expand `.handoff-line` smoothly from right to left (`RTL`) in the active mode's exact accent color (`free`, `gap_detector`, `opponent_move`, `what_if`, `reader_lens`, `manga_director`).
+3. Wrap incoming streamed words/tokens in `<span class="ink-w">` so every token settles softly (`opacity: 0 -> 1` over `0.26s`, no jarring pop).
+4. Keep the slim `2px` mode-colored `.ink-caret` right at the active insertion edge; on stream end, add `.done` to retract smoothly and remove the element (`0% CPU` rest).
+5. Preserve Day/Night theme variables, bullet dot bloom (`.show-dot`), and `prefers-reduced-motion` instant render.
+6. Remove `.mode-row` and `.preview-bar` when embedding in production and drive tokens directly from the real AI stream.
+
+COMPLETE APPROVED HTML REFERENCE (VERBATIM)
+================================================================================
+&lt;!doctype html&gt;
+&lt;html lang=&quot;ar&quot; dir=&quot;rtl&quot; data-theme=&quot;night&quot; data-mode=&quot;free&quot;&gt;
+&lt;head&gt;
+  &lt;meta charset=&quot;utf-8&quot; /&gt;
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1, viewport-fit=cover&quot; /&gt;
+  &lt;title&gt;Origin · ظهور الإجابة — تدفّق الحبر (النهائي)&lt;/title&gt;
+  &lt;style&gt;
+    /* Exact verified Origin mode palettes */
+    :root,
+    [data-mode=&quot;free&quot;][data-theme=&quot;night&quot;] {
+      --bg: #0E131D; --ink: #FBF6EA; --ink-2: #FCE4A2; --ink-3: #A99870;
+      --accent: #DFB059; --accent-hi: #FCE4A2; --accent-soft: rgba(223,176,89,0.14);
+      --border: rgba(223,176,89,0.20); --pill-bg: rgba(251,246,234,0.06);
+    }
+    [data-mode=&quot;free&quot;][data-theme=&quot;day&quot;] {
+      --bg: #FAF4E8; --ink: #241D11; --ink-2: #8C641D; --ink-3: #7A6B52;
+      --accent: #B8872B; --accent-hi: #DFB059; --accent-soft: rgba(184,135,43,0.12);
+      --border: rgba(140,100,29,0.20); --pill-bg: rgba(36,29,17,0.05);
+    }
+
+    [data-mode="gap_detector"][data-theme="night"] {
+      --bg: #0D0507; --ink: #FFF0F3; --ink-2: #FF9EB1; --ink-3: #B07280;
+      --accent: #D93855; --accent-hi: #FF7B95; --accent-soft: rgba(217,56,85,0.14);
+      --border: rgba(255,123,149,0.22); --pill-bg: rgba(255,240,243,0.06);
+    }
+    [data-mode="gap_detector"][data-theme="day"] {
+      --bg: #FCF5F6; --ink: #2B1217; --ink-2: #9E1F37; --ink-3: #855661;
+      --accent: #B82942; --accent-hi: #E0536F; --accent-soft: rgba(184,41,66,0.11);
+      --border: rgba(184,41,66,0.20); --pill-bg: rgba(43,18,23,0.05);
+    }
+
+    [data-mode="opponent_move"][data-theme="night"] {
+      --bg: #08030C; --ink: #F4E8FC; --ink-2: #C38EE0; --ink-3: #8A6B9E;
+      --accent: #8E44AD; --accent-hi: #C38EE0; --accent-soft: rgba(142,68,173,0.16);
+      --border: rgba(195,142,224,0.22); --pill-bg: rgba(244,232,252,0.06);
+    }
+    [data-mode="opponent_move"][data-theme="day"] {
+      --bg: #F8F4FB; --ink: #22162B; --ink-2: #682D85; --ink-3: #756185;
+      --accent: #7A3699; --accent-hi: #A563C7; --accent-soft: rgba(122,54,153,0.11);
+      --border: rgba(122,54,153,0.20); --pill-bg: rgba(34,22,43,0.05);
+    }
+
+    [data-mode="what_if"][data-theme="night"] {
+      --bg: #03090C; --ink: #EBF7F8; --ink-2: #B9F1F5; --ink-3: #649CA3;
+      --accent: #1B9AAA; --accent-hi: #4FD1DE; --accent-soft: rgba(27,154,170,0.15);
+      --border: rgba(79,209,222,0.22); --pill-bg: rgba(235,247,248,0.06);
+    }
+    [data-mode="what_if"][data-theme="day"] {
+      --bg: #F2FAFB; --ink: #0D272D; --ink-2: #0E5A66; --ink-3: #4B7980;
+      --accent: #127987; --accent-hi: #29A6B5; --accent-soft: rgba(18,121,135,0.11);
+      --border: rgba(14,90,102,0.20); --pill-bg: rgba(13,39,45,0.05);
+    }
+
+    [data-mode="reader_lens"][data-theme="night"] {
+      --bg: #030810; --ink: #ECF5FF; --ink-2: #C4E0FB; --ink-3: #6C92B8;
+      --accent: #3B82C4; --accent-hi: #6FB3F2; --accent-soft: rgba(59,130,196,0.15);
+      --border: rgba(111,179,242,0.22); --pill-bg: rgba(236,245,255,0.06);
+    }
+    [data-mode="reader_lens"][data-theme="day"] {
+      --bg: #F2F7FC; --ink: #13263B; --ink-2: #1C4B78; --ink-3: #577899;
+      --accent: #2F6FAA; --accent-hi: #3B82C4; --accent-soft: rgba(47,111,170,0.11);
+      --border: rgba(28,75,120,0.20); --pill-bg: rgba(19,38,59,0.05);
+    }
+
+    [data-mode="manga_director"][data-theme="night"] {
+      --bg: #090502; --ink: #FFF4E6; --ink-2: #F4C892; --ink-3: #A97B56;
+      --accent: #C87A3E; --accent-hi: #E8A86C; --accent-soft: rgba(232,168,108,0.14);
+      --border: rgba(232,168,108,0.22); --pill-bg: rgba(255,244,230,0.06);
+    }
+    [data-mode="manga_director"][data-theme="day"] {
+      --bg: #FCF6EE; --ink: #2C1B10; --ink-2: #6E3914; --ink-3: #8F6442;
+      --accent: #A85E26; --accent-hi: #C87A3E; --accent-soft: rgba(168,94,38,0.11);
+      --border: rgba(110,57,20,0.20); --pill-bg: rgba(44,27,16,0.05);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      display: grid;
+      place-items: center;
+      transition: background-color 0.28s ease, color 0.28s ease;
+    }
+
+    .stage {
+      width: min(100%, 384px);
+      padding: 20px 18px 84px;
+    }
+
+    .mode-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      justify-content: center;
+      margin-bottom: 22px;
+    }
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--pill-bg);
+      color: var(--ink-3);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--ink-2);
+    }
+
+    /* Approved compact 44px Thinking Row (settled state) */
+    .think-row {
+      width: 100%;
+      height: 44px;
+      padding: 0 2px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink-2);
+    }
+    .think-dot-wrap {
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      display: grid;
+      place-items: center;
+    }
+    .think-emblem {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      background: var(--accent-soft);
+      display: grid;
+      place-items: center;
+    }
+    .think-emblem::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-hi);
+    }
+    .think-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      flex: 1;
+    }
+    .think-time {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-3);
+    }
+    .think-chev {
+      width: 14px;
+      height: 14px;
+      color: var(--ink-3);
+    }
+
+    /* Subtle RTL hairline expanding on handoff */
+    .handoff-line {
+      height: 1px;
+      margin: 2px 2px 14px;
+      background: linear-gradient(90deg, transparent 0%, var(--accent) 45%, var(--border) 100%);
+      transform-origin: right center;
+      transform: scaleX(0);
+      opacity: 0;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+    .handoff-line.show {
+      transform: scaleX(1);
+      opacity: 0.72;
+    }
+
+    /* =======================================================
+       ORIGIN INK STREAM — FINAL POLISHED RESPONSE REVEAL
+       Soft per-word fade, punctuation-aware cadence, mode-
+       tinted slim caret that gracefully retracts on finish.
+       ======================================================= */
+    .response {
+      padding: 0 4px;
+      font-size: 14.5px;
+      line-height: 1.74;
+      color: var(--ink);
+      min-height: 196px;
+    }
+    .resp-block { margin: 0 0 11px; }
+    .resp-block:last-child { margin-bottom: 0; }
+    .resp-head {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink-2);
+      margin: 0 0 6px;
+    }
+    .resp-list {
+      margin: 0 0 11px;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .resp-list li {
+      position: relative;
+      padding-right: 16px;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .resp-list li::before {
+      content: "";
+      position: absolute;
+      right: 2px;
+      top: 10px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent-hi);
+      opacity: 0;
+      transform: scale(0.4);
+      transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .resp-list li.show-dot::before {
+      opacity: 0.88;
+      transform: scale(1);
+    }
+
+    /* Liquid ink word soft fade-in */
+    .ink-w {
+      display: inline;
+      opacity: 0;
+      animation: ink-settle 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes ink-settle {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    /* Slim mode-colored streaming caret */
+    .ink-caret {
+      display: inline-block;
+      width: 2px;
+      height: 15px;
+      margin-right: 4px;
+      vertical-align: -3px;
+      border-radius: 2px;
+      background: var(--accent-hi);
+      transform-origin: center center;
+      transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: caret-breathe 0.95s ease-in-out infinite;
+    }
+    .ink-caret.done {
+      animation: none;
+      opacity: 0;
+      transform: scaleY(0.15);
+    }
+    @keyframes caret-breathe {
+      0%, 100% { opacity: 0.95; }
+      50%      { opacity: 0.28; }
+    }
+
+    /* Exact Origin preview-bar */
+    .preview-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      gap: 6px;
+      opacity: 0.78;
+      transition: opacity 0.2s ease;
+    }
+    .preview-bar:hover { opacity: 1; }
+    .preview-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--pill-bg);
+      color: var(--ink-2);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ink-w { animation: none !important; opacity: 1 !important; }
+      .ink-caret { display: none !important; }
+      .handoff-line { transition: none !important; transform: scaleX(1) !important; opacity: 0.72 !important; }
+      .resp-list li::before { transition: none !important; opacity: 0.88 !important; transform: scale(1) !important; }
+    }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;main class=&quot;stage&quot;&gt;
+    &lt;div class=&quot;mode-row&quot; id=&quot;modeRow&quot; role=&quot;group&quot; aria-label=&quot;لون الوضع&quot;&gt;
+      &lt;button type=&quot;button&quot; class=&quot;chip active&quot; data-mode=&quot;free&quot;&gt;حُرّ&lt;/button&gt;
+      &lt;button type=&quot;button&quot; class=&quot;chip&quot; data-mode=&quot;gap_detector&quot;&gt;الثغرات&lt;/button&gt;
+      &lt;button type=&quot;button&quot; class=&quot;chip&quot; data-mode=&quot;opponent_move&quot;&gt;الخصم&lt;/button&gt;
+      &lt;button type=&quot;button&quot; class=&quot;chip&quot; data-mode=&quot;what_if&quot;&gt;ماذا لو&lt;/button&gt;
+      &lt;button type=&quot;button&quot; class=&quot;chip&quot; data-mode=&quot;reader_lens&quot;&gt;القارئ&lt;/button&gt;
+      &lt;button type=&quot;button&quot; class=&quot;chip&quot; data-mode=&quot;manga_director&quot;&gt;المانجا&lt;/button&gt;
+    &lt;/div&gt;
+
+    <!-- Settled Thinking Row Handoff -->
+    <div class="think-row" aria-hidden="true">
+      <span class="think-dot-wrap"><span class="think-emblem"></span></span>
+      <span class="think-label">اكتمل التفكير</span>
+      <span class="think-time">4.2ث</span>
+      <svg class="think-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+
+    <div class="handoff-line" id="handoffLine"></div>
+
+    <article class="response" id="respRoot" aria-live="polite"></article>
+  &lt;/main&gt;
+
+  &lt;div class=&quot;preview-bar&quot; role=&quot;group&quot; aria-label=&quot;أدوات المعاينة&quot;&gt;
+    &lt;button type=&quot;button&quot; class=&quot;preview-btn&quot; id=&quot;btnReplay&quot;&gt;إعادة&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;preview-btn&quot; id=&quot;btnSlow&quot;&gt;0.5×&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;preview-btn&quot; id=&quot;btnTheme&quot;&gt;نهاري&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;script&gt;
+  (() =&gt; {
+    &#39;use strict&#39;;
+
+    const SAMPLE = {
+      lead: &#39;الفكرة الأساسية سليمة وقوية، بس المشهد التالت محتاج توتر أسرع عشان القارئ ما يطلعش من الجو قبل القفلة.&#39;,
+      head: &#39;تعديلات مقترحة بسرعة:&#39;,
+      bullets: [
+        &#39;اقطع وصف المكان لنص الحجم وابدأ بردّ فعل الشخصية فورًا.&#39;,
+        &#39;ارفع التناقض بين هدوء الحوار وخلفية الخطر اللي بتقرب.&#39;,
+        &#39;اقفل الكادر الأخير بسؤال معلّق يفتح الفصل الجاي.&#39;
+      ],
+      outro: &#39;لو حابب، أقدر أعيد صياغة نفس المشهد بالضبط بالإيقاع الجديد.&#39;
+    };
+
+    const htmlEl = document.documentElement;
+    const respRoot = document.getElementById(&#39;respRoot&#39;);
+    const handoffLine = document.getElementById(&#39;handoffLine&#39;);
+    const btnReplay = document.getElementById(&#39;btnReplay&#39;);
+    const btnSlow = document.getElementById(&#39;btnSlow&#39;);
+    const btnTheme = document.getElementById(&#39;btnTheme&#39;);
+
+    const mqReduce = window.matchMedia &amp;&amp; window.matchMedia(&#39;(prefers-reduced-motion: reduce)&#39;);
+    let reduceMotion = mqReduce ? mqReduce.matches : false;
+
+    let speedMul = 1.0;
+    let timers = [];
+
+    function clearTimers() {
+      timers.forEach(t =&gt; clearTimeout(t));
+      timers = [];
+    }
+
+    function wordDelay(word) {
+      const len = word.length;
+      let ms = len &lt;= 2 ? 36 : (len &gt;= 7 ? 56 : 46);
+      if (/[.؟!]$/.test(word)) ms += 145;
+      else if (/[،:؛]$/.test(word)) ms += 82;
+      return ms / speedMul;
+    }
+
+    function renderInstant() {
+      respRoot.innerHTML = &#39;&#39;;
+      const p1 = document.createElement(&#39;p&#39;);
+      p1.className = &#39;resp-block&#39;;
+      p1.textContent = SAMPLE.lead;
+      respRoot.appendChild(p1);
+
+      const h = document.createElement(&#39;p&#39;);
+      h.className = &#39;resp-head&#39;;
+      h.textContent = SAMPLE.head;
+      respRoot.appendChild(h);
+
+      const ul = document.createElement(&#39;ul&#39;);
+      ul.className = &#39;resp-list&#39;;
+      SAMPLE.bullets.forEach(txt =&gt; {
+        const li = document.createElement(&#39;li&#39;);
+        li.className = &#39;show-dot&#39;;
+        li.textContent = txt;
+        ul.appendChild(li);
+      });
+      respRoot.appendChild(ul);
+
+      const p2 = document.createElement(&#39;p&#39;);
+      p2.className = &#39;resp-block&#39;;
+      p2.textContent = SAMPLE.outro;
+      respRoot.appendChild(p2);
+      handoffLine.classList.add(&#39;show&#39;);
+    }
+
+    function play() {
+      clearTimers();
+      handoffLine.classList.remove(&#39;show&#39;);
+
+      if (reduceMotion) {
+        renderInstant();
+        return;
+      }
+
+      respRoot.innerHTML = &#39;&#39;;
+      const p1 = document.createElement(&#39;p&#39;); p1.className = &#39;resp-block&#39;;
+      const h = document.createElement(&#39;p&#39;); h.className = &#39;resp-head&#39;; h.style.display = &#39;none&#39;;
+      const ul = document.createElement(&#39;ul&#39;); ul.className = &#39;resp-list&#39;; ul.style.display = &#39;none&#39;;
+      const p2 = document.createElement(&#39;p&#39;); p2.className = &#39;resp-block&#39;; p2.style.display = &#39;none&#39;;
+
+      respRoot.appendChild(p1);
+      respRoot.appendChild(h);
+      respRoot.appendChild(ul);
+      respRoot.appendChild(p2);
+
+      const blocks = [
+        { el: p1, words: SAMPLE.lead.split(&#39; &#39;) },
+        { el: h, words: SAMPLE.head.split(&#39; &#39;), onStart: () =&gt; { h.style.display = &#39;&#39;; } }
+      ];
+      SAMPLE.bullets.forEach(txt =&gt; {
+        const li = document.createElement(&#39;li&#39;);
+        li.style.display = &#39;none&#39;;
+        ul.appendChild(li);
+        blocks.push({
+          el: li,
+          words: txt.split(&#39; &#39;),
+          onStart: () =&gt; { ul.style.display = &#39;&#39;; li.style.display = &#39;&#39;; li.classList.add(&#39;show-dot&#39;); }
+        });
+      });
+      blocks.push({ el: p2, words: SAMPLE.outro.split(&#39; &#39;), onStart: () =&gt; { p2.style.display = &#39;&#39;; } });
+
+      const caret = document.createElement(&#39;span&#39;);
+      caret.className = &#39;ink-caret&#39;;
+
+      // Expand handoff hairline right before first ink word lands
+      timers.push(setTimeout(() =&gt; handoffLine.classList.add(&#39;show&#39;), 40 / speedMul));
+
+      let bi = 0;
+      let wi = 0;
+
+      function nextWord() {
+        if (bi &gt;= blocks.length) {
+          // Graceful caret retract -&gt; 0% CPU rest
+          caret.classList.add(&#39;done&#39;);
+          timers.push(setTimeout(() =&gt; {
+            if (caret.parentNode) caret.parentNode.removeChild(caret);
+          }, 300));
+          return;
+        }
+        const cur = blocks[bi];
+        if (wi === 0 &amp;&amp; cur.onStart) cur.onStart();
+
+        const word = cur.words[wi];
+        const span = document.createElement(&#39;span&#39;);
+        span.className = &#39;ink-w&#39;;
+        span.textContent = (wi &gt; 0 ? &#39; &#39; : &#39;&#39;) + word;
+
+        cur.el.appendChild(span);
+        cur.el.appendChild(caret);
+
+        wi++;
+        if (wi &gt;= cur.words.length) {
+          bi++;
+          wi = 0;
+          timers.push(setTimeout(nextWord, 150 / speedMul));
+        } else {
+          timers.push(setTimeout(nextWord, wordDelay(word)));
+        }
+      }
+
+      timers.push(setTimeout(nextWord, 190 / speedMul));
+    }
+
+    document.getElementById(&#39;modeRow&#39;).addEventListener(&#39;click&#39;, e =&gt; {
+      const btn = e.target.closest(&#39;.chip&#39;);
+      if (!btn) return;
+      document.querySelectorAll(&#39;#modeRow .chip&#39;).forEach(c =&gt; c.classList.remove(&#39;active&#39;));
+      btn.classList.add(&#39;active&#39;);
+      htmlEl.setAttribute(&#39;data-mode&#39;, btn.dataset.mode);
+      play();
+    });
+
+    btnReplay.addEventListener(&#39;click&#39;, play);
+    btnSlow.addEventListener(&#39;click&#39;, () =&gt; {
+      speedMul = speedMul === 1.0 ? 0.5 : 1.0;
+      btnSlow.textContent = speedMul &lt; 1 ? &#39;1×&#39; : &#39;0.5×&#39;;
+      play();
+    });
+    btnTheme.addEventListener(&#39;click&#39;, () =&gt; {
+      const next = htmlEl.getAttribute(&#39;data-theme&#39;) === &#39;day&#39; ? &#39;night&#39; : &#39;day&#39;;
+      htmlEl.setAttribute(&#39;data-theme&#39;, next);
+      btnTheme.textContent = next === &#39;day&#39; ? &#39;ليلي&#39; : &#39;نهاري&#39;;
+    });
+
+    document.addEventListener(&#39;visibilitychange&#39;, () =&gt; {
+      if (document.hidden) clearTimers();
+    });
+
+    if (mqReduce &amp;&amp; mqReduce.addEventListener) {
+      mqReduce.addEventListener(&#39;change&#39;, e =&gt; {
+        reduceMotion = e.matches;
+        play();
+      });
+    }
+
+    play();
+  })();
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
