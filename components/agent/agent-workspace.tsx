@@ -17,21 +17,15 @@ import {
   Check,
   CheckCheck,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
-  GitBranch,
   Globe2,
   History,
   Loader2,
   Lock,
   Plus,
-  ScanSearch,
-  Swords,
   Unlink,
-  UserRound,
   X,
   Zap,
-  type LucideIcon,
 } from "lucide-react";
 import {
   AgentClientError,
@@ -77,6 +71,7 @@ import { FreeModeThinkingTracker } from "@/components/agent/free-thinking-indica
 import { GapDetectorThinkingTracker } from "@/components/agent/gap-detector-thinking-indicator";
 import { OpponentMoveThinkingTracker } from "@/components/agent/opponent-move-thinking-indicator";
 import { AgentModeComposer } from "@/components/agent/mode-composer";
+import { AgentModeEmptyState } from "@/components/agent/mode-empty-state";
 import { WhatIfThinkingTracker } from "@/components/agent/what-if-thinking-indicator";
 import { ReaderLensThinkingTracker } from "@/components/agent/reader-lens-thinking-indicator";
 import { MangaDirectorThinkingTracker } from "@/components/agent/manga-director-thinking-indicator";
@@ -199,62 +194,12 @@ function groupTimelineIntoTurns(entries: TimelineEntry[]): TimelineTurn[] {
 
 const NEAR_BOTTOM_PX = 96;
 
-type StarterItem = {
-  label: string;
-  prompt: string;
-  mode: AgentMode;
-  icon: LucideIcon;
-};
-
 /** Matches the `max-h-40` class on the composer textarea (160px). */
 const TEXTAREA_MAX_HEIGHT = 160;
 
 /** Tide handoff lands ~41% into the 1320ms lead sheet; cleanup clears the 1620ms glaze. */
 const MODE_WAVE_THEME_DELAY_MS = 540;
 const MODE_WAVE_CLEANUP_MS = 1680;
-
-
-const PROJECT_STARTERS: StarterItem[] = [
-  {
-    label: "فحص الثغرات والتسلسل الزمني",
-    prompt: "افحص دليل القصة والأسرار والمشاهد للبحث عن أي ثغرات أو تناقضات زمنية.",
-    mode: "gap_detector",
-    icon: ScanSearch,
-  },
-  {
-    label: "حركة الخصم القادمة",
-    prompt: "بصفتك الخصم الرئيسي، ما الخطوة الذكية التالية بناءً على حقائق العالم الحالية؟",
-    mode: "opponent_move",
-    icon: Swords,
-  },
-  {
-    label: "صمّم شخصية جديدة للعالم",
-    prompt: "اقترح شخصية جديدة تنسجم مع نبرة القصة وقوانين العالم، وجهّز بطاقة إضافتها.",
-    mode: "free",
-    icon: UserRound,
-  },
-];
-
-const GLOBAL_STARTERS: StarterItem[] = [
-  {
-    label: "ابتكار عالم مانجا متكامل",
-    prompt: "ساعدني في بناء عالم مانجا جديد مع القوانين الأساسية والشخصيات والمشهد الافتتاحي.",
-    mode: "free",
-    icon: BookOpen,
-  },
-  {
-    label: "عصف ذهني لصراع مركزي",
-    prompt: "اقترح 3 أفكار صراع رئيسي تصلح لمانجا غموض وإثارة مع سر كبير ينكشف تدريجياً.",
-    mode: "what_if",
-    icon: GitBranch,
-  },
-  {
-    label: "تطوير بطل بعيوب درامية",
-    prompt: "صمّم بطلاً ذا دافع متناقض ونقطة ضعف حقيقية تقود تطور القصة.",
-    mode: "free",
-    icon: UserRound,
-  },
-];
 
 function safeInternalPath(raw: string | null): string | null {
   if (!raw) return null;
@@ -695,10 +640,7 @@ type AgentTimelineProps = {
   restoringConversation: boolean;
   activeSceneInfo: { scene: { title: string }; number: number } | null;
   onDismissScene: () => void;
-  starters: StarterItem[];
-  welcomeTitle: string;
-  welcomeSubtitle: string;
-  WelcomeIcon: LucideIcon;
+  activeMode: AgentMode;
   cardBusy: Record<string, AgentCardAction | null>;
   cardErrors: Record<string, string | null>;
   onStarter: (prompt: string, mode: AgentMode) => void;
@@ -721,10 +663,7 @@ const AgentTimeline = memo(function AgentTimeline({
   restoringConversation,
   activeSceneInfo,
   onDismissScene,
-  starters,
-  welcomeTitle,
-  welcomeSubtitle,
-  WelcomeIcon,
+  activeMode,
   cardBusy,
   cardErrors,
   onStarter,
@@ -767,45 +706,13 @@ const AgentTimeline = memo(function AgentTimeline({
               <span>جارٍ استعادة المحادثة…</span>
             </div>
           ) : turns.length === 0 ? (
-            <section className="animate-fade-up mx-auto flex w-full max-w-lg flex-col items-center pt-10 text-center sm:pt-14">
-              <span className="agent-mode-circle-btn grid h-12 w-12 place-items-center rounded-2xl">
-                <WelcomeIcon strokeWidth={1.85} className="h-5 w-5 text-white" />
-              </span>
-
-              <h1 className="mt-4 font-manga text-[22px] font-bold leading-tight text-ink sm:text-[24px]">
-                {welcomeTitle}
-              </h1>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                {welcomeSubtitle}
-              </p>
-
-              {/* Calm hairline starter rows on open canvas */}
-              <div className="mt-7 w-full space-y-2 text-right">
-                {starters.map((item) => {
-                  const StarterIcon = item.icon;
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={() => onStarter(item.prompt, item.mode)}
-                      disabled={streaming || loadingConversation}
-                      className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface/70 px-3.5 py-3 text-right outline-none transition-colors hover:border-[var(--mode-border)] hover:bg-surface focus:outline-none focus-visible:outline-none disabled:opacity-60"
-                    >
-                      <StarterIcon className="agent-mode-transition h-4 w-4 shrink-0 text-[var(--mode-text)]" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-semibold text-ink">
-                          {item.label}
-                        </span>
-                        <span className="mt-0.5 line-clamp-1 block text-[12px] text-muted">
-                          {item.prompt}
-                        </span>
-                      </span>
-                      <ChevronLeft className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:-translate-x-0.5 group-hover:text-ink" />
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            <div className="animate-fade-up mx-auto flex w-full flex-col items-center pt-6 sm:pt-10">
+              <AgentModeEmptyState
+                mode={activeMode}
+                disabled={streaming || loadingConversation}
+                onSelectPrompt={onStarter}
+              />
+            </div>
           ) : (
             <>
               {turns.map((turn, turnIndex) => (
@@ -2130,14 +2037,6 @@ export function AgentWorkspace() {
 
   const displayTurns = useMemo(() => groupTimelineIntoTurns(timeline), [timeline]);
 
-  const starters = useMemo<StarterItem[]>(() => {
-    if (quickMode === "free") return activeProject ? PROJECT_STARTERS : GLOBAL_STARTERS;
-    return activeModeOption.starters.map((item) => ({
-      ...item,
-      mode: quickMode,
-    }));
-  }, [activeModeOption, activeProject, quickMode]);
-  const ActiveModeIcon = activeModeOption.icon;
   const modeSubtitle = quickMode === "free" ? "وضع حر" : activeModeOption.label;
 
   // Keep the stable starter callback pointed at the latest sendMessage closure.
@@ -2398,10 +2297,7 @@ export function AgentWorkspace() {
         restoringConversation={restoringConversation}
         activeSceneInfo={activeSceneInfo}
         onDismissScene={handleDismissScene}
-        starters={starters}
-        welcomeTitle={activeModeOption.welcomeTitle}
-        welcomeSubtitle={activeModeOption.welcomeSubtitle}
-        WelcomeIcon={ActiveModeIcon}
+        activeMode={quickMode}
         cardBusy={cardBusy}
         cardErrors={cardErrors}
         onStarter={handleStarter}
