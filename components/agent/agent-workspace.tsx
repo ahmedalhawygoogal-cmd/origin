@@ -14,7 +14,6 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   BookOpen,
-  Check,
   CheckCheck,
   ChevronDown,
   ChevronRight,
@@ -72,6 +71,7 @@ import { GapDetectorThinkingTracker } from "@/components/agent/gap-detector-thin
 import { OpponentMoveThinkingTracker } from "@/components/agent/opponent-move-thinking-indicator";
 import { AgentModeComposer } from "@/components/agent/mode-composer";
 import { AgentModeEmptyState } from "@/components/agent/mode-empty-state";
+import { AgentModePickerSheet } from "@/components/agent/mode-picker-sheet";
 import { WhatIfThinkingTracker } from "@/components/agent/what-if-thinking-indicator";
 import { ReaderLensThinkingTracker } from "@/components/agent/reader-lens-thinking-indicator";
 import { MangaDirectorThinkingTracker } from "@/components/agent/manga-director-thinking-indicator";
@@ -86,7 +86,6 @@ import {
 import { hasVisibleAssistantContent } from "@/components/agent/agent-layout-blocks";
 import {
   AGENT_FOLLOW_UPS,
-  QUICK_MODE_OPTIONS,
   formatAgentError,
   formatStepLabel,
   getAgentModeOption,
@@ -2383,75 +2382,16 @@ export function AgentWorkspace() {
             }}
             className="relative"
           >
-            {/* Mode Picker Popover */}
+            {/* Mode Picker Sheet */}
             {modeMenuOpen ? (
-              <div
-                role="menu"
-                aria-label="أوضاع الوكيل"
-                className="animate-fade-in absolute bottom-full start-0 z-40 mb-2 w-[min(290px,90vw)] rounded-2xl border border-line bg-surface p-1.5 shadow-xl"
-              >
-                <div className="space-y-0.5">
-                  {QUICK_MODE_OPTIONS.map((opt) => {
-                    const active = quickMode === opt.value;
-                    const ModeIcon = opt.icon;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={active}
-                        data-agent-mode={opt.value}
-                        onClick={() => {
-                          selectModeWithWave(opt.value);
-                          setModeMenuOpen(false);
-                        }}
-                        className={cn(
-                          "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-right outline-none transition-colors focus:outline-none focus-visible:outline-none",
-                          active
-                            ? "bg-[var(--mode-soft)] text-ink"
-                            : "text-ink-soft hover:bg-paper-2/70 hover:text-ink",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "grid h-7 w-7 shrink-0 place-items-center rounded-full border transition-colors",
-                            active
-                              ? "border-[var(--mode-border)] bg-surface text-[var(--mode-text)]"
-                              : "border-transparent bg-[var(--mode-soft)] text-[var(--mode-text)]",
-                          )}
-                        >
-                          <ModeIcon className="h-3.5 w-3.5 shrink-0" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12.5px] font-semibold leading-tight text-ink">
-                            {opt.label}
-                          </span>
-                          <span className="block truncate text-[11px] text-muted">
-                            {opt.hint}
-                          </span>
-                        </span>
-                        {active ? (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-[var(--mode-text)]" />
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-1.5 border-t border-line pt-1.5">
-                  <button
-                    type="button"
-                    disabled={streaming || loadingConversation}
-                    onClick={() => {
-                      setModeMenuOpen(false);
-                      handleQuickLaunch();
-                    }}
-                    className="agent-mode-pill-btn flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold outline-none focus:outline-none focus-visible:outline-none disabled:opacity-50"
-                  >
-                    <Zap className="h-3.5 w-3.5 shrink-0" />
-                    <span>{activeModeOption.quickActionLabel}</span>
-                  </button>
-                </div>
+              <div className="animate-fade-in absolute bottom-full start-0 z-40 mb-2.5 w-[min(360px,calc(100vw-24px))]">
+                <AgentModePickerSheet
+                  activeMode={quickMode}
+                  onSelect={(mode) => {
+                    selectModeWithWave(mode);
+                    setModeMenuOpen(false);
+                  }}
+                />
               </div>
             ) : null}
 
