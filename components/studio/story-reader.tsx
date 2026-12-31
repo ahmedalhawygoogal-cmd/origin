@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Maximize2, Minimize2, Printer, Share2 } from "lucide-react";
 import { MangaReader, ReaderModeSwitcher } from "@/components/studio/manga-reader";
+import { NarrationBar } from "@/components/studio/narration-bar";
 import type { Block, Project, Scene, SceneImage } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { useAppSettings, type MangaReaderMode } from "@/lib/settings";
@@ -150,6 +151,15 @@ export function StoryReader({
   const activeEntry = pageEntries[safeIndex];
   const activeSceneForShare =
     mode === "page" ? activeEntry?.scene : scenes[0];
+
+  const narrationBlocks = useMemo(() => {
+    if (mode === "page") return activeEntry?.blocks ?? [];
+    return scenes.flatMap((scene) => scene.blocks);
+  }, [activeEntry, mode, scenes]);
+  const narrationKey =
+    mode === "page"
+      ? `page-${activeEntry?.key ?? "empty"}`
+      : `${mode}-${scenes.map((scene) => scene.id).join("-")}`;
 
   const handleBack = useCallback(() => {
     if (onBack) {
@@ -336,6 +346,12 @@ export function StoryReader({
             </div>
           </div>
         </header>
+      ) : null}
+
+      {!focusMode && narrationBlocks.length > 0 ? (
+        <div className="no-print mx-auto w-full max-w-4xl px-2 pt-2 sm:px-3">
+          <NarrationBar key={narrationKey} blocks={narrationBlocks} />
+        </div>
       ) : null}
 
       {/* Story Content */}
