@@ -16,6 +16,7 @@ import { ProviderError } from "@/lib/ai/types";
 import { stripForeignScripts, stripThinking } from "@/lib/ai/sanitize";
 import { allowRequest } from "@/lib/ai/rateLimit";
 import { agentErrorMessage } from "@/lib/ai/agent/messages";
+import { buildLorebookContext, type LorebookSources } from "@/lib/ai/agent/lorebook";
 import { buildAgentProviders, runAgentStream } from "@/lib/ai/agent/router";
 import { executeAgentReadTool } from "@/lib/ai/agent/readTools";
 import { executeAgentWriteProposal } from "@/lib/ai/agent/writeTools";
@@ -141,6 +142,105 @@ async function loadSceneContext(
     title: (row.title ?? "").trim().slice(0, 160),
     summary: (row.summary ?? "").trim().slice(0, 300),
   };
+}
+
+interface LoreQueryResponse {
+  data: unknown;
+  error: { message?: string | null } | null;
+}
+
+/**
+ * Loads the small set of existing project records used by the lorebook. Every
+ * read is optional and fails soft: a missing table (for example `story_maps`
+ * before its migration) or a network error simply leaves that source empty.
+ */
+async function loadLorebookSources(
+  supabase: SupabaseClient,
+  projectId: string,
+): Promise<LorebookSources> {
+  async function safeRead(
+    label: string,
+    run: () => PromiseLike<LoreQueryResponse>,
+    warn: boolean,
+  ): Promise<unknown> {
+    try {
+      const result = await run();
+      if (result.error) {
+        if (warn) {
+          console.warn(
+            `[origin] agent lorebook ${label} read failed: ${result.error.message ?? "unknown"}`,
+          );
+        }
+        return null;
+      }
+      return result.data ?? null;
+    } catch (error) {
+      if (warn) {
+        console.warn(
+          `[origin] agent lorebook ${label} read failed: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+      return null;
+    }
+  }
+
+  const [characters, project, secrets, storyMap] = await Promise.all([
+    safeRead(
+      "characters",
+      () =>
+        supabase
+          .from("characters")
+          .select("id, name, role, bio, voice_card, appearance_prompt, visual_tag")
+          .eq("project_id", projectId)
+          .order("sort_order", { ascending: true })
+          .limit(80),
+      true,
+    ),
+    safeRead(
+      "projects",
+      () =>
+        supabase
+          .from("projects")
+          .select("canon")
+          .eq("id", projectId)
+          .maybeSingle(),
+      true,
+    ),
+    safeRead(
+      "story_secrets",
+      () =>
+        supabase
+          .from("story_secrets")
+          .select("id, title, content, status")
+          .eq("project_id", projectId)
+          .order("created_at", { ascending: true })
+          .limit(80),
+      true,
+    ),
+    safeRead(
+      "story_maps",
+      () =>
+        supabase
+          .from("story_maps")
+          .select("data")
+          .eq("project_id", projectId)
+          .maybeSingle(),
+      false,
+    ),
+  ]);
+
+  const rules =
+    project && typeof project === "object"
+      ? (project as { canon?: unknown }).canon
+      : null;
+  const storyMapData =
+    storyMap && typeof storyMap === "object"
+      ? (storyMap as { data?: unknown }).data
+      : null;
+
+  return { characters, rules, secrets, storyMapData };
 }
 
 const MODE_TEMPERATURE: Record<AgentMode, number> = {
@@ -526,12 +626,26 @@ export async function POST(request: NextRequest) {
   }
 
   const agentConversation = conversation;
-  const history = await loadHistory(supabase, agentConversation.id);
   const activeProjectId = agentConversation.project_id;
-  const activeScene =
+  // History, scene context and lorebook source rows load together so the
+  // optional lorebook read never adds sequential latency to the turn.
+  const [history, activeScene, loreSources] = await Promise.all([
+    loadHistory(supabase, agentConversation.id),
     activeProjectId && sceneIdInput
-      ? await loadSceneContext(supabase, activeProjectId, sceneIdInput)
-      : null;
+      ? loadSceneContext(supabase, activeProjectId, sceneIdInput)
+      : Promise.resolve(null),
+    activeProjectId
+      ? loadLorebookSources(supabase, activeProjectId)
+      : Promise.resolve(null),
+  ]);
+  const recentUserMessages = [
+    message,
+    ...history
+      .filter((item) => item.role === "user")
+      .slice(-2)
+      .reverse()
+      .map((item) => item.content),
+  ];
 
   const userInsert = await supabase
     .from("agent_messages")
@@ -663,6 +777,13 @@ export async function POST(request: NextRequest) {
         activeScene.title ? ` ("${activeScene.title}")` : ""
       }.${activeScene.summary ? ` Summary: ${activeScene.summary}` : ""} Treat this scene as the current reference unless the writer says otherwise.`
     : "";
+  const lorebook = activeProjectId
+    ? buildLorebookContext({
+        sources: loreSources ?? {},
+        recentUserMessages,
+        baseContext: [worldContext, sceneContext].filter(Boolean).join("\n"),
+      })
+    : { block: "", matchedLabels: [] as string[] };
   const systemPrompt = [
     SYSTEM_PROMPT,
     worldContext,
@@ -674,6 +795,7 @@ export async function POST(request: NextRequest) {
     reviewOnly
       ? "REVIEW-ONLY REQUEST (ENFORCED): Write and proposal tools are disabled for this turn. Do not create approval cards. Gather context with a few reads (read_bible, list_characters, timeline_secrets, and read_scene only when needed) and report findings in text. Only suggest changes in words."
       : "",
+    lorebook.block,
     AGENT_LAYOUT_GUIDANCE,
     AGENT_TONE_GUIDANCE,
     languageDirective,
