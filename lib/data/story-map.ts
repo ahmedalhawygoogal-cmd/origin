@@ -92,11 +92,36 @@ function asIdList(value: unknown): string[] {
   ];
 }
 
-function normalizeImageUrl(value: unknown): string | null {
+export const MAX_MAP_IMAGE_BYTES = 1024 * 1024; // 1MB binary cap
+
+export function estimateDataUrlBytes(dataUrl: string): number {
+  const comma = dataUrl.indexOf(",");
+  if (comma === -1) return dataUrl.length;
+  const header = dataUrl.slice(0, comma);
+  const payload = dataUrl.slice(comma + 1);
+  if (/;base64$/i.test(header)) {
+    const padding = payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0;
+    return Math.max(0, Math.floor((payload.length * 3) / 4) - padding);
+  }
+  return payload.length;
+}
+
+export function normalizeStoryMapImageUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const url = value.trim();
-  if (!url || url.length > 1500) return null;
-  return /^(https?:\/\/|\/\/|\/|data:image\/)/i.test(url) ? url : null;
+  if (!url) return null;
+  if (/^data:image\//i.test(url)) {
+    if (!/^data:image\/(webp|jpeg|jpg|png|gif|avif);base64,/i.test(url)) {
+      return null;
+    }
+    return estimateDataUrlBytes(url) <= MAX_MAP_IMAGE_BYTES ? url : null;
+  }
+  if (url.length > 1500) return null;
+  return /^(https?:\/\/|\/\/|\/)/i.test(url) ? url : null;
+}
+
+function normalizeImageUrl(value: unknown): string | null {
+  return normalizeStoryMapImageUrl(value);
 }
 
 export function normalizeStoryMap(raw: unknown): StoryMapData {
