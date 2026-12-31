@@ -16,6 +16,7 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -24,9 +25,12 @@ import { Button } from "@/components/ui/button";
 import { inputClass, textareaClass } from "@/components/ui/field";
 import type { Character, Scene } from "@/lib/data";
 import {
+  MAX_MAP_IMAGE_BYTES,
   RELATION_PRESETS,
   createInitialStoryMap,
+  estimateDataUrlBytes,
   loadLocalStoryMap,
+  normalizeStoryMapImageUrl,
   reconcileStoryMap,
   saveLocalStoryMap,
   type RelationKind,
@@ -70,10 +74,104 @@ function clampCoord(value: number): number {
   return Math.round(Math.max(6, Math.min(94, value)) * 10) / 10;
 }
 
+const MAX_IMAGE_DIM = 1280;
+const TARGET_IMAGE_BYTES = 350 * 1024;
+const INITIAL_IMAGE_QUALITY = 0.78;
+
 function safeImageUrl(raw: string): string | null {
-  const value = raw.trim();
-  if (!value || value.length > 1500) return null;
-  return /^(https?:\/\/|\/\/|\/|data:image\/)/i.test(value) ? value : null;
+  return normalizeStoryMapImageUrl(raw);
+}
+
+function formatImageSizeKb(bytes: number): string {
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function encodeCanvasImage(
+  canvas: HTMLCanvasElement,
+  quality: number,
+  preferWebp: boolean,
+): string {
+  if (preferWebp) {
+    const webp = canvas.toDataURL("image/webp", quality);
+    if (webp.startsWith("data:image/webp")) return webp;
+  }
+  return canvas.toDataURL("image/jpeg", quality);
+}
+
+async function loadImageFromFile(file: File): Promise<HTMLImageElement> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new window.Image();
+      img.decoding = "async";
+      img.onload = () => {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) resolve(img);
+        else reject(new Error("INVALID_IMAGE"));
+      };
+      img.onerror = () => reject(new Error("INVALID_IMAGE"));
+      img.src = objectUrl;
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function compressBackgroundImage(
+  file: File,
+): Promise<{ dataUrl: string; bytes: number }> {
+  if (file.type && !file.type.startsWith("image/")) {
+    throw new Error("INVALID_IMAGE");
+  }
+  const img = await loadImageFromFile(file);
+
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("CANVAS_UNAVAILABLE");
+
+  const renderAtDim = (maxDim: number, useOpaqueBg: boolean) => {
+    const longest = Math.max(img.naturalWidth, img.naturalHeight);
+    const scale = Math.min(1, maxDim / longest);
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (useOpaqueBg) {
+      ctx.fillStyle = "#181a20";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  };
+
+  renderAtDim(MAX_IMAGE_DIM, false);
+  const supportsWebp = canvas
+    .toDataURL("image/webp", INITIAL_IMAGE_QUALITY)
+    .startsWith("data:image/webp");
+
+  const dims = [MAX_IMAGE_DIM, 1024, 800];
+  const qualities = [INITIAL_IMAGE_QUALITY, 0.68, 0.58, 0.48];
+  let bestUrl = "";
+  let bestBytes = Number.POSITIVE_INFINITY;
+
+  for (const dim of dims) {
+    renderAtDim(dim, !supportsWebp);
+    for (const quality of qualities) {
+      const candidate = encodeCanvasImage(canvas, quality, supportsWebp);
+      const bytes = estimateDataUrlBytes(candidate);
+      if (bytes < bestBytes) {
+        bestUrl = candidate;
+        bestBytes = bytes;
+      }
+      if (bytes <= TARGET_IMAGE_BYTES) {
+        return { dataUrl: candidate, bytes };
+      }
+    }
+  }
+
+  if (bestBytes > MAX_MAP_IMAGE_BYTES) {
+    throw new Error("TOO_LARGE");
+  }
+  return { dataUrl: bestUrl, bytes: bestBytes };
 }
 
 export function StoryMap({
@@ -99,9 +197,11 @@ export function StoryMap({
   const [relKind, setRelKind] = useState<RelationKind>("ally");
   const [showMapImageForm, setShowMapImageForm] = useState(false);
   const [mapUrlInput, setMapUrlInput] = useState("");
-  const [imageError, setImageError] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dataRef = useRef<StoryMapData | null>(null);
   const charactersRef = useRef(characters);
   const dragRef = useRef<DragState | null>(null);
@@ -178,7 +278,11 @@ export function StoryMap({
     );
     dataRef.current = initial;
     setData(initial);
-    setMapUrlInput(initial.mapImageUrl ?? "");
+    setMapUrlInput(
+      initial.mapImageUrl && !initial.mapImageUrl.startsWith("data:")
+        ? initial.mapImageUrl
+        : "",
+    );
     setReady(true);
     saveLocalStoryMap(projectId, initial);
 
@@ -189,7 +293,11 @@ export function StoryMap({
         const next = reconcileStoryMap(remote, charactersRef.current);
         dataRef.current = next;
         setData(next);
-        setMapUrlInput(next.mapImageUrl ?? "");
+        setMapUrlInput(
+          next.mapImageUrl && !next.mapImageUrl.startsWith("data:")
+            ? next.mapImageUrl
+            : "",
+        );
         saveLocalStoryMap(projectId, next);
       } else if (local) {
         await saveRemoteStoryMap(projectId, initial);
@@ -519,20 +627,53 @@ export function StoryMap({
     setEditingRelId(null);
   }
 
+  async function handleMapFileChange(file: File | null) {
+    if (!file) return;
+    setImageError(null);
+    setUploadingImage(true);
+    try {
+      const { dataUrl } = await compressBackgroundImage(file);
+      updateData((prev) => ({ ...prev, mapImageUrl: dataUrl }));
+      setMapUrlInput("");
+    } catch (error) {
+      if (error instanceof Error && error.message === "TOO_LARGE") {
+        setImageError(
+          "الصورة لا تزال أكبر من 1 ميجابايت بعد الضغط. جرّب صورة أصغر.",
+        );
+      } else {
+        setImageError("تعذّر قراءة الصورة. اختر ملف صورة صالحًا.");
+      }
+    } finally {
+      setUploadingImage(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  }
+
   function applyMapImage() {
-    const url = safeImageUrl(mapUrlInput);
-    if (mapUrlInput.trim() && !url) {
-      setImageError(true);
+    const trimmed = mapUrlInput.trim();
+    if (!trimmed) {
+      setImageError(null);
+      setShowMapImageForm(false);
       return;
     }
-    setImageError(false);
+    const url = safeImageUrl(trimmed);
+    if (!url) {
+      setImageError("أدخل رابط صورة صالحًا يبدأ بـ https://");
+      return;
+    }
+    setImageError(null);
     updateData((prev) => ({ ...prev, mapImageUrl: url }));
     setShowMapImageForm(false);
   }
 
   function removeMapImage() {
-    setImageError(false);
+    setImageError(null);
     setMapUrlInput("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     updateData((prev) => ({ ...prev, mapImageUrl: null }));
   }
 
@@ -622,34 +763,87 @@ export function StoryMap({
       </div>
 
       {mode === "pins" && showMapImageForm ? (
-        <div className="rounded-2xl border border-line bg-surface p-3">
-          <label
-            htmlFor="story-map-image"
-            className="mb-1.5 block text-[11.5px] font-bold text-muted"
-          >
-            رابط صورة الخلفية (اختياري)
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              id="story-map-image"
-              dir="ltr"
-              value={mapUrlInput}
-              onChange={(event) => setMapUrlInput(event.target.value)}
-              placeholder="https://…"
-              className={cn(inputClass, "min-w-0 flex-1 text-[12px]")}
-            />
-            <Button size="sm" variant="secondary" onClick={applyMapImage}>
-              تطبيق
+        <div
+          className={cn(
+            "rounded-2xl border border-line bg-surface p-3",
+            styles.bgPanel,
+          )}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              void handleMapFileChange(file);
+            }}
+          />
+
+          <div className={styles.bgPrimaryRow}>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={uploadingImage}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload className="h-3.5 w-3.5" />
+              {uploadingImage ? "جارٍ تجهيز الصورة…" : "رفع صورة من الجهاز"}
             </Button>
             {data.mapImageUrl ? (
               <Button size="sm" variant="ghost" onClick={removeMapImage}>
-                إزالة الصورة
+                إزالة الخلفية
               </Button>
             ) : null}
           </div>
+
+          {data.mapImageUrl ? (
+            <div className={styles.bgPreviewRow}>
+              <span
+                className={styles.bgThumb}
+                style={{
+                  backgroundImage: `url(${JSON.stringify(data.mapImageUrl)})`,
+                }}
+                aria-hidden="true"
+              />
+              <span className={styles.bgMeta}>
+                {data.mapImageUrl.startsWith("data:")
+                  ? `صورة مرفوعة (${formatImageSizeKb(estimateDataUrlBytes(data.mapImageUrl))})`
+                  : "صورة عبر رابط"}
+              </span>
+            </div>
+          ) : null}
+
+          <div className={styles.bgDivider}>
+            <label
+              htmlFor="story-map-image"
+              className="mb-1.5 block text-[11.5px] font-bold text-muted"
+            >
+              أو ألصق رابط صورة (اختياري)
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="story-map-image"
+                dir="ltr"
+                value={mapUrlInput}
+                onChange={(event) => {
+                  setMapUrlInput(event.target.value);
+                  if (imageError) setImageError(null);
+                }}
+                placeholder="https://…"
+                className={cn(inputClass, "min-w-0 flex-1 text-[12px]")}
+              />
+              <Button size="sm" variant="secondary" onClick={applyMapImage}>
+                تطبيق
+              </Button>
+            </div>
+          </div>
+
           {imageError ? (
-            <p className="mt-1.5 text-[11px] font-bold text-danger">
-              أدخل رابط صورة صالحًا يبدأ بـ https://
+            <p className="text-[11px] font-bold text-danger" role="alert">
+              {imageError}
             </p>
           ) : null}
         </div>
