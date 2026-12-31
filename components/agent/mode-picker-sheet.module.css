@@ -1,0 +1,197 @@
+.sheet {
+  --sheet-bg: rgba(12, 16, 26, 0.94);
+  --sheet-bd: rgba(255, 255, 255, 0.14);
+  --row-bg: rgba(255, 255, 255, 0.032);
+  --row-bg-h: rgba(255, 255, 255, 0.075);
+  --row-bd: rgba(255, 255, 255, 0.07);
+  --ink: #faf6ec;
+  --ink-dim: rgba(250, 246, 236, 0.6);
+  --shadow:
+    0 28px 60px -22px rgba(0, 0, 0, 0.96),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+
+  position: relative;
+  width: 100%;
+  border-radius: 26px;
+  padding: 14px 12px 12px;
+  background: var(--sheet-bg);
+  border: 1.25px solid var(--sheet-bd);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  overflow: hidden;
+  direction: rtl;
+}
+
+.sheet[data-theme="day"] {
+  --sheet-bg: rgba(255, 255, 255, 0.94);
+  --sheet-bd: rgba(21, 24, 33, 0.1);
+  --row-bg: rgba(21, 24, 33, 0.025);
+  --row-bg-h: rgba(21, 24, 33, 0.055);
+  --row-bd: rgba(21, 24, 33, 0.07);
+  --ink: #151821;
+  --ink-dim: rgba(21, 24, 33, 0.6);
+  --shadow:
+    0 22px 48px -20px rgba(18, 22, 32, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+}
+
+.sheetRim {
+  position: absolute;
+  top: 0;
+  right: 40px;
+  left: 40px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--active-hi), transparent);
+  opacity: 0.85;
+  transition: background 0.26s ease;
+  pointer-events: none;
+}
+
+.sheetHandle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ink-dim);
+  opacity: 0.26;
+  margin: 0 auto 12px;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 10px;
+}
+
+.sheetTitle {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.sheetHint {
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mRow {
+  appearance: none;
+  width: 100%;
+  border: 1px solid var(--row-bd);
+  background: var(--row-bg);
+  border-radius: 17px;
+  padding: 10px 11px 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: right;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.2s ease,
+    transform 0.14s ease;
+}
+
+.mRow:hover {
+  background: var(--row-bg-h);
+  transform: translateY(-1px);
+}
+
+.mRow:active {
+  transform: scale(0.985);
+}
+
+.mRowActive {
+  border-color: var(--c);
+  background: var(--c-soft);
+}
+
+.rOrb {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.25px solid rgba(255, 255, 255, 0.44);
+  background: var(--g);
+  box-shadow:
+    0 6px 16px -6px var(--gl),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.56);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+
+.rOrb svg {
+  width: 19px;
+  height: 19px;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.26));
+}
+
+.rTxt {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rName {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.rDesc {
+  font-size: 11.4px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rCheck {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--row-bd);
+  display: grid;
+  place-items: center;
+  color: transparent;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.18s ease;
+}
+
+.mRowActive .rCheck {
+  background: var(--c);
+  border-color: var(--c);
+  color: #ffffff;
+  transform: scale(1.05);
+}
+
+.rCheck svg {
+  width: 13px;
+  height: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mRow,
+  .rCheck,
+  .sheetRim {
+    transition: none !important;
+  }
+}

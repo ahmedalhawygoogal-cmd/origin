@@ -1,0 +1,103 @@
+# Origin (/agent) — شكل رسالة المستخدم المعتمدة (Accent Edge — Option 2)
+
+## برومبت جاهز للّصق في Google AI Studio
+طبّق تصميم **فقاعة رسالة المستخدم فقط** في واجهة `/agent` لتطبيق **Origin** بستايل **Accent Edge (هادي بحد جانبي)** الموضح بالأسفل، مع الحفاظ على **رد النموذج كما هو تماماً بدون أي مربع أو تغيير**.
+
+### قواعد التنفيذ الصارمة:
+1. **عدّل رسالة المستخدم فقط** — لا تلمس شكل رد النموذج (AI reply) ولا تحيطه بأي بطاقة أو مربع.
+2. **يتلوّن الحد الجانبي الأيمن (`border-right: 3px solid var(--mode-accent)`)** تلقائياً بلون الوضع الذي أُرسلت به الرسالة (`free`, `gap_detector`, `opponent_move`, `what_if`, `reader_lens`, `manga_director`).
+3. حافظ على زر النسخ الصغير (`mini-act`) بجانب الفقاعة، واتجاه **RTL**، والتوافق الكامل مع الثيم الليلي والنهاري.
+4. بدون أي صور أو مكتبات خارجية إضافية.
+
+## ألوان الأوضاع الـ 6 المعتمدة
+- `free`: `#DFB059`
+- `gap_detector`: `#D93855`
+- `opponent_move`: `#9B52BA`
+- `what_if`: `#1B9AAA`
+- `reader_lens`: `#3B82C4`
+- `manga_director`: `#C87A3E`
+
+## الكود المرجعي الكامل (CSS + HTML)
+
+```css
+/* Night (default) */
+:root,
+[data-theme="night"] {
+  --user-edge-bg: rgba(255, 255, 255, 0.068);
+  --user-edge-bd: rgba(255, 255, 255, 0.11);
+  --user-edge-ink: #FAF6EC;
+  --user-edge-shadow: 0 6px 18px -14px rgba(0, 0, 0, 0.45);
+  --user-mini-ink: rgba(250, 246, 236, 0.42);
+  --user-mini-hover-bg: rgba(255, 255, 255, 0.08);
+}
+
+/* Day */
+[data-theme="day"] {
+  --user-edge-bg: #FFFFFF;
+  --user-edge-bd: rgba(21, 24, 33, 0.09);
+  --user-edge-ink: #151821;
+  --user-edge-shadow: 0 6px 16px -12px rgba(18, 22, 32, 0.16);
+  --user-mini-ink: rgba(21, 24, 33, 0.44);
+  --user-mini-hover-bg: rgba(21, 24, 33, 0.06);
+}
+
+.user-msg-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  direction: rtl;
+}
+
+.user-msg-bubble {
+  max-width: 84%;
+  padding: 11px 15px;
+  border-radius: 16px 5px 16px 16px;
+  background: var(--user-edge-bg);
+  border: 1px solid var(--user-edge-bd);
+  border-right: 3px solid var(--mode-accent, #DFB059);
+  box-shadow: var(--user-edge-shadow);
+  font-size: 13.8px;
+  line-height: 1.62;
+  color: var(--user-edge-ink);
+  word-break: break-word;
+}
+
+.user-msg-copy {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--user-mini-ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.user-msg-copy:hover,
+.user-msg-copy.done {
+  background: var(--user-mini-hover-bg);
+  color: var(--mode-accent, #DFB059);
+}
+
+.user-msg-copy svg {
+  width: 13.5px;
+  height: 13.5px;
+}
+```
+
+```html
+<!-- ضع لون الوضع الخاص بالرسالة في --mode-accent -->
+<div class="user-msg-row" style="--mode-accent: #D93855;">
+  <div class="user-msg-bubble">نص رسالة المستخدم هنا...</div>
+  <button type="button" class="user-msg-copy" title="نسخ" aria-label="نسخ">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="9" width="12" height="12" rx="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+    </svg>
+  </button>
+</div>
+```

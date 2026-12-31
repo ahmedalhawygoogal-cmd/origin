@@ -1,0 +1,328 @@
+.composer {
+  --input-ink: #ffffff;
+  --ph-ink: rgba(255, 255, 255, 0.62);
+  --shadow-card:
+    0 24px 50px -18px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+
+  position: relative;
+  width: 100%;
+  height: 138px;
+  border-radius: 24px;
+  padding: 15px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1.5px solid var(--bd-night);
+  box-shadow: var(--shadow-card), 0 0 38px -14px var(--orb-glow);
+  transition: transform 0.18s ease, border-color 0.24s ease;
+  direction: rtl;
+}
+
+.composer[data-theme="day"] {
+  --input-ink: #18181f;
+  --ph-ink: rgba(24, 24, 34, 0.58);
+  --shadow-card:
+    0 18px 34px -16px rgba(18, 22, 32, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+
+  border-color: var(--bd-day);
+  box-shadow: var(--shadow-card);
+}
+
+.composer:focus-within {
+  border-color: var(--accent-hi);
+  transform: translateY(-1px);
+}
+
+.artBg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+  z-index: 0;
+  transform-origin: 45% 50%;
+  animation: artFloat 8.8s ease-in-out infinite;
+  user-select: none;
+}
+
+.composer[data-mode="gap_detector"] .artBg {
+  object-position: 18% 48%;
+  transform-origin: 30% 48%;
+  animation-duration: 9.5s;
+}
+
+@keyframes artFloat {
+  0%,
+  100% {
+    transform: scale(1.01) translateY(0px);
+  }
+  50% {
+    transform: scale(1.045) translateY(-2.5px);
+  }
+}
+
+.readScrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0) 56%,
+    rgba(0, 0, 0, 0.4) 80%,
+    rgba(0, 0, 0, 0.62) 100%
+  );
+}
+
+.composer[data-theme="day"] .readScrim {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0) 56%,
+    rgba(255, 255, 255, 0.42) 80%,
+    rgba(255, 255, 255, 0.68) 100%
+  );
+}
+
+.fxCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rimTop {
+  position: absolute;
+  top: 0;
+  right: 22px;
+  left: 22px;
+  height: 1.5px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--accent) 26%,
+    var(--accent-hi) 50%,
+    var(--accent) 74%,
+    transparent 100%
+  );
+  opacity: 0.9;
+}
+
+.rimBottom {
+  position: absolute;
+  bottom: 0;
+  right: 52px;
+  left: 52px;
+  height: 1px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--accent) 50%,
+    transparent 100%
+  );
+  opacity: 0.45;
+}
+
+.compInput {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  min-height: 44px;
+  max-height: 76px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--input-ink);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.55;
+  padding: 0 2px;
+  text-align: right;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.92);
+  overflow-x: hidden;
+  overflow-y: auto !important;
+  scrollbar-width: none;
+}
+
+.compInput::-webkit-scrollbar {
+  display: none;
+}
+
+.compInput:focus,
+.compInput:focus-visible {
+  outline: 0;
+}
+
+.composer[data-theme="day"] .compInput {
+  text-shadow: 0 1px 5px rgba(255, 255, 255, 0.94);
+}
+
+.compInput::placeholder {
+  color: var(--ph-ink);
+}
+
+.compBar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.compRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.orbWrap {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+}
+
+.modeOrb {
+  position: relative;
+  z-index: 1;
+  appearance: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.25px solid rgba(255, 255, 255, 0.46);
+  background: var(--orb-grad);
+  box-shadow:
+    0 6px 18px -4px var(--orb-glow),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.58),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.16s ease;
+}
+
+.modeOrb::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 0.75px solid rgba(255, 255, 255, 0.32);
+  pointer-events: none;
+}
+
+.modeOrb:active {
+  transform: scale(0.92);
+}
+
+.modeOrb svg {
+  width: 21px;
+  height: 21px;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.28));
+}
+
+.sendPill {
+  appearance: none;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  background: var(--orb-grad);
+  box-shadow:
+    0 6px 18px -4px var(--orb-glow),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.48);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  outline: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  transition: transform 0.16s ease, opacity 0.18s ease;
+  flex: 0 0 auto;
+}
+
+.sendPill:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.sendPill:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.sendPill svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.stopPill {
+  appearance: none;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 133, 158, 0.48);
+  background: rgba(184, 34, 64, 0.78);
+  box-shadow:
+    0 6px 18px -6px rgba(184, 34, 64, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+  flex: 0 0 auto;
+}
+
+.stopPill:hover {
+  background: rgba(184, 34, 64, 0.92);
+}
+
+.stopPill:active {
+  transform: scale(0.94);
+}
+
+.stopPill svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+  flex: 0 0 auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artBg {
+    animation: none !important;
+  }
+
+  .composer,
+  .modeOrb,
+  .sendPill,
+  .stopPill {
+    transition: none !important;
+  }
+}

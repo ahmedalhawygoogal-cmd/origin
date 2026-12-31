@@ -3,13 +3,16 @@ import {
   type AiEvent,
   type AiSurface,
 } from "../types";
-import { coolDown, orderForAttempt } from "../router";
+import { coolDown, isCooling, orderForAttempt } from "../router";
 import {
   ThinkingStreamFilter,
   stripForeignScripts,
   stripThinking,
 } from "../sanitize";
-import { DEFAULT_OPENROUTER_MODEL } from "../providers/openrouter";
+import {
+  DEFAULT_OPENROUTER_MODEL,
+  openRouterReasoningBody,
+} from "../providers/openrouter";
 import {
   DEFAULT_NVIDIA_CHAT_1_MODEL,
   DEFAULT_NVIDIA_CHAT_2_MODEL,
@@ -58,7 +61,22 @@ export const DEFAULT_AGENT_ORDER = [
 
 export const AGENT_PROVIDER_TIMEOUT_MS = 45_000;
 const AGENT_FIRST_TOKEN_TIMEOUT_MS = 9_000;
-const AGENT_FINAL_FIRST_TOKEN_TIMEOUT_MS = 10_000;
+/**
+ * Qwen on lane 1 keeps the best Arabic prose but often needs 10-12s before its
+ * first useful token, so it gets a wider first-token window. Both live chat
+ * and `/api/ai/diag` build this lane here, and the diag probe aborts at 25s.
+ * A full `create_world` tool-call JSON can stream past 45s, so lane 1 gets a
+ * longer whole-attempt cap than the default; the chat route allows 90s.
+ */
+const AGENT_QWEN_FIRST_TOKEN_TIMEOUT_MS = 18_000;
+const AGENT_QWEN_TIMEOUT_MS = 60_000;
+/**
+ * GLM 5.3 forces a short reasoning pass before content or tool calls, and the
+ * free pool can queue the connection, so this lane gets a wider first-token
+ * window and the same 60s attempt cap as the OpenRouter text lane.
+ */
+const AGENT_OPENROUTER_FIRST_TOKEN_TIMEOUT_MS = 15_000;
+const AGENT_OPENROUTER_TIMEOUT_MS = 60_000;
 const AGENT_IDLE_TIMEOUT_MS = 15_000;
 
 const NVIDIA_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -102,8 +120,8 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         endpoint: NVIDIA_ENDPOINT,
         apiKey: key,
         model: DEFAULT_NVIDIA_CHAT_1_MODEL,
-        timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
-        firstTokenTimeoutMs: AGENT_FIRST_TOKEN_TIMEOUT_MS,
+        timeoutMs: AGENT_QWEN_TIMEOUT_MS,
+        firstTokenTimeoutMs: AGENT_QWEN_FIRST_TOKEN_TIMEOUT_MS,
         idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
         ...NVIDIA_AGENT_SAMPLING,
       });
@@ -125,15 +143,16 @@ export function buildAgentProvider(name: string): AgentProvider | null {
     case "openrouter": {
       const key = process.env.OPENROUTER_API_KEY;
       if (!key) return null;
+      const model = process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL;
       return createChatToolsProvider({
         name: "openrouter",
         endpoint: OPENROUTER_ENDPOINT,
         apiKey: key,
-        model: process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
-        timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
-        firstTokenTimeoutMs: AGENT_FINAL_FIRST_TOKEN_TIMEOUT_MS,
+        model,
+        timeoutMs: AGENT_OPENROUTER_TIMEOUT_MS,
+        firstTokenTimeoutMs: AGENT_OPENROUTER_FIRST_TOKEN_TIMEOUT_MS,
         idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
-        extraBody: { reasoning: { enabled: false } },
+        extraBody: openRouterReasoningBody(model),
         headers: {
           "HTTP-Referer": "https://origin.studio",
           "X-Title": "Origin",
@@ -157,6 +176,16 @@ export function buildAgentProviders(): AgentProvider[] {
 }
 
 const KNOWN_TOOLS = new Set<string>([...AGENT_READ_TOOLS, ...AGENT_WRITE_TOOLS]);
+
+/** Strips token-like strings from a provider error before it is logged. */
+function redactErrorText(value: string): string {
+  return value
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(?:sk|gsk|nvapi|xai|AIza)[-_A-Za-z0-9]{8,}\b/g, "[redacted]")
+    .replace(/\bAQ\.[A-Za-z0-9_-]{8,}/g, "[redacted]")
+    .slice(0, 240);
+}
+
 
 function normalizeToolCall(call: AgentToolCall): AgentToolCall | null {
   if (!call || typeof call !== "object") return null;
@@ -245,7 +274,16 @@ export async function runAgentStream(
     });
   }
 
-  const timeoutMs = run.timeoutMs ?? AGENT_PROVIDER_TIMEOUT_MS;
+  const cooling = run.providers
+    .filter((provider) => isCooling(surface, provider.name))
+    .map((provider) => provider.name);
+  if (cooling.length > 0) {
+    // A recent timeout or error parks a lane for a short window; surface it so
+    // a skipped provider is never a silent mystery in the server log.
+    console.info(
+      `[origin-agent] request_id=${run.requestId} attempt_order=${ordered.map((provider) => provider.name).join(",")} cooling=${cooling.join(",")}`,
+    );
+  }
   let attempts = 0;
   let switched = false;
   let lastError: ProviderError | null = null;
@@ -286,9 +324,19 @@ export async function runAgentStream(
         ? withAgentContinuation(run.request, accumulatedText)
         : run.request;
       // Jarvis owns its own first-token and idle-chunk timeouts; a fixed whole
-      // stream deadline would cut long answers off mid-sentence.
+      // stream deadline would cut long answers off mid-sentence. The chat-tools
+      // lanes own theirs too, so do not shorten them with the 45s default.
+      const attemptTimeoutMs =
+        run.timeoutMs ??
+        (provider.name === "nvidia_chat_1"
+          ? AGENT_QWEN_TIMEOUT_MS
+          : provider.name === "openrouter"
+            ? AGENT_OPENROUTER_TIMEOUT_MS
+            : AGENT_PROVIDER_TIMEOUT_MS);
       const timeoutSignal =
-        provider.name === "jarvis" ? null : AbortSignal.timeout(timeoutMs);
+        provider.name === "jarvis"
+          ? null
+          : AbortSignal.timeout(attemptTimeoutMs);
       const composed =
         run.signal && timeoutSignal
           ? AbortSignal.any([run.signal, timeoutSignal])
@@ -322,7 +370,7 @@ export async function runAgentStream(
         };
       }
 
-      const tail = filter.flush();
+      const tail = stripForeignScripts(filter.flush());
       if (tail) {
         text += tail;
         received += 1;
@@ -419,7 +467,7 @@ export async function runAgentStream(
         },
       });
       console.warn(
-        `[origin-agent] provider=${provider.name} model=${provider.model} outcome=${received === 0 ? "fallback" : "retry"} category=${providerError.category} status=${providerError.status ?? 0} elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} next=${nextProvider}`,
+        `[origin-agent] provider=${provider.name} model=${provider.model} outcome=${received === 0 ? "fallback" : "retry"} category=${providerError.category} status=${providerError.status ?? 0} elapsed_ms=${elapsedMs} first_event_ms=${firstEventMs ?? -1} attempt=${attempts}/${ordered.length} next=${nextProvider} reason="${redactErrorText(providerError.message)}"`,
       );
 
       if (received > 0) {

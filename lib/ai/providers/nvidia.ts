@@ -26,12 +26,14 @@ export const DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
  * DeepSeek-R1, Llama-3.1-405B and Nemotron-Ultra-253B slugs are no longer in
  * the catalog. The two live chat-capable slugs below replace them, and Jarvis
  * (`gpt-6.1-sol`) stays first in the agent chain so it resumes automatically.
- *   - lane 1: fast Qwen MoE with natural Arabic prose and tool calling.
- *   - lane 2: GLM flash from a different family for reasoning diversity,
- *     fast enough for the 9s first-token window.
+ *   - lane 1: Qwen MoE with natural Arabic prose and tool calling. It is the
+ *     strongest Arabic voice but can take 10-12s to settle, so the agent
+ *     router gives this lane a 15s first-token window.
+ *   - lane 2: Nemotron 3.5 Lightning (verified ~960ms live) as the fast safety
+ *     net behind Qwen, and from a different family for reasoning diversity.
  */
 export const DEFAULT_NVIDIA_CHAT_1_MODEL = "qwen/qwen4-35b-a3b";
-export const DEFAULT_NVIDIA_CHAT_2_MODEL = "z-ai/glm-5.3-flash";
+export const DEFAULT_NVIDIA_CHAT_2_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
 export function createNvidiaProvider(
   name: string,

@@ -1,0 +1,219 @@
+.stage {
+  --ink: #faf6ec;
+  --ink-dim: rgba(250, 246, 236, 0.58);
+  --btn-bg: rgba(255, 255, 255, 0.045);
+  --btn-bg-h: rgba(255, 255, 255, 0.095);
+  --shadow:
+    0 22px 48px -22px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+
+  position: relative;
+  width: 100%;
+  max-width: 428px;
+  margin: 0 auto;
+  border-radius: 26px;
+  padding: 28px 16px 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: var(--stage-bg-n);
+  border: 1.25px solid var(--bd-n);
+  box-shadow: var(--shadow);
+  transition: background 0.24s ease, border-color 0.24s ease;
+  direction: rtl;
+}
+
+.stage[data-theme="day"] {
+  --ink: #151821;
+  --ink-dim: rgba(21, 24, 33, 0.6);
+  --btn-bg: rgba(255, 255, 255, 0.78);
+  --btn-bg-h: #ffffff;
+  --shadow:
+    0 18px 36px -20px rgba(18, 22, 32, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+
+  background: var(--stage-bg-d);
+  border-color: var(--bd-d);
+}
+
+.fxCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.rim {
+  position: absolute;
+  top: 0;
+  right: 46px;
+  left: 46px;
+  height: 1.25px;
+  background: linear-gradient(90deg, transparent, var(--accent-hi), transparent);
+  opacity: 0.72;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.heroOrb {
+  position: relative;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1.25px solid rgba(255, 255, 255, 0.48);
+  background: var(--orb-grad);
+  box-shadow:
+    0 10px 26px -6px var(--orb-glow),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.62);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  margin-bottom: 12px;
+  animation: orbFloat 4.6s ease-in-out infinite;
+}
+
+.heroOrb svg {
+  width: 24px;
+  height: 24px;
+}
+
+@keyframes orbFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.title {
+  position: relative;
+  z-index: 2;
+  margin: 0 0 4px;
+  font-size: 18.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.sub {
+  position: relative;
+  z-index: 2;
+  margin: 0 0 18px;
+  font-size: 12.2px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.btns {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.promptBtn {
+  appearance: none;
+  width: 100%;
+  border: 1px solid var(--btn-bd-n);
+  background: var(--btn-bg);
+  border-radius: 16px;
+  padding: 11px 12px 11px 13px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13.2px;
+  font-weight: 700;
+  text-align: right;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.14s ease;
+}
+
+.stage[data-theme="day"] .promptBtn {
+  border-color: var(--btn-bd-d);
+}
+
+.promptBtn:hover:not(:disabled) {
+  background: var(--btn-bg-h);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.promptBtn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.promptBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.promptBtnActive {
+  border-color: var(--accent);
+  background: var(--btn-bg-h);
+}
+
+.pbIc {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--ic-bg);
+  color: var(--accent-hi);
+  display: grid;
+  place-items: center;
+}
+
+.stage[data-theme="day"] .pbIc {
+  color: var(--accent-day);
+}
+
+.pbIc svg {
+  width: 17px;
+  height: 17px;
+}
+
+.pbTxt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pbArrow {
+  flex: 0 0 auto;
+  color: var(--accent-hi);
+  opacity: 0.72;
+}
+
+.stage[data-theme="day"] .pbArrow {
+  color: var(--accent-day);
+}
+
+.pbArrow svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroOrb {
+    animation: none !important;
+  }
+
+  .promptBtn {
+    transition: none !important;
+  }
+}

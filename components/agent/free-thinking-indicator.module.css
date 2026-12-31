@@ -1,0 +1,508 @@
+/* =======================================================
+   ORIGIN FREE MODE — PURE INLINE WAITING + THINKING BOX
+   Ported verbatim from origin-free-thinking-only.html
+   Zero filter: blur(), zero backdrop-filter, zero overlay blend.
+   ======================================================= */
+
+.otInline,
+.otInline[data-theme="night"] {
+  --gold-spec: #FFFDF4;
+  --gold-hi: #FCE4A2;
+  --gold: #DFB059;
+  --gold-mid: #B48232;
+  --gold-deep: #6E4B17;
+  --gold-shade: #83581B;
+  --ot-ink: #F5EFE3;
+  --ot-ink-2: #C8BCA6;
+  --ot-ink-3: #8E8677;
+  --sheen-base: #B9AE9A;
+  --sheen-mid: #EBC36C;
+  --sheen-hi: #FFF4CE;
+  --rail-base: rgba(223, 176, 89, 0.20);
+  --dot-idle: rgba(245, 239, 227, 0.22);
+}
+
+.otInline[data-theme="day"] {
+  --gold-spec: #FFF9E6;
+  --gold-hi: #F1CE79;
+  --gold: #C28A30;
+  --gold-mid: #946218;
+  --gold-deep: #53340B;
+  --gold-shade: #704712;
+  --ot-ink: #221B14;
+  --ot-ink-2: #594C3C;
+  --ot-ink-3: #8E806F;
+  --sheen-base: #5C4F3E;
+  --sheen-mid: #B88026;
+  --sheen-hi: #E3B553;
+  --rail-base: rgba(148, 98, 24, 0.22);
+  --dot-idle: rgba(34, 27, 20, 0.20);
+}
+
+.otInline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.otInline *,
+.otInline *::before,
+.otInline *::after {
+  box-sizing: border-box;
+}
+
+.otTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 6px 5px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ot-ink-2);
+  font-family: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+  text-align: right;
+}
+
+.otTrigger:hover {
+  background: rgba(223, 176, 89, 0.08);
+}
+
+.otTrigger:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.otCanvas {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: block;
+}
+
+.otLabelWrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.otLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: transparent;
+  background-image: linear-gradient(
+    105deg,
+    var(--sheen-base) 20%,
+    var(--sheen-mid) 44%,
+    var(--sheen-hi) 50%,
+    var(--sheen-mid) 56%,
+    var(--sheen-base) 80%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: textSheen 2.4s linear infinite;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.22s ease;
+}
+
+.otInline[data-phase="done"] .otLabel {
+  animation: none;
+  background-image: none;
+  color: var(--ot-ink-2);
+}
+
+.isSwapping {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+}
+
+.isEntering {
+  animation:
+    labelIn 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    textSheen 2.4s linear infinite;
+}
+
+@keyframes labelIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes textSheen {
+  0% {
+    background-position: -60% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+.otMicrobar {
+  width: 100%;
+  min-width: 120px;
+  height: 1.5px;
+  border-radius: 99px;
+  background: var(--rail-base);
+  overflow: hidden;
+  transition: opacity 0.35s ease;
+}
+
+.otInline[data-phase="done"] .otMicrobar {
+  opacity: 0;
+}
+
+.otMicrobarFill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--gold-mid) 0%,
+    var(--gold-hi) 65%,
+    var(--gold-spec) 100%
+  );
+  transform-origin: right center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.otMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.otTime {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ot-ink-3);
+  min-width: 32px;
+  text-align: left;
+}
+
+.otChev {
+  width: 14px;
+  height: 14px;
+  color: var(--ot-ink-3);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.otInline[data-open="true"] .otChev {
+  transform: rotate(180deg);
+}
+
+/* Collapsible Drawer */
+.otDrawer {
+  width: 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s ease;
+}
+
+.otInline[data-open="true"] .otDrawer {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.otDrawerInner {
+  overflow: hidden;
+}
+
+.otStepsWrap {
+  position: relative;
+  margin: 6px 23px 4px 0;
+  padding: 2px 17px 6px 4px;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s ease;
+}
+
+.otInline[data-open="false"] .otStepsWrap {
+  transform: translate3d(0, -6px, 0);
+  opacity: 0;
+}
+
+/* RTL Hairline Rail + GPU-scaled Fill + Traveling Ember */
+.otRail {
+  position: absolute;
+  top: 8px;
+  bottom: 10px;
+  right: 0;
+  width: 1.5px;
+  border-radius: 99px;
+  background: var(--rail-base);
+  overflow: hidden;
+}
+
+.otRailFill {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: linear-gradient(
+    180deg,
+    var(--gold-mid) 0%,
+    var(--gold) 70%,
+    var(--gold-hi) 100%
+  );
+  transform-origin: top center;
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+.otRail::after {
+  content: "";
+  position: absolute;
+  top: -42px;
+  right: 0;
+  width: 100%;
+  height: 42px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--gold-spec) 52%,
+    transparent 100%
+  );
+  opacity: 0;
+  animation: railStream 2.0s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.otInline[data-phase="done"] .otRail::after {
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes railStream {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(0, 250px, 0);
+    opacity: 0;
+  }
+}
+
+.otSteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.otStep {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 9px;
+  font-size: 12.2px;
+  line-height: 1.45;
+  color: var(--ot-ink-3);
+  opacity: 0.46;
+  transform: translate3d(0, 4px, 0);
+  transition:
+    color 0.24s ease,
+    opacity 0.3s ease,
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.otStep[data-state="active"],
+.otStep[data-state="done"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.otStep[data-state="done"] {
+  color: var(--ot-ink-2);
+}
+
+.otStep[data-state="active"] {
+  color: var(--ot-ink);
+}
+
+.otMarker {
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.otDot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 999px;
+  background: var(--dot-idle);
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    opacity 0.18s ease;
+}
+
+.otStep[data-state="active"] .otDot {
+  width: 6.5px;
+  height: 6.5px;
+  background: var(--gold-hi);
+  box-shadow: 0 0 0 3px rgba(223, 176, 89, 0.24);
+  animation: dotPulse 1.25s ease-in-out infinite;
+}
+
+.otStep[data-state="done"] .otDot {
+  opacity: 0;
+  transform: scale(0.2);
+}
+
+.otCheck {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  color: var(--gold);
+  opacity: 0;
+  transform: scale(0.3);
+  transform-origin: center;
+}
+
+.otStep[data-state="done"] .otCheck {
+  opacity: 1;
+  transform: scale(1);
+  animation: checkPop 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.otStep[data-state="done"] .otMarker::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  border: 1.5px solid var(--gold);
+  opacity: 0;
+  animation: markRing 0.52s ease-out 0.04s both;
+}
+
+@keyframes checkPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes markRing {
+  0% {
+    opacity: 0.6;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes dotPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 2.5px rgba(223, 176, 89, 0.16);
+  }
+  50% {
+    transform: scale(1.24);
+    box-shadow: 0 0 0 5px rgba(223, 176, 89, 0.30);
+  }
+}
+
+.otStepBody {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.otStepTitle {
+  font-weight: 500;
+}
+
+.otStep[data-state="active"] .otStepTitle {
+  font-weight: 600;
+  color: var(--ot-ink);
+}
+
+.otStepDetail {
+  font-size: 11px;
+  color: var(--ot-ink-3);
+  line-height: 1.48;
+}
+
+.otStepDur {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ot-ink-3);
+  margin-top: 2px;
+  min-width: 34px;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otLabel,
+  .otStep[data-state="active"] .otDot,
+  .otRail::after,
+  .otStep[data-state="done"] .otCheck,
+  .otStep[data-state="done"] .otMarker::after {
+    animation: none !important;
+  }
+  .otLabel {
+    background-image: none;
+    color: var(--ot-ink-2);
+  }
+  .otRail::after,
+  .otStep[data-state="done"] .otMarker::after {
+    opacity: 0;
+  }
+  .otDrawer,
+  .otChev,
+  .otStepsWrap {
+    transition-duration: 0.01ms !important;
+  }
+}

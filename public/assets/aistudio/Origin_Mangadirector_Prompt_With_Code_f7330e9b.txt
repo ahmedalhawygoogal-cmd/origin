@@ -1,0 +1,1002 @@
+You are integrating the APPROVED waiting/thinking indicator and collapsible thinking drawer for the **Manga Director (`manga_director` — مخرج المانجا)** mode in the **Origin** mobile `/agent` interface (Arabic, RTL, Day/Night themes).
+
+INTEGRATION REQUIREMENTS
+1. Mount this component as a frameless full-width `44px` row inside the `/agent` stream whenever `mode === "manga_director"`.
+2. Keep the exact **`36×36` DPR-capped Retina Canvas** emblem (8-blade curved copper-amber-gold Cinema Aperture Iris, zero outer ticks, dual counter-rotating specular barrel glints, multi-coated glass reflections, quiet damped Leica-lens settle with a single diagonal glass sheen sweep and resting center diamond glint).
+3. Support both Night (`data-theme="night"`, Obsidian `#090502`, Gold `#F4C892`, Amber `#E8A86C`, Copper `#C87A3E`, Cream `#FFF4E6`) and Day (`data-theme="day"`, Cream `#FCF6EE`, Ink `#2C1B10`, Deep `#5C2F0F`, Copper `#A85E26`) themes seamlessly via CSS custom properties.
+4. Keep **one single time display** in `.md-time` (do NOT duplicate elapsed seconds inside the completed label `اكتمل التفكير`).
+5. Keep the collapsible drawer **collapsed by default** (`data-open="false"`), fixed height **`106px`**, with the `1.5px` vertical rail centered directly beneath the `36×36` lens emblem (`margin: 4px 19.5px 2px 2px;`), uniform `7×7` optical-ring markers, and live phase/step durations wired to real agent events.
+6. Remove the `.preview-bar` controls (`إعادة / تفاصيل / 0.4× / نهاري`) when embedding in production, and drive `done = true` + phase progression from the real backend/stream lifecycle.
+7. Preserve all performance guardrails: zero `ctx.shadowBlur`, zero `filter: blur()`, zero `backdrop-filter`, zero `mix-blend-mode: overlay`, `dt <= 0.028`, cached DOM writes, `visibilitychange` auto-pause, `prefers-reduced-motion` support, and automatic `0% CPU` RAF loop stop after settle.
+
+COMPLETE APPROVED HTML REFERENCE (VERBATIM)
+================================================================================
+&lt;!doctype html&gt;
+&lt;html lang=&quot;ar&quot; dir=&quot;rtl&quot; data-theme=&quot;night&quot;&gt;
+&lt;head&gt;
+  &lt;meta charset=&quot;utf-8&quot; /&gt;
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1, viewport-fit=cover&quot; /&gt;
+  &lt;title&gt;Origin · مخرج المانجا — النسخة النهائية&lt;/title&gt;
+  &lt;style&gt;
+    :root,
+    [data-theme=&quot;night&quot;] {
+      --page-bg: #090502;
+      --ink: #FFF4E6;
+      --ink-2: #F4C892;
+      --ink-3: #A97B56;
+      --deep: #6E3914;
+      --copper: #C87A3E;
+      --amber: #E8A86C;
+      --gold: #F4C892;
+      --cream: #FFF4E6;
+      --sheen-base: #A97B56;
+      --sheen-mid: #E8A86C;
+      --sheen-hi: #FFF4E6;
+      --rail-base: rgba(232, 168, 108, 0.22);
+      --dot-idle: rgba(244, 200, 146, 0.26);
+      --pill-bg: rgba(255, 244, 230, 0.06);
+      --pill-border: rgba(232, 168, 108, 0.24);
+    }
+
+    [data-theme="day"] {
+      --page-bg: #FCF6EE;
+      --ink: #2C1B10;
+      --ink-2: #6E3914;
+      --ink-3: #8F6442;
+      --deep: #5C2F0F;
+      --copper: #A85E26;
+      --amber: #C87A3E;
+      --gold: #E4A360;
+      --cream: #FFF9F0;
+      --sheen-base: #7E5636;
+      --sheen-mid: #A85E26;
+      --sheen-hi: #E8A86C;
+      --rail-base: rgba(110, 57, 20, 0.18);
+      --dot-idle: rgba(44, 27, 16, 0.24);
+      --pill-bg: rgba(110, 57, 20, 0.05);
+      --pill-border: rgba(110, 57, 20, 0.22);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--page-bg);
+      color: var(--ink);
+      font-family: "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      display: grid;
+      place-items: center;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .stage {
+      width: min(100%, 360px);
+      padding: 24px 18px;
+    }
+
+    /* =======================================================
+       ORIGIN MANGA DIRECTOR — 36×36 CINEMA APERTURE IRIS
+       Quiet precision ending: smooth damped lens lock to a
+       balanced octagonal opening, single soft glass sheen,
+       warm resting center diamond glint (0% CPU settle).
+       ======================================================= */
+    .md-inline {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .md-trigger {
+      width: 100%;
+      height: 44px;
+      padding: 0 2px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: right;
+      transition: opacity 0.16s ease;
+    }
+
+    .md-trigger:active { opacity: 0.78; }
+    .md-trigger:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+    .md-emblem {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      display: grid;
+      place-items: center;
+    }
+
+    .md-canvas {
+      width: 36px;
+      height: 36px;
+      display: block;
+    }
+
+    .md-label-wrap {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .md-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: transparent;
+      background-image: linear-gradient(
+        105deg,
+        var(--sheen-base) 20%,
+        var(--sheen-mid) 44%,
+        var(--sheen-hi) 50%,
+        var(--sheen-mid) 56%,
+        var(--sheen-base) 80%
+      );
+      background-size: 300% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: md-sheen 2.4s linear infinite;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.2s ease;
+    }
+
+    .md-inline[data-phase="done"] .md-label {
+      animation: none;
+      background-image: none;
+      color: var(--ink-2);
+    }
+
+    @keyframes md-sheen {
+      0%   { background-position: -60% 0; }
+      100% { background-position: 180% 0; }
+    }
+
+    .md-microbar {
+      width: 100%;
+      height: 1.5px;
+      border-radius: 99px;
+      background: var(--rail-base);
+      overflow: hidden;
+      transition: opacity 0.28s ease;
+    }
+
+    .md-inline[data-phase="done"] .md-microbar { opacity: 0; }
+
+    .md-microbar__fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--deep) 0%, var(--copper) 50%, var(--gold) 100%);
+      transform-origin: right center;
+      transform: scaleX(0);
+      will-change: transform;
+    }
+
+    .md-meta {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .md-time {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-3);
+      min-width: 32px;
+      text-align: left;
+    }
+
+    .md-chev {
+      width: 14px;
+      height: 14px;
+      color: var(--ink-3);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .md-inline[data-open="true"] .md-chev { transform: rotate(180deg); }
+
+    /* Fixed-height 106px drawer aligned exactly under center of 36×36 lens */
+    .md-drawer {
+      width: 100%;
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition:
+        grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s ease;
+    }
+
+    .md-inline[data-open="true"] .md-drawer {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .md-drawer__inner { overflow: hidden; }
+
+    .md-steps-wrap {
+      position: relative;
+      height: 106px;
+      margin: 4px 19.5px 2px 2px;
+      padding: 6px 26px 6px 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .md-rail {
+      position: absolute;
+      top: 10px;
+      bottom: 10px;
+      right: 0;
+      width: 1.5px;
+      border-radius: 99px;
+      background: var(--rail-base);
+      overflow: hidden;
+    }
+
+    .md-rail-fill {
+      position: absolute;
+      inset: 0;
+      border-radius: 99px;
+      background: linear-gradient(180deg, var(--deep) 0%, var(--copper) 54%, var(--gold) 100%);
+      transform-origin: top center;
+      transform: scaleY(0);
+      will-change: transform;
+    }
+
+    .md-steps {
+      width: 100%;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .md-step {
+      height: 20px;
+      display: grid;
+      grid-template-columns: 10px minmax(0, 1fr) 34px;
+      align-items: center;
+      column-gap: 10px;
+      font-size: 12px;
+      color: var(--ink-3);
+      opacity: 0.46;
+      overflow: hidden;
+      transition: opacity 0.22s ease, color 0.22s ease;
+    }
+
+    .md-step[data-state="active"] { opacity: 1; color: var(--ink); font-weight: 600; }
+    .md-step[data-state="done"]   { opacity: 0.92; color: var(--ink-2); }
+
+    /* Uniform mini aperture-ring dot marker */
+    .md-mark {
+      width: 7px;
+      height: 7px;
+      margin: 0 auto;
+      border-radius: 50%;
+      border: 1.25px solid var(--dot-idle);
+      background: transparent;
+      display: grid;
+      place-items: center;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .md-mark::after {
+      content: "";
+      width: 2.5px;
+      height: 2.5px;
+      border-radius: 50%;
+      background: transparent;
+      transition: background-color 0.18s ease;
+    }
+
+    .md-step[data-state="active"] .md-mark {
+      border-color: var(--gold);
+      animation: md-iris-pulse 1.25s ease-in-out infinite;
+    }
+
+    .md-step[data-state="active"] .md-mark::after { background: var(--cream); }
+
+    .md-step[data-state="done"] .md-mark {
+      border-color: var(--amber);
+      background: rgba(232, 168, 108, 0.24);
+    }
+
+    .md-step[data-state="done"] .md-mark::after { background: var(--gold); }
+
+    @keyframes md-iris-pulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.72; }
+      50%      { transform: scale(1.16); opacity: 1; }
+    }
+
+    .md-step__title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .md-step__dur {
+      font-size: 10.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-3);
+      text-align: left;
+    }
+
+    /* Preview controls (remove when embedding in Origin) */
+    .preview-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      gap: 6px;
+      opacity: 0.72;
+      transition: opacity 0.2s ease;
+    }
+    .preview-bar:hover { opacity: 1; }
+
+    .preview-btn {
+      appearance: none;
+      border: 1px solid var(--pill-border);
+      background: var(--pill-bg);
+      color: var(--ink-2);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .md-label, .md-step[data-state="active"] .md-mark { animation: none !important; }
+      .md-label { background-image: none; color: var(--ink-2); }
+      .md-drawer, .md-chev { transition-duration: 0.01ms !important; }
+    }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;main class=&quot;stage&quot;&gt;
+    &lt;div class=&quot;md-inline&quot; id=&quot;mdInline&quot; data-open=&quot;false&quot; data-phase=&quot;thinking&quot;&gt;
+      &lt;button
+        type=&quot;button&quot;
+        class=&quot;md-trigger&quot;
+        id=&quot;mdTrigger&quot;
+        aria-expanded=&quot;false&quot;
+        aria-controls=&quot;mdDrawer&quot;
+      &gt;
+        &lt;span class=&quot;md-emblem&quot; aria-hidden=&quot;true&quot;&gt;
+          &lt;canvas class=&quot;md-canvas&quot; id=&quot;mdCanvas&quot; width=&quot;72&quot; height=&quot;72&quot;&gt;&lt;/canvas&gt;
+        &lt;/span&gt;
+
+        <span class="md-label-wrap">
+          <span class="md-label" id="mdLabel">بيحدّد مركز المشهد…</span>
+          <span class="md-microbar" aria-hidden="true">
+            <span class="md-microbar__fill" id="mdMicroFill"></span>
+          </span>
+        </span>
+
+        <span class="md-meta">
+          <span class="md-time" id="mdTime">0.0ث</span>
+          <svg class="md-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </span>
+      </button>
+
+      <div class="md-drawer" id="mdDrawer">
+        <div class="md-drawer__inner">
+          <div class="md-steps-wrap">
+            <div class="md-rail" aria-hidden="true">
+              <div class="md-rail-fill" id="mdRailFill"></div>
+            </div>
+            <ol class="md-steps" id="mdSteps">
+              <li class="md-step" data-state="idle">
+                <span class="md-mark" aria-hidden="true"></span>
+                <span class="md-step__title">تحديد زاوية الكاميرا ونقطة التركيز</span>
+                <span class="md-step__dur">—</span>
+              </li>
+              <li class="md-step" data-state="idle">
+                <span class="md-mark" aria-hidden="true"></span>
+                <span class="md-step__title">توزيع الإضاءة والظلال الدرامية</span>
+                <span class="md-step__dur">—</span>
+              </li>
+              <li class="md-step" data-state="idle">
+                <span class="md-mark" aria-hidden="true"></span>
+                <span class="md-step__title">ضبط الإيقاع وتكوين الكادر النهائي</span>
+                <span class="md-step__dur">—</span>
+              </li>
+              <li class="md-step" data-state="idle">
+                <span class="md-mark" aria-hidden="true"></span>
+                <span class="md-step__title">تثبيت اللقطة وجاهزية الإخراج</span>
+                <span class="md-step__dur">—</span>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  &lt;/main&gt;
+
+  &lt;!-- Preview controls (remove when embedding in Origin) --&gt;
+  &lt;div class=&quot;preview-bar&quot; role=&quot;group&quot; aria-label=&quot;أدوات المعاينة&quot;&gt;
+    &lt;button type=&quot;button&quot; class=&quot;preview-btn&quot; id=&quot;btnReplay&quot;&gt;إعادة&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;preview-btn&quot; id=&quot;btnToggleDrawer&quot;&gt;تفاصيل&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;preview-btn&quot; id=&quot;btnSlow&quot;&gt;0.4×&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;preview-btn&quot; id=&quot;btnTheme&quot;&gt;نهاري&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;script&gt;
+  (() =&gt; {
+    &#39;use strict&#39;;
+
+    const TAU = Math.PI * 2;
+    const MAX_DPR = 2;
+    const SIZE = 36;
+
+    const PHASES = [
+      { at: 0.00, end: 1.05, label: &#39;بيحدّد مركز المشهد…&#39; },
+      { at: 1.05, end: 2.20, label: &#39;بيوزّع الإضاءة والظلال…&#39; },
+      { at: 2.20, end: 3.30, label: &#39;بيظبط زاوية الكاميرا…&#39; },
+      { at: 3.30, end: 4.20, label: &#39;بيثبّت الكادر النهائي…&#39; }
+    ];
+    const THINK_DURATION = PHASES[PHASES.length - 1].end;
+    const SETTLE_DURATION = 1.15;
+
+    const PAL_NIGHT = {
+      copper: &#39;#C87A3E&#39;,
+      copperDark: &#39;#8B4B1E&#39;,
+      amber: &#39;#E8A86C&#39;,
+      gold: &#39;#F4C892&#39;,
+      cream: &#39;#FFF4E6&#39;,
+      deep: &#39;#3D1E0B&#39;,
+      obsidian: &#39;#120803&#39;,
+      bladeShadow: &#39;rgba(8, 3, 1, 0.50)&#39;,
+      glowCore: &#39;rgba(244, 200, 146, 0.22)&#39;,
+      glassTop: &#39;rgba(255, 244, 230, 0.16)&#39;,
+      glassBounce: &#39;rgba(232, 168, 108, 0.15)&#39;
+    };
+
+    const PAL_DAY = {
+      copper: &#39;#A85E26&#39;,
+      copperDark: &#39;#6E3914&#39;,
+      amber: &#39;#C87A3E&#39;,
+      gold: &#39;#E4A360&#39;,
+      cream: &#39;#FFF9F0&#39;,
+      deep: &#39;#47230D&#39;,
+      obsidian: &#39;#231208&#39;,
+      bladeShadow: &#39;rgba(22, 10, 4, 0.36)&#39;,
+      glowCore: &#39;rgba(200, 122, 62, 0.18)&#39;,
+      glassTop: &#39;rgba(255, 250, 242, 0.40)&#39;,
+      glassBounce: &#39;rgba(200, 122, 62, 0.16)&#39;
+    };
+
+    const root = document.getElementById(&#39;mdInline&#39;);
+    const trigger = document.getElementById(&#39;mdTrigger&#39;);
+    const canvas = document.getElementById(&#39;mdCanvas&#39;);
+    const labelEl = document.getElementById(&#39;mdLabel&#39;);
+    const timeEl = document.getElementById(&#39;mdTime&#39;);
+    const microFill = document.getElementById(&#39;mdMicroFill&#39;);
+    const railFill = document.getElementById(&#39;mdRailFill&#39;);
+    const stepEls = Array.from(document.querySelectorAll(&#39;#mdSteps .md-step&#39;));
+    const stepDurEls = stepEls.map(el =&gt; el.querySelector(&#39;.md-step__dur&#39;));
+
+    const btnReplay = document.getElementById(&#39;btnReplay&#39;);
+    const btnToggleDrawer = document.getElementById(&#39;btnToggleDrawer&#39;);
+    const btnSlow = document.getElementById(&#39;btnSlow&#39;);
+    const btnTheme = document.getElementById(&#39;btnTheme&#39;);
+
+    const mqReduce = window.matchMedia &amp;&amp; window.matchMedia(&#39;(prefers-reduced-motion: reduce)&#39;);
+    let reduceMotion = mqReduce ? mqReduce.matches : false;
+
+    const ctx = canvas.getContext(&#39;2d&#39;);
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      canvas.width = Math.round(SIZE * dpr);
+      canvas.height = Math.round(SIZE * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvas();
+    window.addEventListener(&#39;resize&#39;, () =&gt; { resizeCanvas(); renderFrame(); });
+
+    const clamp01 = v =&gt; v &lt; 0 ? 0 : v &gt; 1 ? 1 : v;
+    const lerp = (a, b, t) =&gt; a + (b - a) * t;
+    const easeInOutSine = t =&gt; -(Math.cos(Math.PI * clamp01(t)) - 1) / 2;
+    const easeOutQuart = t =&gt; 1 - Math.pow(1 - clamp01(t), 4);
+
+    // 6 soft parallax warm bokeh motes inside the optical chamber
+    const motes = [
+      { a: 0.35, r: 0.32, sz: 0.023, spd: 0.44, ph: 0.2 },
+      { a: 1.55, r: 0.21, sz: 0.016, spd: -0.36, ph: 1.4 },
+      { a: 2.65, r: 0.39, sz: 0.020, spd: 0.31, ph: 2.6 },
+      { a: 3.85, r: 0.27, sz: 0.015, spd: -0.49, ph: 3.9 },
+      { a: 4.95, r: 0.17, sz: 0.021, spd: 0.39, ph: 5.0 },
+      { a: 5.85, r: 0.34, sz: 0.014, spd: -0.28, ph: 5.9 }
+    ];
+
+    let elapsed = 0;
+    let done = false;
+    let settled = false;
+    let isOpen = false;
+    let speedMul = 1.0;
+    let rafId = 0;
+    let lastNow = 0;
+    let lockStartOpen = 0.32;
+    let lockStartRot = 0;
+    let capturedLock = false;
+
+    // Cached DOM state to skip redundant writes
+    let lastLabel = &#39;&#39;;
+    let lastTimeStr = &#39;&#39;;
+    let lastPhaseKey = -1;
+    let lastMicro = -1;
+    let lastRail = -1;
+    const lastStepState = [&#39;&#39;, &#39;&#39;, &#39;&#39;, &#39;&#39;];
+    const lastStepDur = [&#39;&#39;, &#39;&#39;, &#39;&#39;, &#39;&#39;];
+
+    function isDay() {
+      return document.documentElement.getAttribute(&#39;data-theme&#39;) === &#39;day&#39;;
+    }
+
+    function activeOpenFrac(t) {
+      const focusHunt =
+        0.50 +
+        0.30 * Math.sin(t * 2.05) +
+        0.13 * Math.sin(t * 3.95 + 0.85) +
+        0.07 * Math.cos(t * 5.6);
+      return 0.22 + 0.27 * clamp01(focusHunt);
+    }
+
+    function activeRot(t) {
+      return t * 0.28 + Math.sin(t * 1.38) * 0.14;
+    }
+
+    // Calm, luxury Leica-lens precision settle (no flash, no sparks, no pop)
+    function drawIris(t, doneP, settledNow) {
+      const p = isDay() ? PAL_DAY : PAL_NIGHT;
+      const S = SIZE;
+      ctx.clearRect(0, 0, S, S);
+      const cx = S / 2;
+      const cy = S / 2;
+      const R = S * 0.382;
+
+      // Smooth damped focus lock to exact balanced octagonal opening (0.37)
+      let openFrac;
+      let baseRot;
+      if (doneP &lt;= 0) {
+        openFrac = activeOpenFrac(t);
+        baseRot = activeRot(t);
+      } else {
+        const settleE = easeOutQuart(doneP);
+        // Gentle close-to-center poise before resting smoothly open
+        const calmDip = Math.sin(clamp01(doneP) * Math.PI) * 0.045;
+        openFrac = lerp(lockStartOpen, 0.365, settleE) - calmDip;
+        baseRot = lerp(lockStartRot, lockStartRot + 0.22, settleE);
+      }
+
+      // 1. Subtle warm ambient glow around barrel
+      const auraAlpha = settledNow ? 0.56 : (0.72 + 0.20 * Math.sin(t * 2.1));
+      const aura = ctx.createRadialGradient(cx, cy, R * 0.44, cx, cy, S * 0.495);
+      aura.addColorStop(0, p.glowCore);
+      aura.addColorStop(1, &#39;rgba(0,0,0,0)&#39;);
+      ctx.globalAlpha = auraAlpha;
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, cy, S * 0.495, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // 2. Machined outer barrel ring
+      const rimW = Math.max(1.3, S * 0.058);
+      const rimG = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+      rimG.addColorStop(0, p.gold);
+      rimG.addColorStop(0.32, p.amber);
+      rimG.addColorStop(0.68, p.copper);
+      rimG.addColorStop(1, p.copperDark);
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, TAU);
+      ctx.strokeStyle = rimG;
+      ctx.lineWidth = rimW;
+      ctx.stroke();
+
+      // Recessed dark lip + fine inner brass chamfer
+      const innerR = R - rimW * 0.52;
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerR, 0, TAU);
+      ctx.strokeStyle = p.obsidian;
+      ctx.lineWidth = Math.max(0.85, S * 0.028);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerR - S * 0.012, 0, TAU);
+      ctx.strokeStyle = p.gold;
+      ctx.globalAlpha = settledNow ? 0.30 : (0.26 + 0.14 * Math.sin(t * 1.9));
+      ctx.lineWidth = 0.55;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Dual counter-rotating specular glints fade gently as lens settles
+      const glintFade = 1 - easeInOutSine(doneP);
+      if (glintFade &gt; 0.02) {
+        const g1 = t * 1.40 - Math.PI * 0.7;
+        const g2 = -t * 0.85 + Math.PI * 0.35;
+        ctx.lineCap = &#39;round&#39;;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, g1 - 0.48, g1 + 0.48);
+        ctx.strokeStyle = p.cream;
+        ctx.globalAlpha = 0.62 * glintFade;
+        ctx.lineWidth = rimW * 0.46;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, g2 - 0.28, g2 + 0.28);
+        ctx.strokeStyle = p.gold;
+        ctx.globalAlpha = 0.34 * glintFade;
+        ctx.lineWidth = rimW * 0.36;
+        ctx.stroke();
+
+        ctx.globalAlpha = 1;
+      }
+
+      // 3. Clipped optical chamber
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerR - S * 0.014, 0, TAU);
+      ctx.clip();
+
+      const backG = ctx.createRadialGradient(cx, cy, 0, cx, cy, innerR);
+      backG.addColorStop(0, p.deep);
+      backG.addColorStop(1, p.obsidian);
+      ctx.fillStyle = backG;
+      ctx.fillRect(cx - innerR, cy - innerR, innerR * 2, innerR * 2);
+
+      // Warm optical core behind blades
+      const coreGlowR = innerR * (0.48 + openFrac * 0.66);
+      const coreG = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreGlowR);
+      coreG.addColorStop(0, p.cream);
+      coreG.addColorStop(0.28, p.gold);
+      coreG.addColorStop(0.64, p.copper);
+      coreG.addColorStop(1, &#39;rgba(20, 10, 4, 0)&#39;);
+      ctx.globalAlpha = 0.84 + 0.10 * doneP;
+      ctx.fillStyle = coreG;
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreGlowR, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Soft warm bokeh motes drift to stillness during settle
+      if (glintFade &gt; 0.04) {
+        for (let i = 0; i &lt; motes.length; i++) {
+          const m = motes[i];
+          const a = m.a + t * m.spd;
+          const dist = innerR * (m.r + 0.05 * Math.sin(t * 1.9 + m.ph));
+          const mx = cx + Math.cos(a) * dist;
+          const my = cy + Math.sin(a) * dist;
+          const tw = 0.26 + 0.64 * (0.5 + 0.5 * Math.sin(t * 3.2 + m.ph));
+          ctx.globalAlpha = tw * glintFade;
+          ctx.fillStyle = i % 2 === 0 ? p.cream : p.gold;
+          ctx.beginPath();
+          ctx.arc(mx, my, Math.max(0.55, S * m.sz), 0, TAU);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // 4. Eight silky curved overlapping aperture blades
+      const BLADES = 8;
+      const xIn = innerR * Math.max(0.18, openFrac);
+      const bladeBevel = Math.max(0.6, S * 0.017);
+
+      for (let i = 0; i &lt; BLADES; i++) {
+        const a = baseRot + i * (TAU / BLADES);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(a);
+
+        ctx.beginPath();
+        ctx.moveTo(xIn, -innerR * 0.03);
+        ctx.quadraticCurveTo(innerR * 0.68, innerR * 0.36, innerR * 1.18, innerR * 0.74);
+        ctx.lineTo(innerR * 1.24, -innerR * 0.88);
+        ctx.lineTo(xIn * 0.94, -innerR * 0.68);
+        ctx.closePath();
+
+        const lightShift = 0.5 + 0.5 * Math.cos(a - Math.PI * 0.75);
+        const bg = ctx.createLinearGradient(xIn, -innerR * 0.04, innerR, innerR * 0.42);
+        bg.addColorStop(0, lightShift &gt; 0.52 ? p.gold : p.amber);
+        bg.addColorStop(0.46, p.copper);
+        bg.addColorStop(1, p.deep);
+        ctx.fillStyle = bg;
+        ctx.fill();
+
+        // Depth contact shadow edge
+        ctx.beginPath();
+        ctx.moveTo(xIn, -innerR * 0.03);
+        ctx.quadraticCurveTo(innerR * 0.68, innerR * 0.36, innerR * 1.18, innerR * 0.74);
+        ctx.strokeStyle = p.bladeShadow;
+        ctx.lineWidth = bladeBevel * 1.65;
+        ctx.stroke();
+
+        // Crisp leading bevel highlight
+        ctx.beginPath();
+        ctx.moveTo(xIn + bladeBevel * 0.3, -innerR * 0.04);
+        ctx.quadraticCurveTo(innerR * 0.66, innerR * 0.32, innerR * 1.04, innerR * 0.60);
+        ctx.strokeStyle = p.cream;
+        ctx.globalAlpha = 0.34 + 0.38 * lightShift;
+        ctx.lineWidth = bladeBevel * 0.76;
+        ctx.lineCap = &#39;round&#39;;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      // 5. Calm warm core highlight inside opening
+      const pinR = innerR * Math.max(0.24, openFrac * 0.94);
+      const pinG = ctx.createRadialGradient(cx, cy, 0, cx, cy, pinR);
+      pinG.addColorStop(0, p.cream);
+      pinG.addColorStop(0.36, p.gold);
+      pinG.addColorStop(1, &#39;rgba(232,168,108,0)&#39;);
+      ctx.globalAlpha = 0.74 + 0.14 * doneP;
+      ctx.fillStyle = pinG;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pinR, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // 6. Multi-coated curved glass reflections
+      const sheenG = ctx.createLinearGradient(cx - innerR, cy - innerR, cx + innerR * 0.4, cy + innerR * 0.4);
+      sheenG.addColorStop(0, p.glassTop);
+      sheenG.addColorStop(0.45, &#39;rgba(255,244,230,0.03)&#39;);
+      sheenG.addColorStop(1, &#39;rgba(0,0,0,0)&#39;);
+      ctx.fillStyle = sheenG;
+      ctx.beginPath();
+      ctx.ellipse(cx - innerR * 0.16, cy - innerR * 0.28, innerR * 0.68, innerR * 0.40, -0.45, 0, TAU);
+      ctx.fill();
+
+      ctx.fillStyle = p.glassBounce;
+      ctx.beginPath();
+      ctx.ellipse(cx + innerR * 0.28, cy + innerR * 0.34, innerR * 0.34, innerR * 0.16, -0.42, 0, TAU);
+      ctx.fill();
+
+      // 7. Single quiet diagonal glass sheen sweep on completion
+      if (doneP &gt; 0.10 &amp;&amp; doneP &lt; 0.88) {
+        const sp = easeInOutSine(clamp01((doneP - 0.10) / 0.72));
+        const sx = cx + lerp(-innerR * 1.4, innerR * 1.4, sp);
+        const sw = innerR * 0.44;
+        const sweepG = ctx.createLinearGradient(sx - sw, cy, sx + sw, cy);
+        sweepG.addColorStop(0, &#39;rgba(255,244,230,0)&#39;);
+        sweepG.addColorStop(0.5, &#39;rgba(255,244,230,0.40)&#39;);
+        sweepG.addColorStop(1, &#39;rgba(255,244,230,0)&#39;);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.45);
+        ctx.translate(-cx, -cy);
+        ctx.fillStyle = sweepG;
+        ctx.fillRect(sx - sw, cy - innerR * 1.4, sw * 2, innerR * 2.8);
+        ctx.restore();
+      }
+
+      ctx.restore(); // end lens clip
+
+      // 8. Quiet resting center diamond glint fading smoothly into place (zero ripples/sparks)
+      if (doneP &gt; 0.20) {
+        const gIn = easeOutQuart(clamp01((doneP - 0.20) / 0.65));
+        const ds = S * 0.064 * gIn;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(Math.PI / 4);
+        ctx.globalAlpha = 0.88 * gIn;
+        ctx.fillStyle = p.cream;
+        ctx.fillRect(-ds / 2, -ds / 2, ds, ds);
+        ctx.restore();
+      }
+    }
+
+    function syncUI() {
+      let activeIdx = 0;
+      for (let i = 0; i &lt; PHASES.length; i++) {
+        if (elapsed &gt;= PHASES[i].at) activeIdx = i;
+      }
+
+      const phaseKey = done ? 1 : 0;
+      if (phaseKey !== lastPhaseKey) {
+        root.setAttribute(&#39;data-phase&#39;, done ? &#39;done&#39; : &#39;thinking&#39;);
+        lastPhaseKey = phaseKey;
+      }
+
+      const nextLabel = done ? &#39;اكتمل التفكير&#39; : PHASES[activeIdx].label;
+      if (nextLabel !== lastLabel) {
+        labelEl.textContent = nextLabel;
+        lastLabel = nextLabel;
+      }
+
+      const shownSec = Math.min(elapsed, THINK_DURATION);
+      const nextTime = shownSec.toFixed(1) + &#39;ث&#39;;
+      if (nextTime !== lastTimeStr) {
+        timeEl.textContent = nextTime;
+        lastTimeStr = nextTime;
+      }
+
+      const micro = done ? 1 : Math.min(1, elapsed / THINK_DURATION);
+      const microKey = Math.round(micro * 1000);
+      if (microKey !== lastMicro) {
+        microFill.style.transform = `scaleX(${micro.toFixed(3)})`;
+        lastMicro = microKey;
+      }
+
+      const rail = done ? 1 : Math.min(1, elapsed / THINK_DURATION);
+      const railKey = Math.round(rail * 1000);
+      if (railKey !== lastRail) {
+        railFill.style.transform = `scaleY(${rail.toFixed(3)})`;
+        lastRail = railKey;
+      }
+
+      for (let i = 0; i &lt; PHASES.length; i++) {
+        const ph = PHASES[i];
+        const st = done || elapsed &gt;= ph.end
+          ? &#39;done&#39;
+          : (elapsed &gt;= ph.at ? &#39;active&#39; : &#39;idle&#39;);
+        if (st !== lastStepState[i]) {
+          stepEls[i].setAttribute(&#39;data-state&#39;, st);
+          lastStepState[i] = st;
+        }
+        const dur = st === &#39;done&#39;
+          ? (ph.end - ph.at).toFixed(1) + &#39;ث&#39;
+          : (st === &#39;active&#39; ? Math.max(0, elapsed - ph.at).toFixed(1) + &#39;ث&#39; : &#39;—&#39;);
+        if (dur !== lastStepDur[i]) {
+          stepDurEls[i].textContent = dur;
+          lastStepDur[i] = dur;
+        }
+      }
+    }
+
+    function renderFrame() {
+      const doneP = done ? clamp01((elapsed - THINK_DURATION) / SETTLE_DURATION) : 0;
+      drawIris(elapsed, doneP, settled);
+    }
+
+    function tick(now) {
+      rafId = 0;
+      const rawDt = (now - lastNow) / 1000;
+      lastNow = now;
+      const dt = Math.min(0.028, Math.max(0, rawDt)) * speedMul;
+
+      elapsed += dt;
+      if (!done &amp;&amp; elapsed &gt;= THINK_DURATION) {
+        done = true;
+        if (!capturedLock) {
+          lockStartOpen = activeOpenFrac(THINK_DURATION);
+          lockStartRot = activeRot(THINK_DURATION);
+          capturedLock = true;
+        }
+      }
+      if (done &amp;&amp; elapsed &gt;= THINK_DURATION + SETTLE_DURATION) settled = true;
+
+      syncUI();
+      renderFrame();
+
+      if (!settled) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function startLoop() {
+      if (reduceMotion) {
+        elapsed = THINK_DURATION + SETTLE_DURATION;
+        done = true;
+        settled = true;
+        capturedLock = true;
+        lockStartOpen = 0.32;
+        lockStartRot = activeRot(THINK_DURATION);
+        syncUI();
+        renderFrame();
+        return;
+      }
+      if (!rafId &amp;&amp; !settled) {
+        lastNow = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function replay() {
+      stopLoop();
+      elapsed = 0;
+      done = false;
+      settled = false;
+      capturedLock = false;
+      lastLabel = &#39;&#39;;
+      lastTimeStr = &#39;&#39;;
+      lastPhaseKey = -1;
+      lastMicro = -1;
+      lastRail = -1;
+      for (let i = 0; i &lt; 4; i++) {
+        lastStepState[i] = &#39;&#39;;
+        lastStepDur[i] = &#39;&#39;;
+      }
+      if (reduceMotion) {
+        elapsed = THINK_DURATION + SETTLE_DURATION;
+        done = true;
+        settled = true;
+        capturedLock = true;
+        lockStartOpen = 0.32;
+        lockStartRot = activeRot(THINK_DURATION);
+      }
+      syncUI();
+      renderFrame();
+      startLoop();
+    }
+
+    function toggleDrawer() {
+      isOpen = !isOpen;
+      root.setAttribute(&#39;data-open&#39;, String(isOpen));
+      trigger.setAttribute(&#39;aria-expanded&#39;, String(isOpen));
+      btnToggleDrawer.textContent = isOpen ? &#39;إخفاء&#39; : &#39;تفاصيل&#39;;
+    }
+
+    trigger.addEventListener(&#39;click&#39;, toggleDrawer);
+    btnToggleDrawer.addEventListener(&#39;click&#39;, toggleDrawer);
+    btnReplay.addEventListener(&#39;click&#39;, replay);
+
+    btnSlow.addEventListener(&#39;click&#39;, () =&gt; {
+      speedMul = speedMul === 1.0 ? 0.4 : 1.0;
+      btnSlow.textContent = speedMul &lt; 1 ? &#39;1×&#39; : &#39;0.4×&#39;;
+    });
+
+    btnTheme.addEventListener(&#39;click&#39;, () =&gt; {
+      const next = isDay() ? &#39;night&#39; : &#39;day&#39;;
+      document.documentElement.setAttribute(&#39;data-theme&#39;, next);
+      btnTheme.textContent = next === &#39;day&#39; ? &#39;ليلي&#39; : &#39;نهاري&#39;;
+      renderFrame();
+    });
+
+    document.addEventListener(&#39;visibilitychange&#39;, () =&gt; {
+      if (document.hidden) {
+        stopLoop();
+      } else if (!settled) {
+        startLoop();
+      }
+    });
+
+    if (mqReduce &amp;&amp; mqReduce.addEventListener) {
+      mqReduce.addEventListener(&#39;change&#39;, e =&gt; {
+        reduceMotion = e.matches;
+        replay();
+      });
+    }
+
+    syncUI();
+    renderFrame();
+    startLoop();
+  })();
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;

@@ -1,0 +1,1103 @@
+You are updating ONLY the waiting/thinking indicator & collapsible thinking drawer for the **`reader_lens` («عدسة القارئ»)** mode inside the **Origin** mobile `/agent` interface (Arabic, RTL, Day/Night themes).
+
+### Hard Requirements
+1. **Replace ONLY the `reader_lens` thinking indicator** with the exact component provided below. Do NOT touch `free`, `gap_detector`, `opponent_move`, or `what_if`.
+2. **Preserve the exact procedural Canvas eye & motion choreography**:
+   - **Twin refined almond sapphire eyes** (`48×36` DPR-capped Retina Canvas): tapered calligraphic upper lash with graceful wing flick, deep jewel-toned radial iris with 32 fine filaments, crisp double catchlights with subtle shimmer, organic breathing bob, reactive upper eyelid crease, and authentic Arabic RTL reading saccades + natural mid-reading blinks.
+   - **Living attention pulse line** underneath: multi-harmonic wave modulated by reading phase, 4 tiny drifting luminous sparks, and a riding marker dot.
+   - **Serene closing-eyes finale** (`اكتملت القراءة`): seamless overlapping hand-inked cross-fade where both eyes gently close into graceful resting curved lashes beneath a soft sapphire glow, while a silky outward clarity ripple reveals a luminous 4-point star diamond (`✦`) with a jewel halo at the center.
+3. **Exact Colors & Themes**:
+   - Night: BG `#030810`, Ink `#ECF5FF` / `#C4E0FB` / `#6C92B8`, Deep `#1C4B78`, Blue `#3B82C4`, Sky `#6FB3F2`, Ice `#ECF5FF`.
+   - Day: BG `#F2F7FC`, Ink `#13263B` / `#1C4B78` / `#577899`, Deep `#1C4B78`, Blue `#2F6FAA`, Sky `#3B82C4`, Ice `#FFFFFF`.
+4. **Layout, Drawer & Time Display**:
+   - Frameless full-width `44px` trigger row, `48×36` twin-eye emblem.
+   - **Single time display**: completed label reads strictly `اكتملت القراءة` — never duplicate elapsed seconds inside the label (time lives exclusively in `.rl-time`).
+   - Collapsed-by-default drawer (`height: 106px`), vertical rail aligned directly under emblem center (`margin-right: 25px`), uniform miniature optical-lens oval markers.
+5. **Lifecycle & Performance**:
+   - Zero `ctx.shadowBlur`, zero `filter: blur()`, zero `backdrop-filter`, zero `mix-blend-mode: overlay`.
+   - Clamp `dt <= 0.028`, skip redundant DOM writes, honor `visibilitychange` and `prefers-reduced-motion`, and settle completely to **`0% CPU`** once the finale finishes.
+   - Remove the `.preview-bar` buttons when embedding into the real app.
+
+### Complete Reference Code (Verbatim)
+
+&lt;!doctype html&gt;
+&lt;html lang=&quot;ar&quot; dir=&quot;rtl&quot; data-theme=&quot;night&quot;&gt;
+&lt;head&gt;
+  &lt;meta charset=&quot;utf-8&quot; /&gt;
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1, viewport-fit=cover&quot; /&gt;
+  &lt;title&gt;Origin · عدسة القارئ — النسخة النهائية المصقولة&lt;/title&gt;
+  &lt;style&gt;
+    :root,
+    [data-theme=&quot;night&quot;] {
+      --page-bg: #030810;
+      --ink: #ECF5FF;
+      --ink-2: #C4E0FB;
+      --ink-3: #6C92B8;
+      --deep: #1C4B78;
+      --blue: #3B82C4;
+      --sky: #6FB3F2;
+      --pale: #C4E0FB;
+      --ice: #ECF5FF;
+      --sheen-base: #7EA5CC;
+      --sheen-mid: #6FB3F2;
+      --sheen-hi: #ECF5FF;
+      --rail-base: rgba(111, 179, 242, 0.24);
+      --dot-idle: rgba(196, 224, 251, 0.26);
+      --pill-bg: rgba(236, 245, 255, 0.06);
+      --pill-border: rgba(111, 179, 242, 0.24);
+    }
+
+    [data-theme="day"] {
+      --page-bg: #F2F7FC;
+      --ink: #13263B;
+      --ink-2: #1C4B78;
+      --ink-3: #577899;
+      --deep: #1C4B78;
+      --blue: #2F6FAA;
+      --sky: #3B82C4;
+      --pale: #9CC7F0;
+      --ice: #FFFFFF;
+      --sheen-base: #4C6F91;
+      --sheen-mid: #2F6FAA;
+      --sheen-hi: #6FB3F2;
+      --rail-base: rgba(28, 75, 120, 0.20);
+      --dot-idle: rgba(19, 38, 59, 0.24);
+      --pill-bg: rgba(28, 75, 120, 0.05);
+      --pill-border: rgba(28, 75, 120, 0.22);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--page-bg);
+      color: var(--ink);
+      font-family: "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      display: grid;
+      place-items: center;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .stage {
+      width: min(100%, 360px);
+      padding: 24px 18px;
+    }
+
+    /* =======================================================
+       ORIGIN READER LENS — LIVING TWIN EYES + SERENE CLOSING
+       Active: organic breathing, RTL saccades, living pulse wave
+       Finale: both eyes gently close into graceful resting arcs
+               + outward clarity ripple + center star diamond
+       ======================================================= */
+    .rl-inline {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .rl-trigger {
+      width: 100%;
+      height: 44px;
+      padding: 0 2px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: right;
+      transition: opacity 0.16s ease;
+    }
+
+    .rl-trigger:active { opacity: 0.78; }
+    .rl-trigger:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+
+    .rl-emblem {
+      position: relative;
+      width: 48px;
+      height: 36px;
+      flex: 0 0 48px;
+      display: grid;
+      place-items: center;
+    }
+
+    .rl-canvas {
+      width: 48px;
+      height: 36px;
+      display: block;
+    }
+
+    .rl-label-wrap {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .rl-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: transparent;
+      background-image: linear-gradient(
+        105deg,
+        var(--sheen-base) 20%,
+        var(--sheen-mid) 44%,
+        var(--sheen-hi) 50%,
+        var(--sheen-mid) 56%,
+        var(--sheen-base) 80%
+      );
+      background-size: 300% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: rl-sheen 2.4s linear infinite;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.2s ease;
+    }
+
+    .rl-inline[data-phase="done"] .rl-label {
+      animation: none;
+      background-image: none;
+      color: var(--ink-2);
+    }
+
+    @keyframes rl-sheen {
+      0%   { background-position: -60% 0; }
+      100% { background-position: 180% 0; }
+    }
+
+    .rl-microbar {
+      width: 100%;
+      height: 1.5px;
+      border-radius: 99px;
+      background: var(--rail-base);
+      overflow: hidden;
+      transition: opacity 0.28s ease;
+    }
+
+    .rl-inline[data-phase="done"] .rl-microbar { opacity: 0; }
+
+    .rl-microbar__fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--deep) 0%, var(--blue) 52%, var(--sky) 100%);
+      transform-origin: right center;
+      transform: scaleX(0);
+      will-change: transform;
+    }
+
+    .rl-meta {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rl-time {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-3);
+      min-width: 32px;
+      text-align: left;
+    }
+
+    .rl-chev {
+      width: 14px;
+      height: 14px;
+      color: var(--ink-3);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .rl-inline[data-open="true"] .rl-chev { transform: rotate(180deg); }
+
+    /* Fixed-height drawer aligned under center of 48×36 twin-eye emblem */
+    .rl-drawer {
+      width: 100%;
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition:
+        grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s ease;
+    }
+
+    .rl-inline[data-open="true"] .rl-drawer {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .rl-drawer__inner { overflow: hidden; }
+
+    .rl-steps-wrap {
+      position: relative;
+      height: 106px;
+      margin: 4px 25px 2px 2px;
+      padding: 6px 26px 6px 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .rl-rail {
+      position: absolute;
+      top: 10px;
+      bottom: 10px;
+      right: 0;
+      width: 1.5px;
+      border-radius: 99px;
+      background: var(--rail-base);
+      overflow: hidden;
+    }
+
+    .rl-rail-fill {
+      position: absolute;
+      inset: 0;
+      border-radius: 99px;
+      background: linear-gradient(180deg, var(--deep) 0%, var(--blue) 56%, var(--sky) 100%);
+      transform-origin: top center;
+      transform: scaleY(0);
+      will-change: transform;
+    }
+
+    .rl-steps {
+      width: 100%;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rl-step {
+      height: 20px;
+      display: grid;
+      grid-template-columns: 10px minmax(0, 1fr) 34px;
+      align-items: center;
+      column-gap: 10px;
+      font-size: 12px;
+      color: var(--ink-3);
+      opacity: 0.46;
+      overflow: hidden;
+      transition: opacity 0.22s ease, color 0.22s ease;
+    }
+
+    .rl-step[data-state="active"] { opacity: 1; color: var(--ink); font-weight: 600; }
+    .rl-step[data-state="done"]   { opacity: 0.92; color: var(--ink-2); }
+
+    /* Uniform mini optical-lens dot marker (matches sapphire eye pupil) */
+    .rl-mark {
+      width: 8px;
+      height: 5.5px;
+      margin: 0 auto;
+      border-radius: 50%;
+      border: 1.2px solid var(--dot-idle);
+      background: transparent;
+      display: grid;
+      place-items: center;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .rl-mark::after {
+      content: "";
+      width: 2.5px;
+      height: 2.5px;
+      border-radius: 50%;
+      background: transparent;
+      transition: background-color 0.18s ease;
+    }
+
+    .rl-step[data-state="active"] .rl-mark {
+      border-color: var(--sky);
+      animation: rl-eye-pulse 1.25s ease-in-out infinite;
+    }
+
+    .rl-step[data-state="active"] .rl-mark::after { background: var(--ice); }
+
+    .rl-step[data-state="done"] .rl-mark {
+      border-color: var(--blue);
+      background: rgba(59, 130, 196, 0.24);
+    }
+
+    .rl-step[data-state="done"] .rl-mark::after { background: var(--sky); }
+
+    @keyframes rl-eye-pulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.72; }
+      50%      { transform: scale(1.16); opacity: 1; }
+    }
+
+    .rl-step__title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rl-step__dur {
+      font-size: 10.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-3);
+      text-align: left;
+    }
+
+    /* Preview controls (remove when embedding in Origin) */
+    .preview-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      gap: 6px;
+      opacity: 0.72;
+      transition: opacity 0.2s ease;
+    }
+    .preview-bar:hover { opacity: 1; }
+
+    .preview-btn {
+      appearance: none;
+      border: 1px solid var(--pill-border);
+      background: var(--pill-bg);
+      color: var(--ink-2);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rl-label, .rl-step[data-state="active"] .rl-mark { animation: none !important; }
+      .rl-label { background-image: none; color: var(--ink-2); }
+      .rl-drawer, .rl-chev { transition-duration: 0.01ms !important; }
+    }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;main class=&quot;stage&quot;&gt;
+    &lt;div class=&quot;rl-inline&quot; id=&quot;rlInline&quot; data-open=&quot;false&quot; data-phase=&quot;thinking&quot;&gt;
+      &lt;button
+        type=&quot;button&quot;
+        class=&quot;rl-trigger&quot;
+        id=&quot;rlTrigger&quot;
+        aria-expanded=&quot;false&quot;
+        aria-controls=&quot;rlDrawer&quot;
+      &gt;
+        &lt;span class=&quot;rl-emblem&quot; aria-hidden=&quot;true&quot;&gt;
+          &lt;canvas class=&quot;rl-canvas&quot; id=&quot;rlCanvas&quot; width=&quot;96&quot; height=&quot;72&quot;&gt;&lt;/canvas&gt;
+        &lt;/span&gt;
+        &lt;span class=&quot;rl-label-wrap&quot;&gt;
+          &lt;span class=&quot;rl-label&quot; id=&quot;rlLabel&quot;&gt;يقرأ إيقاع المشهد…&lt;/span&gt;
+          &lt;span class=&quot;rl-microbar&quot; aria-hidden=&quot;true&quot;&gt;
+            &lt;span class=&quot;rl-microbar__fill&quot; id=&quot;rlMicroFill&quot;&gt;&lt;/span&gt;
+          &lt;/span&gt;
+        &lt;/span&gt;
+        &lt;span class=&quot;rl-meta&quot;&gt;
+          &lt;span class=&quot;rl-time&quot; id=&quot;rlTime&quot;&gt;0.0ث&lt;/span&gt;
+          &lt;svg class=&quot;rl-chev&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.1&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; aria-hidden=&quot;true&quot;&gt;
+            &lt;path d=&quot;m6 9 6 6 6-6&quot;&gt;&lt;/path&gt;
+          &lt;/svg&gt;
+        &lt;/span&gt;
+      &lt;/button&gt;
+
+      <div class="rl-drawer" id="rlDrawer">
+        <div class="rl-drawer__inner">
+          <div class="rl-steps-wrap">
+            <div class="rl-rail" aria-hidden="true">
+              <div class="rl-rail-fill" id="rlRailFill"></div>
+            </div>
+            <ol class="rl-steps" id="rlSteps"></ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  &lt;/main&gt;
+
+  &lt;div class=&quot;preview-bar&quot; aria-label=&quot;أزرار معاينة&quot;&gt;
+    &lt;button type=&quot;button&quot; class=&quot;preview-btn&quot; id=&quot;btnReplay&quot;&gt;إعادة&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;preview-btn&quot; id=&quot;btnTheme&quot;&gt;نهاري&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;script&gt;
+    (function () {
+      &#39;use strict&#39;;
+
+      var TAU = Math.PI * 2;
+      var W = 48, H = 36;
+
+      var STEPS = [
+        { label: &#39;يقرأ إيقاع المشهد…&#39;,       title: &#39;قراءة النبرة والإيقاع الأولي&#39;,   dur: 2.1 },
+        { label: &#39;يقيس لحظات الشدّ…&#39;,        title: &#39;رصد لحظات التوتر والجذب&#39;,       dur: 2.2 },
+        { label: &#39;يرصد أين يبرد الانتباه…&#39;,  title: &#39;تحديد نقاط الفتور أو البطء&#39;,    dur: 2.2 },
+        { label: &#39;يضبط وضوح النظرة…&#39;,        title: &#39;تلخيص انطباع القارئ النهائي&#39;,   dur: 1.9 }
+      ];
+
+      var TOTAL_DUR = 0;
+      for (var sIdx = 0; sIdx &lt; STEPS.length; sIdx++) TOTAL_DUR += STEPS[sIdx].dur;
+
+      // Fine radial iris filaments matching reader_lens entrance
+      var FIBERS = [];
+      for (var fi = 0; fi &lt; 32; fi++) {
+        FIBERS.push({
+          angle: (fi / 32) * TAU + Math.sin(fi * 11.3) * 0.05,
+          inner: 0.44 + Math.abs(Math.sin(fi * 7.1)) * 0.08,
+          outer: 0.86 + Math.abs(Math.cos(fi * 4.7)) * 0.10,
+          bright: Math.abs(Math.sin(fi * 17.3)) &gt; 0.55,
+          alpha: 0.16 + Math.abs(Math.sin(fi * 9.7)) * 0.30
+        });
+      }
+
+      var sparks = [];
+      for (var si = 0; si &lt; 4; si++) {
+        sparks.push({
+          x: 10 + Math.random() * 28,
+          yOff: -1.5 + Math.random() * 3,
+          vx: 11 + Math.random() * 8,
+          r: 0.52 + Math.random() * 0.34,
+          ph: Math.random() * TAU
+        });
+      }
+
+      var mediaReduced = window.matchMedia(&#39;(prefers-reduced-motion: reduce)&#39;);
+
+      var st = {
+        theme: &#39;night&#39;,
+        phase: &#39;thinking&#39;,
+        open: false,
+        reduced: mediaReduced.matches,
+        elapsed: 0,
+        stepIdx: 0,
+        stepLocal: 0,
+        t: 0,
+        pulseScale: 1,
+        finaleT: 0,
+        lastTs: 0,
+        running: false,
+        rafId: 0
+      };
+
+      var elRoot = document.documentElement;
+      var elInline = document.getElementById(&#39;rlInline&#39;);
+      var elTrigger = document.getElementById(&#39;rlTrigger&#39;);
+      var elLabel = document.getElementById(&#39;rlLabel&#39;);
+      var elTime = document.getElementById(&#39;rlTime&#39;);
+      var elMicroFill = document.getElementById(&#39;rlMicroFill&#39;);
+      var elRailFill = document.getElementById(&#39;rlRailFill&#39;);
+      var elSteps = document.getElementById(&#39;rlSteps&#39;);
+      var btnReplay = document.getElementById(&#39;btnReplay&#39;);
+      var btnTheme = document.getElementById(&#39;btnTheme&#39;);
+      var cv = document.getElementById(&#39;rlCanvas&#39;);
+      var ctx = cv.getContext(&#39;2d&#39;, { alpha: true });
+
+      function setupCanvas() {
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        var pxW = Math.round(W * dpr), pxH = Math.round(H * dpr);
+        if (cv.width !== pxW || cv.height !== pxH) {
+          cv.width = pxW;
+          cv.height = pxH;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      setupCanvas();
+
+      var stepEls = [];
+      var durEls = [];
+      var lastLabel = &#39;&#39;;
+      var lastTime = &#39;&#39;;
+      var lastDur = [&#39;&#39;, &#39;&#39;, &#39;&#39;, &#39;&#39;];
+
+      function buildSteps() {
+        elSteps.innerHTML = &#39;&#39;;
+        stepEls = [];
+        durEls = [];
+        STEPS.forEach(function (step, idx) {
+          var li = document.createElement(&#39;li&#39;);
+          li.className = &#39;rl-step&#39;;
+          li.dataset.state = idx === 0 ? &#39;active&#39; : &#39;pending&#39;;
+
+          var mark = document.createElement(&#39;span&#39;);
+          mark.className = &#39;rl-mark&#39;;
+          mark.setAttribute(&#39;aria-hidden&#39;, &#39;true&#39;);
+
+          var title = document.createElement(&#39;span&#39;);
+          title.className = &#39;rl-step__title&#39;;
+          title.textContent = step.title;
+
+          var dur = document.createElement(&#39;span&#39;);
+          dur.className = &#39;rl-step__dur&#39;;
+
+          li.appendChild(mark);
+          li.appendChild(title);
+          li.appendChild(dur);
+          elSteps.appendChild(li);
+
+          stepEls.push(li);
+          durEls.push(dur);
+        });
+      }
+
+      function fmtSec(v) { return v.toFixed(1) + &#39;ث&#39;; }
+      function clamp01(v) { return v &lt; 0 ? 0 : v &gt; 1 ? 1 : v; }
+      function seg(t, a, b) { return clamp01((t - a) / (b - a)); }
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function easeSilk(t) {
+        var x = clamp01(t);
+        return x &lt; 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+      }
+      function easeOutCubic(t) {
+        var x = clamp01(t);
+        return 1 - Math.pow(1 - x, 3);
+      }
+
+      function computeStep() {
+        var acc = 0;
+        for (var i = 0; i &lt; STEPS.length; i++) {
+          if (st.elapsed &lt; acc + STEPS[i].dur) {
+            st.stepIdx = i;
+            st.stepLocal = st.elapsed - acc;
+            return;
+          }
+          acc += STEPS[i].dur;
+        }
+        st.stepIdx = STEPS.length - 1;
+        st.stepLocal = STEPS[st.stepIdx].dur;
+      }
+
+      function updateUI() {
+        var overall = Math.min(1, st.elapsed / TOTAL_DUR);
+        var done = st.phase === &#39;done&#39;;
+
+        elMicroFill.style.transform = &#39;scaleX(&#39; + overall.toFixed(4) + &#39;)&#39;;
+        elRailFill.style.transform = &#39;scaleY(&#39; + overall.toFixed(4) + &#39;)&#39;;
+
+        var lbl = done ? &#39;اكتملت القراءة&#39; : STEPS[st.stepIdx].label;
+        if (lbl !== lastLabel) {
+          lastLabel = lbl;
+          elLabel.textContent = lbl;
+        }
+
+        var tTxt = fmtSec(st.elapsed);
+        if (tTxt !== lastTime) {
+          lastTime = tTxt;
+          elTime.textContent = tTxt;
+        }
+
+        for (var i = 0; i &lt; STEPS.length; i++) {
+          var ds = (done || i &lt; st.stepIdx) ? &#39;done&#39; : (i === st.stepIdx ? &#39;active&#39; : &#39;pending&#39;);
+          if (stepEls[i].dataset.state !== ds) stepEls[i].dataset.state = ds;
+
+          var dTxt = ds === &#39;done&#39;
+            ? fmtSec(STEPS[i].dur)
+            : (ds === &#39;active&#39; ? fmtSec(Math.max(0.1, st.stepLocal)) : &#39;—&#39;);
+          if (lastDur[i] !== dTxt) {
+            lastDur[i] = dTxt;
+            durEls[i].textContent = dTxt;
+          }
+        }
+      }
+
+      function getGaze(t) {
+        if (st.reduced) return { x: 0, y: 0 };
+        if (t &lt; 1.1) return { x: lerp(0.28, 0.36, easeSilk(seg(t, 0, 1.1))), y: -0.04 };
+        if (t &lt; 2.2) return { x: lerp(0.36, 0.04, easeSilk(seg(t, 1.1, 1.5))), y: -0.02 };
+        if (t &lt; 3.4) return { x: lerp(0.04, -0.34, easeSilk(seg(t, 2.2, 2.65))), y: 0.01 };
+        if (t &lt; 4.5) return { x: lerp(-0.34, 0.32, easeSilk(seg(t, 3.4, 3.85))), y: 0.06 };
+        if (t &lt; 5.7) return { x: lerp(0.32, -0.08, easeSilk(seg(t, 4.5, 4.95))), y: 0.04 };
+        if (t &lt; 6.8) return { x: lerp(-0.08, -0.26, easeSilk(seg(t, 5.7, 6.15))), y: 0.02 };
+        var p = easeSilk(seg(t, 6.8, 7.6));
+        return { x: lerp(-0.26, 0, p), y: lerp(0.02, 0, p) };
+      }
+
+      function blinkAmount(t, start, dur) {
+        if (st.reduced) return 0;
+        var closeEnd = start + dur * 0.36;
+        var openEnd = start + dur;
+        if (t &lt;= start || t &gt;= openEnd) return 0;
+        if (t &lt; closeEnd) return easeSilk(seg(t, start, closeEnd));
+        return 1 - Math.pow(1 - seg(t, closeEnd, openEnd), 4);
+      }
+
+      function traceEyePath(cx, cy, halfW, openH, dir) {
+        var outerX = cx + dir * halfW;
+        var innerX = cx - dir * halfW;
+        var innerY = cy + openH * 0.08;
+        var outerY = cy - openH * 0.08;
+        ctx.beginPath();
+        ctx.moveTo(innerX, innerY);
+        ctx.bezierCurveTo(
+          cx - dir * halfW * 0.38, cy - openH * 1.18,
+          cx + dir * halfW * 0.44, cy - openH * 1.24,
+          outerX, outerY
+        );
+        ctx.bezierCurveTo(
+          cx + dir * halfW * 0.42, cy + openH * 1.00,
+          cx - dir * halfW * 0.42, cy + openH * 1.06,
+          innerX, innerY
+        );
+        ctx.closePath();
+      }
+
+      function drawTaperedUpperLash(cx, cy, halfW, openH, dir, col, maxThick) {
+        var segs = 16;
+        var topPts = [];
+        var botPts = [];
+        var ix = cx - dir * halfW, iy = cy + openH * 0.08;
+        var c1x = cx - dir * halfW * 0.38, c1y = cy - openH * 1.18;
+        var c2x = cx + dir * halfW * 0.44, c2y = cy - openH * 1.24;
+        var ox = cx + dir * halfW, oy = cy - openH * 0.08;
+
+        for (var i = 0; i &lt;= segs; i++) {
+          var u = i / segs;
+          var m = 1 - u;
+          var x = m*m*m*ix + 3*m*m*u*c1x + 3*m*u*u*c2x + u*u*u*ox;
+          var y = m*m*m*iy + 3*m*m*u*c1y + 3*m*u*u*c2y + u*u*u*oy;
+          var thick = Math.sin(u * Math.PI) * maxThick + (u &gt; 0.7 ? (u - 0.7) * 0.36 : 0);
+          topPts.push([x, y - thick * 0.74]);
+          botPts.push([x, y + thick * 0.26]);
+        }
+
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(topPts[0][0], topPts[0][1]);
+        for (var a = 1; a &lt;= segs; a++) ctx.lineTo(topPts[a][0], topPts[a][1]);
+        ctx.lineTo(ox + dir * 1.35, oy - 0.65);
+        for (var b = segs; b &gt;= 0; b--) ctx.lineTo(botPts[b][0], botPts[b][1]);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      /* Graceful serene closed-eye curve resting peacefully */
+      function drawClosedEye(cx, cy, w, dir, closeP, glow) {
+        var night = st.theme === &#39;night&#39;;
+        var halfW = w * 0.5;
+        var drop = 1.65 * closeP;
+        var lift = 0.85 * closeP;
+
+        // Soft tranquil sapphire halo beneath closed lid
+        var halo = ctx.createRadialGradient(cx, cy + 1.5, 0.5, cx, cy + 1.5, halfW * 1.15);
+        halo.addColorStop(0, night ? &#39;rgba(111,179,242,&#39; + (0.24 * glow * closeP).toFixed(3) + &#39;)&#39; : &#39;rgba(59,130,196,&#39; + (0.14 * closeP).toFixed(3) + &#39;)&#39;);
+        halo.addColorStop(1, &#39;rgba(3,8,16,0)&#39;);
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 1.5, halfW * 1.15, 0, TAU);
+        ctx.fill();
+
+        var ix = cx - dir * halfW;
+        var ox = cx + dir * halfW;
+        var iy = cy + 0.1;
+        var oy = cy - lift;
+
+        // Gentle downward-curved resting lid stroke (tapered calligraphic feel)
+        var segs = 16;
+        var topPts = [];
+        var botPts = [];
+        var c1x = cx - dir * halfW * 0.35, c1y = cy + drop * 1.95;
+        var c2x = cx + dir * halfW * 0.42, c2y = cy + drop * 1.75;
+
+        for (var i = 0; i &lt;= segs; i++) {
+          var u = i / segs;
+          var m = 1 - u;
+          var x = m*m*m*ix + 3*m*m*u*c1x + 3*m*u*u*c2x + u*u*u*ox;
+          var y = m*m*m*iy + 3*m*m*u*c1y + 3*m*u*u*c2y + u*u*u*oy;
+          var thick = Math.sin(u * Math.PI) * 1.2 + (u &gt; 0.72 ? (u - 0.72) * 0.32 : 0);
+          topPts.push([x, y - thick * 0.55]);
+          botPts.push([x, y + thick * 0.45]);
+        }
+
+        ctx.save();
+        ctx.globalAlpha = closeP;
+        ctx.fillStyle = night ? &#39;rgba(236,245,255,0.92)&#39; : &#39;#13263B&#39;;
+        ctx.beginPath();
+        ctx.moveTo(topPts[0][0], topPts[0][1]);
+        for (var a = 1; a &lt;= segs; a++) ctx.lineTo(topPts[a][0], topPts[a][1]);
+        ctx.lineTo(ox + dir * 1.2, oy - 0.55);
+        for (var b = segs; b &gt;= 0; b--) ctx.lineTo(botPts[b][0], botPts[b][1]);
+        ctx.closePath();
+        ctx.fill();
+
+        // Delicate whisper-thin resting lash highlight along lower curve
+        ctx.strokeStyle = night ? &#39;rgba(111,179,242,0.45)&#39; : &#39;rgba(47,111,170,0.38)&#39;;
+        ctx.lineWidth = 0.55;
+        ctx.lineCap = &#39;round&#39;;
+        ctx.beginPath();
+        ctx.moveTo(ix + dir * 1.5, iy + drop * 0.9);
+        ctx.quadraticCurveTo(cx, cy + drop * 2.1, ox - dir * 1.8, oy + drop * 0.7);
+        ctx.stroke();
+
+        // Subtle serene curved crease slightly above
+        ctx.strokeStyle = night ? &#39;rgba(196,224,251,0.22)&#39; : &#39;rgba(28,75,120,0.18)&#39;;
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - dir * halfW * 0.52, cy - 1.4);
+        ctx.quadraticCurveTo(cx, cy - 2.9, cx + dir * halfW * 0.56, cy - 1.2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawSleekEye(cx, cy, w, h, dir, openFactor, gaze, glow, liftCrease) {
+        var night = st.theme === &#39;night&#39;;
+        var halfW = w * 0.5;
+        var openH = Math.max(0.5, h * openFactor);
+        var irisR = h * 0.74;
+
+        // Soft sapphire ambient halo breathing with life
+        var haloR = halfW * 1.30;
+        var halo = ctx.createRadialGradient(cx, cy, irisR * 0.1, cx, cy, haloR);
+        halo.addColorStop(0, night ? &#39;rgba(59,130,196,&#39; + (0.28 * glow).toFixed(3) + &#39;)&#39; : &#39;rgba(59,130,196,&#39; + (0.16 * glow).toFixed(3) + &#39;)&#39;);
+        halo.addColorStop(0.55, night ? &#39;rgba(28,75,120,&#39; + (0.08 * glow).toFixed(3) + &#39;)&#39; : &#39;rgba(28,75,120,0.03)&#39;);
+        halo.addColorStop(1, &#39;rgba(3,8,16,0)&#39;);
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(cx, cy, haloR, 0, TAU);
+        ctx.fill();
+
+        // Expressive upper eyelid crease
+        if (openFactor &gt; 0.25) {
+          ctx.beginPath();
+          ctx.moveTo(cx - dir * halfW * 0.56, cy - openH * 0.96 - liftCrease * 0.6);
+          ctx.quadraticCurveTo(cx, cy - openH * 1.46 - liftCrease, cx + dir * halfW * 0.64, cy - openH * 0.92 - liftCrease * 0.5);
+          ctx.strokeStyle = night ? &#39;rgba(196,224,251,&#39; + ((openFactor - 0.25) * (0.28 + 0.12 * glow)).toFixed(3) + &#39;)&#39; : &#39;rgba(28,75,120,&#39; + ((openFactor - 0.25) * 0.24).toFixed(3) + &#39;)&#39;;
+          ctx.lineWidth = 0.55;
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.globalAlpha = clamp01(openFactor / 0.25);
+        traceEyePath(cx, cy, halfW, openH, dir);
+        ctx.clip();
+
+        // Sclera gradient
+        var sc = ctx.createRadialGradient(cx, cy, irisR * 0.2, cx, cy, halfW * 1.05);
+        if (night) {
+          sc.addColorStop(0, &#39;#194575&#39;);
+          sc.addColorStop(0.7, &#39;#08172B&#39;);
+          sc.addColorStop(1, &#39;#030812&#39;);
+        } else {
+          sc.addColorStop(0, &#39;#FFFFFF&#39;);
+          sc.addColorStop(0.78, &#39;#E0EEFA&#39;);
+          sc.addColorStop(1, &#39;#BDD6F0&#39;);
+        }
+        ctx.fillStyle = sc;
+        ctx.fillRect(cx - halfW - 3, cy - h - 5, w + 6, h * 2 + 10);
+
+        var ix = cx + gaze.x * halfW * 0.34;
+        var iy = cy + gaze.y * h * 0.14;
+
+        // Jewel-toned sapphire iris
+        var ig = ctx.createRadialGradient(ix, iy, irisR * 0.16, ix, iy, irisR);
+        ig.addColorStop(0, &#39;#071B36&#39;);
+        ig.addColorStop(0.42, &#39;#1A5A9C&#39;);
+        ig.addColorStop(0.75, &#39;#3B82C4&#39;);
+        ig.addColorStop(0.90, &#39;#7AC0FF&#39;);
+        ig.addColorStop(0.97, &#39;#0B203B&#39;);
+        ig.addColorStop(1, &#39;#050E1C&#39;);
+        ctx.fillStyle = ig;
+        ctx.beginPath();
+        ctx.arc(ix, iy, irisR, 0, TAU);
+        ctx.fill();
+
+        // Fine radial iris filaments
+        ctx.lineCap = &#39;round&#39;;
+        for (var i = 0; i &lt; FIBERS.length; i++) {
+          var f = FIBERS[i];
+          var r1 = irisR * f.inner, r2 = irisR * f.outer;
+          ctx.beginPath();
+          ctx.moveTo(ix + Math.cos(f.angle) * r1, iy + Math.sin(f.angle) * r1);
+          ctx.lineTo(ix + Math.cos(f.angle) * r2, iy + Math.sin(f.angle) * r2);
+          ctx.strokeStyle = f.bright
+            ? &#39;rgba(225,243,255,&#39; + (f.alpha * 0.85).toFixed(3) + &#39;)&#39;
+            : &#39;rgba(111,179,242,&#39; + (f.alpha * 0.65).toFixed(3) + &#39;)&#39;;
+          ctx.lineWidth = f.bright ? 0.44 : 0.3;
+          ctx.stroke();
+        }
+
+        // Pupil
+        var pr = irisR * (0.39 + 0.06 * glow);
+        ctx.fillStyle = &#39;#020710&#39;;
+        ctx.beginPath();
+        ctx.arc(ix, iy, pr, 0, TAU);
+        ctx.fill();
+
+        // Living catchlights with micro shimmer
+        var shimmer = st.reduced ? 0 : Math.sin(st.t * 4.2) * 0.08;
+        ctx.fillStyle = &#39;rgba(248,253,255,&#39; + (0.94 + shimmer * 0.5).toFixed(2) + &#39;)&#39;;
+        ctx.beginPath();
+        ctx.arc(ix - irisR * 0.28, iy - irisR * 0.27, irisR * 0.18, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = &#39;rgba(196,224,251,0.78)&#39;;
+        ctx.beginPath();
+        ctx.arc(ix + irisR * 0.29, iy + irisR * 0.22, irisR * 0.08, 0, TAU);
+        ctx.fill();
+
+        ctx.restore();
+
+        // Lower lid hairline &amp; tapered upper lash
+        ctx.save();
+        ctx.globalAlpha = clamp01(openFactor / 0.22);
+        traceEyePath(cx, cy, halfW, openH, dir);
+        ctx.strokeStyle = night ? &#39;rgba(111,179,242,0.46)&#39; : &#39;rgba(28,75,120,0.44)&#39;;
+        ctx.lineWidth = 0.65;
+        ctx.stroke();
+
+        drawTaperedUpperLash(
+          ctx, cx, cy, halfW, openH, dir,
+          night ? &#39;rgba(236,245,255,0.95)&#39; : &#39;#13263B&#39;,
+          Math.max(1.05, h * 0.13)
+        );
+        ctx.restore();
+      }
+
+      function drawClarityDiamond(cx, cy, r, alpha, night) {
+        if (alpha &lt;= 0.02 || r &lt;= 0.1) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        var dg = ctx.createRadialGradient(cx, cy, 0.2, cx, cy, r * 3.1);
+        dg.addColorStop(0, night ? &#39;rgba(111,179,242,0.42)&#39; : &#39;rgba(59,130,196,0.22)&#39;);
+        dg.addColorStop(1, &#39;rgba(59,130,196,0)&#39;);
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 3.1, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = night ? &#39;#ECF5FF&#39; : &#39;#2F6FAA&#39;;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r * 1.35);
+        ctx.quadraticCurveTo(cx + r * 0.18, cy - r * 0.18, cx + r * 1.35, cy);
+        ctx.quadraticCurveTo(cx + r * 0.18, cy + r * 0.18, cx, cy + r * 1.35);
+        ctx.quadraticCurveTo(cx - r * 0.18, cy + r * 0.18, cx - r * 1.35, cy);
+        ctx.quadraticCurveTo(cx - r * 0.18, cy - r * 0.18, cx, cy - r * 1.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function renderScene(dt) {
+        var overall = Math.min(1, st.elapsed / TOTAL_DUR);
+        var night = st.theme === &#39;night&#39;;
+        var done = st.phase === &#39;done&#39;;
+
+        ctx.clearRect(0, 0, W, H);
+
+        // Organic alive breathing bob while thinking, settling softly downward as eyes close
+        var breathAmp = done ? Math.max(0, 1 - st.finaleT * 1.5) : 1;
+        var closeP = done ? easeSilk(seg(st.finaleT, 0.12, 0.72)) : 0;
+        var floatY = (st.reduced ? 0 : (Math.sin(st.t * 2.15) * 0.48 * breathAmp)) + closeP * 0.9;
+
+        var gaze = done ? { x: 0, y: 0 } : getGaze(st.t);
+        var midBlink = done ? 0 : Math.max(blinkAmount(st.t, 2.75, 0.35), blinkAmount(st.t, 5.85, 0.34));
+        var openF = Math.max(0.0, (1 - midBlink) * (1 - closeP));
+
+        var stepLift = st.stepIdx === 1 ? 0.55 : (st.stepIdx === 2 ? 0.25 : 0.35);
+        var liftCrease = st.reduced ? 0 : stepLift * (1 - midBlink) * (1 - closeP);
+        var glow = 0.68 + overall * 0.32;
+
+        // Seamless overlapping hand-inked cross-fade into serene resting closed lashes
+        if (openF &gt; 0.06 &amp;&amp; closeP &lt; 0.78) {
+          ctx.save();
+          ctx.globalAlpha = 1 - seg(closeP, 0.42, 0.78);
+          drawSleekEye(13.5, 14 + floatY, 17.5, 7.1, -1, Math.max(0.14, openF), gaze, glow, liftCrease);
+          drawSleekEye(34.5, 14 + floatY, 17.5, 7.1,  1, Math.max(0.14, openF), gaze, glow, liftCrease);
+          ctx.restore();
+        }
+        if (closeP &gt; 0.40) {
+          var arcFade = easeSilk(seg(closeP, 0.40, 1.0));
+          drawClosedEye(13.5, 14 + floatY, 17.5, -1, arcFade, glow);
+          drawClosedEye(34.5, 14 + floatY, 17.5,  1, arcFade, glow);
+        }
+
+        // Reading attention pulse horizon line underneath
+        var py = 27.5;
+        var pg = ctx.createLinearGradient(5, py, 43, py);
+        pg.addColorStop(0, &#39;rgba(111,179,242,0)&#39;);
+        pg.addColorStop(0.5, night ? &#39;rgba(111,179,242,&#39; + (0.44 + overall * 0.36).toFixed(3) + &#39;)&#39; : &#39;rgba(47,111,170,0.60)&#39;);
+        pg.addColorStop(1, &#39;rgba(111,179,242,0)&#39;);
+
+        ctx.strokeStyle = pg;
+        ctx.lineWidth = 1.05;
+        ctx.lineCap = &#39;round&#39;;
+        ctx.lineJoin = &#39;round&#39;;
+        ctx.beginPath();
+
+        var beatX = 39 - ((st.t * 0.58) % 1) * 30;
+        var stepEnergy = st.stepIdx === 1 ? 1.25 : (st.stepIdx === 2 ? 0.78 : 1.0);
+        var amp = 3.6 * stepEnergy * st.pulseScale;
+        for (var x = 6; x &lt;= 42; x += 1.25) {
+          var d = (x - beatX) / 4.2;
+          var micro = st.reduced ? 0 : (Math.sin(x * 0.52 - st.t * 4.5) * 0.55 * st.pulseScale);
+          var peak = amp &gt; 0.04 ? (-Math.exp(-d * d) * amp * Math.sin(d * 2.1)) : 0;
+          var y = py + peak + micro;
+          if (x === 6) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Delicate drifting reading sparks while actively reading
+        if (!st.reduced &amp;&amp; st.pulseScale &gt; 0.08) {
+          for (var k = 0; k &lt; sparks.length; k++) {
+            var sp = sparks[k];
+            sp.x -= sp.vx * dt;
+            if (sp.x &lt; 6) {
+              sp.x = 41 + Math.random() * 4;
+              sp.yOff = -1.6 + Math.random() * 3.2;
+            }
+            var edgeFade = Math.max(0, Math.min(1, (sp.x - 6) / 6)) * Math.max(0, Math.min(1, (42 - sp.x) / 6));
+            var sy = py + sp.yOff + Math.sin(st.t * 3.4 + sp.ph) * 0.9;
+            ctx.save();
+            ctx.globalAlpha = edgeFade * st.pulseScale * (night ? 0.70 : 0.45);
+            ctx.fillStyle = k % 2 === 0 ? &#39;#ECF5FF&#39; : &#39;#6FB3F2&#39;;
+            ctx.beginPath();
+            ctx.arc(sp.x, sy, sp.r, 0, TAU);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Riding reading marker dot while thinking
+        if (!st.reduced &amp;&amp; st.pulseScale &gt; 0.05) {
+          ctx.save();
+          ctx.globalAlpha = st.pulseScale;
+          ctx.fillStyle = night ? &#39;#ECF5FF&#39; : &#39;#2F6FAA&#39;;
+          ctx.beginPath();
+          ctx.arc(beatX, py, 1.35, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Serene outward clarity ripple + center star diamond as eyes close peacefully
+        if (done) {
+          var rp = seg(st.finaleT, 0.36, 1.25);
+          if (rp &gt; 0 &amp;&amp; rp &lt; 1) {
+            var rAlpha = Math.sin(rp * Math.PI) * (night ? 0.62 : 0.44);
+            var rx = easeOutCubic(rp) * 19;
+            ctx.save();
+            ctx.globalAlpha = rAlpha;
+            ctx.strokeStyle = night ? &#39;#ECF5FF&#39; : &#39;#3B82C4&#39;;
+            ctx.lineWidth = 0.92 * (1 - rp * 0.5);
+            ctx.beginPath();
+            ctx.moveTo(24 - rx - 3, py);
+            ctx.lineTo(24 - rx, py);
+            ctx.moveTo(24 + rx, py);
+            ctx.lineTo(24 + rx + 3, py);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          var dp = easeOutCubic(seg(st.finaleT, 0.40, 0.96));
+          drawClarityDiamond(24, py, 2.3 * dp, dp, night);
+        }
+      }
+
+      var lastDomTick = 0;
+      function tick(ts) {
+        if (!st.lastTs) st.lastTs = ts;
+        var dt = Math.min(0.028, Math.max(0, (ts - st.lastTs) / 1000));
+        st.lastTs = ts;
+        st.t += dt;
+
+        if (st.phase === &#39;thinking&#39;) {
+          st.elapsed += dt;
+          computeStep();
+          if (st.elapsed &gt;= TOTAL_DUR) {
+            st.elapsed = TOTAL_DUR;
+            st.phase = &#39;done&#39;;
+            st.finaleT = 0;
+            elInline.dataset.phase = &#39;done&#39;;
+            updateUI();
+          } else if (ts - lastDomTick &gt; 60) {
+            lastDomTick = ts;
+            updateUI();
+          }
+        } else {
+          st.pulseScale = Math.max(0, st.pulseScale - dt * 1.9);
+          st.finaleT = Math.min(1.4, st.finaleT + dt);
+        }
+
+        renderScene(dt);
+
+        if (st.phase === &#39;done&#39; &amp;&amp; st.finaleT &gt;= 1.38 &amp;&amp; st.pulseScale &lt;= 0) {
+          st.running = false;
+          st.rafId = 0;
+          return;
+        }
+
+        st.rafId = requestAnimationFrame(tick);
+      }
+
+      function startLoop() {
+        if (st.running || document.hidden) return;
+        st.running = true;
+        st.lastTs = 0;
+        st.rafId = requestAnimationFrame(tick);
+      }
+
+      function stopLoop() {
+        if (!st.running) return;
+        cancelAnimationFrame(st.rafId);
+        st.running = false;
+        st.rafId = 0;
+      }
+
+      function resetShow() {
+        st.phase = &#39;thinking&#39;;
+        st.elapsed = 0;
+        st.stepIdx = 0;
+        st.stepLocal = 0;
+        st.t = 0;
+        st.pulseScale = 1;
+        st.finaleT = 0;
+        lastLabel = &#39;&#39;;
+        lastTime = &#39;&#39;;
+        lastDur = [&#39;&#39;, &#39;&#39;, &#39;&#39;, &#39;&#39;];
+        elInline.dataset.phase = &#39;thinking&#39;;
+        updateUI();
+        startLoop();
+      }
+
+      elTrigger.addEventListener(&#39;click&#39;, function () {
+        st.open = !st.open;
+        elInline.dataset.open = st.open ? &#39;true&#39; : &#39;false&#39;;
+        elTrigger.setAttribute(&#39;aria-expanded&#39;, st.open ? &#39;true&#39; : &#39;false&#39;);
+      });
+
+      btnReplay.addEventListener(&#39;click&#39;, resetShow);
+      btnTheme.addEventListener(&#39;click&#39;, function () {
+        st.theme = st.theme === &#39;night&#39; ? &#39;day&#39; : &#39;night&#39;;
+        elRoot.dataset.theme = st.theme;
+        btnTheme.textContent = st.theme === &#39;night&#39; ? &#39;نهاري&#39; : &#39;ليلي&#39;;
+        renderScene(0);
+      });
+
+      document.addEventListener(&#39;visibilitychange&#39;, function () {
+        if (document.hidden) stopLoop();
+        else if (st.phase === &#39;thinking&#39; || st.finaleT &lt; 1.38) startLoop();
+      });
+
+      if (mediaReduced.addEventListener) {
+        mediaReduced.addEventListener(&#39;change&#39;, function (e) {
+          st.reduced = e.matches;
+          renderScene(0);
+        });
+      }
+
+      window.addEventListener(&#39;resize&#39;, function () {
+        setupCanvas();
+        renderScene(0);
+      });
+
+      buildSteps();
+      resetShow();
+    })();
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;

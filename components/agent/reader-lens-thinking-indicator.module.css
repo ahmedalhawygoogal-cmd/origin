@@ -1,0 +1,372 @@
+/* =======================================================
+   ORIGIN READER LENS — LIVING TWIN EYES + SERENE CLOSING
+   Active: organic breathing, RTL saccades, living pulse wave
+   Finale: both eyes gently close into graceful resting arcs
+           + outward clarity ripple + center star diamond
+   Scoped CSS Module (zero blur / backdrop-filter / blend)
+   ======================================================= */
+
+.rlInline {
+  --rl-ink: #ecf5ff;
+  --rl-ink-2: #c4e0fb;
+  --rl-ink-3: #6c92b8;
+  --rl-deep: #1c4b78;
+  --rl-blue: #3b82c4;
+  --rl-sky: #6fb3f2;
+  --rl-pale: #c4e0fb;
+  --rl-ice: #ecf5ff;
+  --rl-sheen-base: #7ea5cc;
+  --rl-sheen-mid: #6fb3f2;
+  --rl-sheen-hi: #ecf5ff;
+  --rl-rail-base: rgba(111, 179, 242, 0.24);
+  --rl-dot-idle: rgba(196, 224, 251, 0.26);
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  direction: rtl;
+  font-family: "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rlInline[data-theme="day"] {
+  --rl-ink: #13263b;
+  --rl-ink-2: #1c4b78;
+  --rl-ink-3: #577899;
+  --rl-deep: #1c4b78;
+  --rl-blue: #2f6faa;
+  --rl-sky: #3b82c4;
+  --rl-pale: #9cc7f0;
+  --rl-ice: #ffffff;
+  --rl-sheen-base: #4c6f91;
+  --rl-sheen-mid: #2f6faa;
+  --rl-sheen-hi: #6fb3f2;
+  --rl-rail-base: rgba(28, 75, 120, 0.2);
+  --rl-dot-idle: rgba(19, 38, 59, 0.24);
+}
+
+.rlTrigger {
+  width: 100%;
+  height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--rl-ink-2);
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: right;
+  transition: opacity 0.16s ease;
+}
+
+.rlTrigger:active {
+  opacity: 0.78;
+}
+
+.rlTrigger:focus-visible {
+  outline: 2px solid var(--rl-sky);
+  outline-offset: 2px;
+}
+
+.rlEmblem {
+  position: relative;
+  width: 48px;
+  height: 36px;
+  flex: 0 0 48px;
+  display: grid;
+  place-items: center;
+}
+
+.rlCanvas {
+  width: 48px;
+  height: 36px;
+  display: block;
+}
+
+.rlLabelWrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.rlLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: transparent;
+  background-image: linear-gradient(
+    105deg,
+    var(--rl-sheen-base) 20%,
+    var(--rl-sheen-mid) 44%,
+    var(--rl-sheen-hi) 50%,
+    var(--rl-sheen-mid) 56%,
+    var(--rl-sheen-base) 80%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: rl-sheen 2.4s linear infinite;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.rlInline[data-phase="done"] .rlLabel {
+  animation: none;
+  background-image: none;
+  color: var(--rl-ink-2);
+}
+
+@keyframes rl-sheen {
+  0% {
+    background-position: -60% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+.rlMicrobar {
+  width: 100%;
+  height: 1.5px;
+  border-radius: 99px;
+  background: var(--rl-rail-base);
+  overflow: hidden;
+  transition: opacity 0.28s ease;
+}
+
+.rlInline[data-phase="done"] .rlMicrobar {
+  opacity: 0;
+}
+
+.rlMicrobarFill {
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--rl-deep) 0%,
+    var(--rl-blue) 52%,
+    var(--rl-sky) 100%
+  );
+  transform-origin: right center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.rlMeta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rlTime {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--rl-ink-3);
+  min-width: 32px;
+  text-align: left;
+}
+
+.rlChev {
+  width: 14px;
+  height: 14px;
+  color: var(--rl-ink-3);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rlInline[data-open="true"] .rlChev {
+  transform: rotate(180deg);
+}
+
+/* Fixed-height drawer aligned under center of 48×36 twin-eye emblem */
+.rlDrawer {
+  width: 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.rlInline[data-open="true"] .rlDrawer {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.rlDrawerInner {
+  overflow: hidden;
+}
+
+.rlStepsWrap {
+  position: relative;
+  height: 106px;
+  margin: 4px 25px 2px 2px;
+  padding: 6px 26px 6px 0;
+  display: flex;
+  align-items: center;
+}
+
+.rlRail {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  right: 0;
+  width: 1.5px;
+  border-radius: 99px;
+  background: var(--rl-rail-base);
+  overflow: hidden;
+}
+
+.rlRailFill {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: linear-gradient(
+    180deg,
+    var(--rl-deep) 0%,
+    var(--rl-blue) 56%,
+    var(--rl-sky) 100%
+  );
+  transform-origin: top center;
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+.rlSteps {
+  width: 100%;
+  max-height: 94px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rlSteps::-webkit-scrollbar {
+  display: none;
+}
+
+.rlStep {
+  height: 20px;
+  flex: 0 0 20px;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 34px;
+  align-items: center;
+  column-gap: 10px;
+  font-size: 12px;
+  color: var(--rl-ink-3);
+  opacity: 0.46;
+  overflow: hidden;
+  transition:
+    opacity 0.22s ease,
+    color 0.22s ease;
+}
+
+.rlStep[data-state="active"] {
+  opacity: 1;
+  color: var(--rl-ink);
+  font-weight: 600;
+}
+
+.rlStep[data-state="done"] {
+  opacity: 0.92;
+  color: var(--rl-ink-2);
+}
+
+/* Uniform mini optical-lens dot marker (matches sapphire eye pupil) */
+.rlMark {
+  width: 8px;
+  height: 5.5px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 1.2px solid var(--rl-dot-idle);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.rlMark::after {
+  content: "";
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: transparent;
+  transition: background-color 0.18s ease;
+}
+
+.rlStep[data-state="active"] .rlMark {
+  border-color: var(--rl-sky);
+  animation: rl-eye-pulse 1.25s ease-in-out infinite;
+}
+
+.rlStep[data-state="active"] .rlMark::after {
+  background: var(--rl-ice);
+}
+
+.rlStep[data-state="done"] .rlMark {
+  border-color: var(--rl-blue);
+  background: rgba(59, 130, 196, 0.24);
+}
+
+.rlStep[data-state="done"] .rlMark::after {
+  background: var(--rl-sky);
+}
+
+@keyframes rl-eye-pulse {
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+}
+
+.rlStepTitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rlStepDur {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--rl-ink-3);
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rlLabel,
+  .rlStep[data-state="active"] .rlMark {
+    animation: none !important;
+  }
+  .rlLabel {
+    background-image: none;
+    color: var(--rl-ink-2);
+  }
+  .rlDrawer,
+  .rlChev {
+    transition-duration: 0.01ms !important;
+  }
+}
