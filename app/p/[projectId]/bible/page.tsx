@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Download,
   Loader2,
+  Map as MapIcon,
   Plus,
   Trash2,
   X,
@@ -126,6 +127,14 @@ export default function BiblePage({
               {t("bible.title")}
             </h1>
           </div>
+          <Link
+            href={`/p/${projectId}/map`}
+            prefetch
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12px] font-semibold text-ink transition-colors hover:bg-paper-2"
+          >
+            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            خريطة الشخصيات
+          </Link>
         </div>
         <StudioTabs projectId={projectId} active="bible" />
       </header>

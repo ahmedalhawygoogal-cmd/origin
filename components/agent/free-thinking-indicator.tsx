@@ -432,12 +432,13 @@ export const FreeThinkingIndicator = memo(function FreeThinkingIndicator({
     };
 
     const syncDomBars = () => {
-      const timeVal =
-        latestRef.current.elapsedSec !== undefined
+      // Once done, the elapsed seconds live in the settled label
+      // (`اكتمل التفكير · 23.9ث`), so the chevron badge stays empty.
+      const timeVal = latestRef.current.isDone
+        ? undefined
+        : latestRef.current.elapsedSec !== undefined
           ? latestRef.current.elapsedSec
-          : st.phase === "done" && startSettled
-            ? undefined
-            : st.elapsed;
+          : st.elapsed;
       const timeTxt = timeVal !== undefined ? fmtSec(timeVal) : "";
       if (timeTxt !== lastTimeText && timeRef.current) {
         lastTimeText = timeTxt;
@@ -1162,9 +1163,11 @@ export const FreeThinkingIndicator = memo(function FreeThinkingIndicator({
           </span>
         </span>
         <span className={styles.otMeta}>
-          <span ref={timeRef} className={styles.otTime}>
-            {elapsedSec !== undefined ? fmtSec(elapsedSec) : isDone ? "" : "0.0ث"}
-          </span>
+          {!isDone ? (
+            <span ref={timeRef} className={styles.otTime}>
+              {elapsedSec !== undefined ? fmtSec(elapsedSec) : "0.0ث"}
+            </span>
+          ) : null}
           <svg
             className={styles.otChev}
             viewBox="0 0 24 24"
