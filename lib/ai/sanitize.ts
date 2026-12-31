@@ -24,7 +24,19 @@ const LABEL_STEMS = [
   "thinking process",
 ];
 
-const TAGS = ["<thinking>", "</think>"];
+const TAGS = ["<thinking>", "", "", "</thinking>"];
+
+/** Accidental CJK or Cyrillic characters that can leak into Arabic replies. */
+const FOREIGN_SCRIPT_RE = new RegExp(
+  "[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}\\p{Script=Cyrillic}]",
+  "gu",
+);
+
+/** Removes CJK and Cyrillic characters, keeping Arabic, Latin, digits and punctuation. */
+export function stripForeignScripts(text: string): string {
+  if (!text) return "";
+  return text.replace(FOREIGN_SCRIPT_RE, "");
+}
 
 /** Length of a tag prefix that may still grow in the next chunk. */
 function pendingTagLength(buffer: string): number {
@@ -100,6 +112,14 @@ export class ThinkingStreamFilter {
       }
 
       const open = OPEN_TAG.exec(this.buffer);
+      const close = CLOSE_TAG.exec(this.buffer);
+      if (close && (!open || (close.index ?? 0) < (open.index ?? 0))) {
+        // A stray closing tag with no matching opening tag is dropped too.
+        out += this.buffer.slice(0, close.index);
+        this.buffer = this.buffer.slice((close.index ?? 0) + close[0].length);
+        if (out.trim().length > 0) this.started = true;
+        continue;
+      }
       if (open) {
         out += this.buffer.slice(0, open.index);
         this.buffer = this.buffer.slice((open.index ?? 0) + open[0].length);
@@ -127,7 +147,10 @@ export class ThinkingStreamFilter {
   /** Emits whatever is safe at the end of the stream, and nothing from a
    * thinking block that never closed. */
   flush(): string {
-    const rest = this.inThinking || this.skipUntilBlank ? "" : this.buffer;
+    const rest = (this.inThinking || this.skipUntilBlank ? "" : this.buffer).replace(
+      /<\/think(?:ing)?>/gi,
+      "",
+    );
     this.buffer = "";
     this.inThinking = false;
     this.skipUntilBlank = false;

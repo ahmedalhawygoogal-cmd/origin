@@ -4,7 +4,11 @@ import {
   type AiSurface,
 } from "../types";
 import { coolDown, orderForAttempt } from "../router";
-import { ThinkingStreamFilter } from "../sanitize";
+import {
+  ThinkingStreamFilter,
+  stripForeignScripts,
+  stripThinking,
+} from "../sanitize";
 import { DEFAULT_OPENROUTER_MODEL } from "../providers/openrouter";
 import {
   DEFAULT_NVIDIA_CHAT_1_MODEL,
@@ -60,6 +64,13 @@ const AGENT_IDLE_TIMEOUT_MS = 15_000;
 const NVIDIA_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
 const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 
+/** Conservative sampling for multilingual stability on the NVIDIA agent lanes. */
+const NVIDIA_AGENT_SAMPLING = {
+  topP: 0.9,
+  frequencyPenalty: 0.08,
+  presencePenalty: 0.05,
+};
+
 export function agentProviderModels(): Record<string, string> {
   return {
     jarvis: process.env.JARVIS_MODEL || DEFAULT_JARVIS_MODEL,
@@ -94,6 +105,7 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
         firstTokenTimeoutMs: AGENT_FIRST_TOKEN_TIMEOUT_MS,
         idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
+        ...NVIDIA_AGENT_SAMPLING,
       });
     }
     case "nvidia_chat_2": {
@@ -107,6 +119,7 @@ export function buildAgentProvider(name: string): AgentProvider | null {
         timeoutMs: AGENT_PROVIDER_TIMEOUT_MS,
         firstTokenTimeoutMs: AGENT_FIRST_TOKEN_TIMEOUT_MS,
         idleTimeoutMs: AGENT_IDLE_TIMEOUT_MS,
+        ...NVIDIA_AGENT_SAMPLING,
       });
     }
     case "openrouter": {
@@ -197,7 +210,7 @@ function withAgentContinuation(
   request: AgentProviderRequest,
   partial: string,
 ): AgentProviderRequest {
-  const tail = partial.slice(-1200);
+  const tail = stripForeignScripts(stripThinking(partial.slice(-1200)));
   return {
     ...request,
     messages: [
@@ -206,7 +219,7 @@ function withAgentContinuation(
       {
         role: "user",
         content:
-          "Continue the answer from the exact point where it stopped. Return only the continuation: do not repeat or summarise what is already written.",
+          "أكمل الإجابة من النقطة التي توقفت عندها تماماً بنفس اللغة العربية ومن دون تكرار أو مقدمة.",
       },
     ],
   };
@@ -285,7 +298,7 @@ export async function runAgentStream(
         if (event.type === "text_delta") {
           // Strictly text only: the reasoning filter never sees tool JSON.
           rawChars += event.text.length;
-          const clean = filter.push(event.text);
+          const clean = stripForeignScripts(filter.push(event.text));
           if (!clean) continue;
           text += clean;
           received += 1;

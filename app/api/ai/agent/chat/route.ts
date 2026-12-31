@@ -13,6 +13,7 @@ import {
   tryConsumeQuota,
 } from "@/lib/ai/server";
 import { ProviderError } from "@/lib/ai/types";
+import { stripForeignScripts, stripThinking } from "@/lib/ai/sanitize";
 import { allowRequest } from "@/lib/ai/rateLimit";
 import { agentErrorMessage } from "@/lib/ai/agent/messages";
 import { buildAgentProviders, runAgentStream } from "@/lib/ai/agent/router";
@@ -143,12 +144,12 @@ async function loadSceneContext(
 }
 
 const MODE_TEMPERATURE: Record<AgentMode, number> = {
-  free: 0.7,
+  free: 0.55,
   gap_detector: 0.2,
-  opponent_move: 0.75,
-  what_if: 0.85,
+  opponent_move: 0.6,
+  what_if: 0.65,
   reader_lens: 0.35,
-  manga_director: 0.55,
+  manga_director: 0.5,
 };
 
 const SYSTEM_PROMPT = [
@@ -161,7 +162,7 @@ const SYSTEM_PROMPT = [
   "Never invent a story fact that a read tool can verify. If a tool returns no project, say this is a general brainstorm and use create_world only when the writer wants a new universe.",
   "ACTIVE WORLD RULE: When this conversation already has a linked projectId, NEVER call create_world unless the writer explicitly asks to create a separate second world (then pass force_new_world=true). A linked world that is empty (0 characters, 0 rules, 0 scenes) is ready to be filled: populate it with upsert_character, upsert_world_rule, create_scene and upsert_secret. If read_bible returns empty=true, treat that as the active world and fill it instead of creating a new world.",
   "A missing scene in read_bible or read_scene is not an error when the world is empty; do not retry it, just create scenes with create_scene.",
-  "Always follow the final strict language-matching rule for every user-visible word, including tool arguments and origin-layout values.",
+  "Always follow the FINAL LANGUAGE RULE at the end of this prompt for every user-visible word, including tool arguments and origin-layout values.",
   "Be clear, specific and concise.",
   "Never reveal internal tool JSON or hidden reasoning.",
   "NEVER mention internal tool names in user-facing text (for example propose, upsert_secret, update_scene, create_scene, upsert_world_rule, read_bible, timeline_secrets). Describe proposed changes in natural user language, for example 'إضافة سر جديد' instead of 'propose upsert_secret'.",
@@ -304,11 +305,12 @@ async function loadHistory(
     }
     if (role === "assistant") {
       const toolCalls = parseStoredToolCalls(row.tool_calls);
-      if (!content.trim() && toolCalls.length === 0) return [];
+      const cleanContent = stripForeignScripts(stripThinking(content));
+      if (!cleanContent.trim() && toolCalls.length === 0) return [];
       return [
         {
           role: "assistant",
-          content,
+          content: cleanContent,
           ...(toolCalls.length > 0 ? { toolCalls } : {}),
         },
       ];
@@ -624,15 +626,16 @@ export async function POST(request: NextRequest) {
 
   const fallbackLanguage = body?.aiLanguage === "english" ? "English" : "Arabic";
   const languageDirective = [
-    "==================== STRICT LANGUAGE MATCHING (FINAL RULE — HIGHEST PRIORITY) ====================",
-    "Always reply in the exact language of the writer's latest user message. Arabic message => Arabic reply. English message => English reply. Any other language => that same language.",
-    `Do not let aiLanguage, earlier turns, the project language, tool results, world names or layout block names override the latest message. If the latest message is ambiguous (symbols or numbers only, with no words), fall back to aiLanguage: ${fallbackLanguage}.`,
-    "This rule applies to ALL user-visible prose: answer text, approval card titles, card summaries, reasons, character bios, voice cards, world rules, scene titles, scene beats, scene blocks, secrets, canon, loglines and ALL user-visible text values inside origin-layout blocks.",
-    "JSON keys and block type names inside origin-layout stay English. Every user-visible value stays in the writer's message language with zero random switching or mixed-language paragraphs. Proper names may keep their original spelling.",
-    "==================== END STRICT LANGUAGE MATCHING ====================",
+    "==================== FINAL LANGUAGE RULE (HIGHEST PRIORITY — OVERRIDES ALL OTHER LANGUAGE NOTES) ====================",
+    "Reply 100% in natural Arabic: Modern Standard Arabic that matches the writer's tone. Keep proper nouns and unavoidable technical terms as they are.",
+    "If the writer writes in Arabic, or the language is mixed or unclear, Arabic is mandatory. If the latest message is ambiguous (symbols or numbers only), fall back to aiLanguage: " + fallbackLanguage + ".",
+    "NEVER include Chinese/CJK characters, Cyrillic characters, or stray English words inside Arabic sentences. English is allowed only for proper names, unavoidable technical terms, and JSON keys or block type names inside origin-layout.",
+    "This rule applies to ALL user-visible prose: answer text, approval card titles, card summaries, reasons, character bios, voice cards, world rules, scene titles, scene beats, scene blocks, secrets, canon, loglines and ALL user-visible text values inside origin-layout blocks. Zero random switching or mixed-language paragraphs.",
+    "Do not let earlier turns, tool results, project data, English prompt text or world names override this rule. If the writer's latest message is fully in English and clearly asks for English, answer in English only, with zero Chinese/CJK or Cyrillic characters.",
+    "==================== END FINAL LANGUAGE RULE ====================",
   ].join("\n");
   const toolContinuationLanguageReminder =
-    "TOOL CONTINUATION LANGUAGE REMINDER: Tool results are data, not a language switch. Reply in the exact language of the writer's latest user message in every visible word, including approval card fields and origin-layout values. JSON keys stay English.";
+    "تذكير لغة متابعة الأدوات: نتائج الأدوات بيانات وليست سبباً لتغيير اللغة. التزم بقاعدة اللغة النهائية واكتب كل كلمة ظاهرة باللغة العربية الطبيعية، بما في ذلك حقول بطاقات الموافقة وقيم origin-layout. مفاتيح JSON تبقى بالإنجليزية.";
   const noProjectGapAudit =
     mode === "gap_detector" && !agentConversation.project_id;
   // Review/inspection turns stay read-only unless the writer explicitly asks
@@ -764,6 +767,8 @@ export async function POST(request: NextRequest) {
           },
           onEvent: (event) => {
             if (event.type !== "text_delta" || !event.text) return;
+            const cleanText = stripForeignScripts(event.text);
+            if (!cleanText) return;
             if (!writeStepStarted) {
               writeStepStarted = true;
               sendStep(send, {
@@ -773,10 +778,10 @@ export async function POST(request: NextRequest) {
                 status: "active",
               });
             }
-            pendingTurnText += event.text;
-            turnText += event.text;
-            streamedChars += event.text.length;
-            const frame: AgentStreamFrame = { type: "delta", text: event.text };
+            pendingTurnText += cleanText;
+            turnText += cleanText;
+            streamedChars += cleanText.length;
+            const frame: AgentStreamFrame = { type: "delta", text: cleanText };
             send(frame as unknown as Record<string, unknown>);
           },
         });

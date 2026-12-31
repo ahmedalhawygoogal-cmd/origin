@@ -27,6 +27,10 @@ export interface ChatToolsProviderOptions {
   model: string;
   headers?: Record<string, string>;
   extraBody?: Record<string, unknown>;
+  /** Standard OpenAI-compatible sampling controls. */
+  topP?: number;
+  frequencyPenalty?: number;
+  presencePenalty?: number;
   /** Whole-attempt cap, including connect and streaming. */
   timeoutMs?: number;
   /** Abort when no first text or tool-call token arrives within this window. */
@@ -176,6 +180,13 @@ export function createChatToolsProvider(
           ? { temperature: request.temperature }
           : {}),
         ...(request.maxTokens !== undefined ? { max_tokens: request.maxTokens } : {}),
+        ...(options.topP !== undefined ? { top_p: options.topP } : {}),
+        ...(options.frequencyPenalty !== undefined
+          ? { frequency_penalty: options.frequencyPenalty }
+          : {}),
+        ...(options.presencePenalty !== undefined
+          ? { presence_penalty: options.presencePenalty }
+          : {}),
         ...(tools.length > 0 ? { tools, tool_choice: "auto" } : {}),
         ...(options.extraBody ?? {}),
       };

@@ -575,7 +575,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "- الثغرة: <the contradiction or missing setup, with scene/rule references>",
     "  الإصلاح: <one concrete fix>",
     "Never repeat the same point in two sections, never use overlapping red/yellow/green lists, and never pad the list. Only when the writer explicitly asks to apply/add/save a change, call the relevant write tool to create an approval card. Never say a change is applied.",
-    "LANGUAGE: Write the heading and every line in the language of the writer's latest message.",
+    "LANGUAGE: Follow the FINAL LANGUAGE RULE at the end of this prompt: write the heading and every line in natural Arabic.",
     "If no project is active, audit the premise the writer gave with the same format.",
   ].join("\n"),
   opponent_move: [
@@ -590,7 +590,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "- One concrete, clever next move with its execution steps.",
     "⚡ كيف يُحاصر البطل",
     "- How this move traps the hero, exploits a weakness and closes escape routes.",
-    "LANGUAGE: Write every heading and line in the language of the writer's latest message.",
+    "LANGUAGE: Follow the FINAL LANGUAGE RULE at the end of this prompt: write every heading and line in natural Arabic.",
   ].join("\n"),
   what_if: [
     "MODE: what_if (ماذا لو؟) — Divergent alternate-timeline simulator.",
@@ -604,7 +604,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "- Twist or reversal: consequences on characters, secrets and later scenes.",
     "المسار ج: ثمن غير متوقع",
     "- Unexpected price: consequences on characters, secrets and later scenes.",
-    "LANGUAGE: Write every heading and line in the language of the writer's latest message.",
+    "LANGUAGE: Follow the FINAL LANGUAGE RULE at the end of this prompt: write every heading and line in natural Arabic.",
   ].join("\n"),
   reader_lens: [
     "MODE: reader_lens (نظرة القارئ) — Critical reader and editor.",
@@ -620,7 +620,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "- Evaluate dialogue voice, subtext and whether lines sound natural.",
     "✂️ تعديلات فورية مقترحة",
     "- Give concrete, actionable edits the writer can apply now.",
-    "LANGUAGE: Write every heading and line in the language of the writer's latest message.",
+    "LANGUAGE: Follow the FINAL LANGUAGE RULE at the end of this prompt: write every heading and line in natural Arabic.",
   ].join("\n"),
   manga_director: [
     "MODE: manga_director (مخرج المانجا) — Visual manga director.",
@@ -631,7 +631,7 @@ export const AGENT_MODE_DIRECTIVES: Record<AgentMode, string> = {
     "- التكوين والإضاءة: ...",
     "- الحركة والتعبير: ...",
     "- الحوار / المؤثرات الصوتية (SFX): ...",
-    "LANGUAGE: Write every label, panel and dialogue line in the language of the writer's latest message.",
+    "LANGUAGE: Follow the FINAL LANGUAGE RULE at the end of this prompt: write every label, panel and dialogue line in natural Arabic.",
   ].join("\n"),
 };
 
@@ -662,7 +662,7 @@ export const AGENT_LAYOUT_GUIDANCE = [
 ].join("\n");
 
 export const AGENT_TONE_GUIDANCE = [
-  "اكتب ردك باللغة العربية فقط (فصحى سلسة أو مصرية طبيعية حسب سياق المحادثة) — يُمنع منعاً باتاً إدراج أي حروف صينية أو كلمات إنجليزية وسط الجمل العربية إلا للأسماء أو المصطلحات التقنية المطلوبة صراحةً.",
+  "LANGUAGE: Follow the FINAL LANGUAGE RULE at the end of this prompt: reply 100% in natural Arabic with zero Chinese/CJK, Cyrillic or stray English words.",
   "RESPONSE TONE: Write sharply, directly and naturally like a senior story editor and creative partner. Prefer tight paragraphs and concrete points over bloated walls of text.",
   "No robotic filler, no restating the question, no generic praise and no decorative noise.",
   "Never emit stray or garbled symbol sequences (like :&!&>), broken markup or random characters. Use plain punctuation only. Never leave an unclosed bold marker (`**`).",
