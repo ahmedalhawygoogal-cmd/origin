@@ -15,6 +15,11 @@ const ShareSceneDialog = dynamic(
   { ssr: false, loading: () => null },
 );
 
+const PublishBookDialog = dynamic(
+  () => import("@/components/studio/publish-book-dialog").then((mod) => mod.PublishBookDialog),
+  { ssr: false, loading: () => null },
+);
+
 export type StoryReaderExitVariant = "close" | "back" | "none";
 
 interface PageEntry {
@@ -40,6 +45,7 @@ export function StoryReader({
   onClose,
   onBack,
   readOnly = false,
+  showPublishButton = false,
 }: {
   project: Project;
   scenes: Scene[];
@@ -48,6 +54,7 @@ export function StoryReader({
   onClose?: () => void;
   onBack?: () => void;
   readOnly?: boolean;
+  showPublishButton?: boolean;
 }) {
   const router = useRouter();
   const { settings } = useAppSettings();
@@ -55,6 +62,7 @@ export function StoryReader({
   const [bubblesOverride, setBubblesOverride] = useState<boolean | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
 
   const mode = modeOverride ?? settings.mangaReaderMode;
@@ -165,7 +173,7 @@ export function StoryReader({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !shareOpen) {
+      if (event.key === "Escape" && !shareOpen && !publishOpen) {
         if (focusMode) {
           setFocusMode(false);
           return;
@@ -174,7 +182,7 @@ export function StoryReader({
           handleExit();
         }
       }
-      if (mode === "page" && pageEntries.length > 0 && !shareOpen) {
+      if (mode === "page" && pageEntries.length > 0 && !shareOpen && !publishOpen) {
         if (event.key === "ArrowLeft") {
           setPageIndex((prev) => Math.min(pageEntries.length - 1, prev + 1));
         } else if (event.key === "ArrowRight") {
@@ -186,7 +194,7 @@ export function StoryReader({
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [exitVariant, focusMode, handleExit, mode, pageEntries.length, shareOpen]);
+  }, [exitVariant, focusMode, handleExit, mode, pageEntries.length, publishOpen, shareOpen]);
 
   const handleStoryTap = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
@@ -267,6 +275,19 @@ export function StoryReader({
               </div>
 
               <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                {showPublishButton ? (
+                  <button
+                    type="button"
+                    onClick={() => setPublishOpen(true)}
+                    aria-label="نشر القصة"
+                    title="نشر القصة"
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-accent/35 bg-accent/10 px-2.5 text-[11.5px] font-bold text-ink transition-colors hover:bg-accent/15 sm:px-3"
+                  >
+                    <Share2 className="h-3.5 w-3.5 shrink-0 text-accent" />
+                    <span className="whitespace-nowrap">نشر القصة</span>
+                  </button>
+                ) : null}
+
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -404,6 +425,16 @@ export function StoryReader({
           open={shareOpen}
           scene={activeSceneForShare}
           onClose={() => setShareOpen(false)}
+        />
+      ) : null}
+
+      {showPublishButton && publishOpen ? (
+        <PublishBookDialog
+          open={publishOpen}
+          project={project}
+          scenes={scenes}
+          images={images}
+          onClose={() => setPublishOpen(false)}
         />
       ) : null}
     </div>

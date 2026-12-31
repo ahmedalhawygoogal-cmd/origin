@@ -42,6 +42,7 @@ export default function ProjectReadPage({
       scenes={scenes}
       images={db.images}
       exitVariant="back"
+      showPublishButton
     />
   );
 }
