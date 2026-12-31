@@ -129,6 +129,10 @@ export function SceneNotebook({
 
   const [text, setText] = useState(() => serializeNotebook(scene.blocks, characters));
   const [title, setTitle] = useState(scene.title);
+  const lastSceneBlocksRef = useRef(scene.blocks);
+  const lastSceneTitleRef = useRef(scene.title);
+  const textDirtyRef = useRef(false);
+  const titleDirtyRef = useRef(false);
   const [penOn, setPenOn] = useState(false);
   const [inkMounted, setInkMounted] = useState(false);
   const [penTool, setPenTool] = useState<InkTool>("pen");
@@ -145,6 +149,30 @@ export function SceneNotebook({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const savedScrollTopRef = useRef<number | null>(null);
   const savedWindowScrollRef = useRef<number | null>(null);
+
+  // An approved Agent edit can change the scene while this page is open. When
+  // the local field is not dirty, mirror the stored value right away so stale
+  // local text never overwrites the Agent's blocks on the next autosave.
+  useEffect(() => {
+    const blocksChanged = scene.blocks !== lastSceneBlocksRef.current;
+    const titleChanged = scene.title !== lastSceneTitleRef.current;
+    if (!blocksChanged && !titleChanged) return;
+    const nextBlocks = scene.blocks;
+    const nextTitle = scene.title;
+    const timer = window.setTimeout(() => {
+      lastSceneBlocksRef.current = nextBlocks;
+      lastSceneTitleRef.current = nextTitle;
+      if (titleChanged && !titleDirtyRef.current) {
+        setTitle(nextTitle);
+      }
+      if (blocksChanged && !textDirtyRef.current) {
+        const nextText = serializeNotebook(nextBlocks, charactersRef.current);
+        savedText.current = nextText;
+        setText(nextText);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [scene.blocks, scene.title]);
 
   const font =
     FONTS.find((item) => item.key === settings.notebookFont) ?? FONTS[0];
@@ -194,6 +222,7 @@ export function SceneNotebook({
         actions.replaceBlocks(scene.id, blocks);
       }
       savedText.current = text;
+      textDirtyRef.current = false;
       setSaveState("saved");
     }, 650);
     return () => window.clearTimeout(timer);
@@ -356,8 +385,12 @@ export function SceneNotebook({
           <input
             dir="auto"
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => {
+              titleDirtyRef.current = true;
+              setTitle(event.target.value);
+            }}
             onBlur={() => {
+              titleDirtyRef.current = false;
               if (title !== scene.title) actions.updateScene(scene.id, { title });
             }}
             placeholder={t("scene.title")}
@@ -416,7 +449,10 @@ export function SceneNotebook({
             <AutoTextarea
               dir="auto"
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => {
+                textDirtyRef.current = true;
+                setText(event.target.value);
+              }}
               readOnly={locked || penOn}
               tabIndex={penOn ? -1 : undefined}
               placeholder={t("notebook.placeholder")}

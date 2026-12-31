@@ -77,6 +77,19 @@ function getCreatedWorldId(card: AgentCard): string | null {
   return typeof raw === "string" && raw.trim() ? raw.trim() : null;
 }
 
+function getEditedSceneHref(card: AgentCard): string | null {
+  if (card.status !== "applied" || !card.projectId || !card.result) {
+    return null;
+  }
+  if (card.tool !== "create_scene" && card.tool !== "update_scene") {
+    return null;
+  }
+  const raw = card.result.scene_id ?? card.result.sceneId;
+  const sceneId = typeof raw === "string" && raw.trim() ? raw.trim() : "";
+  if (!sceneId) return null;
+  return `/p/${card.projectId}/scene/${sceneId}`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Card payload helpers                                                */
 /* ------------------------------------------------------------------ */
@@ -161,11 +174,8 @@ function buildScenePreview(payload: JsonObject): ScenePreviewData {
   if (characters.length === 0) {
     characters.push(...readNameList(payload.character_names));
   }
-  const openingText =
-    readString(payload.text) ||
-    readString(payload.opening_text) ||
-    readString(payload.content) ||
-    renderPreviewBlocks(payload.blocks);
+  // Only the normalized blocks that apply_agent_card will save are previewed.
+  const openingText = renderPreviewBlocks(payload.blocks);
   return {
     title: readString(payload.title),
     beat: readString(payload.beat),
@@ -256,9 +266,7 @@ function buildWorldPreview(payload: JsonObject): WorldPreviewData {
     cast,
     openingTitle: opening ? readString(opening.title) : "",
     openingBeat: opening ? readString(opening.beat) : "",
-    openingText: opening
-      ? renderPreviewBlocks(opening.blocks) || readString(opening.text)
-      : "",
+    openingText: opening ? renderPreviewBlocks(opening.blocks) : "",
     palette,
     descriptor: style ? readString(style.descriptor) : "",
     negative: style ? readString(style.negative) : "",
@@ -561,6 +569,7 @@ export const AgentCardView = memo(function AgentCardView({
 }) {
   const Icon = TOOL_ICONS[card.tool];
   const createdWorldId = getCreatedWorldId(card);
+  const editedSceneHref = getEditedSceneHref(card);
   const isApplying = busyAction !== null;
   const visualStatus: VisualStatus = isApplying
     ? "executing"
@@ -886,7 +895,24 @@ export const AgentCardView = memo(function AgentCardView({
             <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ok/15">
               <Check className="agent-check-in h-3 w-3" />
             </span>
-            <span>تم التنفيذ وحُفظ التغيير في القصة.</span>
+            <span>
+              {card.tool === "upsert_secret"
+                ? "تم حفظ السر. لا توجد شاشة مخصصة للأسرار بعد؛ يمكن للوكيل قراءته في المحادثات القادمة."
+                : "تم التنفيذ وحُفظ التغيير في القصة."}
+            </span>
+          </div>
+        ) : null}
+
+        {/* Open the scene created or edited by this card */}
+        {editedSceneHref ? (
+          <div className="mt-3">
+            <Link
+              href={editedSceneHref}
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--mode-accent)] px-4 text-[13px] font-semibold text-[var(--mode-accent-fg)] transition-opacity hover:opacity-90 active:scale-[0.98]"
+            >
+              <span>افتح المشهد</span>
+              <ArrowLeft className="h-4 w-4 shrink-0" />
+            </Link>
           </div>
         ) : null}
 

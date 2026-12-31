@@ -534,14 +534,33 @@ const actions: StudioActions = {
     commit((db) => patchScene(db, id, (scene) => ({ ...scene, ...patch }))),
 
   deleteScene: (id) =>
-    commit((db) => ({
-      ...db,
-      scenes: db.scenes.filter((s) => s.id !== id),
-      canonProposals: db.canonProposals.filter((p) => p.scene_id !== id),
-      sceneProposals: db.sceneProposals.filter((p) => p.scene_id !== id),
-      roleplaySessions: db.roleplaySessions.filter((s) => s.scene_id !== id),
-      images: db.images.filter((i) => i.scene_id !== id),
-    })),
+    commit((db) => {
+      const target = db.scenes.find((s) => s.id === id);
+      const remaining = db.scenes.filter((s) => s.id !== id);
+      // Keep order_index contiguous so scene numbers match the script list.
+      let scenes = remaining;
+      if (target) {
+        const siblings = remaining
+          .filter((s) => s.project_id === target.project_id)
+          .sort((a, b) => a.order_index - b.order_index);
+        const orderById = new Map(
+          siblings.map((scene, order) => [scene.id, order]),
+        );
+        scenes = remaining.map((scene) => {
+          if (scene.project_id !== target.project_id) return scene;
+          const order = orderById.get(scene.id) ?? scene.order_index;
+          return scene.order_index === order ? scene : { ...scene, order_index: order };
+        });
+      }
+      return {
+        ...db,
+        scenes,
+        canonProposals: db.canonProposals.filter((p) => p.scene_id !== id),
+        sceneProposals: db.sceneProposals.filter((p) => p.scene_id !== id),
+        roleplaySessions: db.roleplaySessions.filter((s) => s.scene_id !== id),
+        images: db.images.filter((i) => i.scene_id !== id),
+      };
+    }),
 
   moveScene: (id, direction) =>
     commit((db) => {

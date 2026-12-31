@@ -394,6 +394,40 @@ function normalizedBlocksToRenderable(blocks: JsonObject[]): RenderableBlock[] {
   });
 }
 
+const MAX_BLOCK_TEXT_CHARS = 4000;
+
+/** Splits whole prose into clean action blocks so no text is dropped. */
+function proseToBlocks(value: string): JsonObject[] {
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  const blocks: JsonObject[] = [];
+  let rest = trimmed;
+  while (rest.length > 0 && blocks.length < 100) {
+    let chunk = rest.slice(0, MAX_BLOCK_TEXT_CHARS);
+    if (rest.length > MAX_BLOCK_TEXT_CHARS) {
+      const cut = Math.max(chunk.lastIndexOf("\n"), chunk.lastIndexOf(" "));
+      if (cut > MAX_BLOCK_TEXT_CHARS / 2) chunk = chunk.slice(0, cut);
+    }
+    const clean = chunk.trim();
+    if (clean) {
+      blocks.push({ id: crypto.randomUUID(), type: "action", text: clean });
+    }
+    rest = rest.slice(chunk.length).trimStart();
+    if (!chunk.trim()) break;
+  }
+  return blocks;
+}
+
+/** Arabic-tolerant name key: unifies alef/taa marbuta/alef maksura and spaces. */
+function normalizeArabicName(value: string): string {
+  return value
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي");
+}
+
 async function proposeCreateScene(
   ctx: WriteToolContext,
   args: JsonObject,
@@ -404,13 +438,29 @@ async function proposeCreateScene(
   if (!title || !beat) return fail("title and beat are required.");
   const sceneNumber = positiveInt(args.scene_number);
   if (sceneNumber === null) return fail("scene_number must be a positive integer.");
-  const summary = text(args.summary, 2000);
+  const summary = text(args.summary, 600);
+
+  let status = "beats";
+  if (args.status !== undefined && args.status !== null) {
+    if (typeof args.status !== "string" || !SCENE_STATUSES.has(args.status)) {
+      return fail("status must be beats, draft, script or locked.");
+    }
+    status = args.status;
+  }
+
+  let blocks = args.blocks !== undefined ? normalizeBlocks(args.blocks) ?? [] : [];
+  if (blocks.length === 0 && typeof args.text === "string") {
+    blocks = proseToBlocks(args.text);
+  }
+  if (blocks.length > 0 && status === "beats") status = "draft";
 
   const payload: JsonObject = {
     title,
     beat,
     ...(summary ? { summary } : {}),
     ...(sceneNumber !== undefined ? { scene_number: sceneNumber } : {}),
+    status,
+    blocks,
   };
   return createPendingCard(ctx, {
     tool: "create_scene",
@@ -460,11 +510,24 @@ async function proposeUpdateScene(
     patch.blocks = blocks;
     afterBlocks = blocks;
   } else if (typeof args.text === "string" && args.text.trim()) {
-    const blocks: JsonObject[] = [
-      { id: crypto.randomUUID(), type: "action", text: clip(args.text, 4000) },
-    ];
+    const blocks = proseToBlocks(args.text);
     patch.blocks = blocks;
     afterBlocks = blocks;
+  }
+
+  const effectiveStatus =
+    typeof patch.status === "string" ? patch.status : scene.status;
+  if (afterBlocks !== null && effectiveStatus === "beats") {
+    patch.status = "draft";
+  }
+  // The stored visual brief described the old text/look; drop it so the image
+  // pipeline writes a fresh one for the updated scene.
+  if (
+    afterBlocks !== null ||
+    patch.title !== undefined ||
+    patch.beat !== undefined
+  ) {
+    patch.visual_brief = null;
   }
 
   if (Object.keys(patch).length === 0) {
@@ -555,13 +618,16 @@ async function proposeUpsertCharacter(
       .from("characters")
       .select("*")
       .eq("project_id", ctx.projectId)
-      .eq("name", nameArg)
-      .limit(1);
+      .order("sort_order", { ascending: true });
     if (error) {
       console.warn(`[origin] agent character lookup failed: ${error.message}`);
       return fail("Could not read the character.");
     }
-    existingRow = (data?.[0] as CharacterRow | undefined) ?? null;
+    const target = normalizeArabicName(nameArg);
+    existingRow =
+      ((data ?? []) as CharacterRow[]).find(
+        (row) => normalizeArabicName(row.name ?? "") === target,
+      ) ?? null;
   }
 
   if (!existingRow && !nameArg) {
@@ -587,6 +653,9 @@ async function proposeUpsertCharacter(
     typeof args.appearance_prompt === "string"
       ? clip(args.appearance_prompt, 1000)
       : existing?.appearance_prompt ?? "";
+  const appearanceChanged =
+    typeof args.appearance_prompt === "string" &&
+    appearance !== (existing?.appearance_prompt ?? "");
 
   const voiceInput = isRecord(args.voice_card) ? args.voice_card : {};
   const previousVoice = existing?.voice_card ?? { style: "", vocabulary: "", tics: "" };
@@ -611,6 +680,7 @@ async function proposeUpsertCharacter(
     bio,
     appearance_prompt: appearance,
     voice_card: voice,
+    ...(appearanceChanged ? { visual_tag: null } : {}),
   };
 
   const before = existing
@@ -758,7 +828,11 @@ async function proposeCreateWorld(
   let openingScene: JsonObject | null = null;
   if (isRecord(args.opening_scene)) {
     const sceneArgs = args.opening_scene;
-    const blocks = normalizeBlocks(sceneArgs.blocks) ?? [];
+    let blocks =
+      sceneArgs.blocks !== undefined ? normalizeBlocks(sceneArgs.blocks) ?? [] : [];
+    if (blocks.length === 0 && typeof sceneArgs.text === "string") {
+      blocks = proseToBlocks(sceneArgs.text);
+    }
     openingScene = {
       title: text(sceneArgs.title, 160) || "المشهد الأول",
       beat: text(sceneArgs.beat, 1000),

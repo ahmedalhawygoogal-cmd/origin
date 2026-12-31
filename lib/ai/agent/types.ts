@@ -70,6 +70,11 @@ export interface CreateSceneArgs {
   /** 1-based position in the scene list. Appended when omitted. */
   scene_number?: number;
   summary?: string;
+  status?: "beats" | "draft" | "script" | "locked";
+  /** Scene prose as typed blocks. Preferred over text when both are given. */
+  blocks?: JsonObject[];
+  /** Whole scene prose, wrapped into action block(s) when blocks are absent. */
+  text?: string;
 }
 
 export interface UpdateSceneArgs {
@@ -130,6 +135,7 @@ export interface CreateWorldArgs {
   opening_scene?: {
     title: string;
     beat: string;
+    text?: string;
     blocks?: JsonObject[];
   };
   style_lock?: {
@@ -153,6 +159,86 @@ const STRING_SCHEMA = "string" as const;
 const NUMBER_SCHEMA = "number" as const;
 const ARRAY_SCHEMA = "array" as const;
 const BOOLEAN_SCHEMA = "boolean" as const;
+
+const BLOCK_ITEM_SCHEMA: JsonObject = {
+  type: OBJECT_SCHEMA,
+  properties: {
+    id: { type: STRING_SCHEMA },
+    type: {
+      type: STRING_SCHEMA,
+      enum: ["action", "dialogue", "parenthetical", "transition"],
+    },
+    text: { type: STRING_SCHEMA },
+    speaker_name: { type: STRING_SCHEMA },
+    speaker: { type: STRING_SCHEMA },
+    character_id: { type: STRING_SCHEMA },
+  },
+  required: ["type", "text"],
+  additionalProperties: false,
+};
+
+const SCENE_STATUS_SCHEMA: JsonObject = {
+  type: STRING_SCHEMA,
+  enum: ["beats", "draft", "script", "locked"],
+};
+
+const VOICE_CARD_SCHEMA: JsonObject = {
+  type: OBJECT_SCHEMA,
+  properties: {
+    style: { type: STRING_SCHEMA },
+    vocabulary: { type: STRING_SCHEMA },
+    tics: { type: STRING_SCHEMA },
+  },
+  additionalProperties: false,
+};
+
+const CANON_ITEM_SCHEMA: JsonObject = {
+  type: OBJECT_SCHEMA,
+  properties: {
+    key: { type: STRING_SCHEMA },
+    value: { type: STRING_SCHEMA },
+  },
+  required: ["key", "value"],
+  additionalProperties: false,
+};
+
+const CHARACTER_ITEM_SCHEMA: JsonObject = {
+  type: OBJECT_SCHEMA,
+  properties: {
+    name: { type: STRING_SCHEMA },
+    role: {
+      type: STRING_SCHEMA,
+      enum: ["protagonist", "antagonist", "ally", "mentor", "other"],
+    },
+    bio: { type: STRING_SCHEMA },
+    appearance_prompt: { type: STRING_SCHEMA },
+    voice_card: VOICE_CARD_SCHEMA,
+  },
+  required: ["name"],
+  additionalProperties: false,
+};
+
+const OPENING_SCENE_SCHEMA: JsonObject = {
+  type: OBJECT_SCHEMA,
+  properties: {
+    title: { type: STRING_SCHEMA },
+    beat: { type: STRING_SCHEMA },
+    text: { type: STRING_SCHEMA },
+    blocks: { type: ARRAY_SCHEMA, items: BLOCK_ITEM_SCHEMA },
+  },
+  required: ["title", "beat"],
+  additionalProperties: false,
+};
+
+const STYLE_LOCK_SCHEMA: JsonObject = {
+  type: OBJECT_SCHEMA,
+  properties: {
+    palette: { type: ARRAY_SCHEMA, items: { type: STRING_SCHEMA } },
+    descriptor: { type: STRING_SCHEMA },
+    negative: { type: STRING_SCHEMA },
+  },
+  additionalProperties: false,
+};
 
 export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
   {
@@ -202,7 +288,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: "create_scene",
     kind: "write",
     description:
-      "Propose a new scene. The user must approve the card before the scene is written. Write title, beat, summary and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
+      "Propose a new scene. The user must approve the card before the scene is written. Put the scene prose in blocks (preferred) or text; beat is the short scene idea and summary is a short overview, never the prose. Write title, beat, summary and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -210,6 +296,9 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         beat: { type: STRING_SCHEMA },
         scene_number: { type: NUMBER_SCHEMA },
         summary: { type: STRING_SCHEMA },
+        status: SCENE_STATUS_SCHEMA,
+        blocks: { type: ARRAY_SCHEMA, items: BLOCK_ITEM_SCHEMA },
+        text: { type: STRING_SCHEMA },
       },
       required: ["title", "beat"],
       additionalProperties: false,
@@ -219,7 +308,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: "update_scene",
     kind: "write",
     description:
-      "Propose changes to one scene by its 1-based number. The approval card shows a server-computed before/after diff. The user must approve before the scene changes. Write title, beat, summary, blocks, reason and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
+      "Propose changes to one scene by its 1-based number. The approval card shows a server-computed before/after diff. The user must approve before the scene changes. Put prose in blocks (preferred) or text. Write title, beat, summary, blocks, reason and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
@@ -227,8 +316,8 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         title: { type: STRING_SCHEMA },
         beat: { type: STRING_SCHEMA },
         summary: { type: STRING_SCHEMA },
-        status: { type: STRING_SCHEMA },
-        blocks: { type: ARRAY_SCHEMA, items: { type: OBJECT_SCHEMA } },
+        status: SCENE_STATUS_SCHEMA,
+        blocks: { type: ARRAY_SCHEMA, items: BLOCK_ITEM_SCHEMA },
         text: { type: STRING_SCHEMA },
         reason: { type: STRING_SCHEMA },
       },
@@ -312,10 +401,10 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         genre: { type: STRING_SCHEMA },
         tone: { type: STRING_SCHEMA },
         language_mode: { type: STRING_SCHEMA },
-        canon: { type: ARRAY_SCHEMA, items: { type: OBJECT_SCHEMA } },
-        characters: { type: ARRAY_SCHEMA, items: { type: OBJECT_SCHEMA } },
-        opening_scene: { type: OBJECT_SCHEMA },
-        style_lock: { type: OBJECT_SCHEMA },
+        canon: { type: ARRAY_SCHEMA, items: CANON_ITEM_SCHEMA },
+        characters: { type: ARRAY_SCHEMA, items: CHARACTER_ITEM_SCHEMA },
+        opening_scene: OPENING_SCENE_SCHEMA,
+        style_lock: STYLE_LOCK_SCHEMA,
         force_new_world: { type: BOOLEAN_SCHEMA },
       },
       required: ["title", "logline"],
