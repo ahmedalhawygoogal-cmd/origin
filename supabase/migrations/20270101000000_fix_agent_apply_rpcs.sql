@@ -96,8 +96,8 @@ begin
         select count(*) + 1 into v_count
         from public.scenes
         where project_id = v_project_id;
-        if v_scene_number > v_count + 1 then
-          v_scene_number := v_count + 1;
+        if v_scene_number > v_count then
+          v_scene_number := v_count;
         end if;
         v_order := v_scene_number - 1;
         update public.scenes
