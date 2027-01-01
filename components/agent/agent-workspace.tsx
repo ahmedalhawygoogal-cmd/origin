@@ -582,6 +582,7 @@ const AgentTurnRow = memo(function AgentTurnRow({
         <div key={entry.id} className="w-full min-w-0 max-w-full">
           <AgentCardView
             card={entry.card}
+            mode={turn.user?.mode ?? followUpMode ?? "free"}
             busyAction={cardBusy[entry.card.id] ?? null}
             errorText={cardErrors[entry.card.id] ?? null}
             onDecide={onDecide}

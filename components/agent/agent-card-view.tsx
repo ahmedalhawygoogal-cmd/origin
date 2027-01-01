@@ -1,39 +1,33 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import {
-  AlertTriangle,
-  ArrowLeft,
   BookMarked,
   Check,
-  CheckCircle2,
   ChevronDown,
-  Clock,
   Copy,
   FilePlus2,
   FilePenLine,
   Globe2,
   KeyRound,
-  Loader2,
-  Pencil,
-  RefreshCw,
   UserPlus,
-  X,
-  XCircle,
 } from "lucide-react";
 import type {
   AgentCard,
   AgentCardAction,
+  AgentMode,
   AgentWriteToolName,
   JsonObject,
   JsonValue,
 } from "@/lib/ai/agent/types";
 import {
-  CARD_STATUS_META,
   TOOL_ARABIC_LABEL,
   getCardApproveLabel,
 } from "@/components/agent/agent-labels";
+import {
+  ApprovalCard,
+  type ApprovalCardStatus,
+} from "@/components/agent/approval-card";
 import { cn } from "@/lib/utils";
 
 const TOOL_ICONS: Record<AgentWriteToolName, typeof FilePlus2> = {
@@ -54,20 +48,6 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const EMPTY_BEFORE_LABEL = "— فارغ —";
-
-type VisualStatus = "pending" | "executing" | "applied" | "rejected" | "failed";
-
-function StatusIcon({ status }: { status: VisualStatus }) {
-  if (status === "executing") {
-    return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />;
-  }
-  if (status === "applied") {
-    return <CheckCircle2 className="agent-check-in h-3.5 w-3.5 shrink-0" />;
-  }
-  if (status === "rejected") return <XCircle className="h-3.5 w-3.5 shrink-0" />;
-  if (status === "failed") return <AlertTriangle className="h-3.5 w-3.5 shrink-0" />;
-  return <Clock className="h-3.5 w-3.5 shrink-0" />;
-}
 
 function getCreatedWorldId(card: AgentCard): string | null {
   if (card.status !== "applied" || card.tool !== "create_world" || !card.result) {
@@ -138,19 +118,7 @@ function renderPreviewBlocks(value: JsonValue | undefined): string {
     .join("\n");
 }
 
-function isCreationCard(card: AgentCard): boolean {
-  if (card.tool === "create_scene" || card.tool === "create_world") return true;
-  if (card.tool === "upsert_character") {
-    return !readString(card.payload.character_id);
-  }
-  if (card.tool === "upsert_world_rule") {
-    return !readString(card.payload.rule_id);
-  }
-  if (card.tool === "upsert_secret") {
-    return !readString(card.payload.secret_id);
-  }
-  return false;
-}
+
 
 interface ScenePreviewData {
   title: string;
@@ -556,12 +524,13 @@ function WorldPreviewBody({ data }: { data: WorldPreviewData }) {
 
 export const AgentCardView = memo(function AgentCardView({
   card,
+  mode = "free",
   busyAction,
   errorText,
   onDecide,
-  onRequestEdit,
 }: {
   card: AgentCard;
+  mode?: AgentMode;
   busyAction: AgentCardAction | null;
   errorText?: string | null;
   onDecide: (cardId: string, action: AgentCardAction) => Promise<boolean>;
@@ -571,23 +540,17 @@ export const AgentCardView = memo(function AgentCardView({
   const createdWorldId = getCreatedWorldId(card);
   const editedSceneHref = getEditedSceneHref(card);
   const isApplying = busyAction !== null;
-  const visualStatus: VisualStatus = isApplying
-    ? "executing"
-    : card.status === "pending" && errorText
-      ? "failed"
-      : card.status;
-  const statusMeta =
-    visualStatus === "executing"
-      ? {
-          label: "جارٍ التنفيذ",
-          className: CARD_STATUS_META.pending.className,
-        }
-      : CARD_STATUS_META[visualStatus];
-  const showError = visualStatus === "failed";
-  const showPendingActions = card.status === "pending" && !errorText;
-  const canRetry = card.status === "pending" || card.status === "failed";
 
-  const isCreation = isCreationCard(card);
+  const approvalStatus: ApprovalCardStatus = isApplying
+    ? "loading"
+    : card.status === "applied"
+      ? "approved"
+      : card.status === "rejected"
+        ? "dismissed"
+        : card.status === "failed" || Boolean(errorText)
+          ? "failed"
+          : "pending";
+
   const isPreviewTool =
     card.tool === "create_scene" || card.tool === "create_world";
   const scenePreview =
@@ -596,9 +559,6 @@ export const AgentCardView = memo(function AgentCardView({
     card.tool === "create_world" ? buildWorldPreview(card.payload) : null;
   const hasBody = Boolean(card.diff) || isPreviewTool;
 
-  // Auto-collapse once decided: a manual toggle only applies to the status
-  // it was made under, so a settled card starts collapsed again without an
-  // effect, while the 1-tap toggle still works afterwards.
   const isSettled = card.status === "applied" || card.status === "rejected";
   const defaultExpanded = hasBody && card.status === "pending" && !isPreviewTool;
   const [expandedState, setExpandedState] = useState<{
@@ -648,287 +608,150 @@ export const AgentCardView = memo(function AgentCardView({
   }
 
   const approveLabel = getCardApproveLabel(card.tool);
+  const openHref =
+    editedSceneHref ?? (createdWorldId ? `/p/${createdWorldId}/script` : null);
+  const openLabel = editedSceneHref ? "افتح" : "افتح";
+  const resolvedError =
+    errorText ||
+    (card.status === "failed" ? card.error : null) ||
+    "تعذّر تنفيذ هذه البطاقة. حاول مرة أخرى.";
 
-  return (
-    <article
-      dir="rtl"
-      className="agent-card-enter relative w-full min-w-0 max-w-full overflow-hidden break-words rounded-2xl border border-[var(--mode-border)] bg-surface p-4 shadow-xs"
-    >
-      {/* Mode accent stripe + subtle top tint (no blur or backdrop filter) */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-1"
-        style={{
-          background: "linear-gradient(to left, var(--mode-accent), transparent)",
-        }}
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-24"
-        style={{
-          background: "linear-gradient(180deg, var(--mode-soft), transparent)",
-        }}
-      />
-
-      <div className="relative">
-        {/* Header: tool type + change kind + real execution status */}
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-line pb-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[var(--mode-soft)] text-[var(--mode-text)]">
-              <Icon className="h-4 w-4" />
-            </span>
-            <span className="truncate text-[12px] font-semibold text-muted">
-              {TOOL_ARABIC_LABEL[card.tool]}
-            </span>
-            <span
-              className={cn(
-                "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10.5px] font-semibold leading-none",
-                isCreation
-                  ? "border-[var(--mode-border)] bg-[var(--mode-soft)] text-[var(--mode-text)]"
-                  : "border-line bg-paper-2 text-ink-soft",
-              )}
-            >
-              {isCreation ? "+ جديد" : "~ تعديل"}
-            </span>
-          </div>
-
-          <span
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors duration-200",
-              statusMeta.className,
-            )}
-          >
-            <StatusIcon status={visualStatus} />
-            <span>{statusMeta.label}</span>
-          </span>
-        </div>
-
-        {/* Title & description */}
-        <div className="mt-3 space-y-1.5">
-          <h3
-            dir="auto"
-            className="bidi break-words text-[15px] font-bold leading-snug text-ink"
-          >
-            {card.title || TOOL_ARABIC_LABEL[card.tool]}
-          </h3>
-          {card.summary ? (
-            <p
+  const detailContent = expanded ? (
+    card.diff ? (
+      <div className="space-y-1.5">
+        {card.diff.label ? (
+          <p className="text-[11px] font-semibold text-muted">{card.diff.label}</p>
+        ) : null}
+        <div className="grid gap-2 md:grid-cols-2">
+          <div className="rounded-xl border border-line bg-paper-2/60 p-2.5">
+            <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-danger">
+              <span>قبل</span>
+            </div>
+            <pre
               dir="auto"
-              className="bidi break-words text-[13.5px] leading-[1.75] text-ink-soft"
+              className="bidi max-h-52 overflow-y-auto whitespace-pre-wrap break-words font-sans text-[12px] leading-relaxed text-ink-soft"
             >
-              {card.summary}
-            </p>
-          ) : null}
+              {card.diff.before.trim() || EMPTY_BEFORE_LABEL}
+            </pre>
+          </div>
+
+          <div className="rounded-xl border border-line bg-paper p-2.5">
+            <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-ok">
+              <span>بعد</span>
+            </div>
+            <pre
+              dir="auto"
+              className="bidi max-h-52 overflow-y-auto whitespace-pre-wrap break-words font-sans text-[12px] leading-relaxed text-ink"
+            >
+              {card.diff.after.trim() || EMPTY_BEFORE_LABEL}
+            </pre>
+          </div>
         </div>
+      </div>
+    ) : scenePreview ? (
+      <ScenePreviewBody data={scenePreview} />
+    ) : worldPreview ? (
+      <WorldPreviewBody data={worldPreview} />
+    ) : null
+  ) : null;
 
-        {/* Collapsible body: rich preview for creations, diff for updates */}
-        {hasBody ? (
-          <div className="mt-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+  const bodyBlock = hasBody ? (
+    isSettled ? (
+      expanded ? (
+        <div className="space-y-2">
+          {copyText ? (
+            <div className="flex justify-end">
               <button
                 type="button"
-                aria-expanded={expanded}
-                onClick={toggleExpanded}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--mode-border)] bg-[var(--mode-soft)] px-3 text-[12px] font-semibold text-[var(--mode-text)] transition-colors hover:bg-[var(--mode-soft-hover)] active:scale-[0.98]"
+                onClick={() => void handleCopy()}
+                aria-label="نسخ النص المقترح"
+                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 text-[11px] font-semibold text-ink-soft transition-colors hover:text-ink"
               >
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 shrink-0",
-                    expanded && "rotate-180",
-                  )}
-                />
-                <span>{expanded ? "إخفاء التفاصيل" : "عرض التفاصيل"}</span>
+                {copied ? (
+                  <Check className="h-3 w-3 shrink-0 text-ok" />
+                ) : (
+                  <Copy className="h-3 w-3 shrink-0" />
+                )}
+                <span>{copied ? "تم النسخ" : "نسخ"}</span>
               </button>
-
-              {expanded && copyText ? (
-                <button
-                  type="button"
-                  onClick={() => void handleCopy()}
-                  aria-label="نسخ النص المقترح"
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3 text-[11.5px] font-semibold text-ink-soft transition-colors hover:border-[var(--mode-border)] hover:text-[var(--mode-text)] active:scale-[0.98]"
-                >
-                  {copied ? (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-ok" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 shrink-0" />
-                  )}
-                  <span>{copied ? "تم النسخ" : "نسخ"}</span>
-                </button>
-              ) : null}
             </div>
-
-            {expanded ? (
-              card.diff ? (
-                <div className="space-y-1.5">
-                  {card.diff.label ? (
-                    <p className="text-[11px] font-semibold text-muted">
-                      {card.diff.label}
-                    </p>
-                  ) : null}
-                  <div className="grid gap-2 md:grid-cols-2">
-                    <div className="rounded-xl border border-line bg-paper-2/60 p-2.5">
-                      <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-danger">
-                        <span>قبل</span>
-                      </div>
-                      <pre
-                        dir="auto"
-                        className="bidi max-h-52 overflow-y-auto whitespace-pre-wrap break-words font-sans text-[12px] leading-relaxed text-ink-soft"
-                      >
-                        {card.diff.before.trim() || EMPTY_BEFORE_LABEL}
-                      </pre>
-                    </div>
-
-                    <div className="rounded-xl border border-line bg-paper p-2.5">
-                      <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-ok">
-                        <span>بعد</span>
-                      </div>
-                      <pre
-                        dir="auto"
-                        className="bidi max-h-52 overflow-y-auto whitespace-pre-wrap break-words font-sans text-[12px] leading-relaxed text-ink"
-                      >
-                        {card.diff.after.trim() || EMPTY_BEFORE_LABEL}
-                      </pre>
-                    </div>
-                  </div>
-                </div>
-              ) : scenePreview ? (
-                <ScenePreviewBody data={scenePreview} />
-              ) : worldPreview ? (
-                <WorldPreviewBody data={worldPreview} />
-              ) : null
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* Failed state: clear error + retry */}
-        {showError ? (
-          <div
-            className="mt-3 rounded-xl border border-danger/25 bg-danger/10 px-3 py-2.5"
-            role="alert"
+          ) : null}
+          {detailContent}
+        </div>
+      ) : null
+    ) : (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={toggleExpanded}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-paper-2/60 px-3 text-[11.5px] font-semibold text-ink-soft transition-colors hover:text-ink active:scale-[0.98]"
           >
-            <div className="flex items-start gap-2 text-[12px] font-semibold leading-relaxed text-danger">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span className="bidi min-w-0 break-words">
-                {errorText ||
-                  (card.status === "failed" ? card.error : null) ||
-                  "تعذّر تنفيذ هذه البطاقة. حاول مرة أخرى."}
-              </span>
-            </div>
-            {canRetry ? (
-              <button
-                type="button"
-                disabled={isApplying}
-                onClick={() => {
-                  void onDecide(card.id, "approve");
-                }}
-                className="mt-2.5 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-danger/30 bg-surface px-3 text-[12px] font-semibold text-danger transition-colors hover:bg-paper-2 active:scale-[0.98] disabled:opacity-60"
-              >
-                <RefreshCw className="h-3.5 w-3.5 shrink-0" />
-                <span>إعادة المحاولة</span>
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+            <ChevronDown
+              className={cn(
+                "h-3.5 w-3.5 shrink-0 transition-transform",
+                expanded && "rotate-180",
+              )}
+            />
+            <span>{expanded ? "إخفاء التفاصيل" : "عرض التفاصيل"}</span>
+          </button>
 
-        {/* Retrying a card that already failed: keep execution visible */}
-        {isApplying && card.status !== "pending" ? (
-          <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--mode-border)] bg-[var(--mode-soft)] px-3 py-2 text-[12px] font-semibold text-[var(--mode-text)]">
-            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-            <span>جارٍ التنفيذ…</span>
-          </div>
-        ) : null}
-
-        {/* Pending actions: mode-accent primary + calm secondary row */}
-        {showPendingActions ? (
-          <div className="mt-3.5 space-y-2 border-t border-line pt-3">
+          {expanded && copyText ? (
             <button
               type="button"
-              disabled={isApplying}
-              onClick={() => {
-                void onDecide(card.id, "approve");
-              }}
-              className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--mode-accent)] px-3.5 text-[12.5px] font-semibold text-[var(--mode-accent-fg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
+              onClick={() => void handleCopy()}
+              aria-label="نسخ النص المقترح"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3 text-[11.5px] font-semibold text-ink-soft transition-colors hover:text-ink active:scale-[0.98]"
             >
-              {busyAction === "approve" ? (
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              {copied ? (
+                <Check className="h-3.5 w-3.5 shrink-0 text-ok" />
               ) : (
-                <Check className="h-4 w-4 shrink-0" />
+                <Copy className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>{approveLabel}</span>
+              <span>{copied ? "تم النسخ" : "نسخ"}</span>
             </button>
-
-            <div className="flex items-center gap-2">
-              {onRequestEdit ? (
-                <button
-                  type="button"
-                  disabled={isApplying}
-                  onClick={() => onRequestEdit(card)}
-                  className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--mode-border)] bg-[var(--mode-soft)] px-3 text-[12px] font-semibold text-[var(--mode-text)] transition-colors hover:bg-[var(--mode-soft-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
-                >
-                  <Pencil className="h-3.5 w-3.5 shrink-0" />
-                  <span>طلب تعديل</span>
-                </button>
-              ) : null}
-
-              <button
-                type="button"
-                disabled={isApplying}
-                onClick={() => {
-                  void onDecide(card.id, "reject");
-                }}
-                className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-transparent px-3.5 text-[12.5px] font-semibold text-ink-soft transition-colors hover:bg-paper-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
-              >
-                {busyAction === "reject" ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                ) : (
-                  <X className="h-4 w-4 shrink-0" />
-                )}
-                <span>تجاهل</span>
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Applied confirmation: shown only after the server confirms success */}
-        {card.status === "applied" ? (
-          <div className="agent-msg-enter mt-3 flex items-center gap-2 rounded-xl border border-ok/20 bg-ok/10 px-3 py-2 text-[12px] font-semibold text-ok">
-            <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ok/15">
-              <Check className="agent-check-in h-3 w-3" />
-            </span>
-            <span>
-              {card.tool === "upsert_secret"
-                ? "تم حفظ السر. لا توجد شاشة مخصصة للأسرار بعد؛ يمكن للوكيل قراءته في المحادثات القادمة."
-                : "تم التنفيذ وحُفظ التغيير في القصة."}
-            </span>
-          </div>
-        ) : null}
-
-        {/* Open the scene created or edited by this card */}
-        {editedSceneHref ? (
-          <div className="mt-3">
-            <Link
-              href={editedSceneHref}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--mode-accent)] px-4 text-[13px] font-semibold text-[var(--mode-accent-fg)] transition-opacity hover:opacity-90 active:scale-[0.98]"
-            >
-              <span>افتح المشهد</span>
-              <ArrowLeft className="h-4 w-4 shrink-0" />
-            </Link>
-          </div>
-        ) : null}
-
-        {/* Open newly created world CTA */}
-        {createdWorldId ? (
-          <div className="mt-3">
-            <Link
-              href={`/p/${createdWorldId}/script`}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--mode-accent)] px-4 text-[13px] font-semibold text-[var(--mode-accent-fg)] transition-opacity hover:opacity-90 active:scale-[0.98]"
-            >
-              <span>فتح العالم الجديد</span>
-              <ArrowLeft className="h-4 w-4 shrink-0" />
-            </Link>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
+        {detailContent}
       </div>
-    </article>
+    )
+  ) : null;
+
+  const detailsToggle =
+    isSettled && hasBody ? (
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={toggleExpanded}
+        className="inline-flex h-8 items-center justify-center rounded-[10px] border border-line bg-surface px-2.5 text-[11px] font-bold text-muted transition-colors hover:bg-paper-2 hover:text-ink"
+      >
+        {expanded ? "إخفاء" : "التفاصيل"}
+      </button>
+    ) : null;
+
+  return (
+    <ApprovalCard
+      mode={mode}
+      title={card.title || TOOL_ARABIC_LABEL[card.tool]}
+      subtitle={card.summary || TOOL_ARABIC_LABEL[card.tool]}
+      status={approvalStatus}
+      primaryLabel={approveLabel}
+      icon={<Icon className="h-[18px] w-[18px]" />}
+      errorText={approvalStatus === "failed" ? resolvedError : null}
+      openHref={openHref}
+      openLabel={openLabel}
+      note={
+        card.status === "applied" && card.tool === "upsert_secret"
+          ? "تم حفظ السر. يمكن للوكيل قراءته في المحادثات القادمة."
+          : undefined
+      }
+      detailsToggle={detailsToggle}
+      onApprove={() => onDecide(card.id, "approve")}
+      onDismiss={() => onDecide(card.id, "reject")}
+      onRetry={() => onDecide(card.id, "approve")}
+    >
+      {bodyBlock}
+    </ApprovalCard>
   );
 });

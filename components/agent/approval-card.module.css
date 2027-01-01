@@ -1,0 +1,710 @@
+.root {
+  --ac-surface: #fffdf8;
+  --ac-soft: #f2ece1;
+  --ac-hair: rgba(27, 23, 19, 0.09);
+  --ac-hair-2: rgba(27, 23, 19, 0.17);
+  --ac-ink: #1b1713;
+  --ac-muted: #766d61;
+  --ac-ok: #1b7249;
+  --ac-ok-soft: rgba(27, 114, 73, 0.12);
+  --ac-btn-fg: #fffdf8;
+  --ac-ok-fg: #ffffff;
+  --ac-danger: #b84232;
+  --ac-danger-soft: rgba(184, 66, 50, 0.1);
+  --ac-danger-bd: rgba(184, 66, 50, 0.28);
+  --ac-shadow:
+    0 14px 34px -14px rgba(27, 23, 19, 0.16),
+    0 2px 6px rgba(27, 23, 19, 0.04);
+
+  --c-free: #b8862d;
+  --c-gap: #b84232;
+  --c-opp: #8a2e46;
+  --c-whatif: #405c99;
+  --c-reader: #227063;
+  --c-manga: #1b1713;
+  --ac: var(--c-free);
+
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  direction: rtl;
+}
+
+.root[data-theme="dark"] {
+  --ac-surface: #1b1917;
+  --ac-soft: #25221e;
+  --ac-hair: rgba(243, 237, 227, 0.09);
+  --ac-hair-2: rgba(243, 237, 227, 0.18);
+  --ac-ink: #f3ede3;
+  --ac-muted: #9d9386;
+  --ac-ok: #55c993;
+  --ac-ok-soft: rgba(85, 201, 147, 0.16);
+  --ac-btn-fg: #141312;
+  --ac-ok-fg: #0e1b15;
+  --ac-danger: #ec7d6e;
+  --ac-danger-soft: rgba(236, 125, 110, 0.12);
+  --ac-danger-bd: rgba(236, 125, 110, 0.3);
+  --ac-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.62);
+
+  --c-free: #e4b55c;
+  --c-gap: #ec7d6e;
+  --c-opp: #e27a94;
+  --c-whatif: #8faef0;
+  --c-reader: #63cbb8;
+  --c-manga: #f3ede3;
+}
+
+.root[data-mode="free"] {
+  --ac: var(--c-free);
+}
+.root[data-mode="gap"] {
+  --ac: var(--c-gap);
+}
+.root[data-mode="opp"] {
+  --ac: var(--c-opp);
+}
+.root[data-mode="whatif"] {
+  --ac: var(--c-whatif);
+}
+.root[data-mode="reader"] {
+  --ac: var(--c-reader);
+}
+.root[data-mode="manga"] {
+  --ac: var(--c-manga);
+}
+
+/* Pending / Loading Card */
+.card {
+  background: var(--ac-surface);
+  border: 1px solid var(--ac-hair);
+  border-radius: 24px;
+  padding: 19px 19px 18px;
+  box-shadow: var(--ac-shadow);
+  position: relative;
+  overflow: hidden;
+  color: var(--ac-ink);
+  transition:
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease,
+    border-color 0.28s ease,
+    box-shadow 0.35s ease,
+    filter 0.3s ease;
+  animation: cardEnter 0.34s cubic-bezier(0.2, 1.25, 0.4, 1) both;
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.prog {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  height: 3px;
+  width: 0%;
+  background: var(--ac);
+  box-shadow: 0 0 10px var(--ac);
+  border-radius: 99px;
+  pointer-events: none;
+}
+
+.isLoading .prog {
+  animation: progRun 0.54s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+@keyframes progRun {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 22%,
+    color-mix(in srgb, var(--ac) 24%, transparent) 50%,
+    transparent 78%
+  );
+  transform: translateX(130%);
+  pointer-events: none;
+}
+
+.shimmer::after {
+  animation: sweep 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(130%);
+  }
+  to {
+    transform: translateX(-130%);
+  }
+}
+
+.glow {
+  position: absolute;
+  top: -42px;
+  inset-inline-start: -42px;
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ac) 18%, transparent) 0%,
+    transparent 72%
+  );
+  pointer-events: none;
+  transition: background 0.3s ease;
+}
+
+.rail {
+  position: absolute;
+  inset-block: 16px;
+  inset-inline-start: 0;
+  width: 3.5px;
+  border-radius: 99px;
+  background: var(--ac);
+  transition: background 0.25s ease;
+  pointer-events: none;
+}
+
+.cardHead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cardId {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.orb {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--ac) 14%, transparent);
+  color: var(--ac);
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--ac) 22%, transparent);
+  transition:
+    transform 0.3s cubic-bezier(0.2, 1.6, 0.4, 1),
+    background 0.25s ease,
+    color 0.25s ease;
+}
+
+.card:hover .orb {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+.titleWrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ac-ink);
+  word-break: break-word;
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ac-muted);
+  word-break: break-word;
+}
+
+.headRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.muteBtn {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ac-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.muteBtn:hover {
+  background: var(--ac-soft);
+  color: var(--ac-ink);
+}
+
+.muteBtn:active {
+  transform: scale(0.9);
+}
+
+.muteBtnOff {
+  opacity: 0.55;
+}
+
+.badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ac-soft);
+  color: var(--ac-muted);
+  white-space: nowrap;
+  transition: all 0.22s ease;
+}
+
+.isLoading .badge {
+  background: color-mix(in srgb, var(--ac) 14%, var(--ac-soft));
+  color: var(--ac);
+}
+
+.badgeFailed {
+  background: var(--ac-danger-soft);
+  color: var(--ac-danger);
+}
+
+.body {
+  position: relative;
+  margin-top: 14px;
+}
+
+.errorBox {
+  position: relative;
+  margin-top: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--ac-danger-bd);
+  background: var(--ac-danger-soft);
+  padding: 10px 12px;
+  color: var(--ac-danger);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.errorRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.retryBtn {
+  margin-top: 8px;
+  appearance: none;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--ac-danger-bd);
+  background: var(--ac-surface);
+  color: var(--ac-danger);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.15s ease;
+}
+
+.retryBtn:hover:not(:disabled) {
+  background: var(--ac-soft);
+}
+
+.retryBtn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.retryBtn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Tactile 2-button footer */
+.actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.btnApprove {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  height: 46px;
+  border: none;
+  border-radius: 15px;
+  background: var(--ac);
+  color: var(--ac-btn-fg);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow:
+    0 10px 22px -10px color-mix(in srgb, var(--ac) 85%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition:
+    transform 0.18s cubic-bezier(0.2, 1.6, 0.4, 1),
+    box-shadow 0.22s ease,
+    opacity 0.15s ease;
+}
+
+.btnApprove:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 14px 26px -10px color-mix(in srgb, var(--ac) 95%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.btnApprove:active:not(:disabled) {
+  transform: scale(0.94);
+  box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--ac) 70%, transparent);
+}
+
+.btnApprove:disabled {
+  cursor: wait;
+  opacity: 0.92;
+}
+
+.btnIco {
+  display: inline-flex;
+  transition: transform 0.22s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.btnApprove:hover:not(:disabled) .btnIco {
+  transform: scale(1.15) rotate(-8deg);
+}
+
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  transform: scale(0);
+  animation: rip 0.58s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes rip {
+  to {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+
+.btnDismiss {
+  appearance: none;
+  height: 46px;
+  padding: 0 17px;
+  border-radius: 15px;
+  border: 1px solid var(--ac-hair);
+  background: transparent;
+  color: var(--ac-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.18s ease;
+}
+
+.btnDismiss:hover:not(:disabled) {
+  color: var(--ac-ink);
+  background: var(--ac-soft);
+  border-color: var(--ac-hair-2);
+}
+
+.btnDismiss:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.btnDismiss:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.spin {
+  width: 15px;
+  height: 15px;
+  border: 2.2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: sp 0.55s linear infinite;
+}
+
+@keyframes sp {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Exit animations */
+.exitApprove {
+  transform: scale(0.92) translateY(-8px);
+  opacity: 0;
+}
+
+.exitDismiss {
+  transform: translateX(-34px) rotate(-1.5deg) scale(0.95);
+  opacity: 0;
+  filter: grayscale(1);
+}
+
+/* Collapsed Strips */
+.stripWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 18px;
+  border: 1px solid var(--ac-hair);
+  background: var(--ac-surface);
+  color: var(--ac-ink);
+  position: relative;
+  overflow: hidden;
+}
+
+.isApproved {
+  border-color: color-mix(in srgb, var(--ac-ok) 40%, var(--ac-hair));
+  background: linear-gradient(to left, var(--ac-ok-soft), var(--ac-surface) 62%);
+  box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--ac-ok) 45%, transparent);
+  animation: popBounce 0.42s cubic-bezier(0.2, 1.45, 0.38, 1) both;
+}
+
+.isApproved::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(85, 201, 147, 0.18) 50%,
+    transparent 75%
+  );
+  transform: translateX(120%);
+  animation: sweep 0.8s 0.05s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes popBounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.isDismissed {
+  border-style: dashed;
+  border-color: var(--ac-hair-2);
+  background: transparent;
+  opacity: 0.68;
+  animation: ashSettle 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes ashSettle {
+  0% {
+    opacity: 0.15;
+    transform: translateX(16px) scale(0.96);
+  }
+  100% {
+    opacity: 0.68;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.sLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sTitle {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.sSub {
+  font-size: 11px;
+  color: var(--ac-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sIco {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.isApproved .sIco {
+  background: var(--ac-ok);
+  color: var(--ac-ok-fg);
+  box-shadow: 0 0 0 5px var(--ac-ok-soft);
+}
+
+.isDismissed .sIco {
+  background: var(--ac-soft);
+  color: var(--ac-muted);
+}
+
+.checkPath {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  animation: drawCheck 0.38s 0.14s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes drawCheck {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.sBtns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+}
+
+.mini {
+  appearance: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ac-hair);
+  background: var(--ac-surface);
+  color: var(--ac-ink);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.mini:hover {
+  background: var(--ac-soft);
+}
+
+.mini:active {
+  transform: scale(0.92);
+}
+
+.miniGhost {
+  background: transparent;
+  color: var(--ac-muted);
+}
+
+.note {
+  margin: 0;
+  padding: 0 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ac-muted);
+}
+
+.detailsPanel {
+  border-radius: 16px;
+  border: 1px solid var(--ac-hair);
+  background: var(--ac-surface);
+  padding: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .isApproved,
+  .isApproved::after,
+  .isDismissed,
+  .shimmer::after,
+  .isLoading .prog,
+  .checkPath,
+  .ripple {
+    animation: none !important;
+  }
+
+  .card,
+  .orb,
+  .btnApprove,
+  .btnDismiss,
+  .mini,
+  .muteBtn {
+    transition: none !important;
+  }
+
+  .checkPath {
+    stroke-dashoffset: 0;
+  }
+}

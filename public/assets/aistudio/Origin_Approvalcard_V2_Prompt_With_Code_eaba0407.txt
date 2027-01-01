@@ -1,0 +1,1065 @@
+# Origin — Approval Card 2.0 (Prompt With Reference Code)
+
+Implement **Approval Card 2.0** inside Origin (`/agent`) matching the exact visual craft, motion physics, button feedback, 3 states, light/dark tokens, and unique per-mode Canvas particle effects shown in the reference HTML code below.
+
+## Strict Implementation Rules
+- Direction: strictly RTL (`dir="rtl"`), font `IBM Plex Sans Arabic`.
+- Reuse Origin's existing theme tokens and Tailwind/CSS setup; do NOT install heavy animation libraries (pure CSS keyframes + lightweight HTML5 `<canvas>` overlay + optional Web Audio API click/chime with mute toggle).
+- Match all 6 mode accent colors & particle behaviors:
+  1. `free` (الحر): Light `#B8862D` / Dark `#E4B55C` — warm golden sparks floating upward.
+  2. `gap` (ثغرات): Light `#B84232` / Dark `#EC7D6E` — sharp geometric diamond shards.
+  3. `opp` (الخصم): Light `#8A2E46` / Dark `#E27A94` — angled crimson/ink shards.
+  4. `whatif` (ماذا لو): Light `#405C99` / Dark `#8FAEF0` — dual-fork starlight particles.
+  5. `reader` (القارئ): Light `#227063` / Dark `#63CBB8` — calm concentric ripple waves + soft dots.
+  6. `manga` (مانجا): Light `#1B1713` / Dark `#F3EDE3` — crisp ink speed-line impact rays.
+- Keep the exact 3 states (`pending` -> `loading` -> `approved` / `dismissed`):
+  - Pending: rounded card (`24px`), hairline border, vertical accent rail, soft corner glow, icon orb, short title/subtitle, status pill, top progress bar (`3px`) & diagonal shimmer on load, and ONLY 2 tactile buttons (`اعتماد` with click ripple/lift/press scale + quiet `تجاهل`).
+  - Approved: scale/fade exit as mode-specific Canvas particle burst + shockwave ring fires -> spring bounce into sleek 1-line confirmation strip (`تم الاعتماد` + animated SVG checkmark draw + `تراجع` + `افتح`).
+  - Dismissed: smooth horizontal slide with desaturation -> calm muted dashed-border 1-line strip (`تم التجاهل` + `استرجاع`).
+- Respect `prefers-reduced-motion` (skip particle bursts/shake when reduced motion is enabled).
+- Keep the component clean & reusable with props: `mode`, `title`, `subtitle`, `status`, `primaryLabel`, `children`, `onApprove`, `onDismiss`, `onUndo`, `onOpen`.
+
+====================================================================
+REFERENCE CODE (Complete Final Prototype — HTML / CSS / JS)
+====================================================================
+
+&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ar&quot; dir=&quot;rtl&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot; /&gt;
+&lt;title&gt;Origin — مختبر حركة الكروت (النسخة النهائية)&lt;/title&gt;
+&lt;link rel=&quot;preconnect&quot; href=&quot;https://fonts.googleapis.com&quot;&gt;
+&lt;link rel=&quot;preconnect&quot; href=&quot;https://fonts.gstatic.com&quot; crossorigin&gt;
+&lt;link href=&quot;https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;600;700&amp;display=swap&quot; rel=&quot;stylesheet&quot;&gt;
+&lt;style&gt;
+  :root {
+    --bg: #FAF7F2;
+    --surface: #FFFDF8;
+    --soft: #F2ECE1;
+    --hair: rgba(27, 23, 19, 0.09);
+    --hair-2: rgba(27, 23, 19, 0.17);
+    --ink: #1B1713;
+    --muted: #766D61;
+    --ok: #1B7249;
+    --ok-soft: rgba(27, 114, 73, 0.12);
+
+    --c-free: #B8862D;
+    --c-gap: #B84232;
+    --c-opp: #8A2E46;
+    --c-whatif: #405C99;
+    --c-reader: #227063;
+    --c-manga: #1B1713;
+  }
+
+  html.dark {
+    --bg: #12110F;
+    --surface: #1B1917;
+    --soft: #25221E;
+    --hair: rgba(243, 237, 227, 0.09);
+    --hair-2: rgba(243, 237, 227, 0.18);
+    --ink: #F3EDE3;
+    --muted: #9D9386;
+    --ok: #55C993;
+    --ok-soft: rgba(85, 201, 147, 0.16);
+
+    --c-free: #E4B55C;
+    --c-gap: #EC7D6E;
+    --c-opp: #E27A94;
+    --c-whatif: #8FAEF0;
+    --c-reader: #63CBB8;
+    --c-manga: #F3EDE3;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background .25s ease, color .25s ease;
+    overflow-x: hidden;
+  }
+
+  #fx {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 22px 16px 68px;
+  }
+
+  /* Header */
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    gap: 10px;
+  }
+  .top h1 {
+    margin: 0;
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+  .top p {
+    margin: 1px 0 0;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .top-btns { display: flex; gap: 6px; }
+  .pill {
+    border: 1px solid var(--hair);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform .12s ease, background .15s ease, border-color .15s ease;
+  }
+  .pill:hover { background: var(--soft); border-color: var(--hair-2); }
+  .pill:active { transform: scale(.93); }
+  .pill.is-off { color: var(--muted); opacity: .7; }
+
+  /* Mode Palette */
+  .palette {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+  .swatch {
+    border: 1px solid var(--hair);
+    background: var(--surface);
+    color: var(--muted);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 9px 4px;
+    border-radius: 13px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    transition: transform .2s cubic-bezier(.2,1.5,.4,1), border-color .2s, box-shadow .2s, color .2s;
+  }
+  .swatch .dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    transition: transform .24s cubic-bezier(.2,1.7,.4,1), box-shadow .2s;
+  }
+  .swatch:hover { transform: translateY(-1px); }
+  .swatch.active {
+    border-color: var(--ink);
+    color: var(--ink);
+    box-shadow: 0 8px 18px -10px rgba(0,0,0,0.28);
+    transform: translateY(-2.5px);
+  }
+  .swatch.active .dot {
+    transform: scale(1.24);
+    box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 14%, transparent);
+  }
+
+  .sec-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 22px 2px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .fx-tag {
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--ink);
+    border: 1px solid var(--hair);
+  }
+
+  /* =========================================================
+     MASTER INTERACTIVE CARD
+     ========================================================= */
+  .stage {
+    --ac: var(--c-free);
+    min-height: 196px;
+    position: relative;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    border-radius: 24px;
+    padding: 19px 19px 18px;
+    box-shadow: 0 14px 34px -14px rgba(27, 23, 19, 0.16), 0 2px 6px rgba(27, 23, 19, 0.04);
+    position: relative;
+    overflow: hidden;
+    transition:
+      transform .4s cubic-bezier(.22, 1, .36, 1),
+      opacity .3s ease,
+      border-color .28s ease,
+      box-shadow .35s ease;
+    animation: cardEnter .34s cubic-bezier(.2, 1.25, .4, 1) both;
+  }
+  html.dark .card {
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.62);
+  }
+  @keyframes cardEnter {
+    from { opacity: 0; transform: translateY(10px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* Top loading progress line */
+  .prog {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    height: 3px;
+    width: 0%;
+    background: var(--ac);
+    box-shadow: 0 0 10px var(--ac);
+    border-radius: 99px;
+  }
+  .card.is-loading .prog {
+    animation: progRun .54s cubic-bezier(.2,.7,.2,1) forwards;
+  }
+  @keyframes progRun {
+    from { width: 0%; }
+    to { width: 100%; }
+  }
+
+  /* Diagonal shimmer */
+  .card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(112deg, transparent 22%, color-mix(in srgb, var(--ac) 24%, transparent) 50%, transparent 78%);
+    transform: translateX(130%);
+    pointer-events: none;
+  }
+  .card.shimmer::after {
+    animation: sweep .7s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+  @keyframes sweep {
+    from { transform: translateX(130%); }
+    to { transform: translateX(-130%); }
+  }
+
+  /* Ambient tinted corner glow */
+  .glow {
+    position: absolute;
+    top: -42px;
+    inset-inline-start: -42px;
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ac) 14%, transparent);
+    filter: blur(24px);
+    pointer-events: none;
+    transition: background .3s ease;
+  }
+
+  /* Accent side rail */
+  .rail {
+    position: absolute;
+    inset-block: 16px;
+    inset-inline-start: 0;
+    width: 3.5px;
+    border-radius: 99px;
+    background: var(--ac);
+    transition: background .25s ease;
+  }
+
+  .card-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .card-id {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .orb {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--ac) 14%, transparent);
+    color: var(--ac);
+    display: grid;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, var(--ac) 22%, transparent);
+    transition: transform .3s cubic-bezier(.2,1.6,.4,1), background .25s ease, color .25s ease;
+  }
+  .card:hover .orb { transform: rotate(-6deg) scale(1.06); }
+  .card-id .t1 { font-size: 14px; font-weight: 700; line-height: 1.25; }
+  .card-id .t2 { font-size: 11px; color: var(--muted); }
+  .badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--muted);
+    transition: all .22s ease;
+  }
+  .card.is-loading .badge {
+    background: color-mix(in srgb, var(--ac) 14%, var(--soft));
+    color: var(--ac);
+  }
+
+  /* Pure visual skeleton bars (no prose clutter) */
+  .skel {
+    position: relative;
+    display: grid;
+    gap: 9px;
+    margin-bottom: 18px;
+  }
+  .bar {
+    height: 10px;
+    border-radius: 99px;
+    background: var(--soft);
+    position: relative;
+    overflow: hidden;
+  }
+  .bar.w1 { width: 90%; background: color-mix(in srgb, var(--ac) 20%, var(--soft)); }
+  .bar.w2 { width: 64%; }
+  .card.is-loading .bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.52), transparent);
+    animation: skelSlide .85s ease-in-out infinite;
+  }
+  html.dark .card.is-loading .bar::after {
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.14), transparent);
+  }
+  @keyframes skelSlide {
+    from { transform: translateX(100%); }
+    to { transform: translateX(-100%); }
+  }
+
+  /* Actions */
+  .actions {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn-approve {
+    position: relative;
+    overflow: hidden;
+    flex: 1;
+    height: 46px;
+    border: none;
+    border-radius: 15px;
+    background: var(--ac);
+    color: #FFFDF8;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow:
+      0 10px 22px -10px color-mix(in srgb, var(--ac) 85%, transparent),
+      inset 0 1px 0 rgba(255,255,255,0.22);
+    transition: transform .18s cubic-bezier(.2,1.6,.4,1), box-shadow .22s ease, opacity .15s;
+  }
+  html.dark .btn-approve { color: #141312; }
+  .btn-approve:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 14px 26px -10px color-mix(in srgb, var(--ac) 95%, transparent),
+      inset 0 1px 0 rgba(255,255,255,0.28);
+  }
+  .btn-approve:active { transform: scale(.94); box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--ac) 70%, transparent); }
+  .btn-approve:disabled { cursor: wait; }
+  .btn-approve .btn-ico {
+    display: inline-flex;
+    transition: transform .22s cubic-bezier(.2,1.6,.4,1);
+  }
+  .btn-approve:hover .btn-ico { transform: scale(1.15) rotate(-8deg); }
+
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.5);
+    transform: scale(0);
+    animation: rip .58s ease-out forwards;
+    pointer-events: none;
+  }
+  @keyframes rip { to { transform: scale(3.4); opacity: 0; } }
+
+  .btn-dismiss {
+    height: 46px;
+    padding: 0 17px;
+    border-radius: 15px;
+    border: 1px solid var(--hair);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .18s ease;
+  }
+  .btn-dismiss:hover {
+    color: var(--ink);
+    background: var(--soft);
+    border-color: var(--hair-2);
+  }
+  .btn-dismiss:active { transform: scale(.94); }
+
+  .spin {
+    width: 15px; height: 15px;
+    border: 2.2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: sp .55s linear infinite;
+  }
+  @keyframes sp { to { transform: rotate(360deg); } }
+
+  /* Exit animations */
+  .card.exit-approve {
+    transform: scale(.92) translateY(-8px);
+    opacity: 0;
+  }
+  .card.exit-dismiss {
+    transform: translateX(-34px) rotate(-1.5deg) scale(.95);
+    opacity: 0;
+    filter: grayscale(1);
+  }
+
+  /* Collapsed States */
+  .strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    border: 1px solid var(--hair);
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+  .strip.is-approved {
+    border-color: color-mix(in srgb, var(--ok) 40%, var(--hair));
+    background: linear-gradient(to left, var(--ok-soft), var(--surface) 62%);
+    box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--ok) 45%, transparent);
+    animation: popBounce .42s cubic-bezier(.2, 1.45, .38, 1) both;
+  }
+  .strip.is-approved::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(85,201,147,0.18) 50%, transparent 75%);
+    transform: translateX(120%);
+    animation: sweep .8s .05s ease-out forwards;
+    pointer-events: none;
+  }
+  @keyframes popBounce {
+    0% { opacity: 0; transform: scale(.88) translateY(10px); }
+    65% { opacity: 1; transform: scale(1.02) translateY(-2px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .strip.is-dismissed {
+    border-style: dashed;
+    border-color: var(--hair-2);
+    background: transparent;
+    opacity: .66;
+    animation: ashSettle .36s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes ashSettle {
+    0% { opacity: .15; transform: translateX(16px) scale(.96); }
+    100% { opacity: .66; transform: translateX(0) scale(1); }
+  }
+
+  .s-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .s-ico {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    flex-shrink: 0;
+  }
+  .strip.is-approved .s-ico {
+    background: var(--ok);
+    color: #FFF;
+    box-shadow: 0 0 0 5px var(--ok-soft);
+  }
+  html.dark .strip.is-approved .s-ico { color: #0E1B15; }
+  .strip.is-dismissed .s-ico {
+    background: var(--soft);
+    color: var(--muted);
+  }
+  .check-path {
+    stroke-dasharray: 26;
+    stroke-dashoffset: 26;
+    animation: drawCheck .38s .14s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+  @keyframes drawCheck { to { stroke-dashoffset: 0; } }
+
+  .s-btns { display: flex; gap: 6px; position: relative; z-index: 1; }
+  .mini {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--hair);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .12s ease, background .15s ease;
+  }
+  .mini:hover { background: var(--soft); }
+  .mini:active { transform: scale(.92); }
+  .mini.ghost { background: transparent; color: var(--muted); }
+
+  /* Trigger controls */
+  .ctrl-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .ctrl {
+    border: 1px solid var(--hair);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 9px 6px;
+    border-radius: 13px;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .ctrl:hover { background: var(--soft); }
+  .ctrl:active { transform: scale(.95); }
+  .ctrl.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  /* 3-State Comparison Matrix */
+  .matrix { display: grid; gap: 10px; }
+  .state-card {
+    border: 1px solid var(--hair);
+    border-radius: 16px;
+    padding: 12px 14px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    transition: border-color .2s ease;
+  }
+  .state-card.st-ok {
+    border-color: color-mix(in srgb, var(--ok) 36%, var(--hair));
+    background: linear-gradient(to left, var(--ok-soft), var(--surface) 64%);
+  }
+  .state-card.st-no {
+    border-style: dashed;
+    border-color: var(--hair-2);
+    background: transparent;
+    opacity: .66;
+  }
+  .st-tag { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+  .fake-btn {
+    padding: 5px 12px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: inline-grid;
+    place-items: center;
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;canvas id=&quot;fx&quot;&gt;&lt;/canvas&gt;
+
+&lt;div class=&quot;wrap&quot;&gt;
+  &lt;header class=&quot;top&quot;&gt;
+    &lt;div&gt;
+      &lt;h1&gt;مختبر الكارت · النسخة النهائية&lt;/h1&gt;
+      &lt;p&gt;حركة وبارتكلز مختلفة لكل وضع من الستة&lt;/p&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;top-btns&quot;&gt;
+      &lt;button class=&quot;pill&quot; id=&quot;soundBtn&quot; type=&quot;button&quot;&gt;الصوت ✓&lt;/button&gt;
+      &lt;button class=&quot;pill&quot; id=&quot;themeBtn&quot; type=&quot;button&quot;&gt;داكن&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/header&gt;
+
+  &lt;div class=&quot;palette&quot; id=&quot;palette&quot; aria-label=&quot;اختر الوضع&quot;&gt;&lt;/div&gt;
+
+  &lt;div class=&quot;sec-lbl&quot;&gt;
+    &lt;span&gt;المعاينة الحيّة&lt;/span&gt;
+    &lt;span class=&quot;fx-tag&quot; id=&quot;fxTag&quot;&gt;شرارات ذهبية&lt;/span&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;stage&quot; id=&quot;stage&quot;&gt;&lt;/div&gt;
+
+  &lt;div class=&quot;ctrl-row&quot;&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ctrl active&quot; data-force=&quot;pending&quot;&gt;بانتظار&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ctrl&quot; data-force=&quot;approved&quot;&gt;اعتماد&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ctrl&quot; data-force=&quot;dismissed&quot;&gt;تجاهل&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;sec-lbl&quot;&gt;
+    &lt;span&gt;الحالات الثلاثة معًا&lt;/span&gt;
+    &lt;span id=&quot;stateName&quot;&gt;بانتظار&lt;/span&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;matrix&quot; id=&quot;matrix&quot;&gt;&lt;/div&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+const MODES = [
+  { id: &#39;free&#39;,   name: &#39;الحر&#39;,    fx: &#39;شرارات ذهبية&#39;,      colorVar: &#39;--c-free&#39;,   hexL: &#39;#B8862D&#39;, hexD: &#39;#E4B55C&#39; },
+  { id: &#39;gap&#39;,    name: &#39;ثغرات&#39;,   fx: &#39;شظايا هندسية&#39;,       colorVar: &#39;--c-gap&#39;,    hexL: &#39;#B84232&#39;, hexD: &#39;#EC7D6E&#39; },
+  { id: &#39;opp&#39;,    name: &#39;الخصم&#39;,   fx: &#39;أقواس قرمزية&#39;,       colorVar: &#39;--c-opp&#39;,    hexL: &#39;#8A2E46&#39;, hexD: &#39;#E27A94&#39; },
+  { id: &#39;whatif&#39;, name: &#39;ماذا لو&#39;, fx: &#39;نجوم متشعّبة&#39;,       colorVar: &#39;--c-whatif&#39;, hexL: &#39;#405C99&#39;, hexD: &#39;#8FAEF0&#39; },
+  { id: &#39;reader&#39;, name: &#39;القارئ&#39;,  fx: &#39;موجات هادئة&#39;,        colorVar: &#39;--c-reader&#39;, hexL: &#39;#227063&#39;, hexD: &#39;#63CBB8&#39; },
+  { id: &#39;manga&#39;,  name: &#39;مانجا&#39;,   fx: &#39;خطوط سرعة حبرية&#39;,    colorVar: &#39;--c-manga&#39;,  hexL: &#39;#1B1713&#39;, hexD: &#39;#F3EDE3&#39; },
+];
+
+const ICONS = {
+  free: &#39;&lt;svg width=&quot;18&quot; height=&quot;18&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot;&gt;&lt;path d=&quot;M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z&quot;/&gt;&lt;/svg&gt;&#39;,
+  gap: &#39;&lt;svg width=&quot;18&quot; height=&quot;18&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot;&gt;&lt;circle cx=&quot;11&quot; cy=&quot;11&quot; r=&quot;8&quot;/&gt;&lt;path d=&quot;m21 21-4.3-4.3&quot;/&gt;&lt;/svg&gt;&#39;,
+  opp: &#39;&lt;svg width=&quot;18&quot; height=&quot;18&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot;&gt;&lt;path d=&quot;M12 2 4 7v6c0 5 3.5 8.5 8 9 4.5-.5 8-4 8-9V7l-8-5Z&quot;/&gt;&lt;/svg&gt;&#39;,
+  whatif: &#39;&lt;svg width=&quot;18&quot; height=&quot;18&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot;&gt;&lt;circle cx=&quot;18&quot; cy=&quot;18&quot; r=&quot;3&quot;/&gt;&lt;circle cx=&quot;6&quot; cy=&quot;6&quot; r=&quot;3&quot;/&gt;&lt;path d=&quot;M6 21V9a9 9 0 0 0 9 9&quot;/&gt;&lt;/svg&gt;&#39;,
+  reader: &#39;&lt;svg width=&quot;18&quot; height=&quot;18&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot;&gt;&lt;path d=&quot;M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z&quot;/&gt;&lt;circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;3&quot;/&gt;&lt;/svg&gt;&#39;,
+  manga: &#39;&lt;svg width=&quot;18&quot; height=&quot;18&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot;&gt;&lt;rect x=&quot;3&quot; y=&quot;3&quot; width=&quot;18&quot; height=&quot;18&quot; rx=&quot;2&quot;/&gt;&lt;circle cx=&quot;9&quot; cy=&quot;9&quot; r=&quot;2&quot;/&gt;&lt;path d=&quot;m21 15-3-3-8 8&quot;/&gt;&lt;/svg&gt;&#39;,
+};
+
+const CHECK_SVG = &#39;&lt;svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;3&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;&gt;&lt;path class=&quot;check-path&quot; d=&quot;M20 6 9 17l-5-5&quot;/&gt;&lt;/svg&gt;&#39;;
+const CHECK_SM = &#39;&lt;svg width=&quot;13&quot; height=&quot;13&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;3&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;&gt;&lt;path d=&quot;M20 6 9 17l-5-5&quot;/&gt;&lt;/svg&gt;&#39;;
+const X_SVG = &#39;&lt;svg width=&quot;14&quot; height=&quot;14&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2.6&quot; stroke-linecap=&quot;round&quot;&gt;&lt;path d=&quot;M18 6 6 18&quot;/&gt;&lt;path d=&quot;m6 6 12 12&quot;/&gt;&lt;/svg&gt;&#39;;
+
+let activeMode = MODES[0];
+let cardState = &#39;pending&#39;;
+let busy = false;
+let soundOn = true;
+let audioCtx = null;
+
+function playTone(kind) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === &#39;suspended&#39;) audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    if (kind === &#39;approve&#39;) {
+      osc.type = &#39;sine&#39;;
+      osc.frequency.setValueAtTime(523, now);
+      osc.frequency.exponentialRampToValueAtTime(784, now + 0.11);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      osc.start(now); osc.stop(now + 0.29);
+    } else if (kind === &#39;dismiss&#39;) {
+      osc.type = &#39;triangle&#39;;
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.12);
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      osc.start(now); osc.stop(now + 0.17);
+    } else {
+      osc.type = &#39;sine&#39;;
+      osc.frequency.setValueAtTime(420, now);
+      gain.gain.setValueAtTime(0.03, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+      osc.start(now); osc.stop(now + 0.09);
+    }
+  } catch (e) {}
+}
+
+/* ---------- Bespoke Particle Engine (Unique per Mode!) ---------- */
+const canvas = document.getElementById(&#39;fx&#39;);
+const ctx = canvas.getContext(&#39;2d&#39;);
+let items = [];
+let rafId = null;
+
+function resizeFx() {
+  canvas.width = window.innerWidth * devicePixelRatio;
+  canvas.height = window.innerHeight * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+window.addEventListener(&#39;resize&#39;, resizeFx);
+resizeFx();
+
+function modeHex() {
+  return document.documentElement.classList.contains(&#39;dark&#39;) ? activeMode.hexD : activeMode.hexL;
+}
+
+function spawnFX(x, y, modeId) {
+  const hex = modeHex();
+  const dark = document.documentElement.classList.contains(&#39;dark&#39;);
+  const ok = dark ? &#39;#55C993&#39; : &#39;#1B7249&#39;;
+
+  // Expanding shockwave ring for all modes
+  items.push({ type: &#39;ring&#39;, x, y, r: 10, maxR: modeId === &#39;reader&#39; ? 115 : 88, color: hex, life: 0, maxLife: modeId === &#39;reader&#39; ? 40 : 26 });
+
+  if (modeId === &#39;manga&#39;) {
+    // Black-ink speed-line impact rays
+    for (let i = 0; i &lt; 20; i++) {
+      const a = (Math.PI * 2 * i) / 20 + (Math.random() - 0.5) * 0.14;
+      items.push({ type: &#39;ray&#39;, x, y, a, r0: 14, r1: 42 + Math.random() * 68, w: 1.8 + Math.random() * 2.4, color: hex, life: 0, maxLife: 20 + Math.random() * 10 });
+    }
+    return;
+  }
+
+  if (modeId === &#39;reader&#39;) {
+    // Calm concentric ripples + gentle bubbles
+    items.push({ type: &#39;ring&#39;, x, y, r: 22, maxR: 150, color: ok, life: 0, maxLife: 50 });
+    for (let i = 0; i &lt; 16; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.4 + Math.random() * 2.8;
+      items.push({ type: &#39;dot&#39;, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.1, size: 3 + Math.random() * 4, color: i % 2 ? hex : ok, g: -0.02, life: 0, maxLife: 48 + Math.random() * 16 });
+    }
+    return;
+  }
+
+  if (modeId === &#39;gap&#39;) {
+    // Sharp geometric diamonds
+    for (let i = 0; i &lt; 24; i++) {
+      const a = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.2;
+      const sp = 3 + Math.random() * 5;
+      items.push({ type: &#39;diamond&#39;, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, size: 4 + Math.random() * 4.5, color: i % 3 ? hex : ok, g: 0.08, life: 0, maxLife: 30 + Math.random() * 12, rot: a });
+    }
+    return;
+  }
+
+  if (modeId === &#39;opp&#39;) {
+    // Dramatic crimson angled shards
+    for (let i = 0; i &lt; 22; i++) {
+      const a = (Math.PI * 2 * i) / 22 + (Math.random() - 0.5) * 0.25;
+      const sp = 3.2 + Math.random() * 5.2;
+      items.push({ type: &#39;shard&#39;, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.8, size: 6 + Math.random() * 7, color: i % 3 === 0 ? (dark ? &#39;#F9EAEF&#39; : &#39;#1B1713&#39;) : hex, g: 0.12, life: 0, maxLife: 32 + Math.random() * 14, rot: a });
+    }
+    return;
+  }
+
+  if (modeId === &#39;whatif&#39;) {
+    // Dual-fork starlight particles
+    for (let i = 0; i &lt; 26; i++) {
+      const branch = i % 2 === 0 ? -0.55 : 0.55;
+      const a = -Math.PI / 2 + branch + (Math.random() - 0.5) * 0.55;
+      const sp = 2.6 + Math.random() * 4.6;
+      items.push({ type: &#39;star&#39;, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, size: 3.5 + Math.random() * 4, color: i % 3 === 0 ? ok : hex, g: 0.09, life: 0, maxLife: 44 + Math.random() * 18, rot: Math.random() * Math.PI });
+    }
+    return;
+  }
+
+  // Default: FREE — warm golden ink sparks floating upward
+  const colors = [hex, ok, dark ? &#39;#F3EDE3&#39; : &#39;#D9A84E&#39;];
+  for (let i = 0; i &lt; 30; i++) {
+    const a = (Math.PI * 2 * i) / 30 + (Math.random() - 0.5) * 0.35;
+    const sp = 2.2 + Math.random() * 4.6;
+    items.push({ type: &#39;dot&#39;, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.9, size: 2.5 + Math.random() * 4, color: colors[i % 3], g: 0.11, life: 0, maxLife: 42 + Math.random() * 18 });
+  }
+}
+
+function tickFx() {
+  ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  items = items.filter(p =&gt; p.life &lt; p.maxLife);
+  for (const p of items) {
+    p.life++;
+    const t = p.life / p.maxLife;
+    const alpha = Math.max(0, 1 - t * t);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    if (p.type === &#39;ring&#39;) {
+      const r = p.r + (p.maxR - p.r) * (1 - Math.pow(1 - t, 3));
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = Math.max(0.5, 3 * (1 - t));
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+    } else if (p.type === &#39;ray&#39;) {
+      const len = p.r0 + (p.r1 - p.r0) * Math.pow(t, 0.5);
+      const start = p.r0 + len * 0.45 * t;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = p.w * (1 - t);
+      ctx.lineCap = &#39;round&#39;;
+      ctx.beginPath();
+      ctx.moveTo(p.x + Math.cos(p.a) * start, p.y + Math.sin(p.a) * start);
+      ctx.lineTo(p.x + Math.cos(p.a) * len, p.y + Math.sin(p.a) * len);
+      ctx.stroke();
+    } else {
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= 0.96;
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = p.color;
+      if (p.type === &#39;diamond&#39;) {
+        ctx.rotate(p.rot + t * 1.4);
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+      } else if (p.type === &#39;shard&#39;) {
+        ctx.rotate(p.rot);
+        ctx.fillRect(-p.size, -1.6, p.size * 2, 3.2);
+      } else if (p.type === &#39;star&#39;) {
+        ctx.rotate(p.rot + t * 2);
+        ctx.fillRect(-p.size / 2, -1.2, p.size, 2.4);
+        ctx.fillRect(-1.2, -p.size / 2, 2.4, p.size);
+      } else {
+        ctx.beginPath(); ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  rafId = items.length ? requestAnimationFrame(tickFx) : null;
+}
+
+function fireParticles(x, y) {
+  spawnFX(x, y, activeMode.id);
+  if (!rafId) tickFx();
+}
+
+function addRipple(btn, e) {
+  const r = btn.getBoundingClientRect();
+  const sz = Math.max(r.width, r.height);
+  const s = document.createElement(&#39;span&#39;);
+  s.className = &#39;ripple&#39;;
+  s.style.width = s.style.height = sz + &#39;px&#39;;
+  s.style.left = (e.clientX - r.left - sz / 2) + &#39;px&#39;;
+  s.style.top = (e.clientY - r.top - sz / 2) + &#39;px&#39;;
+  btn.appendChild(s);
+  setTimeout(() =&gt; s.remove(), 600);
+}
+
+/* ---------- UI ---------- */
+function renderPalette() {
+  const el = document.getElementById(&#39;palette&#39;);
+  el.innerHTML = MODES.map(m =&gt; `
+    &lt;button type=&quot;button&quot; class=&quot;swatch ${m.id === activeMode.id ? &#39;active&#39; : &#39;&#39;}&quot; data-mode=&quot;${m.id}&quot;&gt;
+      &lt;span class=&quot;dot&quot; style=&quot;background:var(${m.colorVar});color:var(${m.colorVar})&quot;&gt;&lt;/span&gt;
+      &lt;span&gt;${m.name}&lt;/span&gt;
+    &lt;/button&gt;
+  `).join(&#39;&#39;);
+  el.querySelectorAll(&#39;[data-mode]&#39;).forEach(b =&gt; b.addEventListener(&#39;click&#39;, () =&gt; {
+    playTone(&#39;tick&#39;);
+    activeMode = MODES.find(x =&gt; x.id === b.dataset.mode);
+    document.getElementById(&#39;fxTag&#39;).textContent = activeMode.fx;
+    renderAll();
+  }));
+}
+
+function syncCtrls() {
+  const map = { pending: &#39;بانتظار&#39;, loading: &#39;جاري…&#39;, approved: &#39;تم الاعتماد&#39;, dismissed: &#39;تم التجاهل&#39; };
+  document.getElementById(&#39;stateName&#39;).textContent = map[cardState] || &#39;&#39;;
+  document.querySelectorAll(&#39;[data-force]&#39;).forEach(b =&gt; b.classList.toggle(&#39;active&#39;, b.dataset.force === cardState));
+}
+
+function renderStage() {
+  const st = document.getElementById(&#39;stage&#39;);
+  st.style.setProperty(&#39;--ac&#39;, `var(${activeMode.colorVar})`);
+
+  if (cardState === &#39;approved&#39;) {
+    st.innerHTML = `
+      &lt;div class=&quot;strip is-approved&quot;&gt;
+        &lt;div class=&quot;s-left&quot;&gt;
+          &lt;span class=&quot;s-ico&quot;&gt;${CHECK_SVG}&lt;/span&gt;
+          &lt;span&gt;تم الاعتماد&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;s-btns&quot;&gt;
+          &lt;button type=&quot;button&quot; class=&quot;mini ghost&quot; id=&quot;undoBtn&quot;&gt;تراجع&lt;/button&gt;
+          &lt;button type=&quot;button&quot; class=&quot;mini&quot; id=&quot;openBtn&quot;&gt;افتح&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;`;
+    document.getElementById(&#39;undoBtn&#39;).addEventListener(&#39;click&#39;, () =&gt; { playTone(&#39;tick&#39;); cardState = &#39;pending&#39;; renderStage(); syncCtrls(); });
+    document.getElementById(&#39;openBtn&#39;).addEventListener(&#39;click&#39;, e =&gt; {
+      playTone(&#39;approve&#39;);
+      const r = e.currentTarget.getBoundingClientRect();
+      fireParticles(r.left + r.width / 2, r.top + r.height / 2);
+    });
+    return;
+  }
+
+  if (cardState === &#39;dismissed&#39;) {
+    st.innerHTML = `
+      &lt;div class=&quot;strip is-dismissed&quot;&gt;
+        &lt;div class=&quot;s-left&quot;&gt;
+          &lt;span class=&quot;s-ico&quot;&gt;${X_SVG}&lt;/span&gt;
+          &lt;span&gt;تم التجاهل&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;s-btns&quot;&gt;
+          &lt;button type=&quot;button&quot; class=&quot;mini&quot; id=&quot;restoreBtn&quot;&gt;استرجاع&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;`;
+    document.getElementById(&#39;restoreBtn&#39;).addEventListener(&#39;click&#39;, () =&gt; { playTone(&#39;tick&#39;); cardState = &#39;pending&#39;; renderStage(); syncCtrls(); });
+    return;
+  }
+
+  const loading = cardState === &#39;loading&#39;;
+  st.innerHTML = `
+    &lt;div class=&quot;card ${loading ? &#39;is-loading shimmer&#39; : &#39;&#39;}&quot; id=&quot;liveCard&quot;&gt;
+      &lt;div class=&quot;prog&quot;&gt;&lt;/div&gt;
+      &lt;div class=&quot;glow&quot;&gt;&lt;/div&gt;
+      &lt;div class=&quot;rail&quot;&gt;&lt;/div&gt;
+      &lt;div class=&quot;card-head&quot;&gt;
+        &lt;div class=&quot;card-id&quot;&gt;
+          &lt;div class=&quot;orb&quot;&gt;${ICONS[activeMode.id]}&lt;/div&gt;
+          &lt;div&gt;
+            &lt;div class=&quot;t1&quot;&gt;${activeMode.name}&lt;/div&gt;
+            &lt;div class=&quot;t2&quot;&gt;${activeMode.fx}&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+        &lt;span class=&quot;badge&quot;&gt;${loading ? &#39;جاري…&#39; : &#39;للموافقة&#39;}&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;skel&quot;&gt;
+        &lt;div class=&quot;bar w1&quot;&gt;&lt;/div&gt;
+        &lt;div class=&quot;bar w2&quot;&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;actions&quot;&gt;
+        &lt;button type=&quot;button&quot; class=&quot;btn-approve&quot; id=&quot;approveBtn&quot; ${loading ? &#39;disabled&#39; : &#39;&#39;}&gt;
+          ${loading ? &#39;&lt;span class=&quot;spin&quot;&gt;&lt;/span&gt;&lt;span&gt;جاري&lt;/span&gt;&#39; : `&lt;span class=&quot;btn-ico&quot;&gt;${CHECK_SM}&lt;/span&gt;&lt;span&gt;اعتماد&lt;/span&gt;`}
+        &lt;/button&gt;
+        &lt;button type=&quot;button&quot; class=&quot;btn-dismiss&quot; id=&quot;dismissBtn&quot; ${loading ? &#39;disabled&#39; : &#39;&#39;}&gt;تجاهل&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;`;
+
+  const appBtn = document.getElementById(&#39;approveBtn&#39;);
+  const disBtn = document.getElementById(&#39;dismissBtn&#39;);
+  if (appBtn) appBtn.addEventListener(&#39;click&#39;, e =&gt; {
+    if (busy) return;
+    addRipple(appBtn, e);
+    triggerApprove(appBtn);
+  });
+  if (disBtn) disBtn.addEventListener(&#39;click&#39;, () =&gt; {
+    if (busy) return;
+    triggerDismiss();
+  });
+}
+
+function triggerApprove(el) {
+  busy = true;
+  const r = (el || document.getElementById(&#39;stage&#39;)).getBoundingClientRect();
+  cardState = &#39;loading&#39;;
+  renderStage();
+  syncCtrls();
+  setTimeout(() =&gt; {
+    playTone(&#39;approve&#39;);
+    fireParticles(r.left + r.width / 2, r.top + r.height / 2);
+    const c = document.getElementById(&#39;liveCard&#39;);
+    if (c) c.classList.add(&#39;exit-approve&#39;);
+    setTimeout(() =&gt; {
+      cardState = &#39;approved&#39;;
+      busy = false;
+      renderStage();
+      syncCtrls();
+    }, 230);
+  }, 520);
+}
+
+function triggerDismiss() {
+  busy = true;
+  playTone(&#39;dismiss&#39;);
+  const c = document.getElementById(&#39;liveCard&#39;);
+  if (c) c.classList.add(&#39;exit-dismiss&#39;);
+  setTimeout(() =&gt; {
+    cardState = &#39;dismissed&#39;;
+    busy = false;
+    renderStage();
+    syncCtrls();
+  }, 240);
+}
+
+function renderMatrix() {
+  const dark = document.documentElement.classList.contains(&#39;dark&#39;);
+  document.getElementById(&#39;matrix&#39;).innerHTML = `
+    &lt;div class=&quot;state-card&quot;&gt;
+      &lt;div class=&quot;s-left&quot;&gt;
+        &lt;span class=&quot;orb&quot; style=&quot;width:32px;height:32px;border-radius:10px;background:color-mix(in srgb, var(${activeMode.colorVar}) 14%, transparent);color:var(${activeMode.colorVar})&quot;&gt;${ICONS[activeMode.id]}&lt;/span&gt;
+        &lt;span class=&quot;st-tag&quot;&gt;1 · بانتظار&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;s-btns&quot;&gt;
+        &lt;span class=&quot;fake-btn&quot; style=&quot;background:var(${activeMode.colorVar});color:${dark ? &#39;#141312&#39; : &#39;#FFFDF8&#39;}&quot;&gt;اعتماد&lt;/span&gt;
+        &lt;span class=&quot;fake-btn&quot; style=&quot;border:1px solid var(--hair);color:var(--muted)&quot;&gt;تجاهل&lt;/span&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;state-card st-ok&quot;&gt;
+      &lt;div class=&quot;s-left&quot;&gt;
+        &lt;span class=&quot;s-ico&quot; style=&quot;background:var(--ok);color:${dark ? &#39;#0E1B15&#39; : &#39;#FFF&#39;}&quot;&gt;${CHECK_SM}&lt;/span&gt;
+        &lt;span&gt;2 · تم الاعتماد&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;s-btns&quot;&gt;
+        &lt;span class=&quot;mini ghost&quot; style=&quot;display:grid;place-items:center&quot;&gt;تراجع&lt;/span&gt;
+        &lt;span class=&quot;mini&quot; style=&quot;display:grid;place-items:center&quot;&gt;افتح&lt;/span&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;state-card st-no&quot;&gt;
+      &lt;div class=&quot;s-left&quot;&gt;
+        &lt;span class=&quot;s-ico&quot; style=&quot;background:var(--soft);color:var(--muted)&quot;&gt;${X_SVG}&lt;/span&gt;
+        &lt;span&gt;3 · تم التجاهل&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;s-btns&quot;&gt;
+        &lt;span class=&quot;mini&quot; style=&quot;display:grid;place-items:center&quot;&gt;استرجاع&lt;/span&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;`;
+}
+
+function renderAll() {
+  renderPalette();
+  renderStage();
+  renderMatrix();
+  syncCtrls();
+}
+
+document.querySelectorAll(&#39;[data-force]&#39;).forEach(b =&gt; b.addEventListener(&#39;click&#39;, () =&gt; {
+  if (busy) return;
+  const t = b.dataset.force;
+  if (t === &#39;pending&#39;) { playTone(&#39;tick&#39;); cardState = &#39;pending&#39;; renderStage(); syncCtrls(); }
+  if (t === &#39;approved&#39;) triggerApprove(document.getElementById(&#39;approveBtn&#39;) || b);
+  if (t === &#39;dismissed&#39;) {
+    if (cardState === &#39;pending&#39;) triggerDismiss();
+    else { playTone(&#39;dismiss&#39;); cardState = &#39;dismissed&#39;; renderStage(); syncCtrls(); }
+  }
+}));
+
+document.getElementById(&#39;soundBtn&#39;).addEventListener(&#39;click&#39;, e =&gt; {
+  soundOn = !soundOn;
+  e.currentTarget.textContent = soundOn ? &#39;الصوت ✓&#39; : &#39;الصوت ✕&#39;;
+  e.currentTarget.classList.toggle(&#39;is-off&#39;, !soundOn);
+});
+
+document.getElementById(&#39;themeBtn&#39;).addEventListener(&#39;click&#39;, e =&gt; {
+  const d = document.documentElement.classList.toggle(&#39;dark&#39;);
+  e.currentTarget.textContent = d ? &#39;فاتح&#39; : &#39;داكن&#39;;
+  renderMatrix();
+});
+
+renderAll();
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
