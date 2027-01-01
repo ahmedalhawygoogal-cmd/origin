@@ -418,6 +418,40 @@ function proseToBlocks(value: string): JsonObject[] {
   return blocks;
 }
 
+/**
+ * Resolves the prose blocks for a scene. Uses explicit blocks first, then
+ * whole-prose aliases (text, content, prose), then a short fallback so a new
+ * scene is never saved with zero words.
+ */
+function resolveSceneBlocks(
+  rawBlocks: JsonValue | undefined,
+  proseValues: Array<JsonValue | undefined>,
+  fallbackText: string,
+): JsonObject[] {
+  let blocks = rawBlocks !== undefined ? normalizeBlocks(rawBlocks) ?? [] : [];
+  if (blocks.length === 0) {
+    for (const value of proseValues) {
+      if (typeof value !== "string" || !value.trim()) continue;
+      blocks = proseToBlocks(value);
+      if (blocks.length > 0) break;
+    }
+  }
+  if (blocks.length === 0 && fallbackText.trim()) {
+    blocks = proseToBlocks(fallbackText);
+  }
+  return blocks;
+}
+
+/** Counts words across normalized blocks for the approval card summary. */
+function countBlockWords(blocks: JsonObject[]): number {
+  const joined = blocks
+    .map((block) => (typeof block.text === "string" ? block.text : ""))
+    .join(" ")
+    .trim();
+  if (!joined) return 0;
+  return joined.split(/\s+/).filter(Boolean).length;
+}
+
 /** Arabic-tolerant name key: unifies alef/taa marbuta/alef maksura and spaces. */
 function normalizeArabicName(value: string): string {
   return value
@@ -448,12 +482,18 @@ async function proposeCreateScene(
     status = args.status;
   }
 
-  let blocks = args.blocks !== undefined ? normalizeBlocks(args.blocks) ?? [] : [];
-  if (blocks.length === 0 && typeof args.text === "string") {
-    blocks = proseToBlocks(args.text);
-  }
+  // Accept safe aliases in case the model sends content or prose instead of
+  // text. If all prose fields are missing, fall back to summary (when longer
+  // than beat) or beat so the approved scene is never silently empty.
+  const fallbackProse = summary.length > beat.length ? summary : beat;
+  const blocks = resolveSceneBlocks(
+    args.blocks,
+    [args.text, args.content, args.prose],
+    fallbackProse,
+  );
   if (blocks.length > 0 && status === "beats") status = "draft";
 
+  const wordCount = countBlockWords(blocks);
   const payload: JsonObject = {
     title,
     beat,
@@ -465,7 +505,7 @@ async function proposeCreateScene(
   return createPendingCard(ctx, {
     tool: "create_scene",
     title: `إنشاء مشهد: ${title}`,
-    summary: `مشهد جديد ${sceneNumber ? `#${sceneNumber}` : "في النهاية"}: ${clip(beat, 180)}`,
+    summary: `مشهد جديد ${sceneNumber ? `#${sceneNumber}` : "في النهاية"}: ${clip(beat, 180)} (${blocks.length} مقطع، ${wordCount} كلمة)`,
     payload,
     diff: null,
   });
@@ -828,14 +868,16 @@ async function proposeCreateWorld(
   let openingScene: JsonObject | null = null;
   if (isRecord(args.opening_scene)) {
     const sceneArgs = args.opening_scene;
-    let blocks =
-      sceneArgs.blocks !== undefined ? normalizeBlocks(sceneArgs.blocks) ?? [] : [];
-    if (blocks.length === 0 && typeof sceneArgs.text === "string") {
-      blocks = proseToBlocks(sceneArgs.text);
-    }
+    const sceneBeat = text(sceneArgs.beat, 1000);
+    const sceneSummary = text(sceneArgs.summary, 600);
+    const blocks = resolveSceneBlocks(
+      sceneArgs.blocks,
+      [sceneArgs.text, sceneArgs.content, sceneArgs.prose],
+      sceneSummary.length > sceneBeat.length ? sceneSummary : sceneBeat,
+    );
     openingScene = {
       title: text(sceneArgs.title, 160) || "المشهد الأول",
-      beat: text(sceneArgs.beat, 1000),
+      beat: sceneBeat,
       blocks,
     };
   }

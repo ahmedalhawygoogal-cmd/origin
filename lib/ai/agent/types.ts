@@ -66,14 +66,19 @@ export interface TimelineSecretsArgs {
 
 export interface CreateSceneArgs {
   title: string;
+  /** One short line only. Never the scene story. */
   beat: string;
   /** 1-based position in the scene list. Appended when omitted. */
   scene_number?: number;
+  /** One short line only. Never the scene story. */
   summary?: string;
   status?: "beats" | "draft" | "script" | "locked";
-  /** Scene prose as typed blocks. Preferred over text when both are given. */
+  /**
+   * Full scene prose as typed blocks. Preferred over text when both are given.
+   * Required in practice: always send the prose here (or in text).
+   */
   blocks?: JsonObject[];
-  /** Whole scene prose, wrapped into action block(s) when blocks are absent. */
+  /** Full scene prose, wrapped into action block(s) when blocks are absent. */
   text?: string;
 }
 
@@ -288,7 +293,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: "create_scene",
     kind: "write",
     description:
-      "Propose a new scene. The user must approve the card before the scene is written. Put the scene prose in blocks (preferred) or text; beat is the short scene idea and summary is a short overview, never the prose. Write title, beat, summary and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
+      "Propose a new scene. The user must approve the card before the scene is written. ALWAYS put the full scene prose into blocks (preferred) or text; this is required in practice. Keep beat and summary to one short line only. NEVER write the scene story only inside summary or beat. Write title, beat, summary and all user-facing card text in Arabic when the writer writes in Arabic, even if a name or world title contains English.",
     parameters: {
       type: OBJECT_SCHEMA,
       properties: {
