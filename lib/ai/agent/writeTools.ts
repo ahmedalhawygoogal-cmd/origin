@@ -549,10 +549,15 @@ async function proposeUpdateScene(
     }
     patch.blocks = blocks;
     afterBlocks = blocks;
-  } else if (typeof args.text === "string" && args.text.trim()) {
-    const blocks = proseToBlocks(args.text);
-    patch.blocks = blocks;
-    afterBlocks = blocks;
+  } else {
+    const proseSource = [args.text, args.content, args.prose].find(
+      (value): value is string => typeof value === "string" && value.trim().length > 0,
+    );
+    if (proseSource) {
+      const blocks = proseToBlocks(proseSource);
+      patch.blocks = blocks;
+      afterBlocks = blocks;
+    }
   }
 
   const effectiveStatus =

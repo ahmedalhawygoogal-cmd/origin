@@ -204,12 +204,15 @@ export function StoryMap({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dataRef = useRef<StoryMapData | null>(null);
   const charactersRef = useRef(characters);
+  const scenesRef = useRef(scenes);
+  const editedRef = useRef(false);
   const dragRef = useRef<DragState | null>(null);
   const remoteTimerRef = useRef<number | null>(null);
   const pendingRemoteRef = useRef<StoryMapData | null>(null);
 
   const persist = useCallback(
     (next: StoryMapData) => {
+      editedRef.current = true;
       saveLocalStoryMap(projectId, next);
       pendingRemoteRef.current = next;
       if (remoteTimerRef.current !== null) {
@@ -267,14 +270,41 @@ export function StoryMap({
     charactersRef.current = characters;
   }, [characters]);
 
+  useEffect(() => {
+    scenesRef.current = scenes;
+  }, [scenes]);
+
+  // Clear a stuck drag even when pointer capture fails and the pointer is
+  // released outside the node or pin element.
+  useEffect(() => {
+    const finishDrag = () => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      dragRef.current = null;
+      setDragId(null);
+      if (drag.moved && dataRef.current) persist(dataRef.current);
+    };
+    window.addEventListener("pointerup", finishDrag);
+    window.addEventListener("pointercancel", finishDrag);
+    window.addEventListener("blur", finishDrag);
+    return () => {
+      window.removeEventListener("pointerup", finishDrag);
+      window.removeEventListener("pointercancel", finishDrag);
+      window.removeEventListener("blur", finishDrag);
+    };
+  }, [persist]);
+
   // Load localStorage first so the map works instantly, then try Supabase.
   useEffect(() => {
     let cancelled = false;
+    editedRef.current = false;
     const list = charactersRef.current;
+    const sceneList = scenesRef.current;
     const local = loadLocalStoryMap(projectId);
     const initial = reconcileStoryMap(
       local ?? createInitialStoryMap(list),
       list,
+      sceneList,
     );
     dataRef.current = initial;
     setData(initial);
@@ -289,8 +319,14 @@ export function StoryMap({
     void (async () => {
       const remote = await loadRemoteStoryMap(projectId);
       if (cancelled) return;
+      // Do not overwrite edits made while the remote read was in flight.
+      if (editedRef.current) return;
       if (remote) {
-        const next = reconcileStoryMap(remote, charactersRef.current);
+        const next = reconcileStoryMap(
+          remote,
+          charactersRef.current,
+          scenesRef.current,
+        );
         dataRef.current = next;
         setData(next);
         setMapUrlInput(
@@ -309,17 +345,17 @@ export function StoryMap({
     };
   }, [projectId]);
 
-  // Keep nodes in sync when characters are added or removed while mounted.
+  // Keep nodes and references in sync when characters or scenes change.
   useEffect(() => {
     const current = dataRef.current;
     if (!current) return;
-    const next = reconcileStoryMap(current, characters);
+    const next = reconcileStoryMap(current, characters, scenes);
     if (next === current) return;
     dataRef.current = next;
     setData(next);
     saveLocalStoryMap(projectId, next);
     void saveRemoteStoryMap(projectId, next);
-  }, [characters, projectId]);
+  }, [characters, scenes, projectId]);
 
   const selectedCharacter = useMemo(
     () =>

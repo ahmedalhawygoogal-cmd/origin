@@ -277,6 +277,7 @@ export function PublishBookDialog({
     }
 
     setExisting(result.book);
+    setLoadMessage(null);
     setSuccess(
       wasPublished
         ? "تم تحديث النسخة المنشورة."
@@ -297,6 +298,7 @@ export function PublishBookDialog({
       return;
     }
     setExisting(null);
+    setLoadMessage(null);
     setConfirmUnpublish(false);
     setCopied(false);
     setSuccess("أُلغي النشر وأُبطل الرابط فورًا.");

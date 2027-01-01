@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronRight, Loader2, RefreshCw, Sparkles } from "lucide-react";
@@ -60,6 +60,14 @@ function OnboardingContent() {
   // Every click owns its request; an older response never overwrites a newer one.
   const requestSeq = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      requestSeq.current += 1;
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, []);
 
   const total = 6;
   const answers = { genre, tone, format, visualStyle, title, hero, idea };

@@ -241,8 +241,12 @@ function ringPosition(index: number, total: number): StoryMapNodePos {
 export function reconcileStoryMap(
   data: StoryMapData,
   characters: { id: string }[],
+  scenes?: { id: string }[],
 ): StoryMapData {
   const ids = new Set(characters.map((character) => character.id));
+  const sceneIds = scenes
+    ? new Set(scenes.map((scene) => scene.id))
+    : null;
   const nodes: Record<string, StoryMapNodePos> = {};
   characters.forEach((character, index) => {
     const existing = data.nodes[character.id];
@@ -257,10 +261,18 @@ export function reconcileStoryMap(
 
   let pinsChanged = false;
   const pins = data.pins.map((pin) => {
-    const filtered = pin.characterIds.filter((id) => ids.has(id));
-    if (filtered.length === pin.characterIds.length) return pin;
+    const filteredChars = pin.characterIds.filter((id) => ids.has(id));
+    const filteredScenes = sceneIds
+      ? pin.sceneIds.filter((id) => sceneIds.has(id))
+      : pin.sceneIds;
+    if (
+      filteredChars.length === pin.characterIds.length &&
+      filteredScenes.length === pin.sceneIds.length
+    ) {
+      return pin;
+    }
     pinsChanged = true;
-    return { ...pin, characterIds: filtered };
+    return { ...pin, characterIds: filteredChars, sceneIds: filteredScenes };
   });
 
   const nodesChanged = JSON.stringify(nodes) !== JSON.stringify(data.nodes);

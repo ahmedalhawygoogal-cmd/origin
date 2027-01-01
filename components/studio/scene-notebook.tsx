@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import {
   Component,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -146,9 +147,26 @@ export function SceneNotebook({
   const inkApi = useRef<InkApi | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const savedText = useRef(text);
+  const latestTextRef = useRef(text);
+  const latestTitleRef = useRef(title);
+  const sceneIdRef = useRef(scene.id);
+  const lockedRef = useRef(locked);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const savedScrollTopRef = useRef<number | null>(null);
   const savedWindowScrollRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    latestTextRef.current = text;
+  }, [text]);
+
+  useEffect(() => {
+    latestTitleRef.current = title;
+  }, [title]);
+
+  useEffect(() => {
+    sceneIdRef.current = scene.id;
+    lockedRef.current = locked;
+  }, [locked, scene.id]);
 
   // An approved Agent edit can change the scene while this page is open. When
   // the local field is not dirty, mirror the stored value right away so stale
@@ -210,25 +228,58 @@ export function SceneNotebook({
     };
   }, []);
 
+  const commitText = useCallback(
+    (value: string) => {
+      if (locked || value === savedText.current) return;
+      const latestCharacters = charactersRef.current;
+      const latestBlocks = sceneBlocksRef.current;
+      const blocks = buildBlocks(parseNotebook(value, latestCharacters), latestBlocks);
+      if (!sameBlocks(blocks, latestBlocks)) {
+        actions.replaceBlocks(scene.id, blocks);
+      }
+      savedText.current = value;
+      textDirtyRef.current = false;
+      setSaveState("saved");
+    },
+    [actions, locked, scene.id],
+  );
+
   useEffect(() => {
     if (!settings.notebookAutosave) return;
     if (locked || text === savedText.current) return;
     setSaveState("saving");
     const timer = window.setTimeout(() => {
-      const latestCharacters = charactersRef.current;
-      const latestBlocks = sceneBlocksRef.current;
-      const blocks = buildBlocks(parseNotebook(text, latestCharacters), latestBlocks);
-      if (!sameBlocks(blocks, latestBlocks)) {
-        actions.replaceBlocks(scene.id, blocks);
-      }
-      savedText.current = text;
-      textDirtyRef.current = false;
-      setSaveState("saved");
+      commitText(text);
     }, 650);
     return () => window.clearTimeout(timer);
     // `characters` and `scene.blocks` are read through refs: a remote block
     // update must not retrigger the keystroke debounce effect.
-  }, [actions, locked, scene.id, text, settings.notebookAutosave]);
+  }, [commitText, locked, scene.id, text, settings.notebookAutosave]);
+
+  // Flush unsaved text and title on unmount so navigating away right after
+  // typing never drops the edit, even when autosave is off.
+  useEffect(() => {
+    return () => {
+      if (lockedRef.current) return;
+      const targetSceneId = sceneIdRef.current;
+      const currentText = latestTextRef.current;
+      if (currentText !== savedText.current) {
+        const latestBlocks = sceneBlocksRef.current;
+        const blocks = buildBlocks(
+          parseNotebook(currentText, charactersRef.current),
+          latestBlocks,
+        );
+        if (!sameBlocks(blocks, latestBlocks)) {
+          actions.replaceBlocks(targetSceneId, blocks);
+        }
+        savedText.current = currentText;
+      }
+      if (titleDirtyRef.current) {
+        titleDirtyRef.current = false;
+        actions.updateScene(targetSceneId, { title: latestTitleRef.current });
+      }
+    };
+  }, [actions]);
 
   function enterPenMode() {
     savedScrollTopRef.current = scrollContainerRef.current?.scrollTop ?? 0;
@@ -452,6 +503,9 @@ export function SceneNotebook({
               onChange={(event) => {
                 textDirtyRef.current = true;
                 setText(event.target.value);
+              }}
+              onBlur={(event) => {
+                commitText(event.target.value);
               }}
               readOnly={locked || penOn}
               tabIndex={penOn ? -1 : undefined}

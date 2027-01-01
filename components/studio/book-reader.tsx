@@ -310,9 +310,15 @@ function ChapterPoll({
   const [error, setError] = useState<string | null>(null);
   const selected = optimisticSelected ?? storedVote;
 
+  // Sum only the options that exist now, so stale counts from removed options
+  // never skew the percentage bar.
   const totalVotes = useMemo(
-    () => Object.values(counts).reduce((sum, value) => sum + value, 0),
-    [counts],
+    () =>
+      poll.options.reduce(
+        (sum, _option, index) => sum + (counts[index] ?? 0),
+        0,
+      ),
+    [counts, poll.options],
   );
   const showResults = selected !== null;
 
