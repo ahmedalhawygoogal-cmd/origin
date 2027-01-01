@@ -224,7 +224,12 @@ export function StoryReader({
   );
 
   const showExitButton = !readOnly && exitVariant !== "none";
-  const showShareButton = !readOnly && Boolean(activeSceneForShare);
+  // Full-story reader (standalone /read or reading all scenes) publishes the
+  // whole book; the single-scene reader keeps the old scene share dialog.
+  const isFullStoryReader = showPublishButton || scenes.length > 1;
+  const shareLabel = isFullStoryReader ? "نشر القصة" : t("share.button");
+  const showShareButton =
+    !readOnly && (isFullStoryReader ? scenes.length > 0 : Boolean(activeSceneForShare));
   const readerHeading =
     scenes.length === 1
       ? scenes[0].title || project.title || t("script.untitled")
@@ -311,9 +316,11 @@ export function StoryReader({
                 {showShareButton ? (
                   <button
                     type="button"
-                    onClick={() => setShareOpen(true)}
-                    aria-label={t("share.button")}
-                    title={t("share.button")}
+                    onClick={() =>
+                      isFullStoryReader ? setPublishOpen(true) : setShareOpen(true)
+                    }
+                    aria-label={shareLabel}
+                    title={shareLabel}
                     className="grid h-9 w-9 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink"
                   >
                     <Share2 className="h-4 w-4 shrink-0" />
@@ -436,7 +443,7 @@ export function StoryReader({
         )}
       </div>
 
-      {!readOnly && shareOpen && activeSceneForShare ? (
+      {!isFullStoryReader && !readOnly && shareOpen && activeSceneForShare ? (
         <ShareSceneDialog
           open={shareOpen}
           scene={activeSceneForShare}
@@ -444,7 +451,7 @@ export function StoryReader({
         />
       ) : null}
 
-      {showPublishButton && publishOpen ? (
+      {isFullStoryReader && publishOpen ? (
         <PublishBookDialog
           open={publishOpen}
           project={project}

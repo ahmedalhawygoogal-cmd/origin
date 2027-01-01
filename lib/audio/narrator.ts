@@ -1,4 +1,4 @@
-export type VoiceStatus = "ready" | "no_arabic_voice" | "unsupported";
+export type VoiceStatus = "ready" | "unsupported";
 export type NarratorPlaybackState = "idle" | "playing" | "paused";
 
 export const NARRATOR_SPEEDS = [0.85, 1, 1.25] as const;
@@ -15,8 +15,8 @@ export const PAUSE_CLAUSE_MS = 140;
 export const MAX_SEGMENT_CHARS = 170;
 export const CANCEL_SETTLE_MS = 70;
 
-export const NARRATOR_UNAVAILABLE_NOTICE =
-  "الصوت العربي غير متاح في هذا المتصفح — يمكنك تثبيت الصوت العربي من إعدادات الجهاز.";
+export const NARRATOR_PLAYBACK_ERROR_NOTICE =
+  "تعذّر تشغيل الصوت العربي — يمكنك تثبيت الصوت العربي من إعدادات الجهاز.";
 
 export interface NarratorBlock {
   type?: string;
@@ -50,6 +50,7 @@ export interface NarratorSnapshot {
   voiceStatus: VoiceStatus;
   voiceName: string | null;
   speed: number;
+  error: string | null;
 }
 
 const NATURAL_VOICE_KEYWORDS = [
@@ -80,6 +81,7 @@ const SERVER_SNAPSHOT: NarratorSnapshot = Object.freeze({
   voiceStatus: "ready",
   voiceName: null,
   speed: 1,
+  error: null,
 });
 
 function clamp(value: number, min: number, max: number): number {
@@ -367,7 +369,10 @@ export function getVoiceStatus(
   voices: readonly NarratorVoice[],
 ): VoiceStatus {
   if (!supported) return "unsupported";
-  return pickBestArabicVoice(voices) ? "ready" : "no_arabic_voice";
+  // A missing Arabic voice entry does not block playback: Android Chrome can
+  // return an empty list while the OS TTS engine still speaks the Arabic lang.
+  void voices;
+  return "ready";
 }
 
 function getSpeechSynthesis(): SpeechSynthesis | null {
@@ -400,6 +405,7 @@ export class Narrator {
   private speed = 1;
   private voice: SpeechSynthesisVoice | null = null;
   private voiceStatus: VoiceStatus = "ready";
+  private error: string | null = null;
   private supported = false;
   private utterance: SpeechSynthesisUtterance | null = null;
   private generation = 0;
@@ -430,6 +436,7 @@ export class Narrator {
       voiceStatus: this.voiceStatus,
       voiceName: this.voice?.name ?? null,
       speed: this.speed,
+      error: this.error,
     };
     const previous = this.snapshot;
     if (
@@ -438,7 +445,8 @@ export class Narrator {
       previous.total === next.total &&
       previous.voiceStatus === next.voiceStatus &&
       previous.voiceName === next.voiceName &&
-      previous.speed === next.speed
+      previous.speed === next.speed &&
+      previous.error === next.error
     ) {
       return;
     }
@@ -476,8 +484,7 @@ export class Narrator {
 
   refreshVoices(): VoiceStatus {
     const synth = getSpeechSynthesis();
-    const utteranceCtor = getUtteranceCtor();
-    if (!synth || !utteranceCtor) {
+    if (!synth) {
       this.supported = false;
       this.voice = null;
       this.voiceStatus = "unsupported";
@@ -493,12 +500,12 @@ export class Narrator {
       voices = [];
     }
 
-    const best = pickBestArabicVoice(voices);
-    const nextStatus: VoiceStatus = best ? "ready" : "no_arabic_voice";
-    this.voice = best;
-    this.voiceStatus = nextStatus;
+    // Keep the best Arabic voice when one is listed. Otherwise stay ready with
+    // voice = null and let the OS TTS engine speak the Arabic lang tag.
+    this.voice = pickBestArabicVoice(voices);
+    this.voiceStatus = "ready";
     this.emit();
-    return nextStatus;
+    return this.voiceStatus;
   }
 
   load(segments: SpeechSegment[]): void {
@@ -508,11 +515,13 @@ export class Narrator {
     this.pausedGap = null;
     this.restartOnResume = false;
     this.state = "idle";
+    this.error = null;
     this.emit();
   }
 
   play(): boolean {
     if (this.segments.length === 0) return false;
+    this.error = null;
     if (this.refreshVoices() !== "ready") return false;
 
     const synth = getSpeechSynthesis();
@@ -599,6 +608,7 @@ export class Narrator {
     this.pausedGap = null;
     this.restartOnResume = false;
     this.state = "idle";
+    this.error = null;
     this.emit();
   }
 
@@ -707,6 +717,7 @@ export class Narrator {
     const myGeneration = ++this.generation;
     this.index = target;
     this.state = "playing";
+    this.error = null;
     this.emit();
     this.utterance = null;
 
@@ -773,13 +784,13 @@ export class Narrator {
     }
 
     const utterance = new utteranceCtor(segment.text);
-    if (this.voice) {
-      try {
-        utterance.voice = this.voice;
-      } catch {
-        // Lang fallback below still selects an Arabic voice.
-      }
+    try {
+      utterance.voice = this.voice ?? null;
+    } catch {
+      // Lang below still lets the OS TTS engine pick an Arabic voice.
     }
+    // Android Chrome often hides Arabic voices from getVoices(); a null voice
+    // with an Arabic lang tag still uses the device's Arabic OS TTS voice.
     utterance.lang = this.voice?.lang || "ar-SA";
     utterance.rate = clamp(segment.rate * this.speed, 0.5, 2);
     utterance.pitch = clamp(segment.pitch, 0, 2);
@@ -795,10 +806,7 @@ export class Narrator {
       this.utterance = null;
       const reason = event?.error ?? "";
       if (reason === "interrupted" || reason === "canceled") return;
-      this.haltSpeech();
-      this.state = "idle";
-      this.index = 0;
-      this.emit();
+      this.failPlayback();
     };
 
     this.utterance = utterance;
@@ -806,10 +814,7 @@ export class Narrator {
       if (synth.paused) synth.resume();
       synth.speak(utterance);
     } catch {
-      this.haltSpeech();
-      this.state = "idle";
-      this.index = 0;
-      this.emit();
+      this.failPlayback();
     }
   }
 
@@ -845,6 +850,14 @@ export class Narrator {
       this.emit();
       this.speakCurrent(myGeneration);
     }, pauseMs);
+  }
+
+  private failPlayback(): void {
+    this.haltSpeech();
+    this.state = "idle";
+    this.index = 0;
+    this.error = NARRATOR_PLAYBACK_ERROR_NOTICE;
+    this.emit();
   }
 
   private finishPlayback(): void {

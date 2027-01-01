@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, Square } from "lucide-react";
 import {
   Narrator,
-  NARRATOR_UNAVAILABLE_NOTICE,
   buildSpeechSegments,
   cycleNarrationSpeed,
   formatNarrationSpeed,
@@ -20,7 +19,6 @@ export function NarrationBar({
   className?: string;
 }) {
   const [narrator] = useState(() => new Narrator());
-  const [attemptedPlay, setAttemptedPlay] = useState(false);
   const segments = useMemo(() => buildSpeechSegments(blocks), [blocks]);
   const snapshot = useSyncExternalStore(
     narrator.subscribe,
@@ -42,10 +40,6 @@ export function NarrationBar({
   const isPlaying = snapshot.playback === "playing";
   const isPaused = snapshot.playback === "paused";
   const isActive = isPlaying || isPaused;
-  const voiceUnavailable =
-    snapshot.voiceStatus === "no_arabic_voice" ||
-    snapshot.voiceStatus === "unsupported";
-  const showNotice = attemptedPlay && voiceUnavailable;
   const showProgress =
     snapshot.total > 0 &&
     (snapshot.playback !== "idle" || snapshot.index > 0);
@@ -54,7 +48,6 @@ export function NarrationBar({
   const canGoNext = snapshot.total > 0 && snapshot.index < snapshot.total - 1;
 
   const handlePlayPause = () => {
-    setAttemptedPlay(true);
     if (isPlaying) {
       narrator.pause();
       return;
@@ -142,12 +135,12 @@ export function NarrationBar({
         </button>
       </div>
 
-      {showNotice ? (
+      {snapshot.error ? (
         <p
           role="status"
           className="mt-1.5 px-1 text-[11.5px] leading-relaxed text-ink-soft"
         >
-          {NARRATOR_UNAVAILABLE_NOTICE}
+          {snapshot.error}
         </p>
       ) : null}
     </div>
