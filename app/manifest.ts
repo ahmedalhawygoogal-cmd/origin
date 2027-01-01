@@ -9,11 +9,11 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
+    orientation: "any",
     dir: "rtl",
     lang: "ar",
     background_color: "#F7F4ED",
-    theme_color: "#141418",
+    theme_color: "#FAF7F2",
     icons: [
       {
         src: "/icon-192.png?v=2",
