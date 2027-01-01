@@ -8,7 +8,11 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
-import { expandProjectBackup, type ProjectBackup } from "@/lib/export/backup";
+import {
+  backupProjects,
+  expandProjectBackup,
+  type OriginBackup,
+} from "@/lib/export/backup";
 import { cairoDayKey } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { getRemoteAdapter, isAuthPendingError } from "./remote";
@@ -204,8 +208,8 @@ export interface StudioActions {
   createProjectFromProposal: (proposal: OnboardingProposal) => string;
   /** Creates the settings only: no rules, no characters, no scene text. */
   createManualProject: (input: OnboardingInput) => string;
-  /** Restores a validated JSON backup as a new, collision-free project copy. */
-  importProjectBackup: (backup: ProjectBackup) => string;
+  /** Restores every project in a validated v1/v2 backup as new copies. */
+  importAllBackup: (backup: OriginBackup) => string[];
   updateProject: (
     id: string,
     patch: Partial<
@@ -385,23 +389,41 @@ const actions: StudioActions = {
     return universe.project.id;
   },
 
-  importProjectBackup: (backup) => {
+  importAllBackup: (backup) => {
     const snapshot = getSnapshot();
-    const expanded = expandProjectBackup(backup, {
-      ownerId: snapshot.profile.id,
-      existingTitles: snapshot.projects.map((project) => project.title),
+    const existingTitles = snapshot.projects.map((project) => project.title);
+    const expanded = backupProjects(backup).map((source) => {
+      const next = expandProjectBackup(source, {
+        ownerId: snapshot.profile.id,
+        existingTitles,
+      });
+      existingTitles.push(next.project.title);
+      return next;
     });
+    if (expanded.length === 0) return [];
     commit((db) => ({
       ...db,
-      projects: [expanded.project, ...db.projects],
-      characters: [...db.characters, ...expanded.characters],
-      scenes: [...db.scenes, ...expanded.scenes],
-      canonProposals: [...db.canonProposals, ...expanded.canonProposals],
-      sceneProposals: [...db.sceneProposals, ...expanded.sceneProposals],
-      roleplaySessions: [...db.roleplaySessions, ...expanded.roleplaySessions],
-      images: [...db.images, ...expanded.images],
+      projects: [...expanded.map((item) => item.project), ...db.projects],
+      characters: [
+        ...db.characters,
+        ...expanded.flatMap((item) => item.characters),
+      ],
+      scenes: [...db.scenes, ...expanded.flatMap((item) => item.scenes)],
+      canonProposals: [
+        ...db.canonProposals,
+        ...expanded.flatMap((item) => item.canonProposals),
+      ],
+      sceneProposals: [
+        ...db.sceneProposals,
+        ...expanded.flatMap((item) => item.sceneProposals),
+      ],
+      roleplaySessions: [
+        ...db.roleplaySessions,
+        ...expanded.flatMap((item) => item.roleplaySessions),
+      ],
+      images: [...db.images, ...expanded.flatMap((item) => item.images)],
     }));
-    return expanded.project.id;
+    return expanded.map((item) => item.project.id);
   },
 
   updateProject: (id, patch) =>

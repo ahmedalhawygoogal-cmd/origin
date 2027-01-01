@@ -150,6 +150,8 @@ export function downloadMarkdown(filename: string, content: string): void {
 
 export const BACKUP_FORMAT = "origin-backup" as const;
 export const BACKUP_VERSION = 1 as const;
+/** Version 2 holds every project in the app in one file. */
+export const FULL_BACKUP_VERSION = 2 as const;
 
 /** A full, machine-restorable project snapshot. */
 export interface ProjectBackup {
@@ -175,6 +177,34 @@ export interface ProjectBackupSource {
   images: SceneImage[];
 }
 
+/** Every project in the app, each as a complete single-project snapshot. */
+export interface FullAppBackup {
+  format: typeof BACKUP_FORMAT;
+  version: typeof FULL_BACKUP_VERSION;
+  exportedAt: string;
+  projects: ProjectBackupSource[];
+}
+
+export type OriginBackup = ProjectBackup | FullAppBackup;
+
+/** Flattens either backup version into the same per-project list. */
+export function backupProjects(backup: OriginBackup): ProjectBackupSource[] {
+  if (backup.version === BACKUP_VERSION) {
+    return [
+      {
+        project: backup.project,
+        scenes: backup.scenes,
+        characters: backup.characters,
+        canonProposals: backup.canonProposals,
+        sceneProposals: backup.sceneProposals,
+        roleplaySessions: backup.roleplaySessions,
+        images: backup.images,
+      },
+    ];
+  }
+  return backup.projects;
+}
+
 export function buildProjectBackup(input: ProjectBackupSource): string {
   const payload: ProjectBackup = {
     format: BACKUP_FORMAT,
@@ -191,9 +221,24 @@ export function buildProjectBackup(input: ProjectBackupSource): string {
   return JSON.stringify(payload, null, 2);
 }
 
+export function buildFullBackup(sources: ProjectBackupSource[]): string {
+  const payload: FullAppBackup = {
+    format: BACKUP_FORMAT,
+    version: FULL_BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    projects: sources,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
 /** ASCII-only name: every browser and file system keeps it as written. */
 export function backupJsonFilename(): string {
   return `origin-backup-${new Date().toISOString().slice(0, 10)}.json`;
+}
+
+/** ASCII-only name: every browser and file system keeps it as written. */
+export function fullBackupFilename(): string {
+  return `origin-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
 }
 
 export function downloadJson(filename: string, content: string): void {
@@ -486,11 +531,32 @@ function readSceneImage(value: unknown, index: number): SceneImage {
 }
 
 export type BackupParseResult =
-  | { ok: true; backup: ProjectBackup }
+  | { ok: true; backup: OriginBackup }
   | { ok: false; error: string };
 
-/** Parses and strictly validates a JSON backup. Never throws. */
-export function parseProjectBackup(text: string): BackupParseResult {
+function readProjectBundle(raw: Record<string, unknown>): ProjectBackupSource {
+  return {
+    project: readProject(raw.project),
+    scenes: readArray(raw.scenes, "المشاهد").map(readScene),
+    characters: readArray(raw.characters, "الشخصيات").map(readCharacter),
+    canonProposals: readArray(raw.canonProposals, "اقتراحات القواعد").map(
+      readCanonProposal,
+    ),
+    sceneProposals: readArray(raw.sceneProposals, "اقتراحات المشاهد").map(
+      readSceneProposal,
+    ),
+    roleplaySessions: readArray(raw.roleplaySessions, "جلسات اللعب").map(
+      readRoleplaySession,
+    ),
+    images: readArray(raw.images, "الصور").map(readSceneImage),
+  };
+}
+
+/**
+ * Parses and strictly validates a JSON backup, version 1 (one project) or
+ * version 2 (all projects). Never throws.
+ */
+export function parseBackup(text: string): BackupParseResult {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -502,28 +568,29 @@ export function parseProjectBackup(text: string): BackupParseResult {
     if (raw.format !== BACKUP_FORMAT) {
       failBackup("هذا الملف ليس نسخة احتياطية من Origin.");
     }
-    if (raw.version !== BACKUP_VERSION) {
-      failBackup("إصدار النسخة الاحتياطية غير مدعوم.");
+    const exportedAt = readString(raw.exportedAt, "تاريخ التصدير");
+    if (raw.version === BACKUP_VERSION) {
+      const backup: ProjectBackup = {
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        exportedAt,
+        ...readProjectBundle(raw),
+      };
+      return { ok: true, backup };
     }
-    const backup: ProjectBackup = {
-      format: BACKUP_FORMAT,
-      version: BACKUP_VERSION,
-      exportedAt: readString(raw.exportedAt, "تاريخ التصدير"),
-      project: readProject(raw.project),
-      scenes: readArray(raw.scenes, "المشاهد").map(readScene),
-      characters: readArray(raw.characters, "الشخصيات").map(readCharacter),
-      canonProposals: readArray(raw.canonProposals, "اقتراحات القواعد").map(
-        readCanonProposal,
-      ),
-      sceneProposals: readArray(raw.sceneProposals, "اقتراحات المشاهد").map(
-        readSceneProposal,
-      ),
-      roleplaySessions: readArray(raw.roleplaySessions, "جلسات اللعب").map(
-        readRoleplaySession,
-      ),
-      images: readArray(raw.images, "الصور").map(readSceneImage),
-    };
-    return { ok: true, backup };
+    if (raw.version === FULL_BACKUP_VERSION) {
+      const projects = readArray(raw.projects, "العوالم").map((entry, index) =>
+        readProjectBundle(readRecord(entry, `العالم ${index + 1}`)),
+      );
+      const backup: FullAppBackup = {
+        format: BACKUP_FORMAT,
+        version: FULL_BACKUP_VERSION,
+        exportedAt,
+        projects,
+      };
+      return { ok: true, backup };
+    }
+    failBackup("إصدار النسخة الاحتياطية غير مدعوم.");
   } catch (error) {
     return {
       ok: false,
@@ -564,7 +631,7 @@ const copyStyleLock = (lock: StyleLock): StyleLock => ({
  * never overwrites existing rows or breaks links between the new rows.
  */
 export function expandProjectBackup(
-  backup: ProjectBackup,
+  backup: ProjectBackupSource,
   options: ExpandBackupOptions,
 ): ExpandedProjectBackup {
   const now = new Date().toISOString();

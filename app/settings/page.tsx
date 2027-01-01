@@ -1,15 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
   Check,
   ChevronRight,
+  Download,
   Layers,
+  Loader2,
+  LogOut,
   RotateCcw,
   Sparkles,
+  Upload,
 } from "lucide-react";
 import {
   setLandscapeOrientationLock,
@@ -18,6 +22,9 @@ import {
 } from "@/lib/settings";
 import type { AppSettings, Theme, UiStyle } from "@/lib/settings";
 import { useModeEntrancesEnabled } from "@/lib/mode-entrances-pref";
+import { t } from "@/lib/i18n";
+import { usesSupabase } from "@/lib/supabase/config";
+import { useStudio } from "@/lib/data";
 
 const THEME_OPTIONS: {
   value: Theme;
@@ -158,6 +165,75 @@ export default function SettingsPage() {
   const [modeEntrancesEnabled, setModeEntrancesEnabled] = useModeEntrancesEnabled();
   const nativeViewport = useNativeDeviceViewport();
   const [confirmReset, setConfirmReset] = useState(false);
+  const { db, hydrated, actions } = useStudio();
+  const [exporting, setExporting] = useState(false);
+  const [exportDone, setExportDone] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importNotice, setImportNotice] = useState<{
+    kind: "success" | "error";
+    text: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExportAll = async () => {
+    setExporting(true);
+    try {
+      const { buildFullBackup, downloadJson, fullBackupFilename } =
+        await import("@/lib/export/backup");
+      const sources = db.projects.map((project) => ({
+        project,
+        characters: db.characters.filter((c) => c.project_id === project.id),
+        scenes: db.scenes.filter((s) => s.project_id === project.id),
+        canonProposals: db.canonProposals.filter(
+          (p) => p.project_id === project.id,
+        ),
+        sceneProposals: db.sceneProposals.filter(
+          (p) => p.project_id === project.id,
+        ),
+        roleplaySessions: db.roleplaySessions.filter(
+          (r) => r.project_id === project.id,
+        ),
+        images: db.images.filter((i) => i.project_id === project.id),
+      }));
+      downloadJson(fullBackupFilename(), buildFullBackup(sources));
+      setExportDone(true);
+      window.setTimeout(() => setExportDone(false), 2200);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    setImporting(true);
+    setImportNotice(null);
+    try {
+      const { parseBackup } = await import("@/lib/export/backup");
+      const text = await file.text();
+      const result = parseBackup(text);
+      if (!result.ok) {
+        setImportNotice({ kind: "error", text: result.error });
+        return;
+      }
+      const ids = actions.importAllBackup(result.backup);
+      setImportNotice({
+        kind: "success",
+        text:
+          ids.length === 0
+            ? "لا توجد عوالم في النسخة الاحتياطية."
+            : ids.length === 1
+              ? "تم استيراد عالم واحد كنسخة جديدة."
+              : `تم استيراد ${ids.length} عوالم كنسخ جديدة.`,
+      });
+    } catch {
+      setImportNotice({ kind: "error", text: "تعذّر قراءة الملف." });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const effectiveViewport =
     settings.viewportMode === "mobile" || settings.viewportMode === "desktop"
@@ -462,7 +538,88 @@ export default function SettingsPage() {
           ) : null}
         </Card>
 
-        {/* 6. حول Origin */}
+        {/* 6. الحساب */}
+        {usesSupabase ? (
+          <Card title="الحساب">
+            <button
+              type="button"
+              onClick={async () => {
+                await actions.signOut();
+                router.push("/auth");
+                router.refresh();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-danger/25 px-3.5 py-2 text-[12.5px] font-bold text-danger outline-none transition-colors hover:bg-danger/5 focus:outline-none focus-visible:outline-none"
+            >
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              <span>{t("auth.signout")}</span>
+            </button>
+          </Card>
+        ) : null}
+
+        {/* 7. النسخة الاحتياطية للتطبيق */}
+        <Card title="النسخة الاحتياطية للتطبيق">
+          <p className="text-[12px] leading-relaxed text-muted">
+            صدّر كل عوالمك في ملف JSON واحد، أو استعد نسخة احتياطية كنسخ جديدة.
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={exporting || !hydrated}
+              onClick={handleExportAll}
+              className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-paper-2/40 px-3.5 py-2 text-[12.5px] font-bold text-ink outline-none transition-colors hover:border-ink/40 focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {exporting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              <span>تصدير كل العوالم (JSON)</span>
+            </button>
+            <button
+              type="button"
+              disabled={importing || !hydrated}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-paper-2/40 px-3.5 py-2 text-[12.5px] font-bold text-ink outline-none transition-colors hover:border-ink/40 focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {importing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Upload className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {importing
+                  ? "جارٍ الاستيراد…"
+                  : "استيراد نسخة احتياطية (JSON)"}
+              </span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={handleImportFile}
+            />
+          </div>
+          {exportDone ? (
+            <p className="text-[11.5px] font-bold text-success">
+              تم تنزيل النسخة الاحتياطية (JSON).
+            </p>
+          ) : null}
+          {importNotice ? (
+            <p
+              role={importNotice.kind === "error" ? "alert" : "status"}
+              className={
+                importNotice.kind === "error"
+                  ? "text-[11.5px] font-bold text-danger"
+                  : "text-[11.5px] font-bold text-success"
+              }
+            >
+              {importNotice.text}
+            </p>
+          ) : null}
+        </Card>
+
+        {/* 8. حول Origin */}
         <Card title="حول Origin">
           <div className="flex items-center justify-between">
             <span className="font-manga text-[18px]">Origin</span>
