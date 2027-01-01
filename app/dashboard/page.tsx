@@ -1,10 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, LogOut, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Loader2, LogOut, Plus, Trash2, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DailySpark } from "@/components/studio/daily-spark";
 import { useAppSettings } from "@/lib/settings";
@@ -24,6 +25,39 @@ export default function DashboardPage() {
   const { db, hydrated, actions } = useStudio();
   const { settings } = useAppSettings();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importNotice, setImportNotice] = useState<{
+    kind: "success" | "error";
+    text: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    setImporting(true);
+    setImportNotice(null);
+    try {
+      const { parseProjectBackup } = await import("@/lib/export/backup");
+      const text = await file.text();
+      const result = parseProjectBackup(text);
+      if (!result.ok) {
+        setImportNotice({ kind: "error", text: result.error });
+        return;
+      }
+      actions.importProjectBackup(result.backup);
+      setImportNotice({
+        kind: "success",
+        text: "تم استيراد المشروع كنسخة جديدة.",
+      });
+    } catch {
+      setImportNotice({ kind: "error", text: "تعذّر قراءة الملف." });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
     <div className="min-h-dvh">
@@ -79,6 +113,43 @@ export default function DashboardPage() {
       <main className="workspace-container animate-fade-up mx-auto max-w-3xl px-3 pb-24 pt-5 sm:px-5 sm:pt-7">
 
         {settings.showDailySpark ? <DailySpark /> : null}
+
+        {hydrated ? (
+          <div className="mb-5 flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={importing}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {importing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              {importing ? "جارٍ الاستيراد…" : "استيراد نسخة احتياطية"}
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={handleImportFile}
+            />
+            {importNotice ? (
+              <p
+                role={importNotice.kind === "error" ? "alert" : "status"}
+                className={
+                  importNotice.kind === "error"
+                    ? "text-[11.5px] font-bold text-danger"
+                    : "text-[11.5px] font-bold text-success"
+                }
+              >
+                {importNotice.text}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         {!hydrated ? (
           <p className="py-16 text-center text-sm text-muted">

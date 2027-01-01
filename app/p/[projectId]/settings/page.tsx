@@ -84,6 +84,8 @@ export default function SettingsPage({
   const [saved, setSaved] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupDone, setBackupDone] = useState(false);
+  const [jsonBusy, setJsonBusy] = useState(false);
+  const [jsonDone, setJsonDone] = useState(false);
 
   if (!hydrated) {
     return <p className="py-20 text-center text-sm text-muted">{t("common.loading")}</p>;
@@ -338,6 +340,53 @@ export default function SettingsPage({
           {backupDone ? (
             <span className="text-[11.5px] font-bold text-success">
               {t("settings.backupDone")}
+            </span>
+          ) : null}
+          <Button
+            variant="secondary"
+            disabled={jsonBusy}
+            onClick={async () => {
+              setJsonBusy(true);
+              try {
+                const { backupJsonFilename, buildProjectBackup, downloadJson } =
+                  await import("@/lib/export/backup");
+                downloadJson(
+                  backupJsonFilename(),
+                  buildProjectBackup({
+                    project,
+                    characters: projectCharacters(db, project.id),
+                    scenes: projectScenes(db, project.id),
+                    canonProposals: db.canonProposals.filter(
+                      (item) => item.project_id === project.id,
+                    ),
+                    sceneProposals: db.sceneProposals.filter(
+                      (item) => item.project_id === project.id,
+                    ),
+                    roleplaySessions: db.roleplaySessions.filter(
+                      (item) => item.project_id === project.id,
+                    ),
+                    images: db.images.filter(
+                      (item) => item.project_id === project.id,
+                    ),
+                  }),
+                );
+                setJsonDone(true);
+                window.setTimeout(() => setJsonDone(false), 2200);
+              } finally {
+                setJsonBusy(false);
+              }
+            }}
+          >
+            {jsonBusy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            تصدير نسخة احتياطية (JSON)
+          </Button>
+          {jsonDone ? (
+            <span className="text-[11.5px] font-bold text-success">
+              تم تنزيل النسخة الاحتياطية (JSON).
             </span>
           ) : null}
         </div>

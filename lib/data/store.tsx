@@ -8,6 +8,7 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
+import { expandProjectBackup, type ProjectBackup } from "@/lib/export/backup";
 import { cairoDayKey } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { getRemoteAdapter, isAuthPendingError } from "./remote";
@@ -203,6 +204,8 @@ export interface StudioActions {
   createProjectFromProposal: (proposal: OnboardingProposal) => string;
   /** Creates the settings only: no rules, no characters, no scene text. */
   createManualProject: (input: OnboardingInput) => string;
+  /** Restores a validated JSON backup as a new, collision-free project copy. */
+  importProjectBackup: (backup: ProjectBackup) => string;
   updateProject: (
     id: string,
     patch: Partial<
@@ -380,6 +383,25 @@ const actions: StudioActions = {
       scenes: [...db.scenes, universe.scene],
     }));
     return universe.project.id;
+  },
+
+  importProjectBackup: (backup) => {
+    const snapshot = getSnapshot();
+    const expanded = expandProjectBackup(backup, {
+      ownerId: snapshot.profile.id,
+      existingTitles: snapshot.projects.map((project) => project.title),
+    });
+    commit((db) => ({
+      ...db,
+      projects: [expanded.project, ...db.projects],
+      characters: [...db.characters, ...expanded.characters],
+      scenes: [...db.scenes, ...expanded.scenes],
+      canonProposals: [...db.canonProposals, ...expanded.canonProposals],
+      sceneProposals: [...db.sceneProposals, ...expanded.sceneProposals],
+      roleplaySessions: [...db.roleplaySessions, ...expanded.roleplaySessions],
+      images: [...db.images, ...expanded.images],
+    }));
+    return expanded.project.id;
   },
 
   updateProject: (id, patch) =>
