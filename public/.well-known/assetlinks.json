@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.origin_delta_five.twa",
+      "sha256_cert_fingerprints": [
+        "16:26:2A:37:75:9D:6C:B8:29:1C:C2:A8:52:7C:24:4E:3F:9D:39:C3:13:74:57:38:4C:C6:C2:54:92:90:76:53"
+      ]
+    }
+  }
+]
